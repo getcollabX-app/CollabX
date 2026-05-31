@@ -1,0 +1,2210 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CollabX — Book Your Fav Creators</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════ TOKENS ═══════════════ */
+:root {
+  --wood:#B8895A;--wood-d:#9A6E3F;--wood-l:#D4B896;--wood-pale:#F5EBE0;
+  --green:#4D9E78;--ghost:#9B6FE8;--red:#E05555;--amber:#E8A838;--blue:#4D7EC4;
+  --font-display:'Cormorant Garamond',serif;
+  --font-ui:'DM Sans',sans-serif;
+  --ease:cubic-bezier(.25,.46,.45,.94);
+}
+[data-theme="dark"]{
+  --bg:#0A0908;--bg2:#111009;--bg3:#181410;--bg4:#201A13;
+  --surface:#161210;--surface2:#1E1915;--surface3:#27211A;--surface4:#312A21;
+  --border:#2A2318;--border2:#3A3025;--border3:#4A3E30;
+  --text:#F2EDE6;--text2:#C0B8AE;--text3:#857D73;--text4:#524C44;
+  --card:#141109;
+}
+[data-theme="light"]{
+  --bg:#FAF8F5;--bg2:#F4F0EA;--bg3:#EDE7DC;--bg4:#E4DDD1;
+  --surface:#FFFFFF;--surface2:#F9F6F1;--surface3:#F0EBE2;--surface4:#E8E0D5;
+  --border:#E2D9CC;--border2:#D0C5B4;--border3:#BDB09C;
+  --text:#1A1510;--text2:#5A5048;--text3:#9A9088;--text4:#C8C0B4;
+  --card:#FFFFFF;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;font-size:15px;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);line-height:1.6;min-height:100vh;overflow-x:hidden;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border3);border-radius:2px;}
+img{display:block;max-width:100%;}
+button{font-family:var(--font-ui);cursor:pointer;}
+input,select,textarea{font-family:var(--font-ui);}
+
+/* ═══════════════ UTILS ═══════════════ */
+.d{font-family:var(--font-display);}
+.hidden{display:none!important;}
+.page{display:none;}
+.page.active{display:block;}
+
+/* ═══════════════ BUTTONS ═══════════════ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;border:none;transition:all .2s var(--ease);letter-spacing:.1px;white-space:nowrap;}
+.btn-primary{background:linear-gradient(135deg,var(--wood-d),var(--wood));color:#fff;box-shadow:0 2px 14px rgba(184,137,90,.3);}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(184,137,90,.4);}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+.btn-ghost:hover{color:var(--text);border-color:var(--border3);}
+.btn-green{background:rgba(77,158,120,.15);color:var(--green);border:1px solid rgba(77,158,120,.3);}
+.btn-green:hover{background:rgba(77,158,120,.25);}
+.btn-red{background:rgba(224,85,85,.1);color:var(--red);border:1px solid rgba(224,85,85,.2);}
+.btn-red:hover{background:rgba(224,85,85,.2);}
+.btn-lg{padding:13px 28px;font-size:15px;border-radius:12px;}
+.btn-sm{padding:6px 13px;font-size:12px;border-radius:8px;}
+.btn-xs{padding:4px 10px;font-size:11px;border-radius:6px;}
+.btn-full{width:100%;}
+.btn-icon{width:36px;height:36px;padding:0;border-radius:9px;}
+
+/* ═══════════════ FORMS ═══════════════ */
+.form-group{margin-bottom:15px;}
+.form-label{display:block;font-size:11px;font-weight:600;color:var(--text3);margin-bottom:6px;letter-spacing:.4px;text-transform:uppercase;}
+.form-input{width:100%;padding:11px 14px;border-radius:10px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:14px;transition:border .2s,box-shadow .2s;outline:none;}
+.form-input:focus{border-color:var(--wood);box-shadow:0 0 0 3px rgba(184,137,90,.1);}
+.form-input::placeholder{color:var(--text4);}
+.form-select{width:100%;padding:11px 36px 11px 14px;border-radius:10px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:14px;outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23857D73' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;}
+.form-textarea{width:100%;padding:11px 14px;border-radius:10px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:14px;resize:vertical;outline:none;min-height:80px;}
+.form-textarea:focus{border-color:var(--wood);box-shadow:0 0 0 3px rgba(184,137,90,.1);}
+.input-hint{font-size:11px;color:var(--text3);margin-top:5px;}
+.input-error{font-size:11px;color:var(--red);margin-top:5px;}
+
+/* OTP boxes */
+.otp-row{display:flex;gap:10px;justify-content:center;margin:16px 0;}
+.otp-box{width:48px;height:54px;border-radius:10px;border:1.5px solid var(--border2);background:var(--surface2);text-align:center;font-size:22px;font-weight:600;color:var(--text);outline:none;transition:all .2s;}
+.otp-box:focus{border-color:var(--wood);box-shadow:0 0 0 3px rgba(184,137,90,.12);}
+
+/* ═══════════════ BADGES ═══════════════ */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge-verified{background:rgba(184,137,90,.9);color:#fff;}
+.badge-phone{background:rgba(77,158,120,.15);color:var(--green);}
+.badge-social{background:rgba(77,98,196,.15);color:var(--blue);}
+.badge-cx{background:linear-gradient(135deg,var(--wood-d),var(--wood));color:#fff;}
+.badge-studio{background:rgba(155,111,232,.15);color:var(--ghost);}
+.badge-warn{background:rgba(232,168,56,.15);color:var(--amber);}
+.badge-ban{background:rgba(224,85,85,.15);color:var(--red);}
+.badge-new{background:rgba(77,158,120,.15);color:var(--green);}
+
+/* ═══════════════ TOGGLE ═══════════════ */
+.toggle{position:relative;width:42px;height:23px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;position:absolute;}
+.toggle-track{position:absolute;inset:0;background:var(--surface3);border-radius:12px;cursor:pointer;transition:.3s;border:1px solid var(--border2);}
+.toggle-track::before{content:'';position:absolute;width:17px;height:17px;left:3px;top:2px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.toggle input:checked + .toggle-track{background:var(--wood);border-color:var(--wood-d);}
+.toggle input:checked + .toggle-track::before{transform:translateX(19px);}
+
+/* ═══════════════ MODALS ═══════════════ */
+.modal-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px;width:100%;max-width:460px;overflow:hidden;position:relative;max-height:92vh;overflow-y:auto;}
+.modal-bar{height:3px;background:linear-gradient(90deg,var(--wood-d),var(--wood),var(--wood-l));}
+.modal-body{padding:28px 28px 32px;}
+.modal-close{position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);font-size:14px;display:flex;align-items:center;justify-content:center;transition:.2s;}
+.modal-close:hover{color:var(--text);border-color:var(--border3);}
+.modal h2{font-family:var(--font-display);font-size:26px;margin-bottom:5px;}
+.modal .sub{color:var(--text3);font-size:13px;margin-bottom:22px;line-height:1.5;}
+
+/* ═══════════════ TOP NAV ═══════════════ */
+.topnav{position:fixed;top:0;left:0;right:0;z-index:200;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:rgba(10,9,8,.88);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);}
+[data-theme="light"] .topnav{background:rgba(250,248,245,.9);}
+.logo{display:flex;align-items:center;gap:9px;cursor:pointer;text-decoration:none;}
+.logo-mark{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--wood-d),var(--wood));display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:13px;color:#fff;letter-spacing:-.5px;}
+.logo-text{font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--text);letter-spacing:-.3px;}
+.logo-text span{color:var(--wood);}
+.nav-tabs{display:flex;gap:1px;}
+.nav-tab{padding:6px 13px;border-radius:7px;font-size:13px;font-weight:500;color:var(--text3);border:none;background:none;transition:.2s;position:relative;}
+.nav-tab:hover{color:var(--text);background:var(--surface2);}
+.nav-tab.active{color:var(--wood);background:var(--surface2);}
+.nav-tab .tab-dot{width:4px;height:4px;border-radius:50%;background:var(--wood);position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:none;}
+.nav-tab.active .tab-dot{display:block;}
+.nav-right{display:flex;align-items:center;gap:8px;}
+.nav-icon-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:14px;position:relative;transition:.2s;}
+.nav-icon-btn:hover{border-color:var(--border3);}
+.nav-notif-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;background:var(--wood);border-radius:50%;border:1.5px solid var(--bg);}
+.nav-avatar{width:32px;height:32px;border-radius:50%;border:2px solid var(--wood);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;cursor:pointer;}
+
+/* ═══════════════ BOTTOM NAV MOBILE ═══════════════ */
+.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--bg2);border-top:1px solid var(--border);safe-area-inset-bottom:env(safe-area-inset-bottom);}
+.bottom-nav-inner{display:flex;height:58px;}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:600;color:var(--text4);border:none;background:none;letter-spacing:.3px;text-transform:uppercase;transition:.2s;position:relative;}
+.bnav-item.active{color:var(--wood);}
+.bnav-icon{font-size:18px;line-height:1;}
+.bnav-badge{position:absolute;top:6px;right:calc(50% - 16px);background:var(--wood);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:6px;min-width:14px;text-align:center;}
+
+/* ═══════════════ MAIN WRAP ═══════════════ */
+.main{padding-top:58px;}.trust-bar.show ~ * .main,.trust-bar.show{margin-top:0;}
+
+/* ═══════════════ LANDING — FILM REEL ═══════════════ */
+
+
+/* ═══════════════ HERO ═══════════════ */
+.hero{min-height:82vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px 24px 40px;position:relative;overflow:hidden;}
+.hero-glow{position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse 60% 50% at 50% 40%,rgba(184,137,90,.06),transparent 70%),radial-gradient(ellipse 40% 30% at 80% 80%,rgba(77,158,120,.04),transparent 60%);}
+/* Fade edges of silhouette reel */
+
+.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:20px;border:1px solid rgba(184,137,90,.25);background:rgba(184,137,90,.06);font-size:11px;font-weight:600;color:var(--wood);letter-spacing:.6px;text-transform:uppercase;margin-bottom:22px;position:relative;z-index:2;}
+.hero h1{font-family:var(--font-display);font-size:clamp(52px,9vw,96px);font-weight:600;line-height:1.02;letter-spacing:-1.5px;margin-bottom:18px;position:relative;z-index:2;}
+.hero h1 em{font-style:italic;color:var(--wood);}
+.hero-sub{font-size:clamp(14px,1.8vw,17px);color:var(--text2);max-width:500px;margin:0 auto 32px;line-height:1.7;position:relative;z-index:2;}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;position:relative;z-index:2;}
+.hero-trust{display:flex;gap:18px;margin-top:30px;flex-wrap:wrap;justify-content:center;position:relative;z-index:1;}
+.trust-pill{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:5px;}
+.trust-pill span{width:5px;height:5px;border-radius:50%;background:var(--text4);}
+
+/* ═══════════════ SECTION HEADERS ═══════════════ */
+.sec-head{text-align:center;margin-bottom:36px;}
+.sec-head h2{font-family:var(--font-display);font-size:clamp(28px,4vw,42px);margin-bottom:8px;}
+.sec-head p{color:var(--text3);font-size:14px;max-width:460px;margin:0 auto;}
+.sec-label{font-size:11px;font-weight:600;color:var(--wood);letter-spacing:.6px;text-transform:uppercase;margin-bottom:8px;}
+
+/* ═══════════════ GUEST PREVIEW ═══════════════ */
+.guest-preview{padding:0 20px 60px;max-width:1160px;margin:0 auto;}
+.preview-head{margin-bottom:22px;}
+.preview-head h2{font-family:var(--font-display);font-size:30px;margin-bottom:4px;}
+.preview-head p{color:var(--text3);font-size:13px;}
+.gate-bar{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;padding:14px;font-size:13px;color:var(--text3);}
+.gate-bar button{color:var(--wood);font-weight:600;background:none;border:none;font-size:13px;text-decoration:underline;}
+
+/* ═══════════════ CREATOR CARDS ═══════════════ */
+.creator-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.c-card{border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:all .25s var(--ease);cursor:pointer;display:flex;flex-direction:column;}
+.c-card:hover{transform:translateY(-4px);box-shadow:0 12px 36px rgba(0,0,0,.14);border-color:var(--border2);}
+/* Cover — photo area, NO text overlaid */
+.c-cover{aspect-ratio:3/4;position:relative;overflow:hidden;flex-shrink:0;}
+.c-initial{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:var(--font-display);font-size:80px;font-weight:600;color:rgba(255,255,255,.07);user-select:none;pointer-events:none;}
+.c-grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08) 0%,transparent 40%);}
+.c-fav{position:absolute;top:10px;right:10px;z-index:2;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.4);border:none;display:flex;align-items:center;justify-content:center;font-size:13px;transition:.2s;backdrop-filter:blur(4px);cursor:pointer;}
+.c-fav:hover,.c-fav.on{background:rgba(220,60,60,.7);}
+/* Card body — all info lives here, below the cover */
+.c-body{padding:11px 12px 13px;display:flex;flex-direction:column;gap:5px;background:var(--surface);border-top:1px solid var(--border);}
+.c-name-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.c-name{font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;}
+.c-rate{font-size:14px;font-weight:700;color:var(--wood-d);white-space:nowrap;flex-shrink:0;}
+.c-loc{font-size:11px;color:var(--text3)!important;display:flex;align-items:center;gap:3px;}
+.c-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px;}
+.c-type-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;}
+.ctb-verified{background:rgba(184,137,90,.12);color:var(--wood);border:1px solid rgba(184,137,90,.25);}
+.ctb-creator{background:var(--surface2);color:var(--text3);border:1px solid var(--border);}
+.c-travel-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;background:rgba(77,158,120,.1);color:var(--green);border:1px solid rgba(77,158,120,.2);}
+.c-trust-row{display:flex;align-items:center;justify-content:space-between;margin-top:1px;}
+.c-trust-icons{display:flex;gap:3px;}
+.c-ti{font-size:9px;padding:1px 5px;border-radius:6px;font-weight:600;}
+.c-ti-phone{background:rgba(77,158,120,.1);color:var(--green);}
+.c-ti-social{background:rgba(77,98,196,.1);color:var(--blue);}
+.c-ti-cx{background:rgba(184,137,90,.1);color:var(--wood);}
+.c-active{font-size:10px;color:var(--text4);display:flex;align-items:center;gap:3px;}
+.c-active-dot{width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0;}
+/* Guest mode */
+.c-card.guest .c-name{filter:blur(5px);user-select:none;}
+.c-card.guest .c-loc{filter:blur(4px);user-select:none;}
+.c-card.guest .c-rate{filter:blur(4px);user-select:none;color:var(--wood-d);}
+/* Guest gate overlay on cover only */
+.c-gate{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);backdrop-filter:blur(2px);}
+.c-gate-btn{background:rgba(184,137,90,.95);color:#fff;border:none;border-radius:9px;padding:8px 18px;font-size:12px;font-weight:600;cursor:pointer;}s.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════ TOKENS ═══════════════ */
+:root {
+  --wood:#B8895A;--wood-d:#9A6E3F;--wood-l:#D4B896;--wood-pale:#F5EBE0;
+  --green:#4D9E78;--ghost:#9B6FE8;--red:#E05555;--amber:#E8A838;--blue:#4D7EC4;
+  --font-display:'Cormorant Garamond',serif;
+  --font-ui:'DM Sans',sans-serif;
+  --ease:cubic-bezier(.25,.46,.45,.94);
+}
+[data-theme="dark"]{
+  --bg:#0A0908;--bg2:#111009;--bg3:#181410;--bg4:#201A13;
+  --surface:#161210;--surface2:#1E1915;--surface3:#27211A;--surface4:#312A21;
+  --border:#2A2318;--border2:#3A3025;--border3:#4A3E30;
+  --text:#F2EDE6;--text2:#C0B8AE;--text3:#857D73;--text4:#524C44;
+  --card:#141109;
+}
+[data-theme="light"]{
+  --bg:#FAF8F5;--bg2:#F4F0EA;--bg3:#EDE7DC;--bg4:#E4DDD1;
+  --surface:#FFFFFF;--surface2:#F9F6F1;--surface3:#F0EBE2;--surface4:#E8E0D5;
+  --border:#E2D9CC;--border2:#D0C5B4;--border3:#BDB09C;
+  --text:#1A1510;--text2:#5A5048;--text3:#9A9088;--text4:#C8C0B4;
+  --card:#FFFFFF;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;font-size:15px;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);line-height:1.6;min-height:100vh;overflow-x:hidden;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border3);border-radius:2px;}
+img{display:block;max-width:100%;}
+button{font-family:var(--font-ui);cursor:pointer;}
+input,select,textarea{font-family:var(--font-ui);}
+
+/* ═══════════════ UTILS ═══════════════ */
+.d{font-family:var(--font-display);}
+.hidden{display:none!important;}
+.page{display:none;}
+.page.active{display:block;}
+
+/* ═══════════════ BUTTONS ═══════════════ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;border:none;transition:all .2s var(--ease);letter-spacing:.1px;white-space:nowrap;}
+.btn-primary{background:linear-gradient(135deg,var(--wood-d),var(--wood));color:#fff;box-shadow:0 2px 14px rgba(184,137,90,.3);}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(184,137,90,.4);}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+.btn-ghost:hover{color:var(--text);border-color:var(--border3);}
+.btn-green{background:rgba(77,158,120,.15);color:var(--green);border:1px solid rgba(77,158,120,.3);}
+.btn-green:hover{background:rgba(77,158,120,.25);}
+.btn-red{background:rgba(224,85,85,.1);color:var(--red);border:1px solid rgba(224,85,85,.2);}
+.btn-red:hover{background:rgba(224,85,85,.2);}
+.btn-lg{padding:13px 28px;font-size:15px;border-radius:12px;}
+.btn-sm{padding:6px 13px;font-size:12px;border-radius:8px;}
+.btn-xs{padding:4px 10px;font-size:11px;border-radius:6px;}
+.btn-full{width:100%;}
+.btn-icon{width:36px;height:36px;padding:0;border-radius:9px;}
+
+/* ═══════════════ FORMS ═══════════════ */
+.form-group{margin-bottom:15px;}
+.form-label{display:block;font-size:11px;font-weight:600;color:var(--text3);margin-bottom:6px;letter-spacing:.4px;text-transform:uppercase;}
+.form-input{width:100%;padding:11px 14px;border-radius:10px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:14px;transition:border .2s,box-shadow .2s;outline:none;}
+.form-input:focus{border-color:var(--wood);box-shadow:0 0 0 3px rgba(184,137,90,.1);}
+.form-input::placeholder{color:var(--text4);}
+.form-select{width:100%;padding:11px 36px 11px 14px;border-radius:10px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:14px;outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23857D73' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;}
+.form-textarea{width:100%;padding:11px 14px;border-radius:10px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:14px;resize:vertical;outline:none;min-height:80px;}
+.form-textarea:focus{border-color:var(--wood);box-shadow:0 0 0 3px rgba(184,137,90,.1);}
+.input-hint{font-size:11px;color:var(--text3);margin-top:5px;}
+.input-error{font-size:11px;color:var(--red);margin-top:5px;}
+
+/* OTP boxes */
+.otp-row{display:flex;gap:10px;justify-content:center;margin:16px 0;}
+.otp-box{width:48px;height:54px;border-radius:10px;border:1.5px solid var(--border2);background:var(--surface2);text-align:center;font-size:22px;font-weight:600;color:var(--text);outline:none;transition:all .2s;}
+.otp-box:focus{border-color:var(--wood);box-shadow:0 0 0 3px rgba(184,137,90,.12);}
+
+/* ═══════════════ BADGES ═══════════════ */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge-verified{background:rgba(184,137,90,.9);color:#fff;}
+.badge-phone{background:rgba(77,158,120,.15);color:var(--green);}
+.badge-social{background:rgba(77,98,196,.15);color:var(--blue);}
+.badge-cx{background:linear-gradient(135deg,var(--wood-d),var(--wood));color:#fff;}
+.badge-studio{background:rgba(155,111,232,.15);color:var(--ghost);}
+.badge-warn{background:rgba(232,168,56,.15);color:var(--amber);}
+.badge-ban{background:rgba(224,85,85,.15);color:var(--red);}
+.badge-new{background:rgba(77,158,120,.15);color:var(--green);}
+
+/* ═══════════════ TOGGLE ═══════════════ */
+.toggle{position:relative;width:42px;height:23px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;position:absolute;}
+.toggle-track{position:absolute;inset:0;background:var(--surface3);border-radius:12px;cursor:pointer;transition:.3s;border:1px solid var(--border2);}
+.toggle-track::before{content:'';position:absolute;width:17px;height:17px;left:3px;top:2px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.toggle input:checked + .toggle-track{background:var(--wood);border-color:var(--wood-d);}
+.toggle input:checked + .toggle-track::before{transform:translateX(19px);}
+
+/* ═══════════════ MODALS ═══════════════ */
+.modal-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px;width:100%;max-width:460px;overflow:hidden;position:relative;max-height:92vh;overflow-y:auto;}
+.modal-bar{height:3px;background:linear-gradient(90deg,var(--wood-d),var(--wood),var(--wood-l));}
+.modal-body{padding:28px 28px 32px;}
+.modal-close{position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text3);font-size:14px;display:flex;align-items:center;justify-content:center;transition:.2s;}
+.modal-close:hover{color:var(--text);border-color:var(--border3);}
+.modal h2{font-family:var(--font-display);font-size:26px;margin-bottom:5px;}
+.modal .sub{color:var(--text3);font-size:13px;margin-bottom:22px;line-height:1.5;}
+
+/* ═══════════════ TOP NAV ═══════════════ */
+.topnav{position:fixed;top:0;left:0;right:0;z-index:200;height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:rgba(10,9,8,.88);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);}
+[data-theme="light"] .topnav{background:rgba(250,248,245,.9);}
+.logo{display:flex;align-items:center;gap:9px;cursor:pointer;text-decoration:none;}
+.logo-mark{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--wood-d),var(--wood));display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:13px;color:#fff;letter-spacing:-.5px;}
+.logo-text{font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--text);letter-spacing:-.3px;}
+.logo-text span{color:var(--wood);}
+.nav-tabs{display:flex;gap:1px;}
+.nav-tab{padding:6px 13px;border-radius:7px;font-size:13px;font-weight:500;color:var(--text3);border:none;background:none;transition:.2s;position:relative;}
+.nav-tab:hover{color:var(--text);background:var(--surface2);}
+.nav-tab.active{color:var(--wood);background:var(--surface2);}
+.nav-tab .tab-dot{width:4px;height:4px;border-radius:50%;background:var(--wood);position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:none;}
+.nav-tab.active .tab-dot{display:block;}
+.nav-right{display:flex;align-items:center;gap:8px;}
+.nav-icon-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:14px;position:relative;transition:.2s;}
+.nav-icon-btn:hover{border-color:var(--border3);}
+.nav-notif-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;background:var(--wood);border-radius:50%;border:1.5px solid var(--bg);}
+.nav-avatar{width:32px;height:32px;border-radius:50%;border:2px solid var(--wood);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;cursor:pointer;}
+
+/* ═══════════════ BOTTOM NAV MOBILE ═══════════════ */
+.bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--bg2);border-top:1px solid var(--border);safe-area-inset-bottom:env(safe-area-inset-bottom);}
+.bottom-nav-inner{display:flex;height:58px;}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:600;color:var(--text4);border:none;background:none;letter-spacing:.3px;text-transform:uppercase;transition:.2s;position:relative;}
+.bnav-item.active{color:var(--wood);}
+.bnav-icon{font-size:18px;line-height:1;}
+.bnav-badge{position:absolute;top:6px;right:calc(50% - 16px);background:var(--wood);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:6px;min-width:14px;text-align:center;}
+
+/* ═══════════════ MAIN WRAP ═══════════════ */
+.main{padding-top:58px;}.trust-bar.show ~ * .main,.trust-bar.show{margin-top:0;}
+
+/* ═══════════════ LANDING — FILM REEL ═══════════════ */
+
+
+/* ═══════════════ HERO ═══════════════ */
+.hero{min-height:82vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px 24px 40px;position:relative;overflow:hidden;}
+.hero-glow{position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse 60% 50% at 50% 40%,rgba(184,137,90,.06),transparent 70%),radial-gradient(ellipse 40% 30% at 80% 80%,rgba(77,158,120,.04),transparent 60%);}
+/* Fade edges of silhouette reel */
+
+.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:20px;border:1px solid rgba(184,137,90,.25);background:rgba(184,137,90,.06);font-size:11px;font-weight:600;color:var(--wood);letter-spacing:.6px;text-transform:uppercase;margin-bottom:22px;position:relative;z-index:2;}
+.hero h1{font-family:var(--font-display);font-size:clamp(52px,9vw,96px);font-weight:600;line-height:1.02;letter-spacing:-1.5px;margin-bottom:18px;position:relative;z-index:2;}
+.hero h1 em{font-style:italic;color:var(--wood);}
+.hero-sub{font-size:clamp(14px,1.8vw,17px);color:var(--text2);max-width:500px;margin:0 auto 32px;line-height:1.7;position:relative;z-index:2;}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;position:relative;z-index:2;}
+.hero-trust{display:flex;gap:18px;margin-top:30px;flex-wrap:wrap;justify-content:center;position:relative;z-index:1;}
+.trust-pill{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:5px;}
+.trust-pill span{width:5px;height:5px;border-radius:50%;background:var(--text4);}
+
+/* ═══════════════ SECTION HEADERS ═══════════════ */
+.sec-head{text-align:center;margin-bottom:36px;}
+.sec-head h2{font-family:var(--font-display);font-size:clamp(28px,4vw,42px);margin-bottom:8px;}
+.sec-head p{color:var(--text3);font-size:14px;max-width:460px;margin:0 auto;}
+.sec-label{font-size:11px;font-weight:600;color:var(--wood);letter-spacing:.6px;text-transform:uppercase;margin-bottom:8px;}
+
+/* ═══════════════ GUEST PREVIEW ═══════════════ */
+.guest-preview{padding:0 20px 60px;max-width:1160px;margin:0 auto;}
+.preview-head{margin-bottom:22px;}
+.preview-head h2{font-family:var(--font-display);font-size:30px;margin-bottom:4px;}
+.preview-head p{color:var(--text3);font-size:13px;}
+.gate-bar{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;padding:14px;font-size:13px;color:var(--text3);}
+.gate-bar button{color:var(--wood);font-weight:600;background:none;border:none;font-size:13px;text-decoration:underline;}
+
+/* ═══════════════ CREATOR CARDS ═══════════════ */
+.creator-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+.c-card{border-radius:14px;overflow:hidden;border:1px solid var(--border);background:var(--card);transition:all .25s var(--ease);cursor:pointer;position:relative;}
+.c-card:hover{transform:translateY(-5px);box-shadow:0 20px 50px rgba(0,0,0,.35);border-color:var(--border2);}
+.c-cover{aspect-ratio:3/4;position:relative;overflow:hidden;}
+.c-cover-bg{position:absolute;inset:0;}
+.c-initial{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-family:var(--font-display);font-size:80px;font-weight:600;color:rgba(255,255,255,.06);user-select:none;pointer-events:none;}
+.c-grad{position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.82) 100%);}
+.c-badge{position:absolute;top:10px;right:10px;z-index:2;}
+.c-fav{position:absolute;top:10px;left:10px;z-index:2;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);border:none;display:flex;align-items:center;justify-content:center;font-size:13px;transition:.2s;backdrop-filter:blur(4px);}
+.c-fav:hover,.c-fav.on{background:rgba(224,85,85,.65);}
+.c-travel{position:absolute;bottom:54px;left:10px;z-index:2;font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;background:rgba(77,158,120,.8);color:#fff;}
+.c-info{position:absolute;bottom:0;left:0;right:0;padding:12px;z-index:2;}
+
+.c-meta{display:flex;justify-content:space-between;align-items:center;}
+.c-loc{font-size:11px;color:rgba(255,255,255,.6);display:flex;align-items:center;gap:3px;}
+
+.c-trust{position:absolute;bottom:0;left:0;right:0;padding:6px 12px 10px;z-index:3;display:flex;gap:4px;}
+.c-trust-item{font-size:10px;padding:2px 6px;border-radius:10px;font-weight:600;}
+.c-trust-phone{background:rgba(77,158,120,.2);color:var(--green);}
+.c-trust-social{background:rgba(77,98,196,.2);color:var(--blue);}
+.c-trust-cx{background:rgba(184,137,90,.2);color:var(--wood);}
+/* Guest blur */
+.c-card.guest 
+.c-card.guest .c-loc{filter:blur(4px);}
+.c-gate{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;}
+.c-gate-btn{background:rgba(184,137,90,.88);color:#fff;border:none;border-radius:9px;padding:7px 16px;font-size:12px;font-weight:600;backdrop-filter:blur(4px);}
+
+/* Response time + activity */
+.c-activity{font-size:10px;color:rgba(255,255,255,.5);margin-top:3px;display:flex;align-items:center;gap:4px;}
+.c-activity-dot{width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0;}
+
+/* ═══════════════ SECURITY SECTION ═══════════════ */
+.security-section{padding:60px 20px;max-width:1060px;margin:0 auto;}
+.sec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;}
+.sec-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;transition:.25s;}
+.sec-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.sec-card.ghost-card{border-color:rgba(155,111,232,.25);background:rgba(155,111,232,.03);}
+.sec-icon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:13px;}
+.si-green{background:rgba(77,158,120,.1);border:1px solid rgba(77,158,120,.2);}
+.si-wood{background:rgba(184,137,90,.1);border:1px solid rgba(184,137,90,.2);}
+.si-ghost{background:rgba(155,111,232,.1);border:1px solid rgba(155,111,232,.2);}
+.sec-card h3{font-size:14px;font-weight:600;margin-bottom:5px;}
+.sec-card p{font-size:12px;color:var(--text3);line-height:1.55;}
+
+/* ═══════════════ HOW IT WORKS ═══════════════ */
+.how-section{padding:60px 20px;max-width:900px;margin:0 auto;}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:20px;}
+.step{text-align:center;padding:18px;}
+.step-n{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--wood-d),var(--wood));display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:18px;font-weight:600;color:#fff;margin:0 auto 13px;}
+.step h4{font-size:14px;font-weight:600;margin-bottom:5px;}
+.step p{font-size:12px;color:var(--text3);line-height:1.55;}
+
+/* ═══════════════ GUARANTEE BAND ═══════════════ */
+.guarantee{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:24px 20px;}
+.guarantee-inner{max-width:900px;margin:0 auto;display:flex;justify-content:space-around;flex-wrap:wrap;gap:20px;}
+.g-item{display:flex;align-items:center;gap:11px;}
+.g-icon{width:40px;height:40px;border-radius:10px;background:rgba(77,158,120,.1);border:1px solid rgba(77,158,120,.2);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.g-text strong{display:block;font-size:13px;font-weight:600;margin-bottom:1px;}
+.g-text span{font-size:11px;color:var(--text3);}
+
+/* ═══════════════ ESCROW FLOW ═══════════════ */
+.escrow-flow{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;flex-wrap:wrap;}
+.ef-step{flex:1;min-width:90px;padding:18px 12px;text-align:center;border-right:1px solid var(--border);}
+.ef-step:last-child{border-right:none;}
+.ef-step.hl{background:rgba(77,158,120,.05);}
+.ef-icon{font-size:22px;margin-bottom:7px;}
+.ef-label{font-size:12px;font-weight:600;}
+.ef-sub{font-size:10px;color:var(--text3);margin-top:2px;}
+
+/* ═══════════════ STUDIO SECTION ═══════════════ */
+.studio-sec{padding:60px 20px;background:var(--bg2);border-top:1px solid var(--border);}
+.studio-inner{max-width:900px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;}
+.studio-inner h2{font-family:var(--font-display);font-size:clamp(26px,4vw,38px);margin-bottom:12px;}
+.studio-inner p{color:var(--text3);font-size:13px;line-height:1.7;margin-bottom:18px;}
+.studio-perks{list-style:none;display:flex;flex-direction:column;gap:8px;margin-bottom:20px;}
+.studio-perks li{font-size:13px;display:flex;align-items:center;gap:8px;}
+.studio-perks li::before{content:'✦';color:var(--wood);font-size:10px;flex-shrink:0;}
+.studio-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;}
+.sv-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);}
+.sv-row:last-child{border-bottom:none;}
+.sv-row .lbl{font-size:12px;color:var(--text3);}
+.sv-row .val{font-size:14px;font-weight:600;color:var(--wood);}
+
+/* ═══════════════ CTA BAND ═══════════════ */
+.cta-band{padding:60px 20px;text-align:center;background:linear-gradient(135deg,var(--surface),var(--bg2));border-top:1px solid var(--border);}
+.cta-band h2{font-family:var(--font-display);font-size:clamp(28px,5vw,50px);margin-bottom:12px;}
+.cta-band p{color:var(--text3);font-size:13px;margin-bottom:26px;max-width:420px;margin-left:auto;margin-right:auto;}
+
+/* ═══════════════ FOOTER ═══════════════ */
+.footer{border-top:1px solid var(--border);background:var(--bg2);padding:24px 20px;}
+.footer-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.footer-links{display:flex;gap:14px;flex-wrap:wrap;}
+.footer-links a{font-size:11px;color:var(--text3);text-decoration:none;transition:.2s;}
+.footer-links a:hover{color:var(--text2);}
+.footer-copy{font-size:11px;color:var(--text4);}
+
+/* ═══════════════ BROWSE PAGE ═══════════════ */
+.browse-page{padding:20px;max-width:1160px;margin:0 auto;}
+.browse-head{margin-bottom:18px;}
+.browse-head h1{font-family:var(--font-display);font-size:28px;margin-bottom:3px;}
+.browse-head p{color:var(--text3);font-size:13px;}
+.filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:13px 14px;display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:14px;}
+.search-wrap{flex:1;min-width:150px;position:relative;}
+.search-wrap input{width:100%;padding:8px 12px 8px 34px;border-radius:8px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:13px;outline:none;transition:.2s;}
+.search-wrap input:focus{border-color:var(--wood);}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text4);font-size:13px;pointer-events:none;}
+.filter-sel{padding:8px 30px 8px 12px;border-radius:8px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:12px;outline:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23857D73' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;cursor:pointer;}
+.view-toggle{display:flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;}
+.vbtn{padding:7px 11px;background:var(--surface2);border:none;color:var(--text3);font-size:13px;transition:.2s;cursor:pointer;}
+.vbtn.active{background:var(--surface3);color:var(--wood);}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;}
+.chip{padding:5px 13px;border-radius:20px;font-size:11px;font-weight:500;background:var(--surface);border:1.5px solid var(--border);color:var(--text3);cursor:pointer;transition:.2s;white-space:nowrap;}
+.chip:hover{border-color:var(--wood);color:var(--wood);}
+.chip.on{background:rgba(184,137,90,.1);border-color:var(--wood);color:var(--wood);}
+
+/* MAP */
+.map-wrap{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px;display:none;}
+.map-wrap.show{display:block;}
+.map-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px;flex-wrap:wrap;gap:8px;}
+.map-hdr h3{font-family:var(--font-display);font-size:18px;}
+.city-bubble{cursor:pointer;transition:.2s;}
+.city-bubble:hover circle{opacity:1;}
+.city-bubble.sel circle{stroke-width:2.5;}
+
+/* ═══════════════ CREATOR PROFILE ═══════════════ */
+.profile-page{padding:20px;max-width:940px;margin:0 auto;}
+.back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--text3);font-size:13px;margin-bottom:18px;background:none;border:none;padding:0;transition:.2s;}
+.back-btn:hover{color:var(--text);}
+.profile-hero{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:start;margin-bottom:24px;}
+.p-avatar{width:88px;height:88px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:34px;font-weight:600;color:#fff;border:2px solid var(--border2);flex-shrink:0;}
+.p-name{font-family:var(--font-display);font-size:26px;margin-bottom:3px;}
+.p-handle{font-size:12px;color:var(--text3);margin-bottom:8px;}
+.p-tags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;}
+.p-tag{padding:3px 9px;border-radius:20px;font-size:11px;background:var(--surface2);border:1px solid var(--border);color:var(--text3);}
+.p-stats{display:flex;gap:18px;flex-wrap:wrap;}
+.pstat .v{font-size:17px;font-weight:700;color:var(--wood);}
+.pstat .l{font-size:10px;color:var(--text4);text-transform:uppercase;letter-spacing:.3px;}
+.profile-body{display:grid;grid-template-columns:1fr 300px;gap:20px;align-items:start;}
+.booking-card{background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:20px;position:sticky;top:70px;}
+.rate-big{font-family:var(--font-display);font-size:30px;font-weight:600;color:var(--wood);margin-bottom:3px;}
+.rate-sub{font-size:12px;color:var(--text3);margin-bottom:14px;}
+.escrow-mini{background:rgba(77,158,120,.07);border:1px solid rgba(77,158,120,.18);border-radius:9px;padding:9px 11px;margin-bottom:14px;font-size:11px;color:var(--green);display:flex;align-items:center;gap:6px;}
+.bid-row{display:flex;gap:8px;margin-bottom:14px;}
+.bid-input{flex:1;padding:9px 12px;border-radius:9px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:13px;outline:none;}
+.bid-input:focus{border-color:var(--wood);}
+
+/* Catalogue */
+.cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.cat-thumb{aspect-ratio:1;border-radius:10px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:26px;position:relative;overflow:hidden;cursor:pointer;}
+.cat-locked{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;}
+.cat-locked-icon{font-size:18px;}
+.cat-locked-price{font-size:11px;font-weight:700;color:var(--wood-l);}
+
+/* Subscription unlock */
+.sub-unlock{background:linear-gradient(135deg,rgba(184,137,90,.08),rgba(184,137,90,.04));border:1px solid rgba(184,137,90,.2);border-radius:12px;padding:16px;text-align:center;margin-top:14px;}
+.sub-unlock h4{font-size:14px;font-weight:600;margin-bottom:4px;}
+.sub-unlock p{font-size:12px;color:var(--text3);margin-bottom:12px;}
+
+/* Response time badge */
+.response-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--green);background:rgba(77,158,120,.08);border:1px solid rgba(77,158,120,.15);padding:3px 9px;border-radius:20px;margin-bottom:10px;}
+
+/* ═══════════════ MESSAGES ═══════════════ */
+.messages-page{max-width:1100px;margin:0 auto;padding:0;}
+.msg-layout{display:grid;grid-template-columns:290px 1fr;height:calc(100vh - 58px);}
+.msg-sidebar{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.msg-sidebar-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.msg-sidebar-hdr h3{font-size:15px;font-weight:600;}
+.conv-list{flex:1;overflow-y:auto;}
+.conv-item{display:flex;align-items:center;gap:11px;padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--border);transition:.15s;position:relative;}
+.conv-item:hover,.conv-item.active{background:var(--surface2);}
+.conv-item.ghost-conv{border-left:3px solid var(--ghost);}
+.conv-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0;}
+.conv-av.ghost-av{background:linear-gradient(135deg,#6B40B5,var(--ghost));}
+.conv-info{flex:1;min-width:0;}
+.conv-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;}
+.conv-prev{font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}
+.conv-time{font-size:10px;color:var(--text4);flex-shrink:0;}
+.conv-unread{width:17px;height:17px;border-radius:50%;background:var(--wood);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.ghost-tag-sm{font-size:9px;font-weight:700;color:var(--ghost);background:rgba(155,111,232,.12);padding:1px 5px;border-radius:4px;}
+
+/* Chat pane */
+.chat-pane{display:flex;flex-direction:column;flex:1;}
+.chat-pane-hdr{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.chat-pane-user{display:flex;align-items:center;gap:10px;}
+.chat-pane-name{font-size:14px;font-weight:600;}
+.chat-pane-status{font-size:11px;}
+.ghost-toggle{display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text3);cursor:pointer;transition:.2s;user-select:none;}
+.ghost-toggle.on{background:rgba(155,111,232,.1);border-color:rgba(155,111,232,.3);color:var(--ghost);}
+.ghost-banner{display:none;background:rgba(155,111,232,.08);border-bottom:1px solid rgba(155,111,232,.15);padding:7px 18px;font-size:11px;color:var(--ghost);align-items:center;gap:5px;}
+.ghost-banner.show{display:flex;}
+.pane-msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px;}
+.msg-b{max-width:68%;padding:10px 13px;border-radius:13px;font-size:13px;line-height:1.5;}
+.msg-b.sent{align-self:flex-end;background:var(--wood-d);color:#fff;border-radius:13px 13px 3px 13px;}
+.msg-b.recv{align-self:flex-start;background:var(--surface2);color:var(--text);border-radius:13px 13px 13px 3px;}
+.msg-b.sent.ghost{background:rgba(155,111,232,.65);}
+.msg-b.recv.ghost{background:rgba(155,111,232,.12);}
+.msg-time{font-size:9px;color:rgba(255,255,255,.5);margin-top:3px;text-align:right;}
+.msg-time.recv-t{color:var(--text4);}
+.pane-input-row{padding:12px 14px;border-top:1px solid var(--border);display:flex;gap:9px;align-items:center;}
+.pane-input{flex:1;padding:9px 14px;border-radius:22px;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-size:13px;outline:none;transition:.2s;}
+.pane-input:focus{border-color:var(--wood);}
+.pane-input.ghost-in{border-color:rgba(155,111,232,.35);}
+.pane-input.ghost-in:focus{border-color:var(--ghost);}
+.send-btn{width:38px;height:38px;border-radius:50%;background:var(--wood);border:none;color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:.2s;}
+.send-btn:hover{background:var(--wood-d);}
+.send-btn.ghost-s{background:var(--ghost);}
+.chat-empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text4);}
+.chat-empty-state .ei{font-size:44px;opacity:.3;}
+
+/* ═══════════════ DASHBOARD ═══════════════ */
+.dash-page{padding:20px;max-width:1100px;margin:0 auto;}
+.dash-h{font-family:var(--font-display);font-size:26px;margin-bottom:20px;}
+.metric-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px;}
+.metric-card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:16px;}
+.mc-lbl{font-size:11px;font-weight:500;color:var(--text3);margin-bottom:7px;text-transform:uppercase;letter-spacing:.3px;}
+.mc-val{font-family:var(--font-display);font-size:26px;font-weight:600;color:var(--wood);}
+.mc-sub{font-size:11px;color:var(--text4);margin-top:2px;}
+.mc-delta{font-size:10px;color:var(--green);margin-top:3px;font-weight:600;}
+.escrow-widget{background:rgba(77,158,120,.06);border:1px solid rgba(77,158,120,.18);border-radius:13px;padding:18px;margin-bottom:20px;}
+.ew-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;}
+.ew-hdr h3{font-size:14px;font-weight:600;color:var(--green);}
+.ew-amount{font-family:var(--font-display);font-size:32px;font-weight:600;color:var(--green);}
+.ew-bar{background:var(--surface3);border-radius:4px;height:7px;margin:10px 0;overflow:hidden;}
+.ew-fill{height:100%;background:var(--green);border-radius:4px;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:13px;overflow:hidden;margin-bottom:16px;}
+.panel-hdr{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:space-between;}
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;padding:9px 15px;font-size:10px;font-weight:600;color:var(--text4);text-transform:uppercase;letter-spacing:.5px;background:var(--surface2);}
+td{padding:11px 15px;font-size:12px;border-bottom:1px solid var(--border);}
+tr:last-child td{border-bottom:none;}
+.status-pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;}
+.sp-confirmed{background:rgba(77,158,120,.12);color:var(--green);}
+.sp-pending{background:rgba(232,168,56,.12);color:var(--amber);}
+.sp-completed{background:rgba(184,137,90,.12);color:var(--wood);}
+.sp-disputed{background:rgba(224,85,85,.12);color:var(--red);}
+.sp-cancelled{background:rgba(132,124,116,.12);color:var(--text3);}
+
+/* Calendar */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:14px;}
+.cal-head{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:14px 14px 0;}
+.cal-day-name{text-align:center;font-size:10px;font-weight:600;color:var(--text4);text-transform:uppercase;padding:4px;}
+.cal-day{aspect-ratio:1;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;cursor:pointer;transition:.2s;border:1px solid transparent;}
+.cal-day:hover{background:var(--surface2);}
+.cal-day.today{background:rgba(184,137,90,.12);color:var(--wood);font-weight:700;border-color:rgba(184,137,90,.25);}
+.cal-day.booked{background:rgba(77,158,120,.12);color:var(--green);border-color:rgba(77,158,120,.2);}
+.cal-day.other-month{color:var(--text4);}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 0;}
+.cal-nav h4{font-family:var(--font-display);font-size:16px;}
+.cal-nav-btn{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+
+/* Brand deals */
+.deal-card{background:var(--surface2);border:1px solid var(--border2);border-radius:11px;padding:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.deal-info h4{font-size:13px;font-weight:600;margin-bottom:3px;}
+.deal-info p{font-size:11px;color:var(--text3);}
+.deal-budget{font-family:var(--font-display);font-size:18px;font-weight:600;color:var(--wood);white-space:nowrap;}
+
+/* Warnings */
+.warn-banner{background:rgba(232,168,56,.08);border:1px solid rgba(232,168,56,.2);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.ban-banner{background:rgba(224,85,85,.08);border:1px solid rgba(224,85,85,.2);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+
+/* ═══════════════ BOOKING TERMINAL ═══════════════ */
+.booking-terminal{padding:20px;max-width:1100px;margin:0 auto;}
+.booking-card-detail{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:18px;margin-bottom:14px;}
+.booking-status-flow{display:flex;align-items:center;gap:0;margin:14px 0;}
+.bsf-step{flex:1;text-align:center;font-size:11px;font-weight:600;padding:8px 4px;position:relative;color:var(--text4);}
+.bsf-step.done{color:var(--green);}
+.bsf-step.current{color:var(--wood);}
+.bsf-step::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--border);}
+.bsf-step.done::before{background:var(--green);}
+.bsf-step.current::before{background:var(--wood);}
+.confirm-shoot-box{background:rgba(77,158,120,.06);border:1px solid rgba(77,158,120,.2);border-radius:12px;padding:18px;text-align:center;margin:14px 0;}
+.confirm-shoot-box h4{font-size:15px;font-weight:600;margin-bottom:6px;}
+.confirm-shoot-box p{font-size:12px;color:var(--text3);margin-bottom:14px;}
+.waiting-confirm{background:rgba(232,168,56,.06);border:1px solid rgba(232,168,56,.2);border-radius:12px;padding:14px;text-align:center;font-size:13px;color:var(--amber);}
+.dispute-form{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:18px;margin-top:14px;}
+
+/* ═══════════════ MY PROFILE ═══════════════ */
+.myprofile-page{padding:20px;max-width:780px;margin:0 auto;}
+.myprofile-page h2{font-family:var(--font-display);font-size:26px;margin-bottom:20px;}
+.profile-sec{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:20px;margin-bottom:14px;}
+.profile-sec h3{font-size:14px;font-weight:600;margin-bottom:15px;}
+.edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.sensitive-wrap{position:relative;}
+.lock-ic{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12px;cursor:pointer;color:var(--text4);transition:.2s;}
+.lock-ic:hover{color:var(--wood);}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);}
+.toggle-row:last-child{border-bottom:none;}
+.toggle-lbl{font-size:13px;}
+.toggle-sub{font-size:11px;color:var(--text3);}
+
+/* Verification banner */
+.verify-banner{background:linear-gradient(135deg,rgba(184,137,90,.08),rgba(184,137,90,.04));border:1px solid rgba(184,137,90,.2);border-radius:12px;padding:16px;display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+.vb-icon{font-size:24px;flex-shrink:0;}
+.vb-text h4{font-size:14px;font-weight:600;margin-bottom:3px;}
+.vb-text p{font-size:12px;color:var(--text3);}
+.vb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+
+/* ═══════════════ PRICING ═══════════════ */
+.pricing-page{padding:20px;max-width:980px;margin:0 auto;}
+.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:36px;}
+.pc{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:24px;position:relative;transition:.25s;}
+.pc:hover{transform:translateY(-3px);border-color:var(--border2);}
+.pc.featured{border-color:var(--wood);box-shadow:0 0 0 1px var(--wood),0 8px 28px rgba(184,137,90,.12);}
+.pc-feat-badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,var(--wood-d),var(--wood));color:#fff;padding:3px 13px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap;}
+.pc-icon{font-size:26px;margin-bottom:11px;}
+.pc-plan{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;}
+.pc-price{font-family:var(--font-display);font-size:34px;font-weight:600;color:var(--wood);}
+.pc-price span{font-size:13px;font-weight:400;color:var(--text3);}
+.pc-fee{font-size:11px;color:var(--text4);margin-bottom:15px;}
+.pc-features{list-style:none;display:flex;flex-direction:column;gap:7px;margin-bottom:18px;}
+.pc-features li{font-size:12px;display:flex;align-items:center;gap:6px;}
+.pc-features li::before{content:'✓';color:var(--green);font-weight:700;font-size:11px;}
+
+/* ═══════════════ LIVE PAGE ═══════════════ */
+.live-page{padding:20px;max-width:1100px;margin:0 auto;}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;}
+.live-card{border-radius:13px;overflow:hidden;border:1px solid var(--border);background:var(--card);cursor:pointer;transition:.25s;}
+.live-card:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,.2);}
+.live-thumb{height:130px;background:var(--surface3);display:flex;align-items:center;justify-content:center;font-size:36px;position:relative;}
+.live-dot{position:absolute;top:8px;left:8px;background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;display:flex;align-items:center;gap:3px;}
+.live-dot::before{content:'';width:5px;height:5px;border-radius:50%;background:#fff;animation:livePulse 1.5s infinite;}
+@keyframes livePulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.live-info{padding:11px;}
+.live-info h4{font-size:13px;font-weight:600;margin-bottom:2px;}
+.live-viewers{font-size:11px;color:var(--text3);}
+.live-watch-wrap{display:none;max-width:1100px;margin:0 auto;padding:20px;}
+.live-watch-wrap.show{display:grid;grid-template-columns:1fr 280px;gap:14px;}
+.live-video{background:#000;border-radius:13px;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;font-size:56px;position:relative;}
+.live-chat{background:var(--surface);border:1px solid var(--border);border-radius:13px;display:flex;flex-direction:column;height:460px;}
+.lc-hdr{padding:11px 14px;border-bottom:1px solid var(--border);font-weight:600;font-size:13px;display:flex;justify-content:space-between;align-items:center;}
+.lc-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;}
+.lc-msg{font-size:12px;}
+.lc-user{font-weight:600;color:var(--wood);margin-right:5px;}
+.lc-input{padding:9px 11px;border-top:1px solid var(--border);display:flex;gap:8px;}
+.lc-input input{flex:1;padding:7px 11px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;outline:none;}
+.lc-send{padding:7px 13px;border-radius:8px;background:var(--wood);border:none;color:#fff;font-size:11px;font-weight:600;}
+
+/* ═══════════════ SIGNUP FLOW ═══════════════ */
+.signup-type-cards{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+.type-card{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;transition:.2s;}
+.type-card:hover{border-color:var(--border2);}
+.type-card.selected{border-color:var(--wood);background:rgba(184,137,90,.06);}
+.type-card-icon{font-size:24px;width:40px;text-align:center;flex-shrink:0;}
+.type-card-text h4{font-size:14px;font-weight:600;margin-bottom:2px;}
+.type-card-text p{font-size:11px;color:var(--text3);line-height:1.4;}
+.type-card-check{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--border2);margin-left:auto;flex-shrink:0;transition:.2s;display:flex;align-items:center;justify-content:center;font-size:10px;}
+.type-card.selected .type-card-check{background:var(--wood);border-color:var(--wood);color:#fff;}
+
+/* Signup steps */
+.signup-steps{display:flex;gap:6px;margin-bottom:22px;}
+.signup-step-dot{flex:1;height:3px;border-radius:2px;background:var(--border2);transition:.3s;}
+.signup-step-dot.done{background:var(--wood);}
+.signup-step-dot.active{background:var(--wood-l);}
+
+/* ═══════════════ NOTIFICATION BANNER ═══════════════ */
+.notif-banner{background:linear-gradient(135deg,rgba(184,137,90,.1),rgba(184,137,90,.05));border:1px solid rgba(184,137,90,.2);border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;}
+.nb-icon{font-size:20px;flex-shrink:0;}
+.nb-text h4{font-size:13px;font-weight:600;margin-bottom:2px;}
+.nb-text p{font-size:11px;color:var(--text3);}
+.nb-close{margin-left:auto;background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:0;flex-shrink:0;}
+
+/* ═══════════════ RESPONSIVE ═══════════════ */
+@media(max-width:768px){
+  .nav-tabs{display:none;}
+  .nav-right .btn-ghost{display:none;}
+  .bottom-nav{display:block;}
+  body{padding-bottom:58px;}
+  .msg-layout{grid-template-columns:1fr;height:auto;}
+  .msg-sidebar{max-height:260px;}
+  .studio-inner{grid-template-columns:1fr;}
+  .edit-grid{grid-template-columns:1fr;}
+  .profile-hero{grid-template-columns:auto 1fr;}
+  .profile-body{grid-template-columns:1fr;}
+  .booking-card{position:static;margin-top:16px;}
+  .live-watch-wrap.show{grid-template-columns:1fr;}
+  .live-chat{height:280px;}
+  .creator-grid{grid-template-columns:repeat(2,1fr);}
+  .hero h1{font-size:44px;}
+}
+@media(max-width:480px){
+  .creator-grid{grid-template-columns:repeat(2,1fr);gap:9px;}
+  .pricing-grid{grid-template-columns:1fr;}
+  .steps{grid-template-columns:1fr 1fr;}
+  .sec-grid{grid-template-columns:1fr 1fr;}
+  .hero h1{font-size:36px;}
+  .topnav{padding:0 14px;}
+  .browse-page,.live-page,.dash-page,.myprofile-page,.pricing-page,.profile-page,.booking-terminal{padding:12px;}
+}
+
+/* ═══════════════ LEGITIMACY / TRUST BAR ═══════════════ */
+.trust-bar{background:var(--surface2);border-bottom:1px solid var(--border);padding:7px 20px;display:none;}
+.trust-bar.show{display:flex;}
+.trust-bar-inner{max-width:1160px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.trust-bar-items{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+.trust-bar-item{font-size:11px;color:var(--text3);display:flex;align-items:center;gap:5px;font-weight:500;}
+.trust-bar-item svg{width:12px;height:12px;flex-shrink:0;}
+.trust-bar-right{font-size:11px;color:var(--text3);}
+.trust-bar-right a{color:var(--wood);text-decoration:none;font-weight:500;}
+
+/* ═══════════════ LEGITIMACY FOOTER (multi-col) ═══════════════ */
+.footer-mega{border-top:1px solid var(--border);background:var(--bg2);padding:40px 20px 0;}
+.footer-mega-inner{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:32px;padding-bottom:36px;}
+.footer-brand .logo-text{font-family:var(--font-display);font-size:20px;font-weight:600;color:var(--text);}
+.footer-brand .logo-text span{color:var(--wood);}
+.footer-brand p{font-size:12px;color:var(--text3);margin-top:10px;line-height:1.65;max-width:220px;}
+.footer-brand .social-row{display:flex;gap:8px;margin-top:14px;}
+.social-btn{width:32px;height:32px;border-radius:8px;background:var(--surface3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;transition:.2s;text-decoration:none;}
+.social-btn:hover{border-color:var(--border3);}
+.footer-col h4{font-size:11px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;}
+.footer-col ul{list-style:none;display:flex;flex-direction:column;gap:7px;}
+.footer-col ul li a{font-size:12px;color:var(--text3);text-decoration:none;transition:.2s;}
+.footer-col ul li a:hover{color:var(--wood);}
+.footer-bottom{max-width:1100px;margin:0 auto;padding:16px 0;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.footer-bottom-left{font-size:11px;color:var(--text4);}
+.footer-bottom-right{display:flex;gap:14px;}
+.footer-bottom-right a{font-size:11px;color:var(--text4);text-decoration:none;transition:.2s;}
+.footer-bottom-right a:hover{color:var(--text3);}
+.footer-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+.footer-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:10px;font-weight:600;border:1px solid var(--border);color:var(--text3);}
+
+/* ═══════════════ PAGE BREADCRUMB ═══════════════ */
+.breadcrumb{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text3);margin-bottom:16px;}
+.breadcrumb a{color:var(--text3);text-decoration:none;cursor:pointer;}
+.breadcrumb a:hover{color:var(--wood);}
+.breadcrumb-sep{color:var(--text4);}
+.breadcrumb-current{color:var(--text2);font-weight:500;}
+
+/* ═══════════════ SECTION DIVIDERS ═══════════════ */
+.section-divider{border:none;border-top:1px solid var(--border);margin:28px 0;}
+
+/* ═══════════════ EMPTY STATES ═══════════════ */
+.empty-state{text-align:center;padding:50px 20px;color:var(--text4);}
+.empty-state .es-icon{font-size:40px;margin-bottom:12px;opacity:.4;}
+.empty-state h3{font-size:15px;font-weight:600;color:var(--text3);margin-bottom:5px;}
+.empty-state p{font-size:13px;color:var(--text4);}
+
+/* ═══════════════ STATUS DOTS ═══════════════ */
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
+.sd-green{background:var(--green);}
+.sd-amber{background:var(--amber);}
+.sd-red{background:var(--red);}
+
+/* ═══════════════ TOOLTIP ═══════════════ */
+.tip{position:relative;display:inline-flex;}
+.tip::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--surface3);color:var(--text2);font-size:11px;padding:5px 9px;border-radius:7px;white-space:nowrap;pointer-events:none;opacity:0;transition:.2s;border:1px solid var(--border2);z-index:50;}
+.tip:hover::after{opacity:1;}
+
+/* ═══════════════ PAGE HEADERS ═══════════════ */
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.page-header-left h1{font-family:var(--font-display);font-size:26px;margin-bottom:3px;}
+.page-header-left p{font-size:12px;color:var(--text3);}
+
+/* ═══════════════ ANNOUNCEMENT BANNER ═══════════════ */
+.announcement-bar{background:linear-gradient(90deg,var(--wood-d),var(--wood));color:#fff;padding:8px 20px;text-align:center;font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px;}
+.announcement-bar a{color:rgba(255,255,255,.85);text-decoration:underline;cursor:pointer;}
+.ann-close{background:none;border:none;color:rgba(255,255,255,.7);font-size:16px;cursor:pointer;padding:0;margin-left:12px;}
+
+/* ═══════════════ SIDEBAR NAV (inner pages) ═══════════════ */
+.side-layout{display:grid;grid-template-columns:220px 1fr;gap:0;min-height:calc(100vh - 58px);}
+.side-nav{border-right:1px solid var(--border);background:var(--surface);padding:20px 0;}
+.side-nav-section{margin-bottom:24px;}
+.side-nav-label{font-size:10px;font-weight:700;color:var(--text4);text-transform:uppercase;letter-spacing:.6px;padding:0 16px;margin-bottom:8px;}
+.side-nav-item{display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:13px;font-weight:500;color:var(--text3);cursor:pointer;transition:.15s;border:none;background:none;width:100%;text-align:left;border-left:2px solid transparent;}
+.side-nav-item:hover{color:var(--text);background:var(--surface2);}
+.side-nav-item.active{color:var(--wood);background:rgba(184,137,90,.06);border-left-color:var(--wood);}
+.side-nav-item .sni-icon{font-size:15px;flex-shrink:0;}
+.side-nav-item .sni-badge{margin-left:auto;background:var(--wood);color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:8px;}
+.side-content{padding:24px;overflow-y:auto;}
+@media(max-width:768px){.side-layout{grid-template-columns:1fr;}.side-nav{display:none;}}
+
+/* Light mode adjustments */
+[data-theme="light"] .topnav{box-shadow:0 1px 0 var(--border);}
+[data-theme="light"] .hero{background:linear-gradient(180deg,#FAF8F5 0%,#F4F0EA 60%,#EDE7DC 100%);}
+@media(max-width:768px){.footer-mega-inner{grid-template-columns:1fr 1fr;}.footer-brand{grid-column:1/-1;}}
+@media(max-width:480px){.footer-mega-inner{grid-template-columns:1fr;}.trust-bar-items{gap:10px;}}
+
+</style>
+<!-- TOP NAV -->
+<nav class="topnav">
+  <div class="logo" onclick="goHome()">
+    <div class="logo-mark">CX</div>
+    <div class="logo-text">Collab<span>X</span></div>
+  </div>
+  <div class="nav-tabs" id="navTabs" style="display:none">
+    <button class="nav-tab" onclick="showTab('browse')">Browse<div class="tab-dot"></div></button>
+    <button class="nav-tab" onclick="showTab('live')">Live<div class="tab-dot"></div></button>
+    <button class="nav-tab" onclick="showTab('messages')">Messages<div class="tab-dot"></div></button>
+    <button class="nav-tab" onclick="showTab('bookings')">Bookings<div class="tab-dot"></div></button>
+    <button class="nav-tab" onclick="showTab('dashboard')">Dashboard<div class="tab-dot"></div></button>
+    <button class="nav-tab" onclick="showTab('pricing')">Pricing<div class="tab-dot"></div></button>
+    <button class="nav-tab" onclick="showTab('myprofile')">My Profile<div class="tab-dot"></div></button>
+  </div>
+  <div class="nav-right">
+    <span style="font-size:11px;color:var(--text3);display:none" id="memberCount"><span style="color:var(--green)">●</span> 2,400+ creators online</span>
+    <button class="nav-icon-btn theme-toggle" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+    <button class="nav-icon-btn" id="notifBtn" style="display:none" onclick="alert('Notifications coming soon')">🔔<div class="nav-notif-dot"></div></button>
+    <div class="nav-avatar" id="userAvatar" style="display:none;background:linear-gradient(135deg,#9A6E3F,#B8895A)" onclick="showTab('myprofile')">M</div>
+    <button class="btn btn-ghost btn-sm" id="signInBtn" onclick="openAuth('signin')">Sign in</button>
+    <button class="btn btn-primary btn-sm" id="joinBtn" onclick="openAuth('signup')">Join Free</button>
+  </div>
+</nav>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav" id="bottomNav" style="display:none">
+  <div class="bottom-nav-inner">
+    <button class="bnav-item" onclick="showTab('browse')"><div class="bnav-icon">🔍</div>Browse</button>
+    <button class="bnav-item" onclick="showTab('live')"><div class="bnav-icon">📡</div>Live</button>
+    <button class="bnav-item" onclick="showTab('messages')"><div class="bnav-icon">💬</div><span class="bnav-badge" id="msgBadge" style="display:none">2</span>Chat</button>
+    <button class="bnav-item" onclick="showTab('bookings')"><div class="bnav-icon">📅</div>Book</button>
+    <button class="bnav-item" onclick="showTab('dashboard')"><div class="bnav-icon">📊</div>Dash</button>
+    <button class="bnav-item" onclick="showTab('myprofile')"><div class="bnav-icon">👤</div>Me</button>
+  </div>
+</nav>
+
+<!-- AUTH MODAL -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <div class="modal-bar"></div>
+    <div class="modal-body">
+      <button class="modal-close" onclick="closeAuth()">✕</button>
+      <!-- STEP 1: Type selection (signup only) -->
+      <div id="authStep0" style="display:none">
+        <h2>Join CollabX</h2>
+        <p class="sub">What brings you here? We'll personalize your experience.</p>
+        <div class="signup-steps"><div class="signup-step-dot active"></div><div class="signup-step-dot"></div><div class="signup-step-dot"></div></div>
+        <div class="signup-type-cards">
+          <div class="type-card" onclick="selectType('creator')">
+            <div class="type-card-icon">🎬</div>
+            <div class="type-card-text"><h4>I'm a Creator</h4><p>List your profile, set rates, accept bookings and collaborate</p></div>
+            <div class="type-card-check" id="check-creator"></div>
+          </div>
+          <div class="type-card" onclick="selectType('user')">
+            <div class="type-card-icon">🔍</div>
+            <div class="type-card-text"><h4>I'm here to explore</h4><p>Browse creators, book sessions, and unlock exclusive content</p></div>
+            <div class="type-card-check" id="check-user"></div>
+          </div>
+          <div class="type-card" onclick="selectType('studio')">
+            <div class="type-card-icon">🏢</div>
+            <div class="type-card-text"><h4>Studio or Brand</h4><p>Scout talent, run campaigns, and manage multi-booking productions</p></div>
+            <div class="type-card-check" id="check-studio"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="goAuthStep(1)">Continue →</button>
+        <p style="text-align:center;margin-top:12px;font-size:12px;color:var(--text3)">Already have an account? <button style="color:var(--wood);background:none;border:none;font-size:12px;font-weight:600;cursor:pointer" onclick="switchToSignin()">Sign in</button></p>
+      </div>
+      <!-- STEP 2: Credentials -->
+      <div id="authStep1" style="display:none">
+        <h2>Create your account</h2>
+        <p class="sub">Your information is encrypted and never shared.</p>
+        <div class="signup-steps"><div class="signup-step-dot done"></div><div class="signup-step-dot active"></div><div class="signup-step-dot"></div></div>
+        <div class="form-group"><label class="form-label">Display Name</label><input class="form-input" id="signupName" type="text" placeholder="How you appear on CollabX"></div>
+        <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="signupEmail" type="email" placeholder="your@email.com"></div>
+        <div class="form-group"><label class="form-label">Password</label><input class="form-input" id="signupPass" type="password" placeholder="Min. 8 characters"></div>
+        <div class="prodco-extra" id="prodcoExtra" style="display:none">
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:12px;margin-bottom:12px;font-size:12px;color:var(--text3)">Provide at least one to verify your studio:</div>
+          <div class="form-group"><label class="form-label">Company Email / Website</label><input class="form-input" type="text" placeholder="studio@company.com or https://company.com"></div>
+          <div class="form-group"><label class="form-label">OnlyFans Studio / X Handle</label><input class="form-input" type="text" placeholder="@yourstudio"></div>
+        </div>
+        <p style="font-size:11px;color:var(--text3);margin-bottom:13px;line-height:1.5">By joining you confirm you are 18+ and agree to our <a href="#" style="color:var(--wood)">Terms</a> and <a href="#" style="color:var(--wood)">Privacy Policy</a>.</p>
+        <button class="btn btn-primary btn-full" onclick="goAuthStep(2)">Send Verification Code →</button>
+        <button class="btn btn-ghost btn-full" style="margin-top:8px" onclick="goAuthStep(0)">← Back</button>
+      </div>
+      <!-- STEP 3: OTP -->
+      <div id="authStep2" style="display:none">
+        <h2>Check your email</h2>
+        <p class="sub">We sent a 6-digit code to <strong id="otpEmailShow"></strong></p>
+        <div class="signup-steps"><div class="signup-step-dot done"></div><div class="signup-step-dot done"></div><div class="signup-step-dot active"></div></div>
+        <div class="otp-row">
+          <input class="otp-box" maxlength="1" inputmode="numeric" oninput="otpNext(this,1)">
+          <input class="otp-box" maxlength="1" inputmode="numeric" oninput="otpNext(this,2)">
+          <input class="otp-box" maxlength="1" inputmode="numeric" oninput="otpNext(this,3)">
+          <input class="otp-box" maxlength="1" inputmode="numeric" oninput="otpNext(this,4)">
+          <input class="otp-box" maxlength="1" inputmode="numeric" oninput="otpNext(this,5)">
+          <input class="otp-box" maxlength="1" inputmode="numeric" oninput="otpFinish(this)">
+        </div>
+        <p style="font-size:12px;color:var(--text3);text-align:center;margin-bottom:16px">Didn't get it? <button style="color:var(--wood);background:none;border:none;font-size:12px;font-weight:600;cursor:pointer">Resend code</button></p>
+        <button class="btn btn-primary btn-full" onclick="doLogin()">Verify & Enter CollabX</button>
+      </div>
+      <!-- SIGN IN FORM -->
+      <div id="signinForm" style="display:none">
+        <h2>Welcome back</h2>
+        <p class="sub">Sign in to your CollabX account</p>
+        <div class="form-group"><label class="form-label">Email</label><input class="form-input" type="email" placeholder="your@email.com"></div>
+        <div class="form-group"><label class="form-label">Password</label><input class="form-input" type="password" placeholder="••••••••"></div>
+        <button class="btn btn-primary btn-full" style="padding:13px;margin-bottom:10px" onclick="doLogin()">Sign In</button>
+        <p style="text-align:center;font-size:12px;color:var(--text3)">No account? <button style="color:var(--wood);background:none;border:none;font-size:12px;font-weight:600;cursor:pointer" onclick="openAuth('signup')">Join free</button></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PIN MODAL -->
+<div class="modal-overlay" id="pinModal">
+  <div class="modal" style="max-width:330px">
+    <div class="modal-bar"></div>
+    <div class="modal-body" style="text-align:center">
+      <button class="modal-close" onclick="closePinModal()">✕</button>
+      <div style="font-size:28px;margin-bottom:10px">🔒</div>
+      <h2 style="font-size:20px;margin-bottom:5px">Sensitive Field</h2>
+      <p class="sub">Enter your 4-digit PIN</p>
+      <div class="otp-row" style="gap:10px">
+        <input class="otp-box" type="password" maxlength="1" inputmode="numeric" oninput="pinNext(this,1)">
+        <input class="otp-box" type="password" maxlength="1" inputmode="numeric" oninput="pinNext(this,2)">
+        <input class="otp-box" type="password" maxlength="1" inputmode="numeric" oninput="pinNext(this,3)">
+        <input class="otp-box" type="password" maxlength="1" inputmode="numeric" oninput="pinFinish(this)">
+      </div>
+      <p style="font-size:11px;color:var(--text3)">Default PIN: 0000</p>
+    </div>
+  </div>
+</div>
+
+<div class="main" id="mainContent">
+<!-- ANNOUNCEMENT BAR -->
+<div class="announcement-bar" id="annBar">
+  🎉 CollabX is now live — <a onclick="openAuth('signup')">Join free today</a> and start booking in minutes
+  <button class="ann-close" onclick="document.getElementById('annBar').style.display='none'">✕</button>
+</div>
+<!-- TRUST BAR (shown after login) -->
+<div class="trust-bar" id="trustBar">
+  <div class="trust-bar-inner">
+    <div class="trust-bar-items">
+      <span class="trust-bar-item"><span class="status-dot sd-green"></span>All systems operational</span>
+      <span class="trust-bar-item">🔒 E2E Encrypted</span>
+      <span class="trust-bar-item">🛡️ Escrow on every booking</span>
+      <span class="trust-bar-item">✦ 2,400+ verified creators</span>
+      <span class="trust-bar-item">🤖 Zero bots — phone verified</span>
+    </div>
+    <span class="trust-bar-right"><a href="#">Safety Center</a> · <a href="#">Support</a></span>
+  </div>
+</div>
+<!-- ══════════ LANDING ══════════ -->
+<div class="page active" id="page-landing">
+  <div class="reel-strip"><div class="reel-track" id="reelTrack"></div></div>
+  <div class="hero">
+      <div class="hero-glow"></div>
+    <div class="hero-eyebrow">✦ The Creator Booking Marketplace</div>
+    <h1>Book Your<br><em>Fav Creators</em></h1>
+    <p class="hero-sub">Connect with verified adult creators for private shoots, custom content, and exclusive collaborations — safely, privately, on your terms.</p>
+    <div class="hero-ctas">
+      <button class="btn btn-primary btn-lg" onclick="openAuth('signup')">Get Started Free</button>
+      <button class="btn btn-ghost btn-lg" onclick="scrollToPreview()">Browse Creators ↓</button>
+    </div>
+    <div class="hero-trust">
+      <div class="trust-pill"><span></span>End-to-end encrypted</div>
+      <div class="trust-pill"><span></span>Escrow protected</div>
+      <div class="trust-pill"><span></span>Verified creators only</div>
+      <div class="trust-pill"><span></span>Ghost Chat available</div>
+      <div class="trust-pill"><span></span>Zero bots</div>
+    </div>
+  </div>
+  <!-- GUEST PREVIEW -->
+  <div class="guest-preview" id="guestPreview">
+    <div class="preview-head">
+      <div class="sec-label">Featured Creators</div>
+      <h2>Browse the Roster</h2>
+      <p style="color:var(--text3);font-size:13px">Sign in to unlock full profiles, rates, and booking</p>
+    </div>
+    <div class="creator-grid" id="guestGrid"></div>
+    <div class="gate-bar">🔒 Details hidden · <button onclick="openAuth('signup')">Create free account</button> to unlock full profiles</div>
+  </div>
+  <!-- GUARANTEE -->
+  <div class="guarantee">
+    <div class="guarantee-inner">
+      <div class="g-item"><div class="g-icon">🛡️</div><div class="g-text"><strong>Escrow Protected</strong><span>Funds held until shoot verified</span></div></div>
+      <div class="g-item"><div class="g-icon">⚡</div><div class="g-text"><strong>~1 Hour Payout</strong><span>Fast release after check-in</span></div></div>
+      <div class="g-item"><div class="g-icon">🔒</div><div class="g-text"><strong>E2E Encrypted</strong><span>All messages encrypted</span></div></div>
+      <div class="g-item"><div class="g-icon">✅</div><div class="g-text"><strong>18+ Verified</strong><span>Every user age-verified</span></div></div>
+      <div class="g-item"><div class="g-icon">🤖</div><div class="g-text"><strong>Zero Bots</strong><span>Phone + email verified accounts</span></div></div>
+    </div>
+  </div>
+  <!-- SECURITY -->
+  <div class="security-section">
+    <div class="sec-head"><div class="sec-label">Privacy & Security</div><h2>Built for Trust</h2><p>Your identity, conversations, and money are protected at every step.</p></div>
+    <div class="sec-grid">
+      <div class="sec-card"><div class="sec-icon si-green">🔒</div><h3>End-to-End Encryption</h3><p>All messages and booking details encrypted in transit and at rest. CollabX cannot read your conversations.</p></div>
+      <div class="sec-card ghost-card"><div class="sec-icon si-ghost">👻</div><h3>Ghost Chat Mode</h3><p>Ephemeral messaging — messages are never written to disk and permanently deleted when your session ends.</p><div style="margin-top:8px"><span class="badge badge-studio" style="font-size:10px">Zero Footprint</span></div></div>
+      <div class="sec-card"><div class="sec-icon si-green">🪪</div><h3>Verified Humans Only</h3><p>Every account is email-verified. Creators link real social profiles you can check. Three-tier trust system is visible on every profile.</p></div>
+      <div class="sec-card"><div class="sec-icon si-wood">🕶️</div><h3>Anonymous Browsing</h3><p>Browse creator profiles without revealing your identity. Your activity is not shared with creators unless you initiate contact.</p></div>
+      <div class="sec-card"><div class="sec-icon si-green">💳</div><h3>Payment Isolation</h3><p>Your payment method is never shared with creators. CollabX processes all transactions through isolated, PCI-compliant rails.</p></div>
+      <div class="sec-card"><div class="sec-icon si-wood">🏦</div><h3>Escrow on Every Booking</h3><p>80% held in escrow until both parties verify shoot completion. Released in ~1 hour. No disputes, no ghosting.</p></div>
+    </div>
+  </div>
+  <!-- HOW IT WORKS -->
+  <div class="how-section">
+    <div class="sec-head"><div class="sec-label">How It Works</div><h2>Simple as It Gets</h2><p>From discovery to booking in under 5 minutes.</p></div>
+    <div class="steps">
+      <div class="step"><div class="step-n">1</div><h4>Browse & Discover</h4><p>Explore verified creators filtered by city, content type, and rate. Full profiles unlock after sign-up.</p></div>
+      <div class="step"><div class="step-n">2</div><h4>Message & Negotiate</h4><p>Chat directly. Use Ghost Mode for sensitive conversations. Submit a bid at your preferred rate.</p></div>
+      <div class="step"><div class="step-n">3</div><h4>Book & Pay Securely</h4><p>Full payment upfront — 20% confirms the booking, 80% held in escrow until your shoot.</p></div>
+      <div class="step"><div class="step-n">4</div><h4>Shoot & Release</h4><p>Both parties check in after the shoot. Creator receives full payout within ~1 hour.</p></div>
+    </div>
+  </div>
+  <!-- ESCROW FLOW -->
+  <div style="padding:0 20px 50px;max-width:800px;margin:0 auto">
+    <div class="sec-head" style="margin-bottom:18px"><h2>The Escrow Flow</h2><p>Your money is protected from booking to completion.</p></div>
+    <div class="escrow-flow">
+      <div class="ef-step"><div class="ef-icon">💳</div><div class="ef-label">Pay in Full</div><div class="ef-sub">100% upfront</div></div>
+      <div class="ef-step hl"><div class="ef-icon">✅</div><div class="ef-label">20% Released</div><div class="ef-sub">Booking confirmed</div></div>
+      <div class="ef-step hl"><div class="ef-icon">🏦</div><div class="ef-label">80% Escrow</div><div class="ef-sub">Held securely</div></div>
+      <div class="ef-step"><div class="ef-icon">📱</div><div class="ef-label">Both Check In</div><div class="ef-sub">Post-shoot verify</div></div>
+      <div class="ef-step"><div class="ef-icon">⚡</div><div class="ef-label">~1hr Payout</div><div class="ef-sub">Full release</div></div>
+    </div>
+  </div>
+  <!-- STUDIO SECTION -->
+  <div class="studio-sec">
+    <div class="studio-inner">
+      <div>
+        <div class="sec-label">For Studios & Brands</div>
+        <h2>Scale Your Production</h2>
+        <p>CollabX Studio gives production companies and brands a professional talent booking system — scout verified creators, manage campaigns, and run bulk bookings through one dashboard.</p>
+        <ul class="studio-perks">
+          <li>Scout verified and emerging talent in one place</li>
+          <li>Multi-booking tools for complex shoot schedules</li>
+          <li>Brand campaign briefs — we match the right creators</li>
+          <li>Studio badge for instant creator trust</li>
+          <li>Invoice management and volume discounts</li>
+          <li>2 months free · No credit card needed to start</li>
+        </ul>
+        <button class="btn btn-primary" onclick="openAuth('signup')">Apply for Studio Access</button>
+      </div>
+      <div class="studio-card">
+        <div style="font-size:12px;font-weight:600;color:var(--text3);margin-bottom:14px">Studio Dashboard Preview</div>
+        <div class="sv-row"><span class="lbl">Active Creator Roster</span><span class="val">48 creators</span></div>
+        <div class="sv-row"><span class="lbl">Shoots This Month</span><span class="val">23 booked</span></div>
+        <div class="sv-row"><span class="lbl">Escrow Balance</span><span class="val" style="color:var(--green)">$12,400</span></div>
+        <div class="sv-row"><span class="lbl">Active Campaigns</span><span class="val">3 running</span></div>
+        <div class="sv-row"><span class="lbl">Avg. Creator Rating</span><span class="val">4.9 ★</span></div>
+      </div>
+    </div>
+  </div>
+  <!-- CTA -->
+  <div class="cta-band">
+    <h2>Ready to Book Your Fav Creator?</h2>
+    <p>Join creators, fans, and studios on CollabX. Free to join — pay only when you book.</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-primary btn-lg" onclick="openAuth('signup')">Join Free</button>
+      <button class="btn btn-ghost btn-lg" onclick="openAuth('signin')">Sign In</button>
+    </div>
+  </div>
+  <footer>
+  <div class="footer-mega">
+    <div class="footer-mega-inner">
+      <div class="footer-brand">
+        <div class="logo"><div class="logo-mark">CX</div><div class="logo-text">Collab<span>X</span></div></div>
+        <p>The professional booking marketplace for adult creators, fans, and studios. Private, secure, verified.</p>
+        <div class="social-row">
+          <a class="social-btn" title="X / Twitter">𝕏</a>
+          <a class="social-btn" title="Instagram">📸</a>
+          <a class="social-btn" title="Reddit">🔴</a>
+        </div>
+        <div class="footer-badges" style="margin-top:14px">
+          <span class="footer-badge">🔒 SSL Secured</span>
+          <span class="footer-badge">🛡️ PCI Compliant</span>
+          <span class="footer-badge">✅ 18+ Verified</span>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>Platform</h4>
+        <ul>
+          <li><a href="#">Browse Creators</a></li>
+          <li><a href="#">Live Streams</a></li>
+          <li><a href="#">How It Works</a></li>
+          <li><a href="#">Pricing</a></li>
+          <li><a href="#">Escrow Explained</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Creators</h4>
+        <ul>
+          <li><a href="#">Creator Sign Up</a></li>
+          <li><a href="#">Get Verified</a></li>
+          <li><a href="#">Creator Guide</a></li>
+          <li><a href="#">Payout Info</a></li>
+          <li><a href="#">Studio Access</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Trust & Safety</h4>
+        <ul>
+          <li><a href="#">Safety Center</a></li>
+          <li><a href="#">Privacy Policy</a></li>
+          <li><a href="#">Terms of Service</a></li>
+          <li><a href="#">18 U.S.C. §2257</a></li>
+          <li><a href="#">DMCA Policy</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Support</h4>
+        <ul>
+          <li><a href="#">Help Center</a></li>
+          <li><a href="#">Contact Us</a></li>
+          <li><a href="#">Report an Issue</a></li>
+          <li><a href="#">Dispute Center</a></li>
+          <li><a href="#">Blog</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span class="footer-bottom-left">© 2025 CollabX Inc. All rights reserved. · For adults 18+ only · collabxapp.com</span>
+      <div class="footer-bottom-right">
+        <a href="#">Privacy</a><a href="#">Terms</a><a href="#">Cookies</a><a href="#">§2257</a>
+      </div>
+    </div>
+  </div>
+</footer>
+</div>
+<!-- ══════════ BROWSE ══════════ -->
+<div class="page" id="page-browse">
+  <div class="browse-page">
+    <div class="browse-head">
+      <div class="breadcrumb"><a onclick="goHome()">Home</a><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Browse</span></div>
+      <h1>Browse Creators</h1><p>Verified creators ready to collab or book</p>
+    </div>
+    <div class="filter-bar">
+      <div class="search-wrap"><span class="search-icon">🔍</span><input type="text" id="searchInput" placeholder="Search creators, styles, locations..." oninput="applyFilters()"></div>
+      <select class="filter-sel" id="cityFilter" onchange="applyFilters()">
+        <option value="">📍 All Cities</option>
+        <option value="LA">Los Angeles (42)</option><option value="NYC">New York (38)</option>
+        <option value="Miami">Miami (31)</option><option value="Atlanta">Atlanta (28)</option>
+        <option value="Vegas">Las Vegas (24)</option><option value="Chicago">Chicago (22)</option>
+        <option value="Austin">Austin (13)</option><option value="Seattle">Seattle (12)</option>
+        <option value="Denver">Denver (11)</option><option value="DC">Washington DC (9)</option>
+      </select>
+      <select class="filter-sel" id="typeFilter" onchange="applyFilters()">
+        <option value="">👤 All Types</option>
+        <option value="verified">✦ Verified</option><option value="creator">Creator</option>
+      </select>
+      <select class="filter-sel" id="travelFilter" onchange="applyFilters()">
+        <option value="">✈️ Travel: Any</option>
+        <option value="yes">Will Travel</option><option value="no">Local Only</option>
+      </select>
+      <div class="view-toggle">
+        <button class="vbtn active" id="gridVBtn" onclick="setView('grid')">⊞</button>
+        <button class="vbtn" id="mapVBtn" onclick="setView('map')">🗺</button>
+      </div>
+    </div>
+    <div class="chips" id="categoryChips">
+      <div class="chip on" data-cat="All">All</div>
+      <div class="chip" data-cat="Solo">Solo</div><div class="chip" data-cat="Couples">Couples</div>
+      <div class="chip" data-cat="GG">GG</div><div class="chip" data-cat="GB">GB</div>
+      <div class="chip" data-cat="Group">Group</div><div class="chip" data-cat="BDSM & Dom">BDSM & Dom</div>
+      <div class="chip" data-cat="Roleplay">Roleplay</div><div class="chip" data-cat="Fetish & Kink">Fetish & Kink</div>
+      <div class="chip" data-cat="Outdoor">Outdoor</div><div class="chip" data-cat="Lifestyle & GFE">Lifestyle & GFE</div>
+      <div class="chip" data-cat="Studio/Pro">Studio/Pro</div><div class="chip" data-cat="Custom ✨">Custom ✨</div>
+    </div>
+    <!-- MAP VIEW -->
+    <div class="map-wrap" id="mapView">
+      <div class="map-hdr"><h3>Creators by City</h3><button class="btn btn-ghost btn-sm" onclick="resetCity()">Show All</button></div>
+      <svg viewBox="0 0 900 540" style="width:100%;border-radius:10px;background:var(--surface2)">
+        <path d="M120,155 L145,115 L210,95 L295,85 L395,78 L490,75 L585,78 L660,85 L720,98 L762,118 L782,148 L798,182 L808,222 L798,268 L778,318 L748,358 L698,388 L648,400 L595,412 L540,420 L480,428 L420,432 L358,428 L300,418 L248,402 L205,382 L168,356 L140,326 L116,295 L104,258 L108,218 Z" fill="none" stroke="var(--border2)" stroke-width="1.5" opacity="0.6"/>
+        <path d="M618,386 L638,418 L658,448 L648,478 L633,488 L618,468 L608,438 L606,408 Z" fill="none" stroke="var(--border2)" stroke-width="1.2" opacity="0.4"/>
+        <!-- City bubbles -->
+        <g class="city-bubble" id="cb-LA" onclick="filterCity('LA')"><circle cx="112" cy="325" r="22" fill="rgba(184,137,90,.18)" stroke="var(--wood)" stroke-width="1.5" opacity=".85"/><text x="112" y="321" text-anchor="middle" font-size="11" font-weight="700" fill="var(--wood)">42</text><text x="112" y="333" text-anchor="middle" font-size="9" fill="var(--text3)">LA</text></g>
+        <g class="city-bubble" id="cb-NYC" onclick="filterCity('NYC')"><circle cx="718" cy="192" r="20" fill="rgba(184,137,90,.16)" stroke="var(--wood)" stroke-width="1.5" opacity=".85"/><text x="718" y="188" text-anchor="middle" font-size="11" font-weight="700" fill="var(--wood)">38</text><text x="718" y="200" text-anchor="middle" font-size="9" fill="var(--text3)">NYC</text></g>
+        <g class="city-bubble" id="cb-Miami" onclick="filterCity('Miami')"><circle cx="648" cy="456" r="19" fill="rgba(77,158,120,.16)" stroke="var(--green)" stroke-width="1.5" opacity=".85"/><text x="648" y="452" text-anchor="middle" font-size="11" font-weight="700" fill="var(--green)">31</text><text x="648" y="464" text-anchor="middle" font-size="9" fill="var(--text3)">Miami</text></g>
+        <g class="city-bubble" id="cb-Atlanta" onclick="filterCity('Atlanta')"><circle cx="588" cy="386" r="18" fill="rgba(184,137,90,.14)" stroke="var(--wood)" stroke-width="1.5" opacity=".85"/><text x="588" y="382" text-anchor="middle" font-size="11" font-weight="700" fill="var(--wood)">28</text><text x="588" y="394" text-anchor="middle" font-size="9" fill="var(--text3)">ATL</text></g>
+        <g class="city-bubble" id="cb-Vegas" onclick="filterCity('Vegas')"><circle cx="162" cy="286" r="17" fill="rgba(155,111,232,.16)" stroke="var(--ghost)" stroke-width="1.5" opacity=".85"/><text x="162" y="282" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ghost)">24</text><text x="162" y="294" text-anchor="middle" font-size="9" fill="var(--text3)">LV</text></g>
+        <g class="city-bubble" id="cb-Chicago" onclick="filterCity('Chicago')"><circle cx="528" cy="216" r="16" fill="rgba(184,137,90,.12)" stroke="var(--wood)" stroke-width="1.2" opacity=".85"/><text x="528" y="212" text-anchor="middle" font-size="10" font-weight="700" fill="var(--wood)">22</text><text x="528" y="224" text-anchor="middle" font-size="9" fill="var(--text3)">CHI</text></g>
+        <g class="city-bubble" id="cb-Austin" onclick="filterCity('Austin')"><circle cx="398" cy="396" r="14" fill="rgba(77,158,120,.12)" stroke="var(--green)" stroke-width="1.2" opacity=".85"/><text x="398" y="392" text-anchor="middle" font-size="10" font-weight="700" fill="var(--green)">13</text><text x="398" y="404" text-anchor="middle" font-size="9" fill="var(--text3)">AUS</text></g>
+        <g class="city-bubble" id="cb-Seattle" onclick="filterCity('Seattle')"><circle cx="116" cy="152" r="14" fill="rgba(184,137,90,.1)" stroke="var(--wood)" stroke-width="1.2" opacity=".85"/><text x="116" y="148" text-anchor="middle" font-size="10" font-weight="700" fill="var(--wood)">12</text><text x="116" y="160" text-anchor="middle" font-size="9" fill="var(--text3)">SEA</text></g>
+        <g class="city-bubble" id="cb-Denver" onclick="filterCity('Denver')"><circle cx="293" cy="266" r="13" fill="rgba(184,137,90,.1)" stroke="var(--wood)" stroke-width="1.2" opacity=".85"/><text x="293" y="262" text-anchor="middle" font-size="10" font-weight="700" fill="var(--wood)">11</text><text x="293" y="274" text-anchor="middle" font-size="9" fill="var(--text3)">DEN</text></g>
+        <g class="city-bubble" id="cb-DC" onclick="filterCity('DC')"><circle cx="683" cy="246" r="12" fill="rgba(77,158,120,.1)" stroke="var(--green)" stroke-width="1.2" opacity=".85"/><text x="683" y="242" text-anchor="middle" font-size="10" font-weight="700" fill="var(--green)">9</text><text x="683" y="254" text-anchor="middle" font-size="9" fill="var(--text3)">DC</text></g>
+        <text x="20" y="525" font-size="9" fill="var(--text4)">Tap a city to filter · Bubble size = creator density</text>
+      </svg>
+    </div>
+    <div class="creator-grid" id="browseGrid"></div>
+  </div>
+</div>
+
+<!-- ══════════ CREATOR PROFILE ══════════ -->
+<div class="page" id="page-profile">
+  <div class="profile-page">
+    <button class="back-btn" onclick="showTab('browse')">← Back to Browse</button>
+    <div class="profile-hero" id="profileHero"></div>
+    <div class="profile-body">
+      <div>
+        <!-- Verification banner if linked -->
+        <div class="notif-banner" id="profileVerifyBanner" style="display:none">
+          <div class="nb-icon">🔗</div>
+          <div class="nb-text"><h4>Verify their social presence</h4><p id="profileSocialLinks">Check their linked profiles to confirm they're real.</p></div>
+        </div>
+        <!-- About -->
+        <div class="panel" style="margin-bottom:14px">
+          <div class="panel-hdr">About</div>
+          <div style="padding:16px"><p style="font-size:13px;color:var(--text2);line-height:1.7" id="profileBio"></p></div>
+        </div>
+        <!-- Public Catalogue -->
+        <div class="panel" style="margin-bottom:14px">
+          <div class="panel-hdr">Public Samples <span style="font-size:11px;color:var(--text3);font-weight:400">· Free preview</span></div>
+          <div style="padding:14px"><div class="cat-grid" id="publicCatGrid"></div></div>
+        </div>
+        <!-- Private Catalogue -->
+        <div class="panel">
+          <div class="panel-hdr">Private Catalogue <span style="font-size:11px;color:var(--wood);font-weight:400">· Subscription</span></div>
+          <div style="padding:14px">
+            <div class="cat-grid" id="privateCatGrid"></div>
+            <div class="sub-unlock" id="subUnlockBox">
+              <h4>Unlock Full Catalogue</h4>
+              <p id="subUnlockDesc">Subscribe to access all private content from this creator</p>
+              <button class="btn btn-primary btn-sm" onclick="alert('Subscription unlock — payment integration coming soon!')">Subscribe · $X/mo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- BOOKING CARD -->
+      <div class="booking-card">
+        <div class="rate-big" id="bookingRate">$500</div>
+        <div class="rate-sub">per session · negotiable</div>
+        <div class="response-badge">⚡ Responds within <span id="responseTime">2 hrs</span></div>
+        <div class="escrow-mini tip" data-tip="80% held until shoot verified by both parties">🛡️ Payment protected by CollabX Escrow · <strong>How it works ↗</strong></div>
+        <!-- Bid row -->
+        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Your Offer</div>
+        <div class="bid-row">
+          <input class="bid-input" type="text" id="bidAmount" placeholder="Enter amount ($)">
+          <button class="btn btn-ghost btn-sm" onclick="submitBid()">Bid</button>
+        </div>
+        <div class="form-group"><label class="form-label">Shoot Date</label><input class="form-input" type="date"></div>
+        <div class="form-group"><label class="form-label">Content Type</label>
+          <select class="form-select"><option>Solo</option><option>Couples</option><option>GG</option><option>BDSM & Dom</option><option>Roleplay</option><option>Custom</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">Notes for Creator</label><textarea class="form-textarea" rows="2" placeholder="What you have in mind..."></textarea></div>
+        <button class="btn btn-primary btn-full" style="margin-bottom:9px" onclick="alert('Full booking flow — payment integration coming soon!')">Book Now · Pay in Full</button>
+        <button class="btn btn-ghost btn-full" onclick="openMsgWith(currentCreatorId)">💬 Send Message</button>
+        <div style="font-size:10px;color:var(--text4);text-align:center;margin-top:10px;line-height:1.5">20% secures booking · 80% released after shoot verification</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ LIVE ══════════ -->
+<div class="page" id="page-live">
+  <div class="live-page" id="liveListView">
+    <div class="breadcrumb"><a onclick="goHome()">Home</a><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Live</span></div>
+    <div class="page-header">
+      <div class="page-header-left"><h1 style="font-family:var(--font-display);font-size:26px">Live Now</h1><p>Real creators streaming right now</p></div>
+      <button class="btn btn-primary" onclick="alert('Go Live — streaming integration coming soon!')">📡 Go Live</button>
+    </div>
+    <div class="live-grid" id="liveGrid"></div>
+  </div>
+  <div class="live-watch-wrap" id="liveWatchView">
+    <div>
+      <button class="back-btn" onclick="exitWatch()" style="margin-bottom:12px">← Back to Live</button>
+      <div class="live-video">
+        <span style="opacity:.25">📹</span>
+        <div style="position:absolute;top:12px;left:12px"><div class="live-dot">● LIVE</div></div>
+        <div style="position:absolute;top:12px;right:12px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:3px 9px;border-radius:5px">👁 <span id="watcherCount">1,247</span></div>
+      </div>
+      <div style="display:flex;gap:9px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="alert('Tip sent! 💰')">💰 Send Tip</button>
+        <button class="btn btn-ghost btn-sm" onclick="showTab('messages')">💬 Message</button>
+        <button class="btn btn-ghost btn-sm" onclick="showTab('browse')">📅 Book Private</button>
+      </div>
+    </div>
+    <div class="live-chat">
+      <div class="lc-hdr"><span>Live Chat</span><span style="font-size:10px;color:var(--green)">● Live</span></div>
+      <div class="lc-msgs" id="lcMsgs"></div>
+      <div class="lc-input"><input type="text" id="lcInput" placeholder="Say something..." onkeydown="if(event.key==='Enter')sendLiveMsg()"><button class="lc-send" onclick="sendLiveMsg()">Send</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MESSAGES ══════════ -->
+<div class="page" id="page-messages">
+  <div class="msg-layout">
+    <div class="msg-sidebar">
+      <div class="msg-sidebar-hdr"><h3>Messages</h3><button class="btn btn-ghost btn-xs" onclick="alert('Search creators to start a conversation')">✏️ New</button></div>
+      <div class="conv-list" id="convList"></div>
+    </div>
+    <div class="chat-pane">
+      <div class="chat-empty-state" id="chatEmptyState"><div class="ei">💬</div><p style="font-weight:600;font-size:14px">Select a conversation</p><p style="font-size:12px">or start a new one</p></div>
+      <div id="activeChatPane" style="display:none;flex-direction:column;flex:1">
+        <div class="chat-pane-hdr">
+          <div class="chat-pane-user">
+            <div class="conv-av" id="chatAv" style="background:linear-gradient(135deg,#9A6E3F,#B8895A)">A</div>
+            <div><div class="chat-pane-name" id="chatPaneName">Creator</div><div class="chat-pane-status" id="chatPaneStatus" style="color:var(--green)">● Online</div></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="ghost-toggle" id="ghostToggle" onclick="toggleGhost()">👻 Ghost Mode</div>
+          </div>
+        </div>
+        <div class="ghost-banner" id="ghostBanner">👻 Ghost Mode ON — messages are end-to-end encrypted and permanently deleted at session end. Zero server footprint.</div>
+        <div class="pane-msgs" id="paneMsgs"></div>
+        <div class="pane-input-row">
+          <input type="text" class="pane-input" id="paneInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendMsg()">
+          <button class="send-btn" id="sendBtn" onclick="sendMsg()">➤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ BOOKINGS TERMINAL ══════════ -->
+<div class="page" id="page-bookings">
+  <div class="booking-terminal">
+    <div class="breadcrumb"><a onclick="goHome()">Home</a><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Bookings</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px">
+      <div><h1 style="font-family:var(--font-display);font-size:26px">Bookings</h1><p style="font-size:12px;color:var(--text3);margin-top:2px">Manage your upcoming and past sessions</p></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" id="bookingViewGrid" onclick="setBookingView('list')" style="font-size:11px">List</button>
+        <button class="btn btn-ghost btn-sm" id="bookingViewCal" onclick="setBookingView('calendar')" style="font-size:11px">Calendar</button>
+      </div>
+    </div>
+    <!-- Cancellation policy notice -->
+    <div class="warn-banner" style="display:none" id="cancelWarnBanner">
+      <span style="font-size:18px">⚠️</span>
+      <div><strong style="font-size:13px">Cancellation Warning</strong><p style="font-size:11px;color:var(--text3);margin-top:2px">You have cancelled a booking after receiving a deposit. Creators who cancel 4+ times are banned from the platform.</p></div>
+    </div>
+    <!-- LIST VIEW -->
+    <div id="bookingListView">
+      <div class="panel">
+        <div class="panel-hdr">All Bookings <span style="font-size:11px;color:var(--text3);font-weight:400" id="bookingCount"></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>With</th><th>Type</th><th>Date</th><th>Rate</th><th>Escrow</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="bookingsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- CALENDAR VIEW -->
+    <div id="bookingCalView" style="display:none">
+      <div class="panel">
+        <div class="cal-nav"><button class="cal-nav-btn" onclick="calPrev()">‹</button><h4 id="calTitle"></h4><button class="cal-nav-btn" onclick="calNext()">›</button></div>
+        <div class="cal-head" id="calHead"></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div style="padding:12px 14px;font-size:11px;color:var(--text3);display:flex;gap:14px">
+          <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:rgba(77,158,120,.2);display:inline-block"></span>Booked</span>
+          <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:rgba(184,137,90,.15);display:inline-block"></span>Today</span>
+        </div>
+      </div>
+    </div>
+    <!-- BOOKING DETAIL -->
+    <div id="bookingDetail" style="display:none">
+      <button class="back-btn" onclick="showBookingList()" style="margin-bottom:14px">← All Bookings</button>
+      <div class="booking-card-detail">
+        <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+          <div><h3 style="font-family:var(--font-display);font-size:20px;color:var(--text)" id="detailTitle">Booking with Aria V.</h3><p style="font-size:12px;color:var(--text3)" id="detailDate">June 2, 2025 · Solo</p></div>
+          <div id="detailStatus"></div>
+        </div>
+        <div class="booking-status-flow" id="bookingStatusFlow"></div>
+        <!-- Shoot confirmation -->
+        <div class="confirm-shoot-box" id="confirmShootBox" style="display:none">
+          <h4>Confirm Shoot Completed ✅</h4>
+          <p>Both parties must confirm to release the escrowed funds.</p>
+          <button class="btn btn-green" onclick="confirmShoot()">I confirm the shoot is done</button>
+        </div>
+        <div class="waiting-confirm" id="waitingConfirmBox" style="display:none">⏳ Waiting for the other party to confirm... Funds release automatically after both confirm.</div>
+        <!-- Escrow breakdown -->
+        <div style="background:rgba(77,158,120,.06);border:1px solid rgba(77,158,120,.18);border-radius:10px;padding:14px;margin:14px 0">
+          <div style="font-size:12px;font-weight:600;color:var(--green);margin-bottom:8px">💰 Escrow Breakdown</div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text3)">Total Booking</span><span id="detailTotal" style="font-weight:600">$800</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text3)">Released (20%)</span><span style="color:var(--green);font-weight:600" id="detailReleased">$160</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--text3)">In Escrow (80%)</span><span style="color:var(--amber);font-weight:600" id="detailEscrow">$640</span></div>
+        </div>
+        <!-- Actions -->
+        <div style="display:flex;gap:8px;flex-wrap:wrap" id="bookingActions"></div>
+        <!-- Dispute -->
+        <div style="margin-top:14px">
+          <button class="btn btn-ghost btn-sm" onclick="toggleDispute()" style="color:var(--text3)">⚠️ File a Dispute</button>
+          <div class="dispute-form" id="disputeForm" style="display:none">
+            <h4 style="font-size:13px;font-weight:600;margin-bottom:12px">File a Dispute</h4>
+            <div class="form-group"><label class="form-label">Reason</label><select class="form-select"><option>Creator no-show</option><option>Content mismatch</option><option>Payment issue</option><option>Safety concern</option><option>Other</option></select></div>
+            <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" rows="3" placeholder="Describe what happened in detail..."></textarea></div>
+            <div class="form-group"><label class="form-label">Evidence (optional)</label><input class="form-input" type="file" accept="image/*,.pdf"></div>
+            <button class="btn btn-red btn-sm" onclick="alert('Dispute filed. CollabX team will review within 24 hours.')">Submit Dispute</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ══════════ DASHBOARD ══════════ -->
+<div class="page" id="page-dashboard">
+  <div class="dash-page">
+    <div class="breadcrumb"><a onclick="goHome()">Home</a><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Dashboard</span></div>
+    <div class="page-header">
+      <div class="page-header-left"><h1 style="font-family:var(--font-display);font-size:26px">Dashboard</h1><p>Overview of your CollabX activity</p></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="status-dot sd-green"></span><span style="font-size:12px;color:var(--text3)">All systems live</span></div>
+    </div>
+    <!-- Verify banner for creators -->
+    <div class="verify-banner" id="verifyBanner">
+      <div class="vb-icon">🔗</div>
+      <div class="vb-text">
+        <h4>Boost your credibility — link your socials</h4>
+        <p>Creators with linked profiles get 3x more booking requests. Add your OnlyFans and X to get verified.</p>
+        <div class="vb-actions">
+          <button class="btn btn-primary btn-sm" onclick="showTab('myprofile')">Link OnlyFans</button>
+          <button class="btn btn-ghost btn-sm" onclick="showTab('myprofile')">Link X / Twitter</button>
+          <button class="btn btn-ghost btn-sm" style="font-size:10px;color:var(--text4)" onclick="document.getElementById('verifyBanner').style.display='none'">Dismiss</button>
+        </div>
+      </div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-card"><div class="mc-lbl">Total Earnings</div><div class="mc-val">$8,420</div><div class="mc-delta">↑ +$1,240 this month</div></div>
+      <div class="metric-card"><div class="mc-lbl">Bookings</div><div class="mc-val">34</div><div class="mc-delta">↑ +6 this month</div></div>
+      <div class="metric-card"><div class="mc-lbl">Profile Views</div><div class="mc-val">2.1K</div><div class="mc-delta">↑ +340 this week</div></div>
+      <div class="metric-card"><div class="mc-lbl">Rating</div><div class="mc-val">4.9★</div><div class="mc-sub">28 verified reviews</div></div>
+      <div class="metric-card"><div class="mc-lbl">Response Rate</div><div class="mc-val">96%</div><div class="mc-sub">Avg. 1.8hr reply</div></div>
+    </div>
+    <div class="escrow-widget">
+      <div class="ew-hdr"><h3>🏦 Escrow Balance</h3><span style="font-size:11px;color:var(--text3)">3 active shoots</span></div>
+      <div class="ew-amount">$3,200</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">Held pending shoot verification · Releases ~1hr after both parties confirm</div>
+      <div class="ew-bar"><div class="ew-fill" style="width:80%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text4)"><span>$640 released (20%)</span><span>$2,560 in escrow (80%)</span></div>
+    </div>
+    <!-- Bids received -->
+    <div class="panel" style="margin-bottom:14px">
+      <div class="panel-hdr">Incoming Bids <span class="badge badge-new" style="font-size:10px">3 new</span></div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)">
+          <div><div style="font-size:13px;font-weight:600">@alex_m bid $950</div><div style="font-size:11px;color:var(--text3)">Your rate: $800 · Couples · Jun 8</div></div>
+          <div style="display:flex;gap:7px"><button class="btn btn-green btn-xs" onclick="alert('Bid accepted!')">Accept</button><button class="btn btn-ghost btn-xs" onclick="alert('Counter offer sent')">Counter</button><button class="btn btn-red btn-xs" onclick="alert('Bid declined')">Decline</button></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)">
+          <div><div style="font-size:13px;font-weight:600">@studio_x bid $2,400</div><div style="font-size:11px;color:var(--text3)">Your rate: $800 · Studio/Pro · Jun 15</div></div>
+          <div style="display:flex;gap:7px"><button class="btn btn-green btn-xs" onclick="alert('Bid accepted!')">Accept</button><button class="btn btn-ghost btn-xs" onclick="alert('Counter offer sent')">Counter</button><button class="btn btn-red btn-xs" onclick="alert('Bid declined')">Decline</button></div>
+        </div>
+      </div>
+    </div>
+    <!-- Brand deals (studio/brand accounts only) -->
+    <div class="panel" style="margin-bottom:14px" id="brandDealsPanel">
+      <div class="panel-hdr">Brand Deal Opportunities <span class="badge badge-new" style="font-size:10px">2 new</span></div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <div class="deal-card">
+          <div class="deal-info"><h4>Luxury Lifestyle Brand Campaign</h4><p>Solo content · 3 posts · Jun–Jul 2025 · LA preferred but remote ok</p></div>
+          <div style="text-align:right"><div class="deal-budget">$3,500</div><button class="btn btn-primary btn-xs" style="margin-top:6px" onclick="alert('Interest submitted! CollabX will follow up.')">Express Interest</button></div>
+        </div>
+        <div class="deal-card">
+          <div class="deal-info"><h4>Adult Wellness Product Launch</h4><p>Lifestyle & GFE angle · Ongoing · Any location</p></div>
+          <div style="text-align:right"><div class="deal-budget">$1,800</div><button class="btn btn-primary btn-xs" style="margin-top:6px" onclick="alert('Interest submitted!')">Express Interest</button></div>
+        </div>
+      </div>
+    </div>
+    <!-- Recent bookings -->
+    <div class="panel">
+      <div class="panel-hdr">Recent Bookings <button class="btn btn-ghost btn-xs" onclick="showTab('bookings')">View All</button></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>With</th><th>Type</th><th>Date</th><th>Rate</th><th>Status</th><th>Escrow</th></tr></thead>
+          <tbody>
+            <tr><td>@alex_m</td><td>Couples</td><td>Jun 2</td><td>$800</td><td><span class="status-pill sp-confirmed">Confirmed</span></td><td><span style="color:var(--green);font-weight:600">$640 held</span></td></tr>
+            <tr><td>@studio_x</td><td>Studio/Pro</td><td>Jun 5</td><td>$1,500</td><td><span class="status-pill sp-confirmed">Confirmed</span></td><td><span style="color:var(--green);font-weight:600">$1,200 held</span></td></tr>
+            <tr><td>@jay_b</td><td>Solo</td><td>Jun 9</td><td>$500</td><td><span class="status-pill sp-pending">Pending</span></td><td><span style="color:var(--text3)">Awaiting payment</span></td></tr>
+            <tr><td>@mv_prod</td><td>BDSM & Dom</td><td>May 28</td><td>$900</td><td><span class="status-pill sp-completed">Completed</span></td><td><span style="color:var(--wood);font-weight:600">Paid out ✓</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MY PROFILE ══════════ -->
+<div class="page" id="page-myprofile">
+  <div class="myprofile-page">
+    <div class="breadcrumb"><a onclick="goHome()">Home</a><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">My Profile</span></div>
+    <div class="page-header">
+      <div class="page-header-left"><h1 style="font-family:var(--font-display);font-size:26px">My Profile</h1><p>Manage your public presence and settings</p></div>
+      <button class="btn btn-ghost btn-sm" onclick="alert('View as: public profile coming soon')">Preview Public Profile ↗</button>
+    </div>
+    <div class="verify-banner">
+      <div class="vb-icon">🔗</div>
+      <div class="vb-text">
+        <h4>Link your socials to get verified</h4>
+        <p>Adding your OnlyFans and X unlocks the Social Verified badge — shown on your profile and browse card.</p>
+        <div class="vb-actions">
+          <button class="btn btn-primary btn-sm" onclick="alert('OF linking — integration coming soon')">+ Link OnlyFans</button>
+          <button class="btn btn-ghost btn-sm" onclick="alert('X linking — integration coming soon')">+ Link X / Twitter</button>
+        </div>
+      </div>
+    </div>
+    <!-- Verification tiers -->
+    <div class="profile-sec">
+      <h3>Verification Status</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:9px;background:rgba(77,158,120,.08);border:1px solid rgba(77,158,120,.18)"><span>📧</span><span style="font-size:12px;font-weight:600;color:var(--green)">Email Verified</span></div>
+        <div style="display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);opacity:.6"><span>🔗</span><span style="font-size:12px;font-weight:500;color:var(--text3)">Socials — Not linked</span></div>
+        <div style="display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);opacity:.6"><span>✦</span><span style="font-size:12px;font-weight:500;color:var(--text3)">CollabX Verified — Pending</span></div>
+      </div>
+    </div>
+    <div class="profile-sec">
+      <h3>Public Info</h3>
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
+        <div style="width:70px;height:70px;border-radius:12px;background:linear-gradient(135deg,#9A6E3F,#B8895A);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:28px;font-weight:600;color:#fff">M</div>
+        <div><div style="font-weight:600;font-size:15px;color:var(--text)">Michael S.</div><div style="font-size:12px;color:var(--text3)">@michaels · ✦ Verified Creator</div><button class="btn btn-ghost btn-xs" style="margin-top:7px">Change Photo</button></div>
+      </div>
+      <div class="edit-grid">
+        <div class="form-group"><label class="form-label">Screen Name</label><input class="form-input" value="Michael S."></div>
+        <div class="form-group"><label class="form-label">Location</label><input class="form-input" value="Los Angeles, CA"></div>
+        <div class="form-group" style="grid-column:1/-1"><label class="form-label">Bio</label><textarea class="form-textarea" rows="3">Creator based in LA. Available for solo, couples and lifestyle bookings.</textarea></div>
+        <div class="form-group"><label class="form-label">Base Rate</label><input class="form-input" value="$500"></div>
+        <div class="form-group"><label class="form-label">Subscription Price</label><input class="form-input" value="$19.99/mo"></div>
+        <div class="form-group"><label class="form-label">Travel</label><select class="form-select"><option>Will Travel (+ fee)</option><option>Local Only</option></select></div>
+        <div class="form-group"><label class="form-label">Response Time</label><select class="form-select"><option>Within 1 hour</option><option>Within 2 hours</option><option>Within 24 hours</option></select></div>
+      </div>
+    </div>
+    <div class="profile-sec">
+      <h3>Content Categories</h3>
+      <div class="chips">
+        <div class="chip on">Solo</div><div class="chip on">Couples</div><div class="chip">GG</div>
+        <div class="chip">GB</div><div class="chip">Group</div><div class="chip">BDSM & Dom</div>
+        <div class="chip on">Roleplay</div><div class="chip">Fetish & Kink</div>
+        <div class="chip on">Lifestyle & GFE</div><div class="chip">Studio/Pro</div><div class="chip">Custom ✨</div>
+      </div>
+    </div>
+    <div class="profile-sec">
+      <h3>Sensitive Fields <span style="font-size:11px;color:var(--text3);font-weight:400">· PIN protected</span></h3>
+      <div class="edit-grid">
+        <div class="form-group sensitive-wrap"><label class="form-label">Phone Number</label><input class="form-input" value="••••••••••" readonly><span class="lock-ic" onclick="openPin()">🔒</span></div>
+        <div class="form-group sensitive-wrap"><label class="form-label">Payout Account</label><input class="form-input" value="••••••••••" readonly><span class="lock-ic" onclick="openPin()">🔒</span></div>
+        <div class="form-group sensitive-wrap"><label class="form-label">OnlyFans Link</label><input class="form-input" value="••••••••••" readonly><span class="lock-ic" onclick="openPin()">🔒</span></div>
+        <div class="form-group sensitive-wrap"><label class="form-label">X / Twitter Handle</label><input class="form-input" value="••••••••••" readonly><span class="lock-ic" onclick="openPin()">🔒</span></div>
+      </div>
+    </div>
+    <div class="profile-sec">
+      <h3>Visibility & Privacy</h3>
+      <div class="toggle-row"><div><div class="toggle-lbl">Listed in Browse</div><div class="toggle-sub">Appear in creator search</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-track"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-lbl">Accept Bookings</div><div class="toggle-sub">Allow new booking requests</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-track"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-lbl">Will Travel</div><div class="toggle-sub">Show travel badge on profile</div></div><label class="toggle"><input type="checkbox"><span class="toggle-track"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-lbl">Ghost Chat Enabled</div><div class="toggle-sub">Allow ephemeral conversations</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-track"></span></label></div>
+      <div class="toggle-row"><div><div class="toggle-lbl">Anonymous Browsing</div><div class="toggle-sub">Browse without revealing your profile</div></div><label class="toggle"><input type="checkbox" checked><span class="toggle-track"></span></label></div>
+    </div>
+    <div style="display:flex;gap:9px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="alert('Profile saved!')">Save Changes</button>
+      <button class="btn btn-ghost" onclick="showTab('browse')">View Public Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PRICING ══════════ -->
+<div class="page" id="page-pricing">
+  <div class="pricing-page">
+    <div class="breadcrumb"><a onclick="goHome()">Home</a><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Pricing</span></div>
+    <div class="sec-head" style="margin-bottom:32px"><h2>Simple, Transparent Pricing</h2><p>One platform fee. Everyone can book. Pay only when you do.</p></div>
+    <div class="pricing-grid">
+      <div class="pc">
+        <div class="pc-icon">🔍</div><div class="pc-plan">User</div>
+        <div class="pc-price">Free<span>/mo</span></div>
+        <div class="pc-fee">Pay per booking only</div>
+        <ul class="pc-features">
+          <li>Browse all creators</li><li>Book & bid on sessions</li>
+          <li>Subscribe to catalogues</li><li>Ghost Chat access</li>
+          <li>Escrow-protected payments</li><li>Not listed in browse</li>
+        </ul>
+        <button class="btn btn-ghost btn-full" onclick="openAuth('signup')">Get Started</button>
+      </div>
+      <div class="pc">
+        <div class="pc-icon">🎬</div><div class="pc-plan">Creator</div>
+        <div class="pc-price">$5<span>/mo</span></div>
+        <div class="pc-fee">+ 8% per booking received</div>
+        <ul class="pc-features">
+          <li>Listed in browse page</li><li>Accept & send booking bids</li>
+          <li>Private catalogue + subscriptions</li><li>Live streaming</li>
+          <li>Ghost Chat</li><li>Escrow-protected payouts</li>
+        </ul>
+        <button class="btn btn-ghost btn-full" onclick="openAuth('signup')">Start Creating</button>
+      </div>
+      <div class="pc featured">
+        <div class="pc-feat-badge">Most Popular</div>
+        <div class="pc-icon">✦</div><div class="pc-plan">Verified Creator</div>
+        <div class="pc-price">Free<span>/listing</span></div>
+        <div class="pc-fee">8% per booking · OF 50+ followers required</div>
+        <ul class="pc-features">
+          <li>Gold ✦ Verified badge</li><li>Priority browse placement</li>
+          <li>Full bidding system</li><li>Private catalogue + subscriptions</li>
+          <li>Live streaming</li><li>Profile analytics</li>
+        </ul>
+        <button class="btn btn-primary btn-full" onclick="openAuth('signup')">Apply for Verification</button>
+      </div>
+      <div class="pc">
+        <div class="pc-icon">🏢</div><div class="pc-plan">Studio / Brand</div>
+        <div class="pc-price">$100<span>/mo</span></div>
+        <div class="pc-fee">2 months free · Business verification required</div>
+        <ul class="pc-features">
+          <li>Studio badge on profile</li><li>Multi-booking management</li>
+          <li>Brand campaign brief tool</li><li>Invoice management</li>
+          <li>Priority creator access</li><li>Dedicated support</li>
+        </ul>
+        <button class="btn btn-ghost btn-full" onclick="openAuth('signup')">Apply for Studio</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-hdr">Platform Fee Breakdown</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>Monthly</th><th>Booking Fee</th><th>In Browse</th><th>Verification</th></tr></thead>
+          <tbody>
+            <tr><td>User</td><td>Free</td><td>Platform fee</td><td>No</td><td>Email OTP</td></tr>
+            <tr><td>Creator</td><td>$5/mo</td><td>8% of booking</td><td>Yes</td><td>None required</td></tr>
+            <tr><td>✦ Verified Creator</td><td>Free</td><td>8% of booking</td><td>Yes — priority</td><td>OF 50+ followers</td></tr>
+            <tr><td>Studio / Brand</td><td>$100/mo</td><td>Negotiated</td><td>Yes — Studio badge</td><td>Company email/site/OF</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div style="background:rgba(77,158,120,.06);border:1px solid rgba(77,158,120,.18);border-radius:12px;padding:18px;margin-top:14px">
+      <h3 style="font-size:14px;font-weight:600;color:var(--green);margin-bottom:7px">💰 Escrow on Every Booking</h3>
+      <p style="font-size:12px;color:var(--text2);line-height:1.65">CollabX holds 80% of every booking in escrow until both parties confirm shoot completion. 20% released immediately to secure the creator's time. Full payout within ~1 hour of verified completion. CollabX takes 8% from the total.</p>
+    </div>
+    <div style="background:rgba(224,85,85,.05);border:1px solid rgba(224,85,85,.18);border-radius:12px;padding:18px;margin-top:10px">
+      <h3 style="font-size:14px;font-weight:600;color:var(--red);margin-bottom:7px">⚠️ Cancellation Policy</h3>
+      <p style="font-size:12px;color:var(--text2);line-height:1.65">Booker cancels after payment: 20% deposit is non-refundable, 80% returned. Creator cancels after receiving deposit: deposit returned to booker, creator receives nothing. Creators who cancel 4+ times after receiving a deposit are permanently banned. Warnings issued at 1, 2, and 3 cancellations.</p>
+    </div>
+  </div>
+</div>
+</div><!-- end main -->
+<script>
+// ═══════ STATE ═══════
+let isLoggedIn=false,activeTab='landing',ghostOn=false,selectedConv=null,liveInterval=null;
+let searchQ='',activeChip='All',activeCityF='',activeTypeF='',activeTravelF='';
+let currentCreatorId=null,calYear=2025,calMonth=5,bookingView='list',disputeOpen=false;
+let selectedAccountType='';
+
+// ═══════ DATA ═══════
+const CREATORS=[
+  {id:1,name:'Aria V.',handle:'@aria_v',city:'LA',loc:'Los Angeles, CA',rate:'$600',sub:'$22',type:'verified',init:'A',cats:['Solo','Couples','Lifestyle & GFE'],col:'#9A6E3F',travel:true,rating:4.9,collabs:42,followers:'124K',bio:'LA-based creator specializing in solo and couples content. Available for shoots across LA and willing to travel for the right project. Professional setup, own lighting kit.',of:'onlyfans.com/ariav',x:'@aria_v',respTime:'1 hr',trust:['phone','social','cx'],lastActive:'2h ago'},
+  {id:2,name:'Jordan K.',handle:'@jordan_k',city:'NYC',loc:'New York, NY',rate:'$750',sub:'$28',type:'verified',init:'J',cats:['GG','Studio/Pro','Custom ✨'],col:'#7D5530',travel:false,rating:4.8,collabs:38,followers:'89K',bio:'NYC creator focused on high-production content. Studio access available. Serious inquiries only.',of:'onlyfans.com/jordank',x:'@jordan_k',respTime:'2 hrs',trust:['phone','social','cx'],lastActive:'30m ago'},
+  {id:3,name:'Mia Rose',handle:'@mia_rose',city:'Miami',loc:'Miami, FL',rate:'$500',sub:'$18',type:'creator',init:'M',cats:['BDSM & Dom','Roleplay','Fetish & Kink'],col:'#5A7A4D',travel:true,rating:4.9,collabs:29,followers:'52K',bio:'Miami-based creator specializing in BDSM, roleplay, and kink content. Safe, sane, consensual always.',of:'onlyfans.com/miarose',x:null,respTime:'3 hrs',trust:['phone','social'],lastActive:'1h ago'},
+  {id:4,name:'Kai B.',handle:'@kai_b',city:'Atlanta',loc:'Atlanta, GA',rate:'$450',sub:'$15',type:'creator',init:'K',cats:['GB','Group','Outdoor'],col:'#4D6A8A',travel:false,rating:4.7,collabs:21,followers:'38K',bio:'Atlanta creator comfortable with group and outdoor shoots. Collaborative and professional.',of:null,x:'@kai_b_atl',respTime:'4 hrs',trust:['phone'],lastActive:'5h ago'},
+  {id:5,name:'Zoe X.',handle:'@zoe_x',city:'Vegas',loc:'Las Vegas, NV',rate:'$800',sub:'$35',type:'verified',init:'Z',cats:['Solo','Custom ✨','Lifestyle & GFE'],col:'#8A4D7A',travel:true,rating:5.0,collabs:55,followers:'210K',bio:'Vegas-based luxury creator. Premium solo and lifestyle content. GFE available for the right booker.',of:'onlyfans.com/zoex',x:'@zoe_x_official',respTime:'1 hr',trust:['phone','social','cx'],lastActive:'Just now'},
+  {id:6,name:'Dev M.',handle:'@dev_m',city:'Chicago',loc:'Chicago, IL',rate:'$400',sub:'$14',type:'creator',init:'D',cats:['Couples','GG','Roleplay'],col:'#6E7A4D',travel:false,rating:4.6,collabs:15,followers:'28K',bio:'Chicago creator available for couples and GG shoots. Fresh talent with great attitude.',of:'onlyfans.com/devm',x:null,respTime:'6 hrs',trust:['phone'],lastActive:'1d ago'},
+  {id:7,name:'Lena S.',handle:'@lena_s',city:'LA',loc:'Los Angeles, CA',rate:'$550',sub:'$20',type:'verified',init:'L',cats:['Studio/Pro','Solo','Couples'],col:'#7A5A4D',travel:true,rating:4.8,collabs:33,followers:'76K',bio:'Professional creator with own lighting and camera kit. Studio-quality at any location.',of:'onlyfans.com/lenas',x:'@lena_creates',respTime:'2 hrs',trust:['phone','social','cx'],lastActive:'3h ago'},
+  {id:8,name:'Nico F.',handle:'@nico_f',city:'Austin',loc:'Austin, TX',rate:'$380',sub:'$12',type:'creator',init:'N',cats:['Outdoor','Lifestyle & GFE','Solo'],col:'#4D7A6E',travel:true,rating:4.7,collabs:18,followers:'31K',bio:'Austin-based outdoor and lifestyle creator. Love working with natural light in unique locations.',of:null,x:'@nico_f_tx',respTime:'3 hrs',trust:['phone','social'],lastActive:'2h ago'},
+  {id:9,name:'Reese D.',handle:'@reese_d',city:'NYC',loc:'New York, NY',rate:'$650',sub:'$25',type:'verified',init:'R',cats:['BDSM & Dom','Fetish & Kink','Custom ✨'],col:'#6B4D8A',travel:false,rating:4.9,collabs:44,followers:'98K',bio:'NYC Domme with extensive BDSM and fetish experience. Clear communication, zero-compromise safety.',of:'onlyfans.com/reesed',x:'@reese_dom',respTime:'1 hr',trust:['phone','social','cx'],lastActive:'45m ago'},
+  {id:10,name:'Taylor H.',handle:'@taylor_h',city:'Miami',loc:'Miami, FL',rate:'$520',sub:'$19',type:'creator',init:'T',cats:['Couples','GB','Solo'],col:'#8A5A3F',travel:true,rating:4.6,collabs:12,followers:'21K',bio:'Miami creator, very versatile. Enthusiastic, professional, easy to communicate with.',of:'onlyfans.com/taylorh',x:null,respTime:'5 hrs',trust:['phone','social'],lastActive:'4h ago'},
+  {id:11,name:'Sage W.',handle:'@sage_w',city:'LA',loc:'Los Angeles, CA',rate:'$700',sub:'$30',type:'verified',init:'S',cats:['Group','Studio/Pro','GG'],col:'#4D7A7A',travel:true,rating:5.0,collabs:61,followers:'185K',bio:'LA veteran with 5 years professional experience. Preferred for group scenes and studio productions. Extremely reliable.',of:'onlyfans.com/sagew',x:'@sage_w_la',respTime:'1 hr',trust:['phone','social','cx'],lastActive:'1h ago'},
+  {id:12,name:'Carter V.',handle:'@carter_v',city:'Vegas',loc:'Las Vegas, NV',rate:'$480',sub:'$17',type:'creator',init:'C',cats:['Roleplay','Outdoor','Lifestyle & GFE'],col:'#7A4D5A',travel:false,rating:4.7,collabs:19,followers:'41K',bio:'Vegas creator specializing in roleplay and outdoor lifestyle content. Creative and adaptable.',of:'onlyfans.com/carterv',x:'@carter_v_lv',respTime:'4 hrs',trust:['phone','social'],lastActive:'6h ago'},
+];
+
+const CONVS=[
+  {id:0,name:'Aria V.',init:'A',col:'linear-gradient(135deg,#9A6E3F,#B8895A)',prev:'Looking forward to the shoot on June 2!',time:'2m',unread:2,ghost:false,online:true,creatorId:1,msgs:[
+    {from:'them',text:'Hey! Just confirmed your booking for June 2 🎉'},
+    {from:'me',text:'Amazing! I\'m excited. What time works best?'},
+    {from:'them',text:'How about 11am? Wrap by 3.'},
+    {from:'me',text:'Perfect, see you then.'},
+    {from:'them',text:'Looking forward to the shoot on June 2!'},
+  ]},
+  {id:1,name:'Ghost Session',init:'👻',col:'linear-gradient(135deg,#6B40B5,#9B6FE8)',prev:'[Ephemeral — deleted on session end]',time:'14m',unread:0,ghost:true,online:true,creatorId:null,msgs:[]},
+  {id:2,name:'Zoe X.',init:'Z',col:'linear-gradient(135deg,#8A4D7A,#A0609A)',prev:'Let me know your dates for June',time:'1h',unread:0,ghost:false,online:false,creatorId:5,msgs:[
+    {from:'them',text:'Hi! Saw your booking inquiry.'},
+    {from:'me',text:'Yes! Interested in a session in June.'},
+    {from:'them',text:'Let me know your dates for June'},
+  ]},
+  {id:3,name:'Studio Pro X',init:'S',col:'linear-gradient(135deg,#4D6A8A,#6D8AAA)',prev:'Contract terms look good.',time:'3h',unread:0,ghost:false,online:false,creatorId:null,msgs:[
+    {from:'them',text:'Reviewed the contract. Looks solid.'},
+    {from:'me',text:'Any changes needed?'},
+    {from:'them',text:'Contract terms look good.'},
+  ]},
+];
+
+const BOOKINGS=[
+  {id:1,with:'Aria V.',type:'Couples',date:'Jun 2',rate:800,status:'confirmed',creatorCancel:0},
+  {id:2,with:'Studio Pro X',type:'Studio/Pro',date:'Jun 5',rate:1500,status:'confirmed',creatorCancel:0},
+  {id:3,with:'Jay B.',type:'Solo',date:'Jun 9',rate:500,status:'pending',creatorCancel:0},
+  {id:4,with:'MV Prod',type:'BDSM & Dom',date:'May 28',rate:900,status:'completed',creatorCancel:0},
+  {id:5,with:'Kristin R.',type:'GG',date:'May 22',rate:700,status:'completed',creatorCancel:0},
+];
+
+const LIVE_STREAMS=[
+  {name:'Aria V.',city:'LA',viewers:1247,emoji:'🌟',id:1},
+  {name:'Zoe X.',city:'Vegas',viewers:892,emoji:'✨',id:5},
+  {name:'Jordan K.',city:'NYC',viewers:634,emoji:'🎬',id:2},
+  {name:'Mia Rose',city:'Miami',viewers:481,emoji:'🌴',id:3},
+  {name:'Lena S.',city:'LA',viewers:328,emoji:'💫',id:7},
+  {name:'Kai B.',city:'Atlanta',viewers:214,emoji:'🔥',id:4},
+];
+
+const LC_MSGS=[
+  {u:'viewer_99',m:'🔥🔥🔥'},{u:'fan_la',m:'you look amazing!'},{u:'booking_jay',m:'checking availability'},
+  {u:'anon_887',m:'incredible as always 😍'},{u:'studioX',m:'DM for collab inquiry'},
+  {u:'viewer_22',m:'just sent a tip 💰'},{u:'x_fan',m:'first time here, wow'},
+  {u:'daily_fan',m:'been watching for an hour lol'},{u:'collab99',m:'❤️❤️'},
+];
+
+const BG_GRADIENTS=[
+  'linear-gradient(135deg,#2A1F14,#3D2D1A)','linear-gradient(135deg,#14202A,#1A2D3D)',
+  'linear-gradient(135deg,#1F2A14,#2A3D1A)','linear-gradient(135deg,#2A1428,#3D1A38)',
+  'linear-gradient(135deg,#28201A,#3A2E22)','linear-gradient(135deg,#1A2028,#22283A)',
+  'linear-gradient(135deg,#201A2A,#2E2238)','linear-gradient(135deg,#1A2820,#223A28)',
+];
+
+const EMOJIS=['🌟','🎬','✨','💫','🔥','🌴','⭐','🎭','💎','🌺','🎪','✦','🎥','🌙','🔮','🎨'];
+
+// ═══════ NAVIGATION ═══════
+function showTab(tab){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pg=document.getElementById('page-'+tab);
+  if(!pg)return;
+  pg.classList.add('active');
+  activeTab=tab;
+  const order=['browse','live','messages','bookings','dashboard','pricing','myprofile'];
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',order[i]===tab));
+  const mOrder=['browse','live','messages','bookings','dashboard','myprofile'];
+  document.querySelectorAll('.bnav-item').forEach((t,i)=>t.classList.toggle('active',mOrder[i]===tab));
+  if(tab!=='live'&&liveInterval){clearInterval(liveInterval);liveInterval=null;}
+  if(tab==='live'){document.getElementById('liveListView').style.display='';document.getElementById('liveWatchView').classList.remove('show');}
+  if(tab==='bookings'){renderBookings();setBookingView('list');}
+  if(tab==='messages'){if(!document.getElementById('convList').innerHTML)renderConvs();}
+  if(tab==='live'){if(!document.getElementById('liveGrid').innerHTML)renderLiveGrid();}
+  if(tab==='dashboard'){renderBookings();}
+  window.scrollTo(0,0);
+}
+
+function goHome(){isLoggedIn?showTab('browse'):showTab('landing');}
+function scrollToPreview(){document.getElementById('guestPreview').scrollIntoView({behavior:'smooth'});}
+
+// ═══════ AUTH ═══════
+function openAuth(mode){
+  document.getElementById('authModal').classList.add('open');
+  if(mode==='signup'){showAuthStep('step0');}
+  else{showAuthStep('signin');}
+}
+function closeAuth(){document.getElementById('authModal').classList.remove('open');}
+function showAuthStep(step){
+  ['authStep0','authStep1','authStep2','signinForm'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.style.display='none';
+  });
+  const target=step==='step0'?'authStep0':step==='step1'?'authStep1':step==='step2'?'authStep2':'signinForm';
+  const el=document.getElementById(target);
+  if(el)el.style.display='';
+}
+function switchToSignin(){showAuthStep('signin');}
+function selectType(type){
+  selectedAccountType=type;
+  document.querySelectorAll('.type-card').forEach(c=>c.classList.remove('selected'));
+  const card=document.querySelector(`.type-card[onclick="selectType('${type}')"]`);
+  if(card)card.classList.add('selected');
+  ['creator','user','studio'].forEach(t=>{
+    const el=document.getElementById('check-'+t);
+    if(el)el.textContent=t===type?'✓':'';
+  });
+  document.getElementById('prodcoExtra').style.display=type==='studio'?'':'none';
+}
+function goAuthStep(step){
+  if(step===0)showAuthStep('step0');
+  else if(step===1)showAuthStep('step1');
+  else if(step===2){
+    const email=document.getElementById('signupEmail');
+    document.getElementById('otpEmailShow').textContent=email?email.value:'your email';
+    showAuthStep('step2');
+    setTimeout(()=>{const boxes=document.querySelectorAll('.otp-box');if(boxes[0])boxes[0].focus();},100);
+  }
+}
+function otpNext(el,nextIdx){if(el.value.length===1){const boxes=document.querySelectorAll('#authStep2 .otp-box');if(boxes[nextIdx])boxes[nextIdx].focus();}}
+function otpFinish(el){const boxes=document.querySelectorAll('#authStep2 .otp-box');const val=Array.from(boxes).map(b=>b.value).join('');if(val.length===6)doLogin();}
+
+function doLogin(){
+  isLoggedIn=true;closeAuth();
+  document.getElementById('signInBtn').style.display='none';
+  document.getElementById('joinBtn').style.display='none';
+  document.getElementById('navTabs').style.display='flex';
+  document.getElementById('notifBtn').style.display='flex';
+  document.getElementById('userAvatar').style.display='flex';
+  if(window.innerWidth<=768)document.getElementById('bottomNav').style.display='block';
+  document.getElementById('annBar').style.display='none';
+  document.getElementById('trustBar').classList.add('show');
+  document.getElementById('msgBadge').style.display='flex';
+  const mc = document.getElementById('memberCount');
+  if(mc) mc.style.display='';
+  renderBrowseGrid(CREATORS);renderConvs();renderLiveGrid();
+  showTab('browse');
+}
+
+// ═══════ THEME ═══════
+function toggleTheme(){
+  const html=document.documentElement;
+  const dark=html.getAttribute('data-theme')==='dark';
+  html.setAttribute('data-theme',dark?'light':'dark');
+  document.querySelector('.theme-toggle').textContent=dark?'☀️':'🌙';
+}
+
+// ═══════ PIN ═══════
+function openPin(){document.getElementById('pinModal').classList.add('open');setTimeout(()=>{const b=document.querySelectorAll('#pinModal .otp-box');if(b[0])b[0].focus();},100);}
+function closePinModal(){document.getElementById('pinModal').classList.remove('open');}
+function pinNext(el,nextIdx){if(el.value.length===1){const boxes=document.querySelectorAll('#pinModal .otp-box');if(boxes[nextIdx])boxes[nextIdx].focus();}}
+function pinFinish(el){
+  const boxes=document.querySelectorAll('#pinModal .otp-box');
+  const val=Array.from(boxes).map(b=>b.value).join('');
+  if(val.length===4){
+    setTimeout(()=>{
+      closePinModal();boxes.forEach(b=>b.value='');
+      document.querySelectorAll('.sensitive-wrap .form-input').forEach(inp=>{inp.value='(Unlocked)';inp.removeAttribute('readonly');});
+    },200);
+  }
+}
+
+// ═══════ REEL ═══════
+function buildReel(){/* silhouettes are static SVG now */}
+
+// ═══════ CHIP DELEGATION ═══════
+document.addEventListener('click',function(e){
+  const chip=e.target.closest('.chip');
+  if(!chip)return;
+  const container=chip.parentElement;
+  container.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  chip.classList.add('on');
+  if(container.id==='categoryChips'){activeChip=chip.dataset.cat||chip.textContent.trim();applyFilters();}
+});
+
+// ═══════ FILTERS ═══════
+function applyFilters(){
+  let r=CREATORS;
+  const q=(document.getElementById('searchInput')||{}).value||'';
+  const city=(document.getElementById('cityFilter')||{}).value||'';
+  const type=(document.getElementById('typeFilter')||{}).value||'';
+  const travel=(document.getElementById('travelFilter')||{}).value||'';
+  if(city)r=r.filter(c=>c.city===city);
+  if(type)r=r.filter(c=>c.type===type);
+  if(travel==='yes')r=r.filter(c=>c.travel);
+  if(travel==='no')r=r.filter(c=>!c.travel);
+  if(q){const qL=q.toLowerCase();r=r.filter(c=>c.name.toLowerCase().includes(qL)||c.handle.toLowerCase().includes(qL)||c.loc.toLowerCase().includes(qL)||c.cats.some(cat=>cat.toLowerCase().includes(qL)));}
+  if(activeChip&&activeChip!=='All'){r=r.filter(c=>c.cats.some(cat=>cat.toLowerCase().includes(activeChip.toLowerCase().replace(/[^\w\s&]/g,'').trim())));}
+  renderBrowseGrid(r);
+}
+document.addEventListener('DOMContentLoaded',()=>{const si=document.getElementById('searchInput');if(si)si.addEventListener('input',applyFilters);});
+
+// ═══════ CREATOR CARDS ═══════
+// trustBadges merged into makeCard
+
+function makeCard(c,isGuest){
+  const bg=BG_GRADIENTS[c.id%BG_GRADIENTS.length];
+  const typeBadge=c.type==='verified'
+    ?`<span class="c-type-badge ctb-verified">✦ Verified</span>`
+    :`<span class="c-type-badge ctb-creator">Creator</span>`;
+  const travelTag=c.travel?`<span class="c-travel-tag">✈ Travels</span>`:'';
+  const trustIcons=c.trust.map(t=>{
+    if(t==='phone')return`<span class="c-ti c-ti-phone">📱</span>`;
+    if(t==='social')return`<span class="c-ti c-ti-social">🔗</span>`;
+    if(t==='cx')return`<span class="c-ti c-ti-cx">✦</span>`;
+    return'';
+  }).join('');
+
+  if(isGuest)return`
+    <div class="c-card guest" onclick="openAuth('signup')">
+      <div class="c-cover" style="background:${bg}">
+        <div class="c-initial">${c.init}</div>
+        <div class="c-grad"></div>
+        <div class="c-gate"><button class="c-gate-btn" onclick="event.stopPropagation();openAuth('signup')">🔓 Sign in</button></div>
+      </div>
+      <div class="c-body">
+        <div class="c-name-row"><span class="c-name">${c.name}</span><span class="c-rate">${c.rate}</span></div>
+        <div class="c-loc">📍 ${c.city}</div>
+        <div class="c-tags">${typeBadge}${travelTag}</div>
+      </div>
+    </div>`;
+
+  return`
+    <div class="c-card" onclick="showCreator(${c.id})">
+      <div class="c-cover" style="background:${bg}">
+        <div class="c-initial">${c.init}</div>
+        <div class="c-grad"></div>
+        <button class="c-fav" onclick="event.stopPropagation();this.classList.toggle('on');this.textContent=this.classList.contains('on')?'❤️':'🤍'">🤍</button>
+      </div>
+      <div class="c-body">
+        <div class="c-name-row"><span class="c-name">${c.name}</span><span class="c-rate">${c.rate}</span></div>
+        <div class="c-loc">📍 ${c.loc}</div>
+        <div class="c-tags">${typeBadge}${travelTag}</div>
+        <div class="c-trust-row">
+          <div class="c-trust-icons">${trustIcons}</div>
+          <div class="c-active"><div class="c-active-dot"></div>${c.lastActive}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderGuestGrid(){const g=document.getElementById('guestGrid');if(!g)return;g.innerHTML=CREATORS.slice(0,6).map(c=>makeCard(c,true)).join('');}
+function renderBrowseGrid(list){
+  const g=document.getElementById('browseGrid');if(!g)return;
+  if(!list.length){g.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text3)"><div style="font-size:40px;margin-bottom:12px">🔍</div><p style="font-weight:600;font-size:15px;margin-bottom:5px">No creators found</p><p style="font-size:13px">Try adjusting your filters</p></div>`;return;}
+  g.innerHTML=list.map(c=>makeCard(c,false)).join('');
+}
+
+// ═══════ CREATOR PROFILE ═══════
+function showCreator(id){
+  currentCreatorId=id;
+  const c=CREATORS.find(x=>x.id===id);if(!c)return;
+  document.getElementById('profileHero').innerHTML=`
+    <div class="p-avatar" style="background:linear-gradient(135deg,${c.col},${c.col}88)">${c.init}</div>
+    <div>
+      <div class="p-name">${c.name}</div>
+      <div class="p-handle">${c.handle} · 📍 ${c.loc}${c.travel?' · ✈️ Travels':''}</div>
+      <div class="p-tags">${c.cats.map(cat=>`<span class="p-tag">${cat}</span>`).join('')}</div>
+      <div class="p-stats">
+        <div class="pstat"><div class="v">${c.followers}</div><div class="l">Followers</div></div>
+        <div class="pstat"><div class="v">${c.collabs}</div><div class="l">Collabs</div></div>
+        <div class="pstat"><div class="v">${c.rating}★</div><div class="l">Rating</div></div>
+        <div class="pstat"><div class="v">${c.respTime}</div><div class="l">Response</div></div>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap">${c.trust.map(t=>t==='phone'?'<span class="badge badge-phone">📱 Phone Verified</span>':t==='social'?'<span class="badge badge-social">🔗 Socials Linked</span>':'<span class="badge badge-cx">✦ CollabX Verified</span>').join('')}</div>
+    </div>
+    <div>${c.type==='verified'?`<span class="badge badge-cx">✦ Verified</span>`:`<span class="badge" style="background:var(--surface2);color:var(--text2);border:1px solid var(--border)">Creator</span>`}</div>`;
+  document.getElementById('profileBio').textContent=c.bio;
+  document.getElementById('bookingRate').textContent=c.rate;
+  document.getElementById('responseTime').textContent=c.respTime;
+  document.getElementById('subUnlockDesc').textContent=`Subscribe to access all private content from ${c.name}`;
+  document.getElementById('subUnlockBox').querySelector('.btn').textContent=`Subscribe · ${c.sub}/mo`;
+  // Social links banner
+  const hasSocials=c.of||c.x;
+  const vb=document.getElementById('profileVerifyBanner');
+  if(hasSocials){
+    vb.style.display='flex';
+    let links=[];
+    if(c.of)links.push(`<a href="https://${c.of}" target="_blank" style="color:var(--wood);font-weight:600;font-size:12px">OnlyFans ↗</a>`);
+    if(c.x)links.push(`<a href="https://x.com/${c.x.replace('@','')}" target="_blank" style="color:var(--wood);font-weight:600;font-size:12px">X/Twitter ↗</a>`);
+    document.getElementById('profileSocialLinks').innerHTML='Verify their social presence: '+links.join(' · ');
+  }else{vb.style.display='none';}
+  // Public catalogue (4 free)
+  const pubEmojis=['🎬','✨','🌟','💫'];
+  document.getElementById('publicCatGrid').innerHTML=pubEmojis.map(e=>`<div class="cat-thumb">${e}</div>`).join('');
+  // Private catalogue (blurred)
+  const privEmojis=['🔥','🎭','🌴','⭐','💎','🌺'];
+  document.getElementById('privateCatGrid').innerHTML=privEmojis.map(e=>`<div class="cat-thumb"><div style="font-size:26px;opacity:.2">${e}</div><div class="cat-locked"><div class="cat-locked-icon">🔒</div><div class="cat-locked-price">Subscribers only</div></div></div>`).join('');
+  document.getElementById('bidAmount').value=c.rate.replace('$','');
+  showTab('profile');
+}
+
+function submitBid(){const amt=document.getElementById('bidAmount').value;if(amt)alert(`Bid of $${amt} sent! The creator will respond shortly.`);}
+function openMsgWith(cid){
+  const idx=CONVS.findIndex(c=>c.creatorId===cid);
+  showTab('messages');
+  if(idx>-1)setTimeout(()=>openConv(idx),60);
+}
+
+// ═══════ MAP ═══════
+function setView(v){
+  const map=document.getElementById('mapView');
+  const gb=document.getElementById('gridVBtn'),mb=document.getElementById('mapVBtn');
+  if(v==='map'){map.classList.add('show');mb.classList.add('active');gb.classList.remove('active');}
+  else{map.classList.remove('show');gb.classList.add('active');mb.classList.remove('active');}
+}
+function filterCity(city){
+  document.getElementById('cityFilter').value=city;
+  document.querySelectorAll('.city-bubble').forEach(b=>b.classList.toggle('sel',b.id==='cb-'+city));
+  applyFilters();setView('grid');
+}
+function resetCity(){document.getElementById('cityFilter').value='';document.querySelectorAll('.city-bubble').forEach(b=>b.classList.remove('sel'));applyFilters();}
+
+// ═══════ LIVE ═══════
+function renderLiveGrid(){
+  const g=document.getElementById('liveGrid');if(!g)return;
+  g.innerHTML=LIVE_STREAMS.map((s,i)=>`
+    <div class="live-card" onclick="watchStream(${i})">
+      <div class="live-thumb"><span>${s.emoji}</span><div class="live-dot">● LIVE</div><div style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.5);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px">👁 ${s.viewers.toLocaleString()}</div></div>
+      <div class="live-info"><h4>${s.name}</h4><div class="live-viewers">${s.city} · ${s.viewers.toLocaleString()} watching</div></div>
+    </div>`).join('');
+}
+function watchStream(i){
+  const s=LIVE_STREAMS[i];
+  document.getElementById('watcherCount').textContent=s.viewers.toLocaleString();
+  document.getElementById('liveListView').style.display='none';
+  document.getElementById('liveWatchView').classList.add('show');
+  document.getElementById('lcMsgs').innerHTML='';
+  let idx=0;
+  function add(){const m=LC_MSGS[idx%LC_MSGS.length];const d=document.createElement('div');d.className='lc-msg';d.innerHTML=`<span class="lc-user">${m.u}</span>${m.m}`;document.getElementById('lcMsgs').append(d);document.getElementById('lcMsgs').scrollTop=9999;idx++;}
+  add();add();liveInterval=setInterval(add,2400+Math.random()*800);
+}
+function exitWatch(){if(liveInterval){clearInterval(liveInterval);liveInterval=null;}document.getElementById('liveListView').style.display='';document.getElementById('liveWatchView').classList.remove('show');}
+function sendLiveMsg(){const i=document.getElementById('lcInput');if(!i.value.trim())return;const d=document.createElement('div');d.className='lc-msg';d.innerHTML=`<span class="lc-user" style="color:var(--wood-l)">you</span>${i.value}`;document.getElementById('lcMsgs').append(d);document.getElementById('lcMsgs').scrollTop=9999;i.value='';}
+
+// ═══════ MESSAGES ═══════
+function renderConvs(){
+  const list=document.getElementById('convList');if(!list)return;
+  list.innerHTML=CONVS.map((c,i)=>`
+    <div class="conv-item${c.ghost?' ghost-conv':''}" onclick="openConv(${i})" id="conv-${i}">
+      <div class="conv-av${c.ghost?' ghost-av':''}" style="${c.ghost?'':''}">${c.init}</div>
+      <div class="conv-info">
+        <div class="conv-name">${c.name}${c.ghost?` <span class="ghost-tag-sm">👻 Ghost</span>`:''}</div>
+        <div class="conv-prev">${c.prev}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0">
+        <span class="conv-time">${c.time}</span>
+        ${c.unread>0?`<span class="conv-unread">${c.unread}</span>`:''}
+      </div>
+    </div>`).join('');
+}
+
+function openConv(idx){
+  const c=CONVS[idx];CONVS[idx].unread=0;selectedConv=idx;
+  document.querySelectorAll('.conv-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+  document.getElementById('chatEmptyState').style.display='none';
+  const pane=document.getElementById('activeChatPane');
+  pane.style.display='flex';pane.style.flexDirection='column';pane.style.flex='1';
+  document.getElementById('chatAv').textContent=c.init;
+  document.getElementById('chatAv').style.background=c.col;
+  document.getElementById('chatPaneName').textContent=c.name;
+  document.getElementById('chatPaneStatus').textContent=c.online?'● Online':'○ Offline';
+  document.getElementById('chatPaneStatus').style.color=c.online?'var(--green)':'var(--text3)';
+  ghostOn=c.ghost;
+  document.getElementById('ghostToggle').classList.toggle('on',ghostOn);
+  document.getElementById('ghostBanner').classList.toggle('show',ghostOn);
+  document.getElementById('paneInput').className='pane-input'+(ghostOn?' ghost-in':'');
+  document.getElementById('paneInput').placeholder=ghostOn?'👻 Ghost message — not saved...':'Type a message...';
+  document.getElementById('sendBtn').className='send-btn'+(ghostOn?' ghost-s':'');
+  renderMsgs(c);
+  setTimeout(()=>document.getElementById('paneInput').focus(),50);
+}
+
+function renderMsgs(c){
+  const el=document.getElementById('paneMsgs');el.innerHTML='';
+  if(c.ghost){const d=document.createElement('div');d.className='msg-b recv ghost';d.textContent='👻 Ghost Mode ON — messages are end-to-end encrypted and permanently deleted at session end.';el.appendChild(d);}
+  else{c.msgs.forEach(m=>{const d=document.createElement('div');d.className='msg-b '+(m.from==='me'?'sent':'recv');d.textContent=m.text;el.appendChild(d);});}
+  el.scrollTop=el.scrollHeight;
+}
+
+function toggleGhost(){
+  ghostOn=!ghostOn;
+  document.getElementById('ghostToggle').classList.toggle('on',ghostOn);
+  document.getElementById('ghostBanner').classList.toggle('show',ghostOn);
+  document.getElementById('paneInput').className='pane-input'+(ghostOn?' ghost-in':'');
+  document.getElementById('paneInput').placeholder=ghostOn?'👻 Ghost message — not saved...':'Type a message...';
+  document.getElementById('sendBtn').className='send-btn'+(ghostOn?' ghost-s':'');
+  if(ghostOn){document.getElementById('paneMsgs').innerHTML='';const d=document.createElement('div');d.className='msg-b recv ghost';d.textContent='👻 Ghost Mode activated.';document.getElementById('paneMsgs').appendChild(d);}
+}
+
+function sendMsg(){
+  const inp=document.getElementById('paneInput');const text=inp.value.trim();
+  if(!text||selectedConv===null)return;
+  const el=document.getElementById('paneMsgs');
+  const d=document.createElement('div');d.className='msg-b sent'+(ghostOn?' ghost':'');
+  d.innerHTML=text+'<div class="msg-time'+(ghostOn?'':' recv-t">')+(ghostOn?'">👻 ephemeral':'Just now')+'</div>';
+  el.appendChild(d);el.scrollTop=el.scrollHeight;inp.value='';
+  if(!ghostOn){CONVS[selectedConv].msgs.push({from:'me',text});CONVS[selectedConv].prev=text;renderConvs();document.querySelectorAll('.conv-item').forEach((e,i)=>e.classList.toggle('active',i===selectedConv));}
+  const replies=['Got it! 👍','Sounds good 🙌','Let me check my schedule.','Perfect, talk soon!','🔥','Confirmed!'];
+  setTimeout(()=>{const r=replies[Math.floor(Math.random()*replies.length)];const rd=document.createElement('div');rd.className='msg-b recv'+(ghostOn?' ghost':'');rd.textContent=r;el.appendChild(rd);el.scrollTop=el.scrollHeight;if(!ghostOn)CONVS[selectedConv].msgs.push({from:'them',text:r});},1000+Math.random()*700);
+}
+
+// ═══════ BOOKINGS ═══════
+function renderBookings(){
+  document.getElementById('bookingCount').textContent=`(${BOOKINGS.length})`;
+  const tbody=document.getElementById('bookingsTableBody');if(!tbody)return;
+  tbody.innerHTML=BOOKINGS.map(b=>{
+    const statusMap={confirmed:'sp-confirmed',pending:'sp-pending',completed:'sp-completed',disputed:'sp-disputed',cancelled:'sp-cancelled'};
+    const pct20=Math.round(b.rate*0.2);const pct80=b.rate-pct20;
+    const escrow=b.status==='confirmed'?`<span style="color:var(--amber)">$${pct80} held</span>`:b.status==='completed'?`<span style="color:var(--wood)">Paid ✓</span>`:'-';
+    const action=b.status==='confirmed'?`<button class="btn btn-green btn-xs" onclick="showBookingDetail(${b.id})">Manage</button>`:b.status==='pending'?`<button class="btn btn-ghost btn-xs" onclick="showBookingDetail(${b.id})">View</button>`:`<button class="btn btn-ghost btn-xs" onclick="showBookingDetail(${b.id})">Details</button>`;
+    return`<tr><td style="font-weight:500">${b.with}</td><td>${b.type}</td><td>${b.date}</td><td style="font-weight:600">$${b.rate}</td><td>${escrow}</td><td><span class="status-pill ${statusMap[b.status]}">${b.status.charAt(0).toUpperCase()+b.status.slice(1)}</span></td><td>${action}</td></tr>`;
+  }).join('');
+}
+
+function setBookingView(v){
+  bookingView=v;
+  document.getElementById('bookingListView').style.display=v==='list'?'':'none';
+  document.getElementById('bookingCalView').style.display=v==='calendar'?'':'none';
+  document.getElementById('bookingDetail').style.display='none';
+  if(v==='calendar')renderCal();
+  document.getElementById('bookingViewGrid').classList.toggle('btn-primary',v==='list');
+  document.getElementById('bookingViewCal').classList.toggle('btn-primary',v==='calendar');
+}
+
+function showBookingDetail(id){
+  const b=BOOKINGS.find(x=>x.id===id);if(!b)return;
+  document.getElementById('bookingListView').style.display='none';
+  document.getElementById('bookingCalView').style.display='none';
+  document.getElementById('bookingDetail').style.display='';
+  document.getElementById('detailTitle').textContent=`Booking with ${b.with}`;
+  document.getElementById('detailDate').textContent=`${b.date} · ${b.type}`;
+  const pct20=Math.round(b.rate*0.2);const pct80=b.rate-pct20;
+  document.getElementById('detailTotal').textContent=`$${b.rate}`;
+  document.getElementById('detailReleased').textContent=`$${pct20}`;
+  document.getElementById('detailEscrow').textContent=`$${pct80}`;
+  const statusMap={confirmed:'sp-confirmed',pending:'sp-pending',completed:'sp-completed'};
+  document.getElementById('detailStatus').innerHTML=`<span class="status-pill ${statusMap[b.status]||'sp-pending'}">${b.status}</span>`;
+  const flow=document.getElementById('bookingStatusFlow');
+  const steps=['Requested','Confirmed','Paid','Shoot','Completed'];
+  const stepMap={pending:1,confirmed:2,completed:4};
+  const cur=stepMap[b.status]||0;
+  flow.innerHTML=steps.map((s,i)=>`<div class="bsf-step${i<cur?' done':i===cur?' current':''}">${s}</div>`).join('');
+  const confirmBox=document.getElementById('confirmShootBox');
+  const waitBox=document.getElementById('waitingConfirmBox');
+  if(b.status==='confirmed'){confirmBox.style.display='';waitBox.style.display='none';}
+  else{confirmBox.style.display='none';waitBox.style.display='none';}
+  const actions=document.getElementById('bookingActions');
+  if(b.status==='confirmed'){
+    actions.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="cancelBooking(${b.id})">Cancel Booking</button><button class="btn btn-ghost btn-sm" onclick="showTab('messages')">💬 Message</button>`;
+  }else if(b.status==='completed'){
+    actions.innerHTML=`<button class="btn btn-primary btn-sm" onclick="alert('Review submitted!')">Leave Review</button>`;
+  }else{
+    actions.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="cancelBooking(${b.id})">Cancel Request</button>`;
+  }
+}
+
+function showBookingList(){
+  document.getElementById('bookingDetail').style.display='none';
+  document.getElementById('bookingListView').style.display='';
+}
+
+function cancelBooking(id){
+  const b=BOOKINGS.find(x=>x.id===id);if(!b)return;
+  const msg=`Cancellation Policy:\n\n• Your 20% deposit ($${Math.round(b.rate*.2)}) is non-refundable\n• The remaining 80% ($${b.rate-Math.round(b.rate*.2)}) will be returned to your account\n\nConfirm cancellation?`;
+  if(confirm(msg)){b.status='cancelled';b.creatorCancel++;showBookingList();renderBookings();}
+}
+
+function confirmShoot(){
+  document.getElementById('confirmShootBox').style.display='none';
+  document.getElementById('waitingConfirmBox').style.display='';
+  document.getElementById('waitingConfirmBox').textContent='⏳ Confirmation sent! Waiting for the other party to confirm. Funds will be released as soon as they confirm.';
+  setTimeout(()=>{document.getElementById('waitingConfirmBox').textContent='✅ Both parties confirmed! $'+0+' released. Funds will arrive in ~1 hour.';},2500);
+}
+
+function toggleDispute(){
+  disputeOpen=!disputeOpen;
+  document.getElementById('disputeForm').style.display=disputeOpen?'':'none';
+}
+
+// ═══════ CALENDAR ═══════
+function renderCal(){
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('calTitle').textContent=`${months[calMonth]} ${calYear}`;
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  document.getElementById('calHead').innerHTML=days.map(d=>`<div class="cal-day-name">${d}</div>`).join('');
+  const first=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const today=new Date();
+  const bookedDates=[2,5,22,28];
+  let cells='';
+  for(let i=0;i<first;i++)cells+=`<div class="cal-day other-month">${new Date(calYear,calMonth,i-first+1).getDate()}</div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const isToday=d===today.getDate()&&calMonth===today.getMonth()&&calYear===today.getFullYear();
+    const isBooked=bookedDates.includes(d);
+    cells+=`<div class="cal-day${isToday?' today':isBooked?' booked':''}" title="${isBooked?'Booked':''}">${d}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML=cells;
+}
+function calPrev(){if(calMonth===0){calMonth=11;calYear--;}else calMonth--;renderCal();}
+function calNext(){if(calMonth===11){calMonth=0;calYear++;}else calMonth++;renderCal();}
+
+// ═══════ RESPONSIVE ═══════
+window.addEventListener('resize',()=>{
+  if(isLoggedIn)document.getElementById('bottomNav').style.display=window.innerWidth<=768?'block':'none';
+});
+
+// ═══════ INIT ═══════
+buildReel();
+renderGuestGrid();
+</script>
+</body>
+</html>
