@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
+import BottomNav from '@/components/layout/BottomNav'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
@@ -25,6 +26,7 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           {children}
+          <BottomNav />
         </AuthProvider>
       </body>
     </html>

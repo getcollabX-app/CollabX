@@ -1,0 +1,174 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabase'
+
+export default function AvailableNowPage() {
+  const { user, loading } = useAuth()
+  const router = useRouter()
+  const [creators, setCreators] = useState<any[]>([])
+  const [loadingCreators, setLoadingCreators] = useState(true)
+
+  useEffect(() => {
+    if (!loading && !user) router.push('/signin')
+  }, [user, loading])
+
+  useEffect(() => {
+    fetchAvailable()
+  }, [])
+
+  const fetchAvailable = async () => {
+    const { data } = await supabase
+      .from('creator_listings')
+      .select('*, profile:profiles(*)')
+      .eq('visible', true)
+      .eq('accept_bookings', true)
+    if (data) setCreators(data)
+    setLoadingCreators(false)
+  }
+
+  const handleMessage = async (creatorId: string) => {
+    if (!user) return
+    const { data: existing } = await supabase
+      .from('conversations')
+      .select('id')
+      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
+      .maybeSingle()
+
+    if (existing) {
+      router.push(`/messages?conv=${existing.id}`)
+      return
+    }
+    const { data: newConv } = await supabase
+      .from('conversations')
+      .insert({ participant_1: user.id, participant_2: creatorId, is_ghost: false })
+      .select()
+      .single()
+    if (newConv) router.push(`/messages?conv=${newConv.id}`)
+  }
+
+  if (loading) return null
+
+  return (
+    <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
+      <div style={{ maxWidth: '680px', margin: '0 auto', padding: '28px 20px' }}>
+
+        {/* Header */}
+        <div style={{ marginBottom: '28px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+            <span style={{
+              width: '8px', height: '8px', borderRadius: '50%',
+              background: '#4ADE80', display: 'inline-block',
+              boxShadow: '0 0 8px rgba(74,222,128,0.6)',
+            }} />
+            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
+              Available Now
+            </h1>
+          </div>
+          <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)' }}>
+            Creators ready to connect right now
+          </p>
+        </div>
+
+        {loadingCreators ? (
+          <div style={{ textAlign: 'center', padding: '60px', color: 'rgba(242,237,230,0.3)', fontSize: '13px' }}>
+            Loading…
+          </div>
+        ) : creators.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '80px 20px' }}>
+            <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.2)', marginBottom: '12px' }}>
+              All quiet
+            </div>
+            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.4)', marginBottom: '20px' }}>
+              No creators available right now. Check back soon.
+            </p>
+            <button
+              onClick={() => router.push('/browse')}
+              style={{ padding: '10px 22px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.6)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Browse all creators
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {creators.map(c => {
+              const p = c.profile
+              return (
+                <div
+                  key={c.id}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '14px',
+                    padding: '16px',
+                    background: '#111010',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: '12px',
+                  }}
+                >
+                  {/* Avatar */}
+                  <div style={{
+                    width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
+                    background: '#1F1E1E',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontFamily: 'Cormorant Garamond, serif', fontSize: '20px', fontWeight: 600, color: 'rgba(255,255,255,0.3)',
+                    position: 'relative',
+                  }}>
+                    {p?.display_name?.[0]?.toUpperCase() ?? '?'}
+                    <span style={{
+                      position: 'absolute', bottom: '1px', right: '1px',
+                      width: '10px', height: '10px', borderRadius: '50%',
+                      background: '#4ADE80',
+                      border: '2px solid #0A0908',
+                    }} />
+                  </div>
+
+                  {/* Info */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      {p?.display_name ?? 'Creator'}
+                      {p?.user_type === 'verified_creator' && (
+                        <span style={{ fontSize: '10px', fontWeight: 600, color: '#FFFFFF', background: 'rgba(255,255,255,0.1)', padding: '1px 7px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.15)' }}>
+                          Verified
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)' }}>
+                      {p?.location ?? p?.city ?? 'Location not set'}
+                      {p?.base_rate ? ` · $${p.base_rate}/session` : ''}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                    <button
+                      onClick={() => handleMessage(p?.id)}
+                      style={{
+                        padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
+                        border: '1px solid rgba(255,255,255,0.12)', background: 'transparent',
+                        color: '#F2EDE6', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                      }}
+                    >
+                      Chat
+                    </button>
+                    <button
+                      onClick={() => router.push(`/profile/${p?.id}`)}
+                      style={{
+                        padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
+                        border: 'none', background: '#FFFFFF',
+                        color: '#0A0908', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                      }}
+                    >
+                      Book
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

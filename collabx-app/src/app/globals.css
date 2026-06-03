@@ -1,14 +1,22 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 :root {
-  --wood: #B8895A;
-  --wood-d: #9A6E3F;
-  --wood-l: #D4B896;
-  --green: #4D9E78;
+  --accent: #FFFFFF;
+  --accent-muted: rgba(255,255,255,0.6);
+  --accent-subtle: rgba(255,255,255,0.07);
+  --accent-border: rgba(255,255,255,0.12);
+  --accent-glow: 0 0 24px rgba(255,255,255,0.08);
+  --green: #4ADE80;
+  --green-dim: rgba(74,222,128,0.12);
   --ghost: #9B6FE8;
-  --red: #E05555;
-  --amber: #E8A838;
+  --ghost-dim: rgba(155,111,232,0.12);
+  --red: #F87171;
+  --amber: #FBBF24;
+  --surface-1: #111010;
+  --surface-2: #181717;
+  --surface-3: #1F1E1E;
+  --border: rgba(255,255,255,0.08);
 }
 
 * { box-sizing: border-box; padding: 0; margin: 0; }
@@ -21,10 +29,11 @@ html, body {
 body {
   background: #0A0908;
   color: #F2EDE6;
+  font-family: 'Space Grotesk', sans-serif;
 }
 
 a { color: inherit; text-decoration: none; }
 
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar { width: 3px; height: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #3A3025; border-radius: 2px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }

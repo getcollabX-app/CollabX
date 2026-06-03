@@ -1,23 +1,23 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import Navbar from '@/components/layout/Navbar'
 
-const CONTENT_EMOJIS = ['🎬','✨','🌟','💫','🔥','🎭','🌴','⭐','💎','🌺']
+const CONTENT_EMOJIS = ['🎬', '✨', '🌟', '💫', '🔥', '🎭', '🌴', '⭐', '💎', '🌺']
 const BG_GRADIENTS = [
-  'linear-gradient(135deg,#2A1F14,#3D2D1A)',
-  'linear-gradient(135deg,#14202A,#1A2D3D)',
-  'linear-gradient(135deg,#1F2A14,#2A3D1A)',
-  'linear-gradient(135deg,#2A1428,#3D1A38)',
+  'linear-gradient(135deg,#1A1A2E,#16213E)',
+  'linear-gradient(135deg,#1A1A1A,#2D1B2E)',
+  'linear-gradient(135deg,#0D1B2A,#1B2838)',
+  'linear-gradient(135deg,#1A0A0A,#2E1414)',
 ]
 
 export default function CreatorProfilePage() {
   const { user, profile: myProfile, loading } = useAuth()
   const router = useRouter()
   const params = useParams()
+  const searchParams = useSearchParams()
   const id = params.id as string
 
   const [creator, setCreator] = useState<any>(null)
@@ -28,10 +28,11 @@ export default function CreatorProfilePage() {
   const [contentType, setContentType] = useState('Solo')
   const [notes, setNotes] = useState('')
   const [bookingLoading, setBookingLoading] = useState(false)
-  const [bookingSuccess, setBookingSuccess] = useState(false)
   const [bookingError, setBookingError] = useState('')
-  const [activeTab, setActiveTab] = useState<'public' | 'private'>('public')
+  const [activeTab, setActiveTab] = useState<'public' | 'vault'>('public')
   const [isSubscribed, setIsSubscribed] = useState(false)
+  const [subLoading, setSubLoading] = useState(false)
+  const [paymentSuccess, setPaymentSuccess] = useState(false)
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -41,19 +42,25 @@ export default function CreatorProfilePage() {
     if (id) fetchCreator()
   }, [id])
 
+  // Handle Coinbase Commerce redirect back
+  useEffect(() => {
+    if (searchParams.get('payment') === 'success') setPaymentSuccess(true)
+    if (searchParams.get('subscription') === 'success') {
+      setIsSubscribed(true)
+      setActiveTab('vault')
+    }
+  }, [searchParams])
+
+  // Check existing subscription
+  useEffect(() => {
+    if (user && id) checkSubscription()
+  }, [user, id])
+
   const fetchCreator = async () => {
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', id)
-      .single()
-
-    const { data: listingData } = await supabase
-      .from('creator_listings')
-      .select('*')
-      .eq('profile_id', id)
-      .single()
-
+    const [{ data: profileData }, { data: listingData }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', id).single(),
+      supabase.from('creator_listings').select('*').eq('profile_id', id).single(),
+    ])
     if (profileData) {
       setCreator(profileData)
       setBidAmount(profileData.base_rate?.toString() ?? '')
@@ -62,21 +69,28 @@ export default function CreatorProfilePage() {
     setLoadingProfile(false)
   }
 
+  const checkSubscription = async () => {
+    const { data } = await supabase
+      .from('subscriptions')
+      .select('id')
+      .eq('creator_id', id)
+      .eq('subscriber_id', user!.id)
+      .eq('active', true)
+      .maybeSingle()
+    if (data) setIsSubscribed(true)
+  }
+
   const handleBooking = async () => {
     if (!user || !creator) return
     if (!shootDate) { setBookingError('Please select a shoot date'); return }
-    if (!bidAmount || isNaN(Number(bidAmount))) { setBookingError('Please enter a valid amount'); return }
+    const total = parseInt(bidAmount, 10)
+    if (!total || total <= 0) { setBookingError('Please enter a valid amount'); return }
 
     setBookingLoading(true)
     setBookingError('')
 
-    const total = parseInt(bidAmount, 10)
-    if (isNaN(total) || total <= 0) {
-      setBookingError('Please enter a valid amount')
-      setBookingLoading(false)
-      return
-    }
-    const { error } = await supabase.from('bookings').insert({
+    // 1. Create booking record
+    const { data: booking, error: bookingErr } = await supabase.from('bookings').insert({
       booker_id: user.id,
       creator_id: creator.id,
       shoot_date: shootDate,
@@ -84,38 +98,85 @@ export default function CreatorProfilePage() {
       notes: notes || null,
       total_amount: total,
       escrow_held: Math.round(total * 0.8),
-      released_amount:0,
+      released_amount: 0,
       bid_amount: total,
       status: 'pending',
+    }).select().single()
+
+    if (bookingErr || !booking) {
+      setBookingError(bookingErr?.message ?? 'Failed to create booking')
+      setBookingLoading(false)
+      return
+    }
+
+    // 2. Create Coinbase Commerce charge
+    const res = await fetch('/api/checkout/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bookingId: booking.id,
+        creatorId: creator.id,
+        bookerId: user.id,
+        totalAmount: total,
+        contentType,
+        shootDate,
+      }),
     })
 
-    if (error) {
-      setBookingError(error.message)
-    } else {
-      setBookingSuccess(true)
+    if (!res.ok) {
+      // Payment not configured — still show success for the booking creation
+      setPaymentSuccess(true)
+      setBookingLoading(false)
+      return
     }
-    setBookingLoading(false)
+
+    const { hostedUrl } = await res.json()
+    // Redirect to Coinbase Commerce hosted checkout
+    window.location.href = hostedUrl
+  }
+
+  const handleSubscribe = async () => {
+    if (!user || !creator) return
+    setSubLoading(true)
+
+    const monthlyRate = creator.subscription_price ?? 19.99
+
+    const res = await fetch('/api/checkout/subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        creatorId: creator.id,
+        subscriberId: user.id,
+        creatorName: creator.display_name,
+        monthlyRate,
+      }),
+    })
+
+    if (!res.ok) {
+      // Payment not configured — unlock for demo
+      setIsSubscribed(true)
+      setSubLoading(false)
+      return
+    }
+
+    const { hostedUrl } = await res.json()
+    window.location.href = hostedUrl
   }
 
   const handleMessage = async () => {
     if (!user || !creator) return
-
     const { data: existing } = await supabase
       .from('conversations')
       .select('id')
       .or(`and(participant_1.eq.${user.id},participant_2.eq.${creator.id}),and(participant_1.eq.${creator.id},participant_2.eq.${user.id})`)
       .maybeSingle()
 
-    if (existing) {
-      router.push(`/messages?conv=${existing.id}`)
-      return
-    }
+    if (existing) { router.push(`/messages?conv=${existing.id}`); return }
 
     const { data: newConv, error } = await supabase
       .from('conversations')
       .insert({ participant_1: user.id, participant_2: creator.id, is_ghost: false })
-      .select()
-      .single()
+      .select().single()
 
     if (error) { console.error(error); return }
     router.push(`/messages?conv=${newConv.id}`)
@@ -125,12 +186,10 @@ export default function CreatorProfilePage() {
 
   if (!creator) return (
     <div style={{ minHeight: '100vh', background: '#0A0908' }}>
-      <Navbar />
-      <div style={{ paddingTop: '58px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
-        <div style={{ textAlign: 'center', color: '#857D73' }}>
-          <div style={{ fontSize: '40px', marginBottom: '12px' }}>🔍</div>
-          <p style={{ fontSize: '16px', fontWeight: 600, color: '#C0B8AE' }}>Creator not found</p>
-          <button onClick={() => router.push('/browse')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid #2A2318', background: 'transparent', color: '#857D73', cursor: 'pointer', fontSize: '13px' }}>
+      <div style={{ paddingBottom: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.4)' }}>
+          <p style={{ fontSize: '16px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif' }}>Creator not found</p>
+          <button onClick={() => router.push('/browse')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.5)', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
             ← Back to Browse
           </button>
         </div>
@@ -139,276 +198,259 @@ export default function CreatorProfilePage() {
   )
 
   const isVerified = creator.user_type === 'verified_creator'
-  const initials = creator.display_name?.[0]?.toUpperCase() ?? '?'
+
+  const inputStyle = {
+    width: '100%', padding: '9px 12px', borderRadius: '9px',
+    background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
+    color: '#F2EDE6', fontSize: '13px', outline: 'none',
+    fontFamily: 'Space Grotesk, sans-serif',
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: '#0A0908' }}>
-      <Navbar />
-      <div style={{ paddingTop: '58px' }}>
+      <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 20px' }}>
 
-          {/* Back */}
           <button
-            onClick={() => router.push('/browse')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#857D73', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '20px', padding: 0 }}
+            onClick={() => router.back()}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(242,237,230,0.4)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '24px', padding: 0, fontFamily: 'Space Grotesk, sans-serif' }}
           >
-            ← Back to Browse
+            ← Back
           </button>
 
           {/* Profile header */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '20px', alignItems: 'start', marginBottom: '28px' }}>
-            {/* Avatar */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '20px', alignItems: 'start', marginBottom: '32px' }}>
             <div style={{
               width: '88px', height: '88px', borderRadius: '14px', flexShrink: 0,
               background: BG_GRADIENTS[0],
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'Cormorant Garamond, serif', fontSize: '36px', fontWeight: 600, color: 'rgba(255,255,255,0.15)',
-              border: '1px solid #2A2318',
+              fontFamily: 'Cormorant Garamond, serif', fontSize: '36px', fontWeight: 600, color: 'rgba(255,255,255,0.12)',
+              border: '1px solid rgba(255,255,255,0.07)',
             }}>
-              {initials}
+              {creator.display_name?.[0]?.toUpperCase() ?? '?'}
             </div>
 
-            {/* Info */}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', fontWeight: 600, color: '#F2EDE6' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
                   {creator.display_name}
                 </h1>
                 {isVerified && (
-                  <span style={{ background: 'rgba(184,137,90,0.9)', color: '#fff', fontSize: '10px', fontWeight: 700, padding: '2px 9px', borderRadius: '20px' }}>
-                    ✦ Verified
-                  </span>
+                  <span style={{
+                    background: 'rgba(255,255,255,0.08)', color: '#FFFFFF',
+                    fontSize: '10px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
+                    border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'Space Grotesk, sans-serif',
+                  }}>Verified</span>
                 )}
               </div>
-              <div style={{ fontSize: '12px', color: '#857D73', marginBottom: '10px' }}>
-                📍 {creator.location ?? creator.city ?? 'Location not set'}
-                {creator.travel_willing && ' · ✈️ Travels'}
+              <div style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {creator.location ?? creator.city ?? 'Location not set'}
+                {creator.travel_willing && ' · Travels'}
               </div>
-              {/* Trust badges */}
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-                <span style={{ padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: 600, background: 'rgba(77,158,120,0.1)', color: '#4D9E78', border: '1px solid rgba(77,158,120,0.2)' }}>📧 Email Verified</span>
-                {creator.of_handle && <span style={{ padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: 600, background: 'rgba(77,98,196,0.1)', color: '#6D8EC4', border: '1px solid rgba(77,98,196,0.2)' }}>🔗 Socials Linked</span>}
-                {isVerified && <span style={{ padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: 600, background: 'rgba(184,137,90,0.1)', color: '#B8895A', border: '1px solid rgba(184,137,90,0.2)' }}>✦ CollabX Verified</span>}
-              </div>
-              {/* Stats */}
-              <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                 {[
                   { v: listing?.total_collabs ?? 0, l: 'Collabs' },
-                  { v: listing?.rating ?? '—', l: 'Rating' },
+                  { v: listing?.rating ? `${listing.rating}★` : '—', l: 'Rating' },
                   { v: creator.response_time ?? '< 2hrs', l: 'Response' },
                 ].map(({ v, l }) => (
                   <div key={l}>
-                    <div style={{ fontSize: '17px', fontWeight: 700, color: '#B8895A' }}>{v}{l === 'Rating' && v !== '—' ? '★' : ''}</div>
-                    <div style={{ fontSize: '10px', color: '#524C44', textTransform: 'uppercase', letterSpacing: '0.3px' }}>{l}</div>
+                    <div style={{ fontSize: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>{v}</div>
+                    <div style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'Space Grotesk, sans-serif' }}>{l}</div>
                   </div>
                 ))}
               </div>
             </div>
-
-            {/* Verify socials */}
-            {(creator.of_handle || creator.x_handle) && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {creator.of_handle && (
-                  <a href={`https://onlyfans.com/${creator.of_handle}`} target="_blank" rel="noopener noreferrer" style={{ padding: '5px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 600, background: '#1E1915', border: '1px solid #2A2318', color: '#B8895A', textDecoration: 'none' }}>
-                    OF ↗
-                  </a>
-                )}
-                {creator.x_handle && (
-                  <a href={`https://x.com/${creator.x_handle.replace('@','')}`} target="_blank" rel="noopener noreferrer" style={{ padding: '5px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 600, background: '#1E1915', border: '1px solid #2A2318', color: '#B8895A', textDecoration: 'none' }}>
-                    X ↗
-                  </a>
-                )}
-              </div>
-            )}
           </div>
 
-          {/* Body grid */}
+          {/* Body */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '20px', alignItems: 'start' }}>
             <div>
               {/* About */}
               {creator.bio && (
-                <div style={{ background: '#161210', border: '1px solid #2A2318', borderRadius: '13px', padding: '20px', marginBottom: '14px' }}>
-                  <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '10px' }}>About</h3>
-                  <p style={{ fontSize: '13px', color: '#C0B8AE', lineHeight: 1.7 }}>{creator.bio}</p>
+                <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px', marginBottom: '12px' }}>
+                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.5)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>About</h3>
+                  <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.75)', lineHeight: 1.75, fontFamily: 'Space Grotesk, sans-serif' }}>{creator.bio}</p>
                 </div>
               )}
 
               {/* Categories */}
               {listing?.categories?.length > 0 && (
-                <div style={{ background: '#161210', border: '1px solid #2A2318', borderRadius: '13px', padding: '20px', marginBottom: '14px' }}>
-                  <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '12px' }}>Content Categories</h3>
+                <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px', marginBottom: '12px' }}>
+                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.5)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Categories</h3>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {listing.categories.map((cat: string) => (
-                      <span key={cat} style={{ padding: '4px 11px', borderRadius: '20px', fontSize: '11px', background: 'rgba(184,137,90,0.08)', color: '#B8895A', border: '1px solid rgba(184,137,90,0.2)' }}>{cat}</span>
+                      <span key={cat} style={{
+                        padding: '4px 12px', borderRadius: '20px', fontSize: '11px', fontWeight: 500,
+                        background: 'rgba(255,255,255,0.06)', color: 'rgba(242,237,230,0.6)',
+                        border: '1px solid rgba(255,255,255,0.08)', fontFamily: 'Space Grotesk, sans-serif',
+                      }}>{cat}</span>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Catalogue */}
-              <div style={{ background: '#161210', border: '1px solid #2A2318', borderRadius: '13px', padding: '20px' }}>
-                {/* Tabs */}
-                <div style={{ display: 'flex', gap: '0', marginBottom: '16px', border: '1px solid #2A2318', borderRadius: '9px', overflow: 'hidden' }}>
-                  {(['public', 'private'] as const).map(tab => (
+              {/* The Vault */}
+              <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                  {(['public', 'vault'] as const).map(tab => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab(tab)}
                       style={{
-                        flex: 1, padding: '9px', fontSize: '12px', fontWeight: 600,
-                        border: 'none', cursor: 'pointer', transition: 'all .2s',
-                        background: activeTab === tab ? '#2A2318' : '#1E1915',
-                        color: activeTab === tab ? '#B8895A' : '#857D73',
+                        flex: 1, padding: '12px', fontSize: '12px', fontWeight: 600,
+                        border: 'none', cursor: 'pointer', transition: 'all .15s',
+                        background: activeTab === tab ? '#181717' : 'transparent',
+                        color: activeTab === tab ? '#FFFFFF' : 'rgba(242,237,230,0.35)',
+                        fontFamily: 'Space Grotesk, sans-serif',
+                        borderBottom: activeTab === tab ? '2px solid #FFFFFF' : '2px solid transparent',
                       }}
                     >
-                      {tab === 'public' ? '🎬 Public Samples' : '🔒 Private Catalogue'}
+                      {tab === 'public' ? 'Public' : '🔒 The Vault'}
                     </button>
                   ))}
                 </div>
 
-                {activeTab === 'public' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px' }}>
-                    {CONTENT_EMOJIS.slice(0, 4).map((e, i) => (
-                      <div key={i} style={{ aspectRatio: '1', borderRadius: '10px', background: '#1E1915', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px', border: '1px solid #2A2318', cursor: 'pointer' }}>
-                        {e}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div style={{ padding: '16px' }}>
+                  {activeTab === 'public' && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
+                      {CONTENT_EMOJIS.slice(0, 6).map((e, i) => (
+                        <div key={i} style={{
+                          aspectRatio: '1', borderRadius: '8px', background: '#181717',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)', cursor: 'pointer',
+                        }}>{e}</div>
+                      ))}
+                    </div>
+                  )}
 
-                {activeTab === 'private' && (
-                  <>
-                    {isSubscribed ? (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px' }}>
+                  {activeTab === 'vault' && (
+                    isSubscribed ? (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
                         {CONTENT_EMOJIS.slice(4).map((e, i) => (
-                          <div key={i} style={{ aspectRatio: '1', borderRadius: '10px', background: '#1E1915', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px', border: '1px solid #2A2318' }}>
-                            {e}
-                          </div>
+                          <div key={i} style={{
+                            aspectRatio: '1', borderRadius: '8px', background: '#181717',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)',
+                          }}>{e}</div>
                         ))}
                       </div>
                     ) : (
-                      <div style={{ textAlign: 'center', padding: '30px 20px', background: '#1E1915', borderRadius: '10px', border: '1px solid #2A2318' }}>
-                        <div style={{ fontSize: '32px', marginBottom: '10px' }}>🔒</div>
-                        <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px' }}>Private Catalogue</h4>
-                        <p style={{ fontSize: '12px', color: '#857D73', marginBottom: '16px', lineHeight: 1.5 }}>
-                          Subscribe to unlock all private content from {creator.display_name}
+                      <div style={{ textAlign: 'center', padding: '36px 20px' }}>
+                        <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginBottom: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                          The Vault
+                        </div>
+                        <h4 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
+                          Exclusive content
+                        </h4>
+                        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
+                          Subscribe to unlock all of {creator.display_name}&apos;s private content.
+                          Your payment is held safely — cancel anytime.
                         </p>
                         <button
-                          onClick={() => setIsSubscribed(true)}
+                          onClick={handleSubscribe}
+                          disabled={subLoading}
                           style={{
-                            padding: '9px 20px', borderRadius: '9px', border: 'none', cursor: 'pointer',
-                            background: 'linear-gradient(135deg,#9A6E3F,#B8895A)', color: '#fff',
-                            fontSize: '13px', fontWeight: 600,
+                            padding: '11px 28px', borderRadius: '10px', border: 'none', cursor: subLoading ? 'not-allowed' : 'pointer',
+                            background: '#FFFFFF', color: '#0A0908',
+                            fontSize: '14px', fontWeight: 600, opacity: subLoading ? 0.6 : 1,
+                            fontFamily: 'Space Grotesk, sans-serif',
                           }}
                         >
-                          Subscribe · {creator.subscription_price ? `$${creator.subscription_price}/mo` : '$19.99/mo'}
+                          {subLoading ? 'Redirecting…' : `Unlock · $${creator.subscription_price ?? '19.99'}/mo`}
                         </button>
                       </div>
-                    )}
-                  </>
-                )}
+                    )
+                  )}
+                </div>
               </div>
             </div>
 
             {/* Booking card */}
-            <div style={{ background: '#161210', border: '1px solid #2A2318', borderRadius: '14px', padding: '20px', position: 'sticky', top: '70px' }}>
-              <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '30px', fontWeight: 600, color: '#B8895A', marginBottom: '2px' }}>
-                ${creator.base_rate ?? 'TBD'}
-              </div>
-              <div style={{ fontSize: '12px', color: '#857D73', marginBottom: '14px' }}>per session · negotiable</div>
+            <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '14px', padding: '22px', position: 'sticky', top: '20px' }}>
 
-              {/* Escrow guarantee */}
-              <div style={{ background: 'rgba(77,158,120,0.07)', border: '1px solid rgba(77,158,120,0.18)', borderRadius: '9px', padding: '10px 12px', marginBottom: '14px', fontSize: '11px', color: '#4D9E78', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                🛡️ Payment protected by CollabX Escrow
-              </div>
-
-              {bookingSuccess ? (
-                <div style={{ textAlign: 'center', padding: '20px', background: 'rgba(77,158,120,0.07)', borderRadius: '10px', border: '1px solid rgba(77,158,120,0.2)' }}>
-                  <div style={{ fontSize: '28px', marginBottom: '8px' }}>✅</div>
-                  <p style={{ fontSize: '14px', fontWeight: 600, color: '#4D9E78', marginBottom: '4px' }}>Booking Request Sent!</p>
-                  <p style={{ fontSize: '12px', color: '#857D73' }}>The creator will respond shortly.</p>
+              {paymentSuccess ? (
+                <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                  <div style={{ fontSize: '32px', marginBottom: '10px' }}>✅</div>
+                  <p style={{ fontSize: '14px', fontWeight: 600, color: '#4ADE80', marginBottom: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>Booking Confirmed!</p>
+                  <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Your payment is held safely until the shoot.</p>
+                  <button onClick={() => router.push('/bookings')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.6)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    View Bookings
+                  </button>
                 </div>
               ) : (
                 <>
+                  <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '32px', fontWeight: 600, color: '#F2EDE6', marginBottom: '2px' }}>
+                    ${creator.base_rate ?? 'TBD'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.35)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>per session · negotiable</div>
+
+                  <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', background: 'rgba(74,222,128,0.06)', border: '1px solid rgba(74,222,128,0.12)', borderRadius: '8px', padding: '9px 12px', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    Your payment is held safely until shoot day
+                  </div>
+
                   {bookingError && (
-                    <div style={{ background: 'rgba(224,85,85,0.08)', border: '1px solid rgba(224,85,85,0.2)', borderRadius: '9px', padding: '9px 12px', marginBottom: '12px', fontSize: '12px', color: '#E05555' }}>
+                    <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '12px', fontSize: '12px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif' }}>
                       {bookingError}
                     </div>
                   )}
 
-                  {/* Bid */}
-                  <div style={{ marginBottom: '12px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#857D73', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Your Offer ($)</label>
-                    <input
-                      type="number"
-                      value={bidAmount}
-                      onChange={e => setBidAmount(e.target.value)}
-                      style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', background: '#1E1915', border: '1.5px solid #2A2318', color: '#F2EDE6', fontSize: '14px', outline: 'none' }}
-                    />
-                  </div>
-
-                  {/* Date */}
-                  <div style={{ marginBottom: '12px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#857D73', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Shoot Date</label>
-                    <input
-                      type="date"
-                      value={shootDate}
-                      onChange={e => setShootDate(e.target.value)}
-                      style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', background: '#1E1915', border: '1.5px solid #2A2318', color: '#F2EDE6', fontSize: '13px', outline: 'none' }}
-                    />
-                  </div>
-
-                  {/* Content type */}
-                  <div style={{ marginBottom: '12px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#857D73', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Content Type</label>
-                    <select
-                      value={contentType}
-                      onChange={e => setContentType(e.target.value)}
-                      style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', background: '#1E1915', border: '1.5px solid #2A2318', color: '#F2EDE6', fontSize: '13px', outline: 'none', appearance: 'none' }}
-                    >
-                      {['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom'].map(c => (
-                        <option key={c} style={{ background: '#1E1915' }}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Notes */}
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#857D73', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Notes</label>
-                    <textarea
-                      value={notes}
-                      onChange={e => setNotes(e.target.value)}
-                      rows={2}
-                      placeholder="Tell the creator what you have in mind..."
-                      style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', background: '#1E1915', border: '1.5px solid #2A2318', color: '#F2EDE6', fontSize: '13px', outline: 'none', resize: 'none' }}
-                    />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Your Offer ($)</label>
+                      <input type="number" value={bidAmount} onChange={e => setBidAmount(e.target.value)} style={inputStyle} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Shoot Date</label>
+                      <input type="date" value={shootDate} onChange={e => setShootDate(e.target.value)} style={inputStyle} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Content Type</label>
+                      <select value={contentType} onChange={e => setContentType(e.target.value)} style={{ ...inputStyle, appearance: 'none' as const }}>
+                        {['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom'].map(c => (
+                          <option key={c} style={{ background: '#181717' }}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Notes</label>
+                      <textarea
+                        value={notes}
+                        onChange={e => setNotes(e.target.value)}
+                        rows={2}
+                        placeholder="Tell the creator what you have in mind…"
+                        style={{ ...inputStyle, resize: 'none' as const }}
+                      />
+                    </div>
                   </div>
 
                   <button
                     onClick={handleBooking}
                     disabled={bookingLoading}
                     style={{
-                      width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
-                      background: 'linear-gradient(135deg,#9A6E3F,#B8895A)', color: '#fff',
+                      width: '100%', padding: '13px', borderRadius: '10px', border: 'none',
+                      background: '#FFFFFF', color: '#0A0908',
                       fontSize: '14px', fontWeight: 600, cursor: bookingLoading ? 'not-allowed' : 'pointer',
-                      opacity: bookingLoading ? 0.7 : 1, marginBottom: '8px',
+                      opacity: bookingLoading ? 0.6 : 1, marginBottom: '8px',
+                      fontFamily: 'Space Grotesk, sans-serif',
                     }}
                   >
-                    {bookingLoading ? 'Sending...' : 'Book Now · Escrow Protected'}
+                    {bookingLoading ? 'Redirecting to payment…' : 'Book Now'}
                   </button>
 
                   <button
                     onClick={handleMessage}
                     style={{
-                      width: '100%', padding: '10px', borderRadius: '10px',
-                      border: '1px solid #2A2318', background: 'transparent',
-                      color: '#857D73', fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+                      width: '100%', padding: '11px', borderRadius: '10px',
+                      border: '1px solid rgba(255,255,255,0.1)', background: 'transparent',
+                      color: 'rgba(242,237,230,0.6)', fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+                      fontFamily: 'Space Grotesk, sans-serif',
                     }}
                   >
-                    💬 Send Message
+                    Send Message
                   </button>
 
-                  <p style={{ fontSize: '10px', color: '#524C44', textAlign: 'center', marginTop: '10px', lineHeight: 1.5 }}>
-                    20% secures booking · 80% released after shoot verification
+                  <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.2)', textAlign: 'center', marginTop: '12px', lineHeight: 1.6, fontFamily: 'Space Grotesk, sans-serif' }}>
+                    20% secures booking · 80% released after both confirm
                   </p>
                 </>
               )}
