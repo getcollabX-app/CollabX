@@ -93,7 +93,7 @@ export default function HomePage() {
           position: 'relative', zIndex: 1,
           fontFamily: 'Space Grotesk, sans-serif',
         }}>
-          Connect with verified adult creators for private shoots, custom
+          Connect with verified creators for private sessions, custom
           content, and exclusive collaborations — on your terms.
         </p>
 
@@ -170,7 +170,7 @@ export default function HomePage() {
               Collab<span style={{ color: '#FFFFFF' }}>X</span>
             </div>
             <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.35)', lineHeight: 1.7, maxWidth: '220px', marginBottom: '14px' }}>
-              The professional booking marketplace for adult creators, fans, and studios.
+              The professional booking marketplace for creators, fans, and studios.
             </p>
           </div>
           {[
@@ -194,7 +194,7 @@ export default function HomePage() {
           borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex',
           alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px',
         }}>
-          <span style={{ fontSize: '11px', color: 'rgba(242,237,230,0.25)' }}>© 2025 CollabX Inc. All rights reserved. · For adults 18+ only</span>
+          <span style={{ fontSize: '11px', color: 'rgba(242,237,230,0.25)' }}>© 2025 CollabX Inc. All rights reserved.</span>
           <div style={{ display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
             {['Privacy', 'Terms', 'Cookies', '§2257'].map(link => (
               <a key={link} href="#" style={{ fontSize: '11px', color: 'rgba(242,237,230,0.25)' }}>{link}</a>

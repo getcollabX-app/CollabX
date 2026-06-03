@@ -265,78 +265,18 @@ function CreatorProfilePage() {
                 </div>
               )}
 
-              {/* The Vault */}
+              {/* Public samples */}
               <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', overflow: 'hidden' }}>
-                <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                  {(['public', 'vault'] as const).map(tab => (
-                    <button
-                      key={tab}
-                      onClick={() => setActiveTab(tab)}
-                      style={{
-                        flex: 1, padding: '12px', fontSize: '12px', fontWeight: 600,
-                        border: 'none', cursor: 'pointer', transition: 'all .15s',
-                        background: activeTab === tab ? '#181717' : 'transparent',
-                        color: activeTab === tab ? '#FFFFFF' : 'rgba(242,237,230,0.35)',
-                        fontFamily: 'Space Grotesk, sans-serif',
-                        borderBottom: activeTab === tab ? '2px solid #FFFFFF' : '2px solid transparent',
-                      }}
-                    >
-                      {tab === 'public' ? 'Public' : '🔒 The Vault'}
-                    </button>
-                  ))}
-                </div>
-
                 <div style={{ padding: '16px' }}>
-                  {activeTab === 'public' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
-                      {CONTENT_EMOJIS.slice(0, 6).map((e, i) => (
-                        <div key={i} style={{
-                          aspectRatio: '1', borderRadius: '8px', background: '#181717',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)', cursor: 'pointer',
-                        }}>{e}</div>
-                      ))}
-                    </div>
-                  )}
-
-                  {activeTab === 'vault' && (
-                    isSubscribed ? (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
-                        {CONTENT_EMOJIS.slice(4).map((e, i) => (
-                          <div key={i} style={{
-                            aspectRatio: '1', borderRadius: '8px', background: '#181717',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)',
-                          }}>{e}</div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div style={{ textAlign: 'center', padding: '36px 20px' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginBottom: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                          The Vault
-                        </div>
-                        <h4 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
-                          Exclusive content
-                        </h4>
-                        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
-                          Subscribe to unlock all of {creator.display_name}&apos;s private content.
-                          Your payment is held safely — cancel anytime.
-                        </p>
-                        <button
-                          onClick={handleSubscribe}
-                          disabled={subLoading}
-                          style={{
-                            padding: '11px 28px', borderRadius: '10px', border: 'none', cursor: subLoading ? 'not-allowed' : 'pointer',
-                            background: '#FFFFFF', color: '#0A0908',
-                            fontSize: '14px', fontWeight: 600, opacity: subLoading ? 0.6 : 1,
-                            fontFamily: 'Space Grotesk, sans-serif',
-                          }}
-                        >
-                          {subLoading ? 'Redirecting…' : `Unlock · $${creator.subscription_price ?? '19.99'}/mo`}
-                        </button>
-                      </div>
-                    )
-                  )}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
+                    {CONTENT_EMOJIS.slice(0, 6).map((e, i) => (
+                      <div key={i} style={{
+                        aspectRatio: '1', borderRadius: '8px', background: '#181717',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)', cursor: 'pointer',
+                      }}>{e}</div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -372,7 +312,7 @@ function CreatorProfilePage() {
                     <div>
                       <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Content Type</label>
                       <select value={contentType} onChange={e => setContentType(e.target.value)} style={{ ...inputStyle, appearance: 'none' as const }}>
-                        {['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom'].map(c => (
+                        {['Solo','Couples','Roleplay','Outdoor','Lifestyle','Studio/Pro','Custom'].map(c => (
                           <option key={c} style={{ background: '#181717' }}>{c}</option>
                         ))}
                       </select>

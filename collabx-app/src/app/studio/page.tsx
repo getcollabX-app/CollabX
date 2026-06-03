@@ -68,7 +68,7 @@ export default function StudioLandingPage() {
           lineHeight: 1.8, marginBottom: '40px', fontFamily: 'Space Grotesk, sans-serif',
         }}>
           CollabX Studio gives production companies and brands direct access to
-          verified adult creators — advanced discovery, platform analytics, roster
+          verified creators — advanced discovery, platform analytics, roster
           management, and priority booking in one place.
         </p>
         <div style={{ display: 'flex', gap: '12px' }}>
@@ -118,7 +118,7 @@ export default function StudioLandingPage() {
           fontFamily: 'Space Grotesk, sans-serif',
         }}>Apply for Studio Access</Link>
         <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.2)', marginTop: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>
-          Applications reviewed within 24 hours · Adult content companies only
+          Applications reviewed within 24 hours · Professional companies only
         </p>
       </div>
 

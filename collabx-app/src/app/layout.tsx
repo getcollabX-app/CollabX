@@ -5,11 +5,11 @@ import BottomNav from '@/components/layout/BottomNav'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
-  description: 'The professional booking marketplace for adult creators, fans, and studios. Private, secure, verified.',
-  keywords: 'creator booking, adult creators, collabx, private shoots, creator marketplace',
+  description: 'The professional booking marketplace for creators, fans, and studios. Private, secure, verified.',
+  keywords: 'creator booking, collabx, creator marketplace, book creators',
   openGraph: {
     title: 'CollabX — Book Your Fav Creators',
-    description: 'Connect with verified adult creators for private shoots and exclusive collaborations.',
+    description: 'Connect with verified creators for private sessions and exclusive collaborations.',
     url: 'https://collabxapp.com',
     siteName: 'CollabX',
     type: 'website',
