@@ -32,7 +32,6 @@ function CreatorProfilePage() {
   const [activeTab, setActiveTab] = useState<'public' | 'vault'>('public')
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [subLoading, setSubLoading] = useState(false)
-  const [paymentSuccess, setPaymentSuccess] = useState(false)
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -42,9 +41,8 @@ function CreatorProfilePage() {
     if (id) fetchCreator()
   }, [id])
 
-  // Handle Coinbase Commerce redirect back
+  // Handle subscription success redirect back
   useEffect(() => {
-    if (searchParams.get('payment') === 'success') setPaymentSuccess(true)
     if (searchParams.get('subscription') === 'success') {
       setIsSubscribed(true)
       setActiveTab('vault')
@@ -109,30 +107,8 @@ function CreatorProfilePage() {
       return
     }
 
-    // 2. Create Coinbase Commerce charge
-    const res = await fetch('/api/checkout/booking', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        bookingId: booking.id,
-        creatorId: creator.id,
-        bookerId: user.id,
-        totalAmount: total,
-        contentType,
-        shootDate,
-      }),
-    })
-
-    if (!res.ok) {
-      // Payment not configured — still show success for the booking creation
-      setPaymentSuccess(true)
-      setBookingLoading(false)
-      return
-    }
-
-    const { hostedUrl } = await res.json()
-    // Redirect to Coinbase Commerce hosted checkout
-    window.location.href = hostedUrl
+    // Redirect to custom payment page — that page handles NOWPayments
+    router.push(`/payment/${booking.id}`)
   }
 
   const handleSubscribe = async () => {
@@ -368,17 +344,7 @@ function CreatorProfilePage() {
             {/* Booking card */}
             <div className="profile-booking-card" style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '14px', padding: '22px', position: 'sticky', top: '20px' }}>
 
-              {paymentSuccess ? (
-                <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                  <div style={{ fontSize: '32px', marginBottom: '10px' }}>✅</div>
-                  <p style={{ fontSize: '14px', fontWeight: 600, color: '#4ADE80', marginBottom: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>Booking Confirmed!</p>
-                  <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Your payment is held safely until the shoot.</p>
-                  <button onClick={() => router.push('/bookings')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.6)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
-                    View Bookings
-                  </button>
-                </div>
-              ) : (
-                <>
+              <>
                   <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '32px', fontWeight: 600, color: '#F2EDE6', marginBottom: '2px' }}>
                     ${creator.base_rate ?? 'TBD'}
                   </div>
@@ -452,8 +418,7 @@ function CreatorProfilePage() {
                   <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.2)', textAlign: 'center', marginTop: '12px', lineHeight: 1.6, fontFamily: 'Space Grotesk, sans-serif' }}>
                     20% secures booking · 80% released after both confirm
                   </p>
-                </>
-              )}
+              </>
             </div>
           </div>
         </div>

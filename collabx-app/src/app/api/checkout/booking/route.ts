@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-const NOWPAYMENTS_API = 'https://api.nowpayments.io/v1/invoice'
+const NOWPAYMENTS_API = 'https://api.nowpayments.io/v1/payment'
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://collabxapp.com'
 
 export async function POST(req: NextRequest) {
@@ -25,11 +25,10 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         price_amount: totalAmount,
         price_currency: 'usd',
+        pay_currency: 'usdceth',
         order_id: `booking-${bookingId}`,
         order_description: `CollabX Booking — ${contentType} on ${shootDate}`,
         ipn_callback_url: `${APP_URL}/api/webhooks/nowpayments`,
-        success_url: `${APP_URL}/bookings?payment=success&id=${bookingId}`,
-        cancel_url: `${APP_URL}/bookings?payment=cancelled&id=${bookingId}`,
       }),
     })
 
@@ -41,8 +40,10 @@ export async function POST(req: NextRequest) {
     const data = await res.json()
 
     return NextResponse.json({
-      invoiceId: data.id,
-      hostedUrl: data.invoice_url,
+      paymentId: data.payment_id,
+      payAddress: data.pay_address,
+      payAmount: data.pay_amount,
+      payCurrency: data.pay_currency,
     })
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 })
