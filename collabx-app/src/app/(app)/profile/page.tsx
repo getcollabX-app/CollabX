@@ -30,6 +30,10 @@ export default function MyProfilePage() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [deleteLoading, setDeleteLoading] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -351,17 +355,126 @@ export default function MyProfilePage() {
                 </div>
               ))}
             </div>
-            <button
-              onClick={async () => { await supabase.auth.signOut(); router.push('/') }}
-              style={{
-                marginTop: '20px', padding: '9px 18px', borderRadius: '9px',
-                border: '1px solid rgba(248,113,113,0.2)', background: 'rgba(248,113,113,0.06)',
-                color: '#F87171', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-              }}
-            >
-              Sign Out
-            </button>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap' }}>
+              <button
+                onClick={async () => { await supabase.auth.signOut(); router.push('/') }}
+                style={{
+                  padding: '9px 18px', borderRadius: '9px',
+                  border: '1px solid rgba(248,113,113,0.2)', background: 'rgba(248,113,113,0.06)',
+                  color: '#F87171', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                Sign Out
+              </button>
+              <button
+                onClick={() => { setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
+                style={{
+                  padding: '9px 18px', borderRadius: '9px',
+                  border: '1px solid rgba(255,255,255,0.07)', background: 'transparent',
+                  color: 'rgba(242,237,230,0.3)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                Delete Account
+              </button>
+            </div>
           </div>
+
+          {/* Delete account modal */}
+          {showDeleteModal && (
+            <div style={{
+              position: 'fixed', inset: 0, zIndex: 1000,
+              background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
+            }}>
+              <div style={{
+                width: '100%', maxWidth: '420px',
+                background: '#111010', borderRadius: '16px',
+                border: '1px solid rgba(248,113,113,0.2)',
+                padding: '28px',
+                boxShadow: '0 8px 48px rgba(0,0,0,0.6)',
+              }}>
+                <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
+                  Delete your account?
+                </h3>
+                <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.45)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
+                  This permanently deletes your account, profile, and all data. This cannot be undone.
+                </p>
+
+                {deleteError && (
+                  <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '14px', fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    {deleteError}
+                  </div>
+                )}
+
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.4)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  Type DELETE to confirm
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={e => setDeleteConfirmText(e.target.value)}
+                  placeholder="DELETE"
+                  style={{
+                    width: '100%', padding: '11px 14px', borderRadius: '10px',
+                    background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: '14px', outline: 'none', color: '#F2EDE6',
+                    fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px',
+                  }}
+                />
+
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button
+                    onClick={() => setShowDeleteModal(false)}
+                    style={{
+                      flex: 1, padding: '11px', borderRadius: '10px',
+                      border: '1px solid rgba(255,255,255,0.08)', background: 'transparent',
+                      color: 'rgba(242,237,230,0.5)', fontSize: '13px', cursor: 'pointer',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={deleteConfirmText !== 'DELETE' || deleteLoading}
+                    onClick={async () => {
+                      if (deleteConfirmText !== 'DELETE') return
+                      setDeleteLoading(true)
+                      setDeleteError('')
+                      try {
+                        const { data: { session } } = await supabase.auth.getSession()
+                        const res = await fetch('/api/account/delete', {
+                          method: 'DELETE',
+                          headers: { Authorization: `Bearer ${session?.access_token}` },
+                        })
+                        if (!res.ok) {
+                          const { error } = await res.json()
+                          setDeleteError(error ?? 'Something went wrong')
+                          setDeleteLoading(false)
+                          return
+                        }
+                        await supabase.auth.signOut()
+                        router.push('/')
+                      } catch {
+                        setDeleteError('Network error. Please try again.')
+                        setDeleteLoading(false)
+                      }
+                    }}
+                    style={{
+                      flex: 1, padding: '11px', borderRadius: '10px', border: 'none',
+                      background: deleteConfirmText === 'DELETE' ? '#F87171' : 'rgba(248,113,113,0.15)',
+                      color: deleteConfirmText === 'DELETE' ? '#fff' : 'rgba(248,113,113,0.35)',
+                      fontSize: '13px', fontWeight: 600,
+                      cursor: deleteConfirmText === 'DELETE' && !deleteLoading ? 'pointer' : 'not-allowed',
+                      opacity: deleteLoading ? 0.6 : 1,
+                      transition: 'all .15s', fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    {deleteLoading ? 'Deleting…' : 'Delete Account'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Bottom save */}
           <button

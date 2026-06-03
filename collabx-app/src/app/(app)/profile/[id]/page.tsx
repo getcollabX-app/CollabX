@@ -263,7 +263,7 @@ function CreatorProfilePage() {
           </div>
 
           {/* Body */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '20px', alignItems: 'start' }}>
+          <div className="profile-body-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '20px', alignItems: 'start' }}>
             <div>
               {/* About */}
               {creator.bio && (
@@ -366,7 +366,7 @@ function CreatorProfilePage() {
             </div>
 
             {/* Booking card */}
-            <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '14px', padding: '22px', position: 'sticky', top: '20px' }}>
+            <div className="profile-booking-card" style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '14px', padding: '22px', position: 'sticky', top: '20px' }}>
 
               {paymentSuccess ? (
                 <div style={{ textAlign: 'center', padding: '20px 0' }}>

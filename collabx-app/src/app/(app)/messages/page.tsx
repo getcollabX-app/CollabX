@@ -18,6 +18,7 @@ function MessagesPage() {
   const [ghostMode, setGhostMode] = useState(false)
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
   const [loadingConvs, setLoadingConvs] = useState(true)
+  const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -32,7 +33,6 @@ function MessagesPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  // Regular message subscription (non-ghost)
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
@@ -44,7 +44,6 @@ function MessagesPage() {
         filter: `conversation_id=eq.${selectedConv.id}`,
       }, payload => {
         setMessages(prev => {
-          // Avoid duplicate from our own optimistic update
           if (prev.some(m => m.id === payload.new.id)) return prev
           return [...prev, payload.new]
         })
@@ -80,7 +79,10 @@ function MessagesPage() {
     const convId = searchParams.get('conv')
     if (convId) {
       const match = enriched.find(c => c.id === convId)
-      if (match) setSelectedConv(match)
+      if (match) {
+        setSelectedConv(match)
+        setMobileView('chat')
+      }
     }
   }
 
@@ -97,7 +99,6 @@ function MessagesPage() {
 
   const startGhostSession = useCallback(() => {
     if (!selectedConv || !user) return
-    // Clear regular messages, enter ghost mode
     setMessages([])
     setGhostMode(true)
 
@@ -128,7 +129,6 @@ function MessagesPage() {
 
   const endGhostSession = useCallback(async () => {
     if (!ghostChannel) return
-    // Broadcast end event so other party clears too
     await ghostChannel.send({ type: 'broadcast', event: 'ghost_end', payload: {} })
     ghostChannel.unsubscribe()
     setGhostChannel(null)
@@ -144,20 +144,17 @@ function MessagesPage() {
     setNewMessage('')
 
     if (ghostMode && ghostChannel) {
-      // Ghost: broadcast only, never touch DB
       const payload = {
         id: `ghost-${Date.now()}`,
         sender_id: user.id,
         content,
         created_at: new Date().toISOString(),
       }
-      // Add to own UI immediately (self: false means broadcast doesn't echo back)
       setMessages(prev => [...prev, { ...payload, is_ghost: true }])
       await ghostChannel.send({ type: 'broadcast', event: 'ghost_message', payload })
       return
     }
 
-    // Regular: optimistic + DB
     const optimistic = {
       id: `opt-${Date.now()}`,
       conversation_id: selectedConv.id,
@@ -185,6 +182,12 @@ function MessagesPage() {
     setSelectedConv(conv)
     setMessages([])
     setGhostMode(false)
+    setMobileView('chat')
+  }
+
+  const backToList = () => {
+    if (ghostMode) endGhostSession()
+    setMobileView('list')
   }
 
   if (loading) return null
@@ -194,13 +197,19 @@ function MessagesPage() {
   return (
     <div style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: '72px' }}>
-        <div style={{
-          display: 'grid', gridTemplateColumns: '280px 1fr',
-          flex: 1, overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.06)',
-        }}>
+        <div
+          className="msg-grid"
+          style={{
+            display: 'grid', gridTemplateColumns: '280px 1fr',
+            flex: 1, overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
 
-          {/* Sidebar */}
-          <div style={{ borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          {/* Sidebar — hidden on mobile when chat is open */}
+          <div
+            className={mobileView === 'chat' ? 'msg-sidebar msg-sidebar-hidden' : 'msg-sidebar'}
+            style={{ borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+          >
             <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>Messages</h3>
             </div>
@@ -222,23 +231,22 @@ function MessagesPage() {
                       onClick={() => selectConversation(conv)}
                       style={{
                         display: 'flex', alignItems: 'center', gap: '11px',
-                        padding: '12px 14px', cursor: 'pointer',
+                        padding: '14px', cursor: 'pointer',
                         borderBottom: '1px solid rgba(255,255,255,0.04)',
                         background: isActive ? '#181717' : 'transparent',
                         transition: 'background .1s',
                       }}
                     >
                       <div style={{
-                        width: '38px', height: '38px', borderRadius: '50%', flexShrink: 0,
-                        background: '#1F1E1E',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
+                        background: '#1F1E1E', border: '1px solid rgba(255,255,255,0.08)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontFamily: 'Cormorant Garamond, serif', fontSize: '15px', fontWeight: 600, color: 'rgba(255,255,255,0.4)',
+                        fontFamily: 'Cormorant Garamond, serif', fontSize: '16px', fontWeight: 600, color: 'rgba(255,255,255,0.4)',
                       }}>
                         {other?.display_name?.[0]?.toUpperCase() ?? '?'}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
                           {other?.display_name ?? 'Unknown'}
                         </div>
                         <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.3)', marginTop: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>
@@ -252,159 +260,175 @@ function MessagesPage() {
             </div>
           </div>
 
-          {/* Chat pane */}
-          {!selectedConv ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(242,237,230,0.25)' }}>
-              <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>Select a conversation</p>
-              <p style={{ fontSize: '12px', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>or message a creator from their profile</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-
-              {/* Chat header */}
-              <div style={{
-                padding: '12px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div style={{
-                    width: '34px', height: '34px', borderRadius: '50%',
-                    background: ghostMode ? `rgba(155,111,232,0.2)` : '#1F1E1E',
-                    border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontFamily: 'Cormorant Garamond, serif', fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.4)',
-                    transition: 'all .3s',
-                  }}>
-                    {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
-                      {selectedConv.otherProfile?.display_name ?? 'Unknown'}
+          {/* Chat pane — hidden on mobile when list is showing */}
+          <div
+            className={mobileView === 'list' ? 'msg-chat msg-chat-hidden' : 'msg-chat'}
+            style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}
+          >
+            {!selectedConv ? (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(242,237,230,0.25)' }}>
+                <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>Select a conversation</p>
+                <p style={{ fontSize: '12px', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>or message a creator from their profile</p>
+              </div>
+            ) : (
+              <>
+                {/* Chat header */}
+                <div style={{
+                  padding: '12px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
+                  flexShrink: 0,
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    {/* Back arrow — only visible on mobile via CSS */}
+                    <button
+                      className="msg-back-btn"
+                      onClick={backToList}
+                      style={{
+                        background: 'none', border: 'none', cursor: 'pointer',
+                        color: 'rgba(242,237,230,0.6)', fontSize: '20px', padding: '0 4px 0 0',
+                        lineHeight: 1, flexShrink: 0,
+                      }}
+                    >
+                      ←
+                    </button>
+                    <div style={{
+                      width: '34px', height: '34px', borderRadius: '50%',
+                      background: ghostMode ? 'rgba(155,111,232,0.2)' : '#1F1E1E',
+                      border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      fontFamily: 'Cormorant Garamond, serif', fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.4)',
+                      transition: 'all .3s', flexShrink: 0,
+                    }}>
+                      {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
                     </div>
-                    {ghostMode && (
-                      <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, letterSpacing: '0.5px' }}>
-                        GHOST SESSION ACTIVE
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        {selectedConv.otherProfile?.display_name ?? 'Unknown'}
                       </div>
+                      {ghostMode && (
+                        <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, letterSpacing: '0.5px' }}>
+                          GHOST SESSION ACTIVE
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ flexShrink: 0 }}>
+                    {!ghostMode ? (
+                      <button
+                        onClick={startGhostSession}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '6px',
+                          padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
+                          border: '1px solid rgba(155,111,232,0.25)',
+                          background: 'rgba(155,111,232,0.06)',
+                          color: 'rgba(155,111,232,0.7)', fontSize: '12px', fontWeight: 600,
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}
+                      >
+                        👻 Ghost
+                      </button>
+                    ) : (
+                      <button
+                        onClick={endGhostSession}
+                        style={{
+                          padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
+                          border: '1px solid rgba(248,113,113,0.3)',
+                          background: 'rgba(248,113,113,0.06)',
+                          color: '#F87171', fontSize: '12px', fontWeight: 600,
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}
+                      >
+                        End Session
+                      </button>
                     )}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  {!ghostMode ? (
-                    <button
-                      onClick={startGhostSession}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '6px',
-                        padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
-                        border: '1px solid rgba(155,111,232,0.25)',
-                        background: 'rgba(155,111,232,0.06)',
-                        color: 'rgba(155,111,232,0.7)', fontSize: '12px', fontWeight: 600,
-                        fontFamily: 'Space Grotesk, sans-serif',
-                      }}
-                    >
-                      👻 Start Ghost Session
-                    </button>
-                  ) : (
-                    <button
-                      onClick={endGhostSession}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '6px',
-                        padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
-                        border: `1px solid rgba(248,113,113,0.3)`,
-                        background: 'rgba(248,113,113,0.06)',
-                        color: '#F87171', fontSize: '12px', fontWeight: 600,
-                        fontFamily: 'Space Grotesk, sans-serif',
-                      }}
-                    >
-                      End Session
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Ghost banner */}
-              {ghostMode && (
-                <div style={{
-                  background: `rgba(155,111,232,0.07)`,
-                  borderBottom: `1px solid rgba(155,111,232,0.15)`,
-                  padding: '8px 18px', fontSize: '11px', color: GHOST,
-                  display: 'flex', alignItems: 'center', gap: '6px',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                }}>
-                  👻 Messages are not saved. Both sides clear when session ends.
-                </div>
-              )}
-
-              {/* Messages */}
-              <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {messages.length === 0 && (
-                  <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.25)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                    {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
+                {/* Ghost banner */}
+                {ghostMode && (
+                  <div style={{
+                    background: 'rgba(155,111,232,0.07)',
+                    borderBottom: '1px solid rgba(155,111,232,0.15)',
+                    padding: '8px 18px', fontSize: '11px', color: GHOST,
+                    display: 'flex', alignItems: 'center', gap: '6px',
+                    fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0,
+                  }}>
+                    👻 Messages are not saved. Both sides clear when session ends.
                   </div>
                 )}
-                {messages.map(msg => {
-                  const isMine = msg.sender_id === user?.id
-                  return (
-                    <div
-                      key={msg.id}
-                      style={{
-                        maxWidth: '68%', padding: '10px 14px',
-                        fontSize: '14px', lineHeight: 1.55,
-                        alignSelf: isMine ? 'flex-end' : 'flex-start',
-                        background: isMine
-                          ? (ghostMode ? `rgba(155,111,232,0.6)` : '#FFFFFF')
-                          : (ghostMode ? `rgba(155,111,232,0.12)` : '#181717'),
-                        color: isMine
-                          ? (ghostMode ? '#fff' : '#0A0908')
-                          : '#F2EDE6',
-                        borderRadius: isMine ? '14px 14px 3px 14px' : '14px 14px 14px 3px',
-                        border: !isMine && !ghostMode ? '1px solid rgba(255,255,255,0.06)' : 'none',
-                        fontFamily: 'Space Grotesk, sans-serif',
-                      }}
-                    >
-                      {msg.content}
-                    </div>
-                  )
-                })}
-                <div ref={messagesEndRef} />
-              </div>
 
-              {/* Input */}
-              <div style={{
-                padding: '12px 14px', borderTop: '1px solid rgba(255,255,255,0.06)',
-                display: 'flex', gap: '8px', alignItems: 'center',
-                background: ghostMode ? `rgba(155,111,232,0.04)` : 'transparent',
-              }}>
-                <input
-                  type="text"
-                  value={newMessage}
-                  onChange={e => setNewMessage(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && sendMessage()}
-                  placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
-                  style={{
-                    flex: 1, padding: '10px 14px', borderRadius: '24px',
-                    background: '#181717',
-                    border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.3)' : 'rgba(255,255,255,0.07)'}`,
-                    color: '#F2EDE6', fontSize: '14px', outline: 'none',
-                    fontFamily: 'Space Grotesk, sans-serif',
-                  }}
-                />
-                <button
-                  onClick={sendMessage}
-                  style={{
-                    width: '38px', height: '38px', borderRadius: '50%', border: 'none',
-                    background: ghostMode ? GHOST : '#FFFFFF',
-                    color: ghostMode ? '#fff' : '#0A0908',
-                    fontSize: '16px', cursor: 'pointer', flexShrink: 0,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    transition: 'background .2s',
-                  }}
-                >
-                  ↑
-                </button>
-              </div>
-            </div>
-          )}
+                {/* Messages */}
+                <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {messages.length === 0 && (
+                    <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.25)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                      {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
+                    </div>
+                  )}
+                  {messages.map(msg => {
+                    const isMine = msg.sender_id === user?.id
+                    return (
+                      <div
+                        key={msg.id}
+                        style={{
+                          maxWidth: '72%', padding: '10px 14px',
+                          fontSize: '14px', lineHeight: 1.55,
+                          alignSelf: isMine ? 'flex-end' : 'flex-start',
+                          background: isMine
+                            ? (ghostMode ? 'rgba(155,111,232,0.6)' : '#FFFFFF')
+                            : (ghostMode ? 'rgba(155,111,232,0.12)' : '#181717'),
+                          color: isMine ? (ghostMode ? '#fff' : '#0A0908') : '#F2EDE6',
+                          borderRadius: isMine ? '14px 14px 3px 14px' : '14px 14px 14px 3px',
+                          border: !isMine && !ghostMode ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}
+                      >
+                        {msg.content}
+                      </div>
+                    )
+                  })}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* Input */}
+                <div style={{
+                  padding: '12px 14px', borderTop: '1px solid rgba(255,255,255,0.06)',
+                  display: 'flex', gap: '8px', alignItems: 'center',
+                  background: ghostMode ? 'rgba(155,111,232,0.04)' : 'transparent',
+                  flexShrink: 0,
+                }}>
+                  <input
+                    type="text"
+                    value={newMessage}
+                    onChange={e => setNewMessage(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && sendMessage()}
+                    placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
+                    style={{
+                      flex: 1, padding: '10px 14px', borderRadius: '24px',
+                      background: '#181717',
+                      border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.3)' : 'rgba(255,255,255,0.07)'}`,
+                      color: '#F2EDE6', fontSize: '14px', outline: 'none',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  />
+                  <button
+                    onClick={sendMessage}
+                    style={{
+                      width: '40px', height: '40px', borderRadius: '50%', border: 'none',
+                      background: ghostMode ? GHOST : '#FFFFFF',
+                      color: ghostMode ? '#fff' : '#0A0908',
+                      fontSize: '18px', cursor: 'pointer', flexShrink: 0,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      transition: 'background .2s',
+                    }}
+                  >
+                    ↑
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
         </div>
       </div>
     </div>
