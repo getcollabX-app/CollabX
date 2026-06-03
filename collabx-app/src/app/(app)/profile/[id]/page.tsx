@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -13,7 +13,7 @@ const BG_GRADIENTS = [
   'linear-gradient(135deg,#1A0A0A,#2E1414)',
 ]
 
-export default function CreatorProfilePage() {
+function CreatorProfilePage() {
   const { user, profile: myProfile, loading } = useAuth()
   const router = useRouter()
   const params = useParams()
@@ -459,5 +459,13 @@ export default function CreatorProfilePage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function CreatorProfilePageWrapper() {
+  return (
+    <Suspense>
+      <CreatorProfilePage />
+    </Suspense>
   )
 }
