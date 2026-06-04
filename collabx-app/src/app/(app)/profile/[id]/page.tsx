@@ -229,11 +229,14 @@ function CreatorProfilePage() {
                   {creator.display_name}
                 </h1>
                 {isVerified && (
-                  <span style={{
-                    background: 'rgba(255,255,255,0.08)', color: '#FFFFFF',
-                    fontSize: '10px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
-                    border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'Space Grotesk, sans-serif',
-                  }}>Verified</span>
+                  /* Premium verified badge — white diamond + checkmark */
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: '20px', padding: '3px 10px 3px 7px' }}>
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 1L10.5 5.5H15L11.5 8.5L13 13L8 10L3 13L4.5 8.5L1 5.5H5.5L8 1Z" fill="white" fillOpacity="0.9"/>
+                      <path d="M5.5 8L7 9.5L10.5 6" stroke="#0A0908" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: '#FFFFFF', fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.3px' }}>Verified</span>
+                  </span>
                 )}
               </div>
               <div style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
@@ -367,8 +370,20 @@ function CreatorProfilePage() {
                   </div>
                   <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.55)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>per session · negotiable</div>
 
-                  <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.65)', background: 'rgba(74,222,128,0.06)', border: '1px solid rgba(74,222,128,0.12)', borderRadius: '8px', padding: '9px 12px', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                    Your payment is held safely until shoot day
+                  {/* Escrow split diagram */}
+                  <div style={{ background: 'rgba(74,222,128,0.05)', border: '1px solid rgba(74,222,128,0.12)', borderRadius: '10px', padding: '12px 14px', marginBottom: '16px' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 600, color: 'rgba(74,222,128,0.8)', letterSpacing: '0.8px', textTransform: 'uppercase', marginBottom: '8px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                      Escrow — your money is safe
+                    </div>
+                    {/* Split bar */}
+                    <div style={{ display: 'flex', borderRadius: '6px', overflow: 'hidden', height: '8px', marginBottom: '8px' }}>
+                      <div style={{ width: '20%', background: '#4ADE80', opacity: 0.9 }} />
+                      <div style={{ width: '80%', background: 'rgba(255,255,255,0.12)' }} />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: '10px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>20% secures booking</span>
+                      <span style={{ fontSize: '10px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>80% released after shoot</span>
+                    </div>
                   </div>
 
                   {bookingError && (

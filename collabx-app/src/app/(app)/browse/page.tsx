@@ -160,6 +160,45 @@ export default function BrowsePage() {
             </div>
           ) : (
             <>
+              {/* Featured creators horizontal scroll */}
+              {filtered.length > 0 && (
+                <div style={{ marginBottom: '28px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '1px', fontFamily: 'Space Grotesk, sans-serif' }}>Featured</div>
+                    <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif' }}>scroll →</div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '8px', scrollbarWidth: 'none' as const, msOverflowStyle: 'none' as const }}>
+                    {filtered.slice(0, Math.min(8, filtered.length)).map((creator, idx) => {
+                      const p = creator.profile
+                      const bg = BG_GRADIENTS[idx % BG_GRADIENTS.length]
+                      return (
+                        <div key={`feat-${creator.id}`} onClick={() => router.push(`/profile/${p?.id}`)} style={{ flexShrink: 0, width: '120px', cursor: 'pointer' }}>
+                          <div style={{ width: '120px', height: '160px', borderRadius: '12px', background: bg, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', position: 'relative', overflow: 'hidden' }}>
+                            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-65%)', fontFamily: 'Cormorant Garamond, serif', fontSize: '56px', fontWeight: 600, color: 'rgba(255,255,255,0.07)', userSelect: 'none', pointerEvents: 'none' }}>
+                              {p?.display_name?.[0]?.toUpperCase() ?? '?'}
+                            </div>
+                            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '60%', background: 'linear-gradient(to top, rgba(10,9,8,0.95) 0%, transparent 100%)' }} />
+                            <div style={{ position: 'relative', zIndex: 1 }}>
+                              <div style={{ fontSize: '11px', fontWeight: 700, color: '#FFFFFF', fontFamily: 'Space Grotesk, sans-serif' }}>{p?.display_name ?? '—'}</div>
+                              {p?.base_rate && <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>${p.base_rate}</div>}
+                            </div>
+                            {creator.accept_bookings && <span style={{ position: 'absolute', top: '8px', right: '8px', width: '7px', height: '7px', borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 6px rgba(74,222,128,0.7)' }} />}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Section divider */}
+              {filtered.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '1px', fontFamily: 'Space Grotesk, sans-serif' }}>All Creators</div>
+                  <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.06)' }} />
+                </div>
+              )}
+
               {creators.length < 10 && (
                 <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '18px 24px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                   <div>
