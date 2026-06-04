@@ -196,14 +196,31 @@ function CreatorProfilePage() {
 
           {/* Profile header */}
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '20px', alignItems: 'start', marginBottom: '32px' }}>
-            <div style={{
-              width: '88px', height: '88px', borderRadius: '14px', flexShrink: 0,
-              background: BG_GRADIENTS[0],
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'Cormorant Garamond, serif', fontSize: '36px', fontWeight: 600, color: 'rgba(255,255,255,0.12)',
-              border: '1px solid rgba(255,255,255,0.07)',
-            }}>
-              {creator.display_name?.[0]?.toUpperCase() ?? '?'}
+            {/* Circular avatar with availability glow ring */}
+            <div style={{ position: 'relative', flexShrink: 0, width: '92px', height: '92px' }}>
+              <div style={{
+                width: '88px', height: '88px', borderRadius: '50%',
+                background: BG_GRADIENTS[0],
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: 'Cormorant Garamond, serif', fontSize: '34px', fontWeight: 600, color: 'rgba(255,255,255,0.2)',
+                border: listing?.accept_bookings
+                  ? '2px solid rgba(74,222,128,0.6)'
+                  : '2px solid rgba(255,255,255,0.1)',
+                boxShadow: listing?.accept_bookings
+                  ? '0 0 18px rgba(74,222,128,0.25), inset 0 0 20px rgba(74,222,128,0.05)'
+                  : 'none',
+                transition: 'box-shadow 0.4s ease, border-color 0.4s ease',
+              }}>
+                {creator.display_name?.[0]?.toUpperCase() ?? '?'}
+              </div>
+              {listing?.accept_bookings && (
+                <span style={{
+                  position: 'absolute', bottom: '4px', right: '4px',
+                  width: '14px', height: '14px', borderRadius: '50%',
+                  background: '#4ADE80', border: '2px solid #0A0908',
+                  boxShadow: '0 0 8px rgba(74,222,128,0.7)',
+                }} />
+              )}
             </div>
 
             <div>

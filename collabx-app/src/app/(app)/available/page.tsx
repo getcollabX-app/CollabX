@@ -78,15 +78,21 @@ export default function AvailableNowPage() {
           </div>
         ) : creators.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '80px 20px' }}>
-            <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.2)', marginBottom: '12px' }}>
-              All quiet
+            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(74,222,128,0.07)', border: '1px solid rgba(74,222,128,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
+              <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'rgba(74,222,128,0.35)', display: 'inline-block' }} />
             </div>
-            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', marginBottom: '20px' }}>
-              No creators available right now. Check back soon.
+            <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '24px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
+              All quiet right now
+            </h3>
+            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', marginBottom: '6px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
+              No creators available at the moment.
+            </p>
+            <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.45)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Check back soon or browse the full catalogue.
             </p>
             <button
               onClick={() => router.push('/browse')}
-              style={{ padding: '10px 22px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.6)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+              style={{ padding: '11px 24px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: 'rgba(242,237,230,0.75)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}
             >
               Browse all creators
             </button>

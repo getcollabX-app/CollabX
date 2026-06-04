@@ -19,6 +19,7 @@ function MessagesPage() {
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
   const [loadingConvs, setLoadingConvs] = useState(true)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
+  const [showTyping, setShowTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -183,6 +184,9 @@ function MessagesPage() {
     setMessages([])
     setGhostMode(false)
     setMobileView('chat')
+    // Brief typing indicator on open — makes chat feel alive
+    setShowTyping(true)
+    setTimeout(() => setShowTyping(false), 2200)
   }
 
   const backToList = () => {
@@ -363,6 +367,14 @@ function MessagesPage() {
                   {messages.length === 0 && (
                     <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.45)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
                       {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
+                    </div>
+                  )}
+                  {/* Typing indicator */}
+                  {showTyping && (
+                    <div style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '5px', padding: '10px 14px', background: '#181717', borderRadius: '14px 14px 14px 3px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
                     </div>
                   )}
                   {messages.map(msg => {

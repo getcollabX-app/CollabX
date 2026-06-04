@@ -183,6 +183,22 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* ── Marquee ticker ───────────────────────────────────────── */}
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)', padding: '12px 0', overflow: 'hidden' }}>
+        <div className="ticker-track">
+          {[...Array(2)].map((_, r) => (
+            <span key={r} style={{ display: 'flex', gap: '0' }}>
+              {['Verified Creators', 'Escrow Protected', 'Ghost Chat', 'Global Bookings', 'Instant Payouts', 'Zero Bots', 'Private & Secure'].map(item => (
+                <span key={item} style={{ display: 'inline-flex', alignItems: 'center', gap: '16px', padding: '0 32px', fontSize: '11px', fontWeight: 500, color: 'rgba(255,255,255,0.22)', letterSpacing: '1.2px', textTransform: 'uppercase', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap' }}>
+                  <span style={{ width: '3px', height: '3px', borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'inline-block', flexShrink: 0 }} />
+                  {item}
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* ── Final CTA ────────────────────────────────────────────── */}
       <div style={{ padding: '80px 20px', textAlign: 'center', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
         <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(32px,5vw,56px)', marginBottom: '14px', color: '#F2EDE6', fontWeight: 600 }}>Ready to start?</h2>

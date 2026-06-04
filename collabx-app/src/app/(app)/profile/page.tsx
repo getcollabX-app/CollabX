@@ -174,10 +174,20 @@ export default function MyProfilePage() {
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '680px', margin: '0 auto', padding: '28px 20px' }}>
 
+          {/* Personalized greeting for fans */}
+          {!isCreator && displayName && (
+            <div style={{ marginBottom: '20px' }}>
+              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '32px', fontWeight: 600, color: '#F2EDE6', lineHeight: 1 }}>
+                Welcome back,<br />
+                <span style={{ color: 'rgba(255,255,255,0.75)', fontStyle: 'italic' }}>{displayName}.</span>
+              </p>
+            </div>
+          )}
+
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '12px' }}>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
-              {isCreator ? 'Creator Profile' : 'My Account'}
+              {isCreator ? 'Creator Profile' : 'Account'}
             </h1>
             <button
               onClick={handleSave}
