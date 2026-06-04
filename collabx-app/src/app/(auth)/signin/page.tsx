@@ -40,7 +40,7 @@ export default function SigninPage() {
 
   const labelStyle = {
     display: 'block', fontSize: '11px', fontWeight: 600,
-    color: 'rgba(242,237,230,0.4)', marginBottom: '6px',
+    color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
     textTransform: 'uppercase' as const, letterSpacing: '0.8px',
   }
 
@@ -68,7 +68,7 @@ export default function SigninPage() {
           <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', marginBottom: '6px', color: '#F2EDE6', fontWeight: 600 }}>
             Welcome back
           </h2>
-          <p style={{ color: 'rgba(242,237,230,0.4)', fontSize: '13px', marginBottom: '26px' }}>
+          <p style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', marginBottom: '26px' }}>
             Sign in to your CollabX account
           </p>
 
@@ -121,11 +121,11 @@ export default function SigninPage() {
             {loading ? 'Signing in…' : 'Sign In'}
           </button>
 
-          <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(242,237,230,0.35)' }}>
+          <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(242,237,230,0.55)' }}>
             No account?{' '}
             <Link href="/signup" style={{ color: '#F2EDE6', fontWeight: 600 }}>Join free</Link>
             {' · '}
-            <Link href="/forgot-password" style={{ color: 'rgba(242,237,230,0.35)' }}>Forgot password?</Link>
+            <Link href="/forgot-password" style={{ color: 'rgba(242,237,230,0.55)' }}>Forgot password?</Link>
           </p>
         </div>
       </div>

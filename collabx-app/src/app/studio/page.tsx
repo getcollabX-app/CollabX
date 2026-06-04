@@ -98,7 +98,7 @@ export default function StudioLandingPage() {
               border: '1px solid rgba(255,255,255,0.06)',
             }}>
               <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', fontWeight: 600, marginBottom: '12px' }}>{title}</div>
-              <div style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', lineHeight: 1.75, fontFamily: 'Space Grotesk, sans-serif' }}>{desc}</div>
+              <div style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', lineHeight: 1.75, fontFamily: 'Space Grotesk, sans-serif' }}>{desc}</div>
             </div>
           ))}
         </div>
@@ -109,7 +109,7 @@ export default function StudioLandingPage() {
         <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(40px,6vw,72px)', fontWeight: 600, marginBottom: '6px' }}>
           $85<span style={{ fontSize: '22px', color: 'rgba(255,255,255,0.3)', fontWeight: 400 }}>/month</span>
         </div>
-        <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', marginBottom: '32px', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', marginBottom: '32px', fontFamily: 'Space Grotesk, sans-serif' }}>
           Flat rate. No per-booking fees. Cancel anytime.
         </p>
         <Link href="/studio/signup" style={{
@@ -128,7 +128,7 @@ export default function StudioLandingPage() {
         display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
       }}>
         <span style={{ fontSize: '11px', color: 'rgba(242,237,230,0.2)', fontFamily: 'Space Grotesk, sans-serif' }}>© 2025 CollabX Inc.</span>
-        <Link href="/" style={{ fontSize: '11px', color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to CollabX</Link>
+        <Link href="/" style={{ fontSize: '11px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to CollabX</Link>
       </footer>
     </div>
   )

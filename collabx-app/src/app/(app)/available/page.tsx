@@ -67,13 +67,13 @@ export default function AvailableNowPage() {
               Available Now
             </h1>
           </div>
-          <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)' }}>
+          <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)' }}>
             Creators ready to connect right now
           </p>
         </div>
 
         {loadingCreators ? (
-          <div style={{ textAlign: 'center', padding: '60px', color: 'rgba(242,237,230,0.3)', fontSize: '13px' }}>
+          <div style={{ textAlign: 'center', padding: '60px', color: 'rgba(242,237,230,0.5)', fontSize: '13px' }}>
             Loading…
           </div>
         ) : creators.length === 0 ? (
@@ -81,7 +81,7 @@ export default function AvailableNowPage() {
             <div style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.2)', marginBottom: '12px' }}>
               All quiet
             </div>
-            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.4)', marginBottom: '20px' }}>
+            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', marginBottom: '20px' }}>
               No creators available right now. Check back soon.
             </p>
             <button
@@ -134,7 +134,7 @@ export default function AvailableNowPage() {
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)' }}>
+                    <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)' }}>
                       {p?.location ?? p?.city ?? 'Location not set'}
                       {p?.base_rate ? ` · $${p.base_rate}/session` : ''}
                     </div>

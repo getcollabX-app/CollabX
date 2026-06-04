@@ -109,7 +109,7 @@ export default function BookingsPage() {
   }
 
   const statusColors: Record<string, string> = {
-    pending: '#E8A838', confirmed: '#4D9E78', completed: 'rgba(255,255,255,0.65)', cancelled: 'rgba(242,237,230,0.4)', disputed: '#E05555',
+    pending: '#E8A838', confirmed: '#4D9E78', completed: 'rgba(255,255,255,0.65)', cancelled: 'rgba(242,237,230,0.65)', disputed: '#E05555',
   }
   const statusBg: Record<string, string> = {
     pending: 'rgba(232,168,56,0.12)', confirmed: 'rgba(77,158,120,0.12)', completed: 'rgba(184,137,90,0.12)', cancelled: 'rgba(133,125,115,0.12)', disputed: 'rgba(224,85,85,0.12)',
@@ -124,17 +124,17 @@ export default function BookingsPage() {
 
           {/* Header */}
           <div style={{ marginBottom: '20px' }}>
-            <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.25)', marginBottom: '8px' }}>
-              <span style={{ cursor: 'pointer', color: 'rgba(242,237,230,0.4)' }} onClick={() => router.push('/')}>Home</span>
+            <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', marginBottom: '8px' }}>
+              <span style={{ cursor: 'pointer', color: 'rgba(242,237,230,0.65)' }} onClick={() => router.push('/')}>Home</span>
               {' › '}
-              {view === 'detail' && <span style={{ cursor: 'pointer', color: 'rgba(242,237,230,0.4)' }} onClick={() => setView('list')}>Bookings › </span>}
+              {view === 'detail' && <span style={{ cursor: 'pointer', color: 'rgba(242,237,230,0.65)' }} onClick={() => setView('list')}>Bookings › </span>}
               <span style={{ color: 'rgba(242,237,230,0.7)', fontWeight: 500 }}>{view === 'list' ? 'Bookings' : 'Booking Detail'}</span>
             </div>
             {view === 'list' && (
               <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>Bookings</h1>
             )}
             {view === 'detail' && (
-              <button onClick={() => setView('list')} style={{ color: 'rgba(242,237,230,0.4)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+              <button onClick={() => setView('list')} style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                 ← Back to Bookings
               </button>
             )}
@@ -144,14 +144,14 @@ export default function BookingsPage() {
           {view === 'list' && (
             <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '13px', overflow: 'hidden' }}>
               <div style={{ padding: '14px 18px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: '14px', fontWeight: 600, color: '#F2EDE6' }}>
-                All Bookings <span style={{ color: 'rgba(242,237,230,0.25)', fontWeight: 400, fontSize: '12px' }}>({bookings.length})</span>
+                All Bookings <span style={{ color: 'rgba(242,237,230,0.45)', fontWeight: 400, fontSize: '12px' }}>({bookings.length})</span>
               </div>
               {loadingBookings ? (
-                <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(242,237,230,0.25)' }}>Loading...</div>
+                <div style={{ padding: '40px', textAlign: 'center', color: 'rgba(242,237,230,0.45)' }}>Loading...</div>
               ) : bookings.length === 0 ? (
-                <div style={{ padding: '60px', textAlign: 'center', color: 'rgba(242,237,230,0.25)' }}>
+                <div style={{ padding: '60px', textAlign: 'center', color: 'rgba(242,237,230,0.45)' }}>
                   <div style={{ fontSize: '36px', marginBottom: '12px', opacity: 0.4 }}>📅</div>
-                  <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.4)', marginBottom: '4px' }}>No bookings yet</p>
+                  <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.65)', marginBottom: '4px' }}>No bookings yet</p>
                   <p style={{ fontSize: '12px' }}>Book a creator from their profile to get started</p>
                 </div>
               ) : (
@@ -160,7 +160,7 @@ export default function BookingsPage() {
                     <thead>
                       <tr style={{ background: '#181717' }}>
                         {['With', 'Type', 'Date', 'Amount', 'Escrow', 'Status', ''].map(h => (
-                          <th key={h} style={{ padding: '9px 15px', textAlign: 'left' as const, fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.25)', textTransform: 'uppercase' as const, letterSpacing: '0.5px' }}>{h}</th>
+                          <th key={h} style={{ padding: '9px 15px', textAlign: 'left' as const, fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.45)', textTransform: 'uppercase' as const, letterSpacing: '0.5px' }}>{h}</th>
                         ))}
                       </tr>
                     </thead>
@@ -171,18 +171,18 @@ export default function BookingsPage() {
                           <td style={{ padding: '12px 15px', fontSize: '12px', color: 'rgba(242,237,230,0.7)' }}>{b.content_type}</td>
                           <td style={{ padding: '12px 15px', fontSize: '12px', color: 'rgba(242,237,230,0.7)' }}>{new Date(b.shoot_date).toLocaleDateString()}</td>
                           <td style={{ padding: '12px 15px', fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.65)' }}>${b.total_amount}</td>
-                          <td style={{ padding: '12px 15px', fontSize: '12px', color: b.status === 'confirmed' ? '#4D9E78' : 'rgba(242,237,230,0.25)' }}>
+                          <td style={{ padding: '12px 15px', fontSize: '12px', color: b.status === 'confirmed' ? '#4D9E78' : 'rgba(242,237,230,0.45)' }}>
                             {b.status === 'confirmed' ? `$${b.escrow_held} held` : b.status === 'completed' ? 'Paid out ✓' : '—'}
                           </td>
                           <td style={{ padding: '12px 15px' }}>
-                            <span style={{ padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: 600, background: statusBg[b.status] ?? '#181717', color: statusColors[b.status] ?? 'rgba(242,237,230,0.4)' }}>
+                            <span style={{ padding: '3px 9px', borderRadius: '20px', fontSize: '11px', fontWeight: 600, background: statusBg[b.status] ?? '#181717', color: statusColors[b.status] ?? 'rgba(242,237,230,0.65)' }}>
                               {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
                             </span>
                           </td>
                           <td style={{ padding: '12px 15px' }}>
                             <button
                               onClick={() => { setSelectedBooking(b); setView('detail'); setDisputeOpen(false) }}
-                              style={{ padding: '5px 12px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: 'rgba(242,237,230,0.4)', fontSize: '11px', cursor: 'pointer' }}
+                              style={{ padding: '5px 12px', borderRadius: '7px', border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: 'rgba(242,237,230,0.65)', fontSize: '11px', cursor: 'pointer' }}
                             >
                               Manage
                             </button>
@@ -205,7 +205,7 @@ export default function BookingsPage() {
                     <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', color: '#F2EDE6', marginBottom: '4px' }}>
                       Booking with {selectedBooking.otherName}
                     </h2>
-                    <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)' }}>
+                    <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)' }}>
                       {selectedBooking.content_type} · {new Date(selectedBooking.shoot_date).toLocaleDateString()}
                     </p>
                   </div>
@@ -220,7 +220,7 @@ export default function BookingsPage() {
                     const stepMap: Record<string, number> = { pending: 0, confirmed: 1, shooting: 2, completed: 3 }
                     const cur = stepMap[selectedBooking.status] ?? 0
                     return (
-                      <div key={s} style={{ flex: 1, textAlign: 'center' as const, fontSize: '10px', fontWeight: 600, padding: '8px 2px', position: 'relative' as const, color: i <= cur ? '#4D9E78' : 'rgba(242,237,230,0.25)' }}>
+                      <div key={s} style={{ flex: 1, textAlign: 'center' as const, fontSize: '10px', fontWeight: 600, padding: '8px 2px', position: 'relative' as const, color: i <= cur ? '#4D9E78' : 'rgba(242,237,230,0.45)' }}>
                         <div style={{ position: 'absolute' as const, top: 0, left: 0, right: 0, height: '3px', background: i <= cur ? '#4D9E78' : 'rgba(255,255,255,0.08)', borderRadius: '2px' }} />
                         {s}
                       </div>
@@ -233,11 +233,11 @@ export default function BookingsPage() {
                   <div style={{ fontSize: '12px', fontWeight: 600, color: '#4D9E78', marginBottom: '10px' }}>💰 Escrow Breakdown</div>
                   {[
                     { label: 'Total Booking', val: `$${selectedBooking.total_amount}`, color: '#F2EDE6' },
-                    { label: `Released at acceptance (20%)`, val: `$${Math.round(selectedBooking.total_amount * 0.2)}`, color: selectedBooking.status === 'confirmed' || selectedBooking.status === 'completed' ? '#4D9E78' : 'rgba(242,237,230,0.25)' },
-                    { label: 'Held in Escrow (80%)', val: `$${Math.round(selectedBooking.total_amount * 0.8)}`, color: selectedBooking.status === 'confirmed' ? '#E8A838' : 'rgba(242,237,230,0.25)' },
+                    { label: `Released at acceptance (20%)`, val: `$${Math.round(selectedBooking.total_amount * 0.2)}`, color: selectedBooking.status === 'confirmed' || selectedBooking.status === 'completed' ? '#4D9E78' : 'rgba(242,237,230,0.45)' },
+                    { label: 'Held in Escrow (80%)', val: `$${Math.round(selectedBooking.total_amount * 0.8)}`, color: selectedBooking.status === 'confirmed' ? '#E8A838' : 'rgba(242,237,230,0.45)' },
                   ].map(({ label, val, color }) => (
                     <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '5px' }}>
-                      <span style={{ color: 'rgba(242,237,230,0.4)' }}>{label}</span>
+                      <span style={{ color: 'rgba(242,237,230,0.65)' }}>{label}</span>
                       <span style={{ fontWeight: 600, color }}>{val}</span>
                     </div>
                   ))}
@@ -247,7 +247,7 @@ export default function BookingsPage() {
                 {selectedBooking.status === 'pending' && selectedBooking.isCreator && (
                   <div style={{ background: 'rgba(184,137,90,0.06)', border: '1px solid rgba(184,137,90,0.2)', borderRadius: '11px', padding: '18px', textAlign: 'center' as const, marginBottom: '12px' }}>
                     <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px' }}>New Booking Request</h4>
-                    <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', marginBottom: '14px' }}>
+                    <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', marginBottom: '14px' }}>
                       Accept to confirm the shoot. ${Math.round(selectedBooking.total_amount * 0.2)} (20%) releases to you immediately.
                     </p>
                     <button
@@ -273,7 +273,7 @@ export default function BookingsPage() {
                     {(selectedBooking.isCreator ? !selectedBooking.creator_confirmed : !selectedBooking.booker_confirmed) ? (
                       <div style={{ background: 'rgba(77,158,120,0.06)', border: '1px solid rgba(77,158,120,0.2)', borderRadius: '11px', padding: '18px', textAlign: 'center' as const, marginBottom: '12px' }}>
                         <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px' }}>Confirm Shoot Completed ✅</h4>
-                        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', marginBottom: '14px' }}>
+                        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', marginBottom: '14px' }}>
                           Both parties must confirm to release the remaining ${Math.round(selectedBooking.total_amount * 0.8)} (80%).
                         </p>
                         <button
@@ -311,7 +311,7 @@ export default function BookingsPage() {
                   )}
                   <button
                     onClick={() => router.push('/messages')}
-                    style={{ padding: '9px 18px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: 'rgba(242,237,230,0.4)', fontSize: '13px', cursor: 'pointer' }}
+                    style={{ padding: '9px 18px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.08)', background: 'transparent', color: 'rgba(242,237,230,0.65)', fontSize: '13px', cursor: 'pointer' }}
                   >
                     💬 Message
                   </button>
@@ -326,14 +326,14 @@ export default function BookingsPage() {
               )}
 
               <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '13px', padding: '18px' }}>
-                <button onClick={() => setDisputeOpen(p => !p)} style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                <button onClick={() => setDisputeOpen(p => !p)} style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                   ⚠️ File a Dispute
                 </button>
                 {disputeOpen && (
                   <div style={{ marginTop: '14px' }}>
                     <h4 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '12px' }}>File a Dispute</h4>
                     <div style={{ marginBottom: '12px' }}>
-                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.4)', marginBottom: '5px', textTransform: 'uppercase' as const }}>Reason</label>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.65)', marginBottom: '5px', textTransform: 'uppercase' as const }}>Reason</label>
                       <select value={disputeReason} onChange={e => setDisputeReason(e.target.value)} style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', background: '#181717', border: '1.5px solid rgba(255,255,255,0.08)', color: '#F2EDE6', fontSize: '13px', outline: 'none' }}>
                         <option value="">Select a reason</option>
                         <option>Creator no-show</option>
@@ -344,7 +344,7 @@ export default function BookingsPage() {
                       </select>
                     </div>
                     <div style={{ marginBottom: '12px' }}>
-                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.4)', marginBottom: '5px', textTransform: 'uppercase' as const }}>Description</label>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.65)', marginBottom: '5px', textTransform: 'uppercase' as const }}>Description</label>
                       <textarea value={disputeDesc} onChange={e => setDisputeDesc(e.target.value)} rows={3} placeholder="Describe what happened..." style={{ width: '100%', padding: '9px 12px', borderRadius: '9px', background: '#181717', border: '1.5px solid rgba(255,255,255,0.08)', color: '#F2EDE6', fontSize: '13px', outline: 'none', resize: 'none' as const }} />
                     </div>
                     <button onClick={() => { alert('Dispute filed. CollabX team will review within 24 hours.'); setDisputeOpen(false) }} style={{ padding: '9px 18px', borderRadius: '9px', border: '1px solid rgba(224,85,85,0.3)', background: 'rgba(224,85,85,0.08)', color: '#E05555', fontSize: '13px', cursor: 'pointer' }}>

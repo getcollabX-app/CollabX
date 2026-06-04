@@ -215,9 +215,9 @@ function MessagesPage() {
             </div>
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {loadingConvs ? (
-                <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(242,237,230,0.25)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Loading…</div>
+                <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(242,237,230,0.45)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Loading…</div>
               ) : conversations.length === 0 ? (
-                <div style={{ padding: '32px 16px', textAlign: 'center', color: 'rgba(242,237,230,0.25)' }}>
+                <div style={{ padding: '32px 16px', textAlign: 'center', color: 'rgba(242,237,230,0.45)' }}>
                   <p style={{ fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>No conversations yet</p>
                   <p style={{ fontSize: '11px', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>Message a creator from their profile</p>
                 </div>
@@ -249,7 +249,7 @@ function MessagesPage() {
                         <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
                           {other?.display_name ?? 'Unknown'}
                         </div>
-                        <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.3)', marginTop: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginTop: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>
                           Tap to open
                         </div>
                       </div>
@@ -266,8 +266,8 @@ function MessagesPage() {
             style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}
           >
             {!selectedConv ? (
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(242,237,230,0.25)' }}>
-                <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>Select a conversation</p>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(242,237,230,0.45)' }}>
+                <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>Select a conversation</p>
                 <p style={{ fontSize: '12px', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>or message a creator from their profile</p>
               </div>
             ) : (
@@ -361,7 +361,7 @@ function MessagesPage() {
                 {/* Messages */}
                 <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {messages.length === 0 && (
-                    <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.25)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.45)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
                       {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
                     </div>
                   )}

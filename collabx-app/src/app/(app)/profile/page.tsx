@@ -140,7 +140,7 @@ export default function MyProfilePage() {
 
   const labelStyle = {
     display: 'block', fontSize: '10px', fontWeight: 600,
-    color: 'rgba(242,237,230,0.4)', marginBottom: '6px',
+    color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
     textTransform: 'uppercase' as const, letterSpacing: '0.8px',
     fontFamily: 'Space Grotesk, sans-serif',
   }
@@ -241,7 +241,7 @@ export default function MyProfilePage() {
           {isCreator && (
             <div style={sectionStyle}>
               <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>Social Verification</h3>
-              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.3)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
                 URLs used for identity verification only — never shown as clickable links to fans.
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
@@ -286,7 +286,7 @@ export default function MyProfilePage() {
                   <input type="number" value={videoCallRate} onChange={e => setVideoCallRate(e.target.value)} placeholder="e.g. 5" style={inputStyle} min="5" />
                 </div>
               </div>
-              <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.25)', fontFamily: 'Space Grotesk, sans-serif' }}>CollabX takes 8% on all transactions.</p>
+              <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif' }}>CollabX takes 8% on all transactions.</p>
             </div>
           )}
 
@@ -294,7 +294,7 @@ export default function MyProfilePage() {
           {isCreator && (
             <div style={sectionStyle}>
               <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>Content Categories</h3>
-              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.3)', marginBottom: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>Select all that apply</p>
+              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>Select all that apply</p>
               <div style={{ display: 'flex', flexWrap: 'wrap' as const, gap: '6px' }}>
                 {CATEGORIES.map(cat => {
                   const active = selectedCategories.includes(cat)
@@ -307,7 +307,7 @@ export default function MyProfilePage() {
                         cursor: 'pointer', transition: 'all .15s',
                         border: `1px solid ${active ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.07)'}`,
                         background: active ? 'rgba(255,255,255,0.1)' : 'transparent',
-                        color: active ? '#FFFFFF' : 'rgba(242,237,230,0.4)',
+                        color: active ? '#FFFFFF' : 'rgba(242,237,230,0.65)',
                         fontFamily: 'Space Grotesk, sans-serif',
                       }}
                     >
@@ -331,7 +331,7 @@ export default function MyProfilePage() {
                   <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</div>
-                      <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>{sub}</div>
+                      <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>{sub}</div>
                     </div>
                     <Toggle on={on} onToggle={toggle} />
                   </div>
@@ -350,7 +350,7 @@ export default function MyProfilePage() {
                 { label: 'Member Since', value: profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : '—' },
               ].map(({ label, value }) => (
                 <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  <span style={{ color: 'rgba(242,237,230,0.4)' }}>{label}</span>
+                  <span style={{ color: 'rgba(242,237,230,0.65)' }}>{label}</span>
                   <span style={{ color: 'rgba(242,237,230,0.75)', textTransform: 'capitalize' }}>{value ?? '—'}</span>
                 </div>
               ))}
@@ -371,7 +371,7 @@ export default function MyProfilePage() {
                 style={{
                   padding: '9px 18px', borderRadius: '9px',
                   border: '1px solid rgba(255,255,255,0.07)', background: 'transparent',
-                  color: 'rgba(242,237,230,0.3)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                  color: 'rgba(242,237,230,0.5)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
                 }}
               >
                 Delete Account
@@ -406,7 +406,7 @@ export default function MyProfilePage() {
                   </div>
                 )}
 
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.4)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.65)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>
                   Type DELETE to confirm
                 </label>
                 <input

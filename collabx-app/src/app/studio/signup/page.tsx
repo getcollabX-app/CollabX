@@ -64,7 +64,7 @@ export default function StudioSignupPage() {
 
   const labelStyle = {
     display: 'block', fontSize: '11px', fontWeight: 600,
-    color: 'rgba(242,237,230,0.4)', marginBottom: '6px',
+    color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
     textTransform: 'uppercase' as const, letterSpacing: '0.8px',
   }
 
@@ -123,7 +123,7 @@ export default function StudioSignupPage() {
           <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', marginBottom: '6px', color: '#F2EDE6', fontWeight: 600 }}>
             Apply for Studio Access
           </h2>
-          <p style={{ color: 'rgba(242,237,230,0.4)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Space Grotesk, sans-serif' }}>
             $85/month after approval. For adult production companies and brands only.
           </p>
 
@@ -166,7 +166,7 @@ export default function StudioSignupPage() {
             </div>
           </div>
 
-          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.25)', margin: '18px 0', lineHeight: 1.6, fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', margin: '18px 0', lineHeight: 1.6, fontFamily: 'Space Grotesk, sans-serif' }}>
             By applying you confirm your company operates legally in your jurisdiction and agree to our{' '}
             <Link href="/terms" style={{ color: 'rgba(242,237,230,0.45)' }}>Terms</Link> and{' '}
             <Link href="/privacy" style={{ color: 'rgba(242,237,230,0.45)' }}>Privacy Policy</Link>.
@@ -186,11 +186,11 @@ export default function StudioSignupPage() {
             {loading ? 'Submitting…' : 'Submit Application'}
           </button>
 
-          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'rgba(242,237,230,0.3)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
             Already approved?{' '}
             <Link href="/signin" style={{ color: '#F2EDE6', fontWeight: 600 }}>Sign in</Link>
             {' · '}
-            <Link href="/studio" style={{ color: 'rgba(242,237,230,0.4)' }}>Learn more</Link>
+            <Link href="/studio" style={{ color: 'rgba(242,237,230,0.65)' }}>Learn more</Link>
           </p>
         </div>
       </div>

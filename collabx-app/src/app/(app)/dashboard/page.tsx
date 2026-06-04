@@ -72,7 +72,7 @@ export default function DashboardPage() {
 
   const statusColors: Record<string, string> = {
     pending: '#FBBF24', confirmed: '#4ADE80', completed: 'rgba(255,255,255,0.65)',
-    cancelled: 'rgba(242,237,230,0.3)', disputed: '#F87171',
+    cancelled: 'rgba(242,237,230,0.5)', disputed: '#F87171',
   }
 
   if (loading || !profile) return <div style={{ minHeight: '100vh', background: '#0A0908' }} />
@@ -88,7 +88,7 @@ export default function DashboardPage() {
               <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '30px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px' }}>
                 {profile?.display_name ?? 'Dashboard'}
               </h1>
-              <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>
                 Creator Dashboard
               </p>
             </div>
@@ -129,7 +129,7 @@ export default function DashboardPage() {
             ].map(({ label, value, color }) => (
               <div key={label} style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', padding: '20px 18px' }}>
                 <div style={{ fontSize: '26px', fontWeight: 700, color, marginBottom: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>{value}</div>
-                <div style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</div>
+                <div style={{ fontSize: '10px', color: 'rgba(242,237,230,0.5)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</div>
               </div>
             ))}
           </div>
@@ -161,10 +161,10 @@ export default function DashboardPage() {
               </button>
             </div>
             {loadingData ? (
-              <div style={{ padding: '32px', textAlign: 'center', color: 'rgba(242,237,230,0.25)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Loading…</div>
+              <div style={{ padding: '32px', textAlign: 'center', color: 'rgba(242,237,230,0.45)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Loading…</div>
             ) : bookings.length === 0 ? (
               <div style={{ padding: '48px', textAlign: 'center' }}>
-                <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif' }}>No bookings yet</p>
+                <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>No bookings yet</p>
               </div>
             ) : (
               bookings.map(b => (
@@ -181,14 +181,14 @@ export default function DashboardPage() {
                 >
                   <div>
                     <div style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', marginBottom: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>{b.content_type}</div>
-                    <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.3)', fontFamily: 'Space Grotesk, sans-serif' }}>{new Date(b.shoot_date).toLocaleDateString()}</div>
+                    <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>{new Date(b.shoot_date).toLocaleDateString()}</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 700, color: 'rgba(242,237,230,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>${b.total_amount}</span>
                     <span style={{
                       padding: '3px 9px', borderRadius: '20px', fontSize: '10px', fontWeight: 600,
                       background: `${statusColors[b.status] ?? 'rgba(255,255,255,0.1)'}18`,
-                      color: statusColors[b.status] ?? 'rgba(242,237,230,0.4)',
+                      color: statusColors[b.status] ?? 'rgba(242,237,230,0.65)',
                       fontFamily: 'Space Grotesk, sans-serif',
                     }}>
                       {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
@@ -208,7 +208,7 @@ export default function DashboardPage() {
               'Payouts processed within ~1 hour of dual confirmation',
               'Disputes reviewed by CollabX within 24 hours',
             ].map((item, i) => (
-              <div key={i} style={{ display: 'flex', gap: '10px', marginBottom: '6px', fontSize: '12px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <div key={i} style={{ display: 'flex', gap: '10px', marginBottom: '6px', fontSize: '12px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Space Grotesk, sans-serif' }}>
                 <span style={{ color: '#4ADE80', flexShrink: 0 }}>✓</span>{item}
               </div>
             ))}

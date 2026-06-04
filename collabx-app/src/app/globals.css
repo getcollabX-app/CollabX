@@ -24,6 +24,8 @@
 html, body {
   max-width: 100vw;
   overflow-x: hidden;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -38,7 +40,7 @@ a { color: inherit; text-decoration: none; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
 
-/* Noise grain overlay — barely perceptible texture, adds depth */
+/* ── Noise grain ────────────────────────────────────────────── */
 body::after {
   content: '';
   position: fixed;
@@ -51,6 +53,64 @@ body::after {
   background-size: 256px 256px;
 }
 
+/* ── Button active press state ──────────────────────────────── */
+button:active, a:active { transform: scale(0.97); }
+button { transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease; }
+
+/* ── Input focus glow ───────────────────────────────────────── */
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.12);
+}
+
+/* ── Card fade-up animation ─────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fadeUp 0.45s ease both; }
+.fade-up-1 { animation: fadeUp 0.45s 0.05s ease both; }
+.fade-up-2 { animation: fadeUp 0.45s 0.10s ease both; }
+.fade-up-3 { animation: fadeUp 0.45s 0.15s ease both; }
+.fade-up-4 { animation: fadeUp 0.45s 0.20s ease both; }
+
+/* ── Page route transition ──────────────────────────────────── */
+@keyframes pageFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+main, .page-root { animation: pageFadeIn 0.25s ease both; }
+
+/* ── Skeleton loading ───────────────────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #181717 25%, #1F1E1E 50%, #181717 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 6px;
+}
+
+/* ── Hero shimmer ───────────────────────────────────────────── */
+@keyframes heroShimmer {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.hero-shimmer {
+  background: linear-gradient(120deg,
+    transparent 0%,
+    rgba(255,255,255,0.025) 40%,
+    rgba(255,255,255,0.04) 50%,
+    rgba(255,255,255,0.025) 60%,
+    transparent 100%
+  );
+  background-size: 300% 300%;
+  animation: heroShimmer 8s ease infinite;
+}
+
 /* ── Messages mobile ─────────────────────────────────────────── */
 @media (max-width: 768px) {
   .msg-grid { grid-template-columns: 1fr !important; }
@@ -60,7 +120,6 @@ body::after {
 }
 @media (min-width: 769px) {
   .msg-back-btn { display: none !important; }
-  /* Always show both panels on desktop */
   .msg-sidebar-hidden { display: flex !important; }
   .msg-chat-hidden { display: flex !important; }
 }
@@ -69,4 +128,46 @@ body::after {
 @media (max-width: 768px) {
   .profile-body-grid { grid-template-columns: 1fr !important; }
   .profile-booking-card { position: static !important; top: auto !important; }
+}
+
+/* ── Browse grid mobile 2-column ────────────────────────────── */
+@media (max-width: 768px) {
+  .browse-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+}
+
+/* ── Card hover lift ─────────────────────────────────────────── */
+.card-lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+}
+
+/* ── Typing indicator ────────────────────────────────────────── */
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%           { transform: translateY(-4px); opacity: 1; }
+}
+.typing-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(242,237,230,0.5);
+  display: inline-block;
+  animation: typingBounce 1.2s infinite ease;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.30s; }
+
+/* ── Marquee ticker ──────────────────────────────────────────── */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.ticker-track {
+  display: flex;
+  animation: marquee 24s linear infinite;
+  white-space: nowrap;
 }

@@ -71,7 +71,7 @@ export default function SignupPage() {
 
   const labelStyle = {
     display: 'block', fontSize: '11px', fontWeight: 600,
-    color: 'rgba(242,237,230,0.4)', marginBottom: '6px',
+    color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
     textTransform: 'uppercase' as const, letterSpacing: '0.8px',
   }
 
@@ -99,7 +99,7 @@ export default function SignupPage() {
           <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', marginBottom: '6px', color: '#F2EDE6', fontWeight: 600 }}>
             Create your account
           </h2>
-          <p style={{ color: 'rgba(242,237,230,0.4)', fontSize: '13px', marginBottom: '26px', lineHeight: 1.5 }}>
+          <p style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', marginBottom: '26px', lineHeight: 1.5 }}>
             Join the marketplace. Free to start.
           </p>
 
@@ -175,7 +175,7 @@ export default function SignupPage() {
             </div>
             <div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '2px' }}>I&apos;m a creator</div>
-              <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)' }}>List your profile, set rates, accept bookings</div>
+              <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.65)' }}>List your profile, set rates, accept bookings</div>
             </div>
           </div>
 
@@ -199,7 +199,7 @@ export default function SignupPage() {
             {loading ? 'Creating account…' : 'Create Account'}
           </button>
 
-          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'rgba(242,237,230,0.35)' }}>
+          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'rgba(242,237,230,0.55)' }}>
             Already have an account?{' '}
             <Link href="/signin" style={{ color: '#F2EDE6', fontWeight: 600 }}>Sign in</Link>
           </p>

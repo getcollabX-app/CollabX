@@ -140,7 +140,7 @@ export default function PaymentPage() {
           animation: 'spin 0.8s linear infinite',
         }} />
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-        <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Space Grotesk, sans-serif' }}>
           Preparing payment…
         </p>
       </div>
@@ -183,7 +183,7 @@ export default function PaymentPage() {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         maxWidth: '480px',
       }}>
-        <Link href="/browse" style={{ fontSize: '20px', color: 'rgba(242,237,230,0.4)', textDecoration: 'none', lineHeight: 1 }}>←</Link>
+        <Link href="/browse" style={{ fontSize: '20px', color: 'rgba(242,237,230,0.65)', textDecoration: 'none', lineHeight: 1 }}>←</Link>
         <span style={{ fontFamily: 'Cormorant Garamond, serif', fontWeight: 600, fontSize: '18px', color: '#F2EDE6' }}>
           Collab<span style={{ color: '#FFFFFF' }}>X</span>
         </span>
@@ -225,7 +225,7 @@ export default function PaymentPage() {
               padding: '14px 18px',
               borderBottom: i < arr.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
             }}>
-              <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</span>
+              <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</span>
               <span style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'right', maxWidth: '240px' }}>{value}</span>
             </div>
           ))}
@@ -241,11 +241,11 @@ export default function PaymentPage() {
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             padding: '14px 18px', borderBottom: '1px solid rgba(255,255,255,0.05)',
           }}>
-            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Secures booking now (20%)</span>
+            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Space Grotesk, sans-serif' }}>Secures booking now (20%)</span>
             <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>${deposit}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px' }}>
-            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Held until shoot confirmed (80%)</span>
+            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Space Grotesk, sans-serif' }}>Held until shoot confirmed (80%)</span>
             <span style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif' }}>${escrow}</span>
           </div>
         </div>
@@ -297,7 +297,7 @@ export default function PaymentPage() {
           style={{
             width: '100%', padding: '12px',
             background: 'transparent', border: 'none', cursor: 'pointer',
-            fontSize: '12px', color: 'rgba(242,237,230,0.3)',
+            fontSize: '12px', color: 'rgba(242,237,230,0.5)',
             fontFamily: 'Space Grotesk, sans-serif',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
           }}
@@ -311,7 +311,7 @@ export default function PaymentPage() {
             border: '1px solid rgba(255,255,255,0.07)',
             padding: '20px', marginTop: '8px',
           }}>
-            <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', marginBottom: '18px', textAlign: 'center', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65 }}>
+            <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', marginBottom: '18px', textAlign: 'center', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65 }}>
               Send exactly <strong style={{ color: '#F2EDE6' }}>{payAmount ? payAmount.toFixed(2) : booking.total_amount.toFixed(2)} USDC</strong> on the Ethereum network to this address:
             </p>
 
@@ -349,7 +349,7 @@ export default function PaymentPage() {
               </span>
             </div>
 
-            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.25)', marginTop: '12px', textAlign: 'center', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', marginTop: '12px', textAlign: 'center', fontFamily: 'Space Grotesk, sans-serif' }}>
               USDC on Ethereum only · wrong network = lost funds
             </p>
 
@@ -376,7 +376,7 @@ export default function PaymentPage() {
           marginTop: '20px', lineHeight: 1.7, fontFamily: 'Space Grotesk, sans-serif',
         }}>
           Payment held safely by CollabX until shoot is confirmed by both parties.
-          <br />Questions? <Link href="/messages" style={{ color: 'rgba(242,237,230,0.35)' }}>Contact support</Link>
+          <br />Questions? <Link href="/messages" style={{ color: 'rgba(242,237,230,0.55)' }}>Contact support</Link>
         </p>
       </div>
     </div>

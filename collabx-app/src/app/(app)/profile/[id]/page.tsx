@@ -163,7 +163,7 @@ function CreatorProfilePage() {
   if (!creator) return (
     <div style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
-        <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.4)' }}>
+        <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.65)' }}>
           <p style={{ fontSize: '16px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif' }}>Creator not found</p>
           <button onClick={() => router.push('/browse')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.5)', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
             ← Back to Browse
@@ -189,7 +189,7 @@ function CreatorProfilePage() {
 
           <button
             onClick={() => router.back()}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(242,237,230,0.4)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '24px', padding: 0, fontFamily: 'Space Grotesk, sans-serif' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(242,237,230,0.65)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '24px', padding: 0, fontFamily: 'Space Grotesk, sans-serif' }}
           >
             ← Back
           </button>
@@ -219,7 +219,7 @@ function CreatorProfilePage() {
                   }}>Verified</span>
                 )}
               </div>
-              <div style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <div style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
                 {creator.location ?? creator.city ?? 'Location not set'}
                 {creator.travel_willing && ' · Travels'}
               </div>
@@ -231,7 +231,7 @@ function CreatorProfilePage() {
                 ].map(({ v, l }) => (
                   <div key={l}>
                     <div style={{ fontSize: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>{v}</div>
-                    <div style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'Space Grotesk, sans-serif' }}>{l}</div>
+                    <div style={{ fontSize: '10px', color: 'rgba(242,237,230,0.5)', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'Space Grotesk, sans-serif' }}>{l}</div>
                   </div>
                 ))}
               </div>
@@ -276,7 +276,7 @@ function CreatorProfilePage() {
                         flex: 1, padding: '12px', fontSize: '12px', fontWeight: 600,
                         border: 'none', cursor: 'pointer', transition: 'all .15s',
                         background: activeTab === tab ? '#181717' : 'transparent',
-                        color: activeTab === tab ? '#FFFFFF' : 'rgba(242,237,230,0.35)',
+                        color: activeTab === tab ? '#FFFFFF' : 'rgba(242,237,230,0.55)',
                         fontFamily: 'Space Grotesk, sans-serif',
                         borderBottom: activeTab === tab ? '2px solid #FFFFFF' : '2px solid transparent',
                       }}
@@ -318,7 +318,7 @@ function CreatorProfilePage() {
                         <h4 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
                           Exclusive content
                         </h4>
-                        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
+                        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
                           Subscribe to unlock all of {creator.display_name}&apos;s private content.
                           Your payment is held safely — cancel anytime.
                         </p>
@@ -348,9 +348,9 @@ function CreatorProfilePage() {
                   <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '32px', fontWeight: 600, color: '#F2EDE6', marginBottom: '2px' }}>
                     ${creator.base_rate ?? 'TBD'}
                   </div>
-                  <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.35)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>per session · negotiable</div>
+                  <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.55)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>per session · negotiable</div>
 
-                  <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', background: 'rgba(74,222,128,0.06)', border: '1px solid rgba(74,222,128,0.12)', borderRadius: '8px', padding: '9px 12px', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.65)', background: 'rgba(74,222,128,0.06)', border: '1px solid rgba(74,222,128,0.12)', borderRadius: '8px', padding: '9px 12px', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
                     Your payment is held safely until shoot day
                   </div>
 
@@ -362,15 +362,15 @@ function CreatorProfilePage() {
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Your Offer ($)</label>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.55)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Your Offer ($)</label>
                       <input type="number" value={bidAmount} onChange={e => setBidAmount(e.target.value)} style={inputStyle} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Shoot Date</label>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.55)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Shoot Date</label>
                       <input type="date" value={shootDate} onChange={e => setShootDate(e.target.value)} style={inputStyle} />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Content Type</label>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.55)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Content Type</label>
                       <select value={contentType} onChange={e => setContentType(e.target.value)} style={{ ...inputStyle, appearance: 'none' as const }}>
                         {['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom'].map(c => (
                           <option key={c} style={{ background: '#181717' }}>{c}</option>
@@ -378,7 +378,7 @@ function CreatorProfilePage() {
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.35)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Notes</label>
+                      <label style={{ display: 'block', fontSize: '10px', fontWeight: 600, color: 'rgba(242,237,230,0.55)', marginBottom: '5px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Notes</label>
                       <textarea
                         value={notes}
                         onChange={e => setNotes(e.target.value)}

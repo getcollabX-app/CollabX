@@ -98,9 +98,9 @@ export default function BottomNav() {
   return (
     <nav style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
-      height: '72px',
-      background: 'rgba(10,9,8,0.88)',
-      backdropFilter: 'blur(24px) saturate(160%)',
+      height: '64px',
+      background: 'rgba(10,9,8,0.92)',
+      backdropFilter: 'blur(28px) saturate(180%)',
       borderTop: '1px solid rgba(255,255,255,0.07)',
       display: 'flex', alignItems: 'stretch',
       paddingBottom: 'env(safe-area-inset-bottom)',
@@ -117,31 +117,37 @@ export default function BottomNav() {
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '4px',
-              color: active ? '#FFFFFF' : 'rgba(255,255,255,0.35)',
+              gap: '3px',
+              color: active ? '#FFFFFF' : 'rgba(255,255,255,0.4)',
               transition: 'color .15s',
               position: 'relative',
               textDecoration: 'none',
             }}
           >
+            {/* Pill active indicator */}
             {active && (
               <span style={{
                 position: 'absolute',
-                top: 0,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: '24px',
-                height: '2px',
-                background: '#FFFFFF',
-                borderRadius: '0 0 3px 3px',
+                top: '6px',
+                width: '44px',
+                height: '30px',
+                background: 'rgba(255,255,255,0.1)',
+                borderRadius: '15px',
+                zIndex: 0,
               }} />
             )}
-            <span style={{ opacity: active ? 1 : 0.85 }}>{icon}</span>
+            <span style={{ opacity: active ? 1 : 0.75, position: 'relative', zIndex: 1 }}>
+              {/* Slightly larger icon via wrapper scale */}
+              <span style={{ display: 'block', transform: 'scale(1.1)', transformOrigin: 'center' }}>
+                {icon}
+              </span>
+            </span>
             <span style={{
-              fontSize: '10px',
-              fontWeight: active ? 600 : 400,
-              letterSpacing: '0.2px',
+              fontSize: '9px',
+              fontWeight: active ? 700 : 400,
+              letterSpacing: '0.3px',
               fontFamily: 'Space Grotesk, sans-serif',
+              position: 'relative', zIndex: 1,
             }}>
               {label}
             </span>

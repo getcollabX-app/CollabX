@@ -5,7 +5,7 @@ export default function GlobalError({ reset }: { reset: () => void }) {
     <html lang="en">
       <body style={{ margin: 0, background: '#0A0908', color: '#F2EDE6', fontFamily: 'sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', textAlign: 'center', padding: '20px' }}>
         <div>
-          <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.4)', marginBottom: '20px' }}>
+          <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', marginBottom: '20px' }}>
             Something went wrong loading CollabX.
           </p>
           <button
