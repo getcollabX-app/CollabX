@@ -75,10 +75,21 @@ export default function DashboardPage() {
     cancelled: 'rgba(242,237,230,0.5)', disputed: '#F87171',
   }
 
-  if (loading || !profile) return <div style={{ minHeight: '100vh', background: '#0A0908' }} />
+  if (loading || !profile) return (
+    <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
+      <div style={{ maxWidth: '960px', margin: '0 auto', padding: '28px 20px' }}>
+        <div className="skeleton" style={{ height: '32px', width: '200px', marginBottom: '8px', borderRadius: '8px' }} />
+        <div className="skeleton" style={{ height: '14px', width: '120px', marginBottom: '28px', borderRadius: '6px' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '2px', marginBottom: '24px' }}>
+          {[...Array(6)].map((_,i) => <div key={i} className="skeleton" style={{ height: '80px', borderRadius: '4px' }} />)}
+        </div>
+        <div className="skeleton" style={{ height: '200px', borderRadius: '12px' }} />
+      </div>
+    </div>
+  )
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0A0908' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '28px 20px' }}>
 

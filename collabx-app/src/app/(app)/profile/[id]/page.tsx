@@ -5,7 +5,14 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
-const CONTENT_EMOJIS = ['🎬', '✨', '🌟', '💫', '🔥', '🎭', '🌴', '⭐', '💎', '🌺']
+const CONTENT_GRADIENTS = [
+  'linear-gradient(135deg,#1A1A2E,#2D1B2E)',
+  'linear-gradient(135deg,#1A0A0A,#2E1414)',
+  'linear-gradient(135deg,#0A1A0A,#142E14)',
+  'linear-gradient(135deg,#0D1B2A,#1B2838)',
+  'linear-gradient(135deg,#1A1A0A,#2E2E14)',
+  'linear-gradient(135deg,#1A0A1A,#2E142E)',
+]
 const BG_GRADIENTS = [
   'linear-gradient(135deg,#1A1A2E,#16213E)',
   'linear-gradient(135deg,#1A1A1A,#2D1B2E)',
@@ -161,7 +168,7 @@ function CreatorProfilePage() {
   if (loading || loadingProfile) return null
 
   if (!creator) return (
-    <div style={{ minHeight: '100vh', background: '#0A0908' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
         <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.65)' }}>
           <p style={{ fontSize: '16px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif' }}>Creator not found</p>
@@ -183,7 +190,7 @@ function CreatorProfilePage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0A0908' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 20px' }}>
 
@@ -309,12 +316,16 @@ function CreatorProfilePage() {
                 <div style={{ padding: '16px' }}>
                   {activeTab === 'public' && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
-                      {CONTENT_EMOJIS.slice(0, 6).map((e, i) => (
+                      {CONTENT_GRADIENTS.map((grad, i) => (
                         <div key={i} style={{
-                          aspectRatio: '1', borderRadius: '8px', background: '#181717',
+                          aspectRatio: '1', borderRadius: '8px', background: grad,
+                          border: '1px solid rgba(255,255,255,0.05)', cursor: 'pointer',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)', cursor: 'pointer',
-                        }}>{e}</div>
+                        }}>
+                          <span style={{ opacity: 0.2, fontSize: '18px' }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="m21 15-5-5L5 21"/></svg>
+                          </span>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -322,12 +333,11 @@ function CreatorProfilePage() {
                   {activeTab === 'vault' && (
                     isSubscribed ? (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
-                        {CONTENT_EMOJIS.slice(4).map((e, i) => (
+                        {CONTENT_GRADIENTS.map((grad, i) => (
                           <div key={i} style={{
-                            aspectRatio: '1', borderRadius: '8px', background: '#181717',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: '28px', border: '1px solid rgba(255,255,255,0.05)',
-                          }}>{e}</div>
+                            aspectRatio: '1', borderRadius: '8px', background: grad,
+                            border: '1px solid rgba(255,255,255,0.05)',
+                          }}>{/* unlocked content */}</div>
                         ))}
                       </div>
                     ) : (

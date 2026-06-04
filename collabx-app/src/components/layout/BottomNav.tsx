@@ -136,6 +136,18 @@ export default function BottomNav() {
                 zIndex: 0,
               }} />
             )}
+            {/* Dot indicator below label */}
+            {active && (
+              <span style={{
+                position: 'absolute',
+                bottom: '5px',
+                width: '4px',
+                height: '4px',
+                borderRadius: '50%',
+                background: '#FFFFFF',
+                zIndex: 1,
+              }} />
+            )}
             <span style={{ opacity: active ? 1 : 0.75, position: 'relative', zIndex: 1 }}>
               {/* Slightly larger icon via wrapper scale */}
               <span style={{ display: 'block', transform: 'scale(1.1)', transformOrigin: 'center' }}>

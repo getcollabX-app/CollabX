@@ -115,10 +115,23 @@ export default function BookingsPage() {
     pending: 'rgba(232,168,56,0.12)', confirmed: 'rgba(77,158,120,0.12)', completed: 'rgba(184,137,90,0.12)', cancelled: 'rgba(133,125,115,0.12)', disputed: 'rgba(224,85,85,0.12)',
   }
 
-  if (loading) return <div style={{ minHeight: '100vh', background: '#0A0908' }} />
+  if (loading) return (
+    <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
+      <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '28px 20px' }}>
+        <div className="skeleton" style={{ height: '30px', width: '140px', marginBottom: '24px', borderRadius: '8px' }} />
+        {[...Array(5)].map((_,i) => (
+          <div key={i} style={{ display: 'flex', gap: '16px', padding: '16px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+            <div className="skeleton" style={{ flex: 2, height: '14px', borderRadius: '4px' }} />
+            <div className="skeleton" style={{ flex: 1, height: '14px', borderRadius: '4px' }} />
+            <div className="skeleton" style={{ width: '60px', height: '22px', borderRadius: '20px' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0A0908' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '24px 20px' }}>
 

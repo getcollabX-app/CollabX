@@ -199,7 +199,7 @@ function MessagesPage() {
   const GHOST = '#9B6FE8'
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0A0908' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: '72px' }}>
         <div
           className="msg-grid"
@@ -219,7 +219,17 @@ function MessagesPage() {
             </div>
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {loadingConvs ? (
-                <div style={{ padding: '20px', textAlign: 'center', color: 'rgba(242,237,230,0.45)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Loading…</div>
+                <div style={{ padding: '12px' }}>
+                  {[...Array(4)].map((_,i) => (
+                    <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'center', padding: '10px 0' }}>
+                      <div className="skeleton" style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0 }} />
+                      <div style={{ flex: 1 }}>
+                        <div className="skeleton" style={{ height: '13px', width: '60%', marginBottom: '6px', borderRadius: '4px' }} />
+                        <div className="skeleton" style={{ height: '11px', width: '40%', borderRadius: '4px' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               ) : conversations.length === 0 ? (
                 <div style={{ padding: '32px 16px', textAlign: 'center', color: 'rgba(242,237,230,0.45)' }}>
                   <p style={{ fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>No conversations yet</p>
