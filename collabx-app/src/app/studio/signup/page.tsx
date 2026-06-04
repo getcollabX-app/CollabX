@@ -124,7 +124,7 @@ export default function StudioSignupPage() {
             Apply for Studio Access
           </h2>
           <p style={{ color: 'rgba(242,237,230,0.4)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Space Grotesk, sans-serif' }}>
-            $85/month after approval. For production companies and brands only.
+            $85/month after approval. For adult production companies and brands only.
           </p>
 
           {error && (

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
-const CATEGORIES = ['Solo','Couples','Roleplay','Outdoor','Lifestyle','Studio/Pro','Custom']
+const CATEGORIES = ['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom']
 const CITIES = ['LA','NYC','Miami','Atlanta','Vegas','Chicago','Austin','Seattle','Denver','DC','London','Manchester','Toronto','Sydney','Melbourne']
 
 export default function MyProfilePage() {
@@ -268,9 +268,23 @@ export default function MyProfilePage() {
           {isCreator && (
             <div style={sectionStyle}>
               <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>Rates</h3>
-              <div style={{ marginBottom: '12px' }}>
-                <label style={labelStyle}>Session Rate ($/session)</label>
-                <input type="number" value={baseRate} onChange={e => setBaseRate(e.target.value)} placeholder="e.g. 500" style={inputStyle} min="0" />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                <div>
+                  <label style={labelStyle}>Session Rate ($/session)</label>
+                  <input type="number" value={baseRate} onChange={e => setBaseRate(e.target.value)} placeholder="e.g. 500" style={inputStyle} min="0" />
+                </div>
+                <div>
+                  <label style={labelStyle}>Vault Price ($/month)</label>
+                  <input type="number" value={subscriptionPrice} onChange={e => setSubscriptionPrice(e.target.value)} placeholder="e.g. 19" style={inputStyle} min="5" />
+                </div>
+                <div>
+                  <label style={labelStyle}>Paid DM Rate ($/message) · min $5</label>
+                  <input type="number" value={dmRate} onChange={e => setDmRate(e.target.value)} placeholder="e.g. 10" style={inputStyle} min="5" />
+                </div>
+                <div>
+                  <label style={labelStyle}>Video Call Rate ($/min) · min $5</label>
+                  <input type="number" value={videoCallRate} onChange={e => setVideoCallRate(e.target.value)} placeholder="e.g. 5" style={inputStyle} min="5" />
+                </div>
               </div>
               <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.25)', fontFamily: 'Space Grotesk, sans-serif' }}>CollabX takes 8% on all transactions.</p>
             </div>

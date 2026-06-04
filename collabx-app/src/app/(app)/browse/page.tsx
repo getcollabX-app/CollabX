@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
-const CATEGORIES = ['Solo','Couples','Roleplay','Outdoor','Lifestyle','Studio/Pro','Custom']
+const CATEGORIES = ['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom']
 const CITIES = ['All Cities','LA','NYC','Miami','Atlanta','Vegas','Chicago','Austin','Seattle','Denver','DC']
 const BG_GRADIENTS = [
   'linear-gradient(135deg,#1A1A2E,#16213E)',
