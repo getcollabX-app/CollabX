@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
@@ -194,7 +194,7 @@ function MessagesPage() {
     setMobileView('list')
   }
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   const GHOST = '#9B6FE8'
 

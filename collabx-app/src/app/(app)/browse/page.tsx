@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 const CATEGORIES = ['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom']
@@ -86,7 +86,7 @@ export default function BrowsePage() {
     outline: 'none', cursor: 'pointer', color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif',
   }
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>

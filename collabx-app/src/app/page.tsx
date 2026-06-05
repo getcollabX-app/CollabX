@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 
 export default function HomePage() {
   const { user, loading } = useAuth()
@@ -13,7 +13,7 @@ export default function HomePage() {
     if (!loading && user) router.push('/browse')
   }, [user, loading])
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', color: '#F2EDE6' }}>

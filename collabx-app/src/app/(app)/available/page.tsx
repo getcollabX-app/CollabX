@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 export default function AvailableNowPage() {
@@ -49,7 +49,7 @@ export default function AvailableNowPage() {
     if (newConv) router.push(`/messages?conv=${newConv.id}`)
   }
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   return (
     <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>

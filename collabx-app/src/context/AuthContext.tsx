@@ -5,6 +5,30 @@ import { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { Profile } from '@/types'
 
+/** Shown while auth resolves — eliminates the blank flash on every page. */
+export function AuthLoadingScreen() {
+  return (
+    <div style={{
+      minHeight: '100vh',
+      background: '#0A0908',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}>
+      <span style={{
+        fontFamily: 'Cormorant Garamond, serif',
+        fontWeight: 700,
+        fontSize: '24px',
+        color: 'rgba(242,237,230,0.3)',
+        letterSpacing: '-0.5px',
+        animation: 'pageFadeIn 0.6s ease both',
+      }}>
+        Collab<span style={{ color: 'rgba(255,255,255,0.45)', fontStyle: 'italic' }}>X</span>
+      </span>
+    </div>
+  )
+}
+
 interface AuthContextType {
   session: Session | null
   user: User | null

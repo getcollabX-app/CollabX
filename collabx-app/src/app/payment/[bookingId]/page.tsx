@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { QRCodeSVG } from 'qrcode.react'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 const COINBASE_APP_ID = process.env.NEXT_PUBLIC_COINBASE_APP_ID ?? 'YOUR_APP_ID'
@@ -123,7 +123,7 @@ export default function PaymentPage() {
   const deposit = booking ? Math.round(booking.total_amount * 0.2) : 0
   const escrow = booking ? Math.round(booking.total_amount * 0.8) : 0
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   // ─── Loading ────────────────────────────────────────────────────────────────
   if (loadingPayment) {
