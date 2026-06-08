@@ -96,7 +96,7 @@ export default function BottomNav() {
   const tabs = isStudio ? STUDIO_TABS : isCreator ? CREATOR_TABS : FAN_TABS
 
   return (
-    <nav style={{
+    <nav className="bottom-nav" style={{
       position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
       height: '64px',
       background: 'rgba(10,9,8,0.92)',
