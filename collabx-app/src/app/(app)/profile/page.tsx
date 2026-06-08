@@ -190,6 +190,31 @@ export default function MyProfilePage() {
             </div>
           )}
 
+          {/* Creator management shortcut */}
+          {isCreator && (
+            <button
+              onClick={() => router.push('/creator/profile')}
+              style={{
+                width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '14px 18px', borderRadius: '12px', marginBottom: '20px',
+                border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)',
+                cursor: 'pointer', transition: 'background .15s',
+              }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.04)'}
+            >
+              <div style={{ textAlign: 'left' }}>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>
+                  Manage Creator Profile
+                </div>
+                <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  Rates, categories, social verification, private info
+                </div>
+              </div>
+              <span style={{ fontSize: '18px', color: 'rgba(242,237,230,0.4)' }}>→</span>
+            </button>
+          )}
+
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '12px' }}>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
