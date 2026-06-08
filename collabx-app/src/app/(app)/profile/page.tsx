@@ -41,6 +41,12 @@ export default function MyProfilePage() {
     if (!loading && !user) router.push('/signin')
   }, [user, loading])
 
+  // Force fresh profile on every mount to prevent stale cross-user data
+  useEffect(() => {
+    if (user) refreshProfile()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.display_name ?? '')
@@ -367,7 +373,15 @@ export default function MyProfilePage() {
             </div>
             <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap' }}>
               <button
-                onClick={async () => { await supabase.auth.signOut(); router.push('/') }}
+                onClick={async () => {
+                  await supabase.auth.signOut()
+                  if (typeof window !== 'undefined') {
+                    Object.keys(localStorage)
+                      .filter(k => k.startsWith('collabx'))
+                      .forEach(k => localStorage.removeItem(k))
+                  }
+                  router.push('/')
+                }}
                 style={{
                   padding: '9px 18px', borderRadius: '9px',
                   border: '1px solid rgba(248,113,113,0.2)', background: 'rgba(248,113,113,0.06)',

@@ -67,19 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => {
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (session?.user) fetchProfile(session.user.id)
-        setLoading(false)
-      })
-      .catch(() => {
-        // Always resolve loading — a network/env failure must not leave
-        // every page stuck returning null (blank screen).
-        setLoading(false)
-      })
-
+    // onAuthStateChange fires INITIAL_SESSION on subscribe — handles hard refreshes and cross-tab sync.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         setSession(session)
@@ -93,12 +81,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     )
 
-    return () => subscription.unsubscribe()
+    return () => { subscription.unsubscribe() }
   }, [])
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut()
+    // Clear state immediately so UI reacts before the network call resolves
+    setUser(null)
+    setSession(null)
     setProfile(null)
+    await supabase.auth.signOut()
   }
 
   return (
