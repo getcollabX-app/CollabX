@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 const CITY_DATA = [
@@ -43,7 +43,7 @@ function fuzzyCities(input: string) {
 }
 
 export default function BrowsePage() {
-  const { user, loading } = useAuth()
+  const { user } = useAuth()
   const router = useRouter()
   const [creators, setCreators] = useState<any[]>([])
   const [filtered, setFiltered] = useState<any[]>([])
@@ -56,10 +56,6 @@ export default function BrowsePage() {
   const [loadingCreators, setLoadingCreators] = useState(true)
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const cityRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!loading && !user) router.push('/signin')
-  }, [user, loading])
 
   useEffect(() => { fetchCreators() }, [])
   useEffect(() => { applyFilters() }, [search, city, typeFilter, travelFilter, creators])
@@ -119,8 +115,6 @@ export default function BrowsePage() {
     border: '1px solid rgba(255,255,255,0.08)', fontSize: '12px',
     outline: 'none', cursor: 'pointer', color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif',
   }
-
-  if (loading) return <AuthLoadingScreen />
 
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>

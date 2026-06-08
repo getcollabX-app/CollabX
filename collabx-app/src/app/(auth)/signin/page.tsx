@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 
-export default function SigninPage() {
+function SigninForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -28,7 +29,8 @@ export default function SigninPage() {
       return
     }
 
-    router.push('/browse')
+    const redirect = searchParams.get('redirect') ?? '/browse'
+    router.push(redirect)
   }
 
   const inputStyle = {
@@ -123,12 +125,25 @@ export default function SigninPage() {
 
           <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(242,237,230,0.55)' }}>
             No account?{' '}
-            <Link href="/signup" style={{ color: '#F2EDE6', fontWeight: 600 }}>Join free</Link>
+            <Link
+              href={`/signup${searchParams.get('redirect') ? `?redirect=${encodeURIComponent(searchParams.get('redirect')!)}` : ''}`}
+              style={{ color: '#F2EDE6', fontWeight: 600 }}
+            >
+              Join free
+            </Link>
             {' · '}
             <Link href="/forgot-password" style={{ color: 'rgba(242,237,230,0.55)' }}>Forgot password?</Link>
           </p>
         </div>
       </div>
     </div>
+  )
+}
+
+export default function SigninPage() {
+  return (
+    <Suspense>
+      <SigninForm />
+    </Suspense>
   )
 }

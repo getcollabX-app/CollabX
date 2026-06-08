@@ -170,7 +170,8 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
 /* ── Desktop sidebar layout ─────────────────────────────────── */
 @media (min-width: 1024px) {
   .bottom-nav { display: none !important; }
-  .main-content { margin-left: 220px; padding-top: 56px; }
+  /* Only apply sidebar offsets when the user is logged in (sidebar-visible on body) */
+  body.sidebar-visible .main-content { margin-left: 220px; padding-top: 56px; }
 }
 @media (max-width: 1023px) {
   .side-nav { display: none !important; }

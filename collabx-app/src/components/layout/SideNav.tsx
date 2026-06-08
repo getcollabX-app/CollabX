@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
@@ -41,6 +42,15 @@ const icons = {
 export default function SideNav() {
   const { user, profile } = useAuth()
   const pathname = usePathname()
+
+  // Keep a body class in sync so CSS can scope sidebar-dependent layout offsets
+  useEffect(() => {
+    if (user) {
+      document.body.classList.add('sidebar-visible')
+    } else {
+      document.body.classList.remove('sidebar-visible')
+    }
+  }, [user])
 
   if (!user) return null
 

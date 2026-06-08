@@ -41,10 +41,6 @@ function CreatorProfilePage() {
   const [subLoading, setSubLoading] = useState(false)
 
   useEffect(() => {
-    if (!loading && !user) router.push('/signin')
-  }, [user, loading])
-
-  useEffect(() => {
     if (id) fetchCreator()
   }, [id])
 
@@ -86,7 +82,8 @@ function CreatorProfilePage() {
   }
 
   const handleBooking = async () => {
-    if (!user || !creator) return
+    if (!user) { router.push(`/signin?redirect=/profile/${id}`); return }
+    if (!creator) return
     if (!shootDate) { setBookingError('Please select a shoot date'); return }
     const total = parseInt(bidAmount, 10)
     if (!total || total <= 0) { setBookingError('Please enter a valid amount'); return }
@@ -147,7 +144,8 @@ function CreatorProfilePage() {
   }
 
   const handleMessage = async () => {
-    if (!user || !creator) return
+    if (!user) { router.push(`/signin?redirect=/profile/${id}`); return }
+    if (!creator) return
     const { data: existing } = await supabase
       .from('conversations')
       .select('id')
