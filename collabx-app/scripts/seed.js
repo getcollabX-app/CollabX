@@ -216,7 +216,10 @@ async function createCreator(d) {
     avatar_url:     d.avatarUrl,
     rates:          d.rates,
   })
-  if (profErr) throw new Error(`profile: ${profErr.message}`)
+  if (profErr) {
+    await supabase.auth.admin.deleteUser(uid)
+    throw new Error(`profile: ${profErr.message}`)
+  }
 
   const { error: listErr } = await supabase.from('creator_listings').insert({
     profile_id:      uid,
@@ -225,7 +228,10 @@ async function createCreator(d) {
     accept_bookings: rb(),
     setup_complete:  true,
   })
-  if (listErr) throw new Error(`listing: ${listErr.message}`)
+  if (listErr) {
+    await supabase.auth.admin.deleteUser(uid)
+    throw new Error(`listing: ${listErr.message}`)
+  }
 }
 
 async function createFan(d) {
@@ -247,7 +253,10 @@ async function createFan(d) {
     user_type:    'fan',
     avatar_url:   d.avatarUrl,
   })
-  if (profErr) throw new Error(`profile: ${profErr.message}`)
+  if (profErr) {
+    await supabase.auth.admin.deleteUser(uid)
+    throw new Error(`profile: ${profErr.message}`)
+  }
 }
 
 // ── main ──────────────────────────────────────────────────────────────────────
