@@ -58,8 +58,12 @@ function SignupForm() {
         })
       }
 
-      const redirect = searchParams.get('redirect') ?? '/browse'
-      router.push(redirect)
+      if (isCreator) {
+        router.push('/creator/setup')
+      } else {
+        const redirect = searchParams.get('redirect') ?? '/browse'
+        router.push(redirect)
+      }
     }
     setLoading(false)
   }

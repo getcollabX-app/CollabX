@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import RateBuilder, { Rate } from '@/components/RateBuilder'
 
-const CATEGORIES = ['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom']
-
-interface RateTier {
-  enabled: boolean
-  price: string
-}
+const CATEGORIES = [
+  'Solo', 'Couples', 'GG', 'GB', 'Group', 'BDSM & Dom',
+  'Roleplay', 'Fetish & Kink', 'Outdoor', 'Lifestyle & GFE', 'Studio/Pro', 'Custom',
+]
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -38,6 +37,7 @@ const inputStyle: React.CSSProperties = {
   background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
   fontSize: '13px', outline: 'none', color: '#F2EDE6',
   fontFamily: 'Space Grotesk, sans-serif',
+  boxSizing: 'border-box',
 }
 
 const labelStyle: React.CSSProperties = {
@@ -57,31 +57,30 @@ export default function CreatorProfileManagementPage() {
   const router = useRouter()
 
   // Rates
-  const [hourlyRate, setHourlyRate] = useState<RateTier>({ enabled: false, price: '' })
-  const [dailyRate, setDailyRate] = useState<RateTier>({ enabled: false, price: '' })
-  const [filmRate, setFilmRate] = useState<RateTier>({ enabled: true, price: '' })
+  const [rates, setRates] = useState<Rate[]>([])
 
   // Public info
-  const [displayName, setDisplayName] = useState('')
-  const [bio, setBio] = useState('')
-  const [location, setLocation] = useState('')
-  const [city, setCity] = useState('')
-  const [categories, setCategories] = useState<string[]>([])
+  const [displayName, setDisplayName]     = useState('')
+  const [bio, setBio]                     = useState('')
+  const [location, setLocation]           = useState('')
+  const [city, setCity]                   = useState('')
+  const [avatarUrl, setAvatarUrl]         = useState('')
+  const [categories, setCategories]       = useState<string[]>([])
   const [travelWilling, setTravelWilling] = useState(false)
 
-  // Private info (studios & agencies)
-  const [legalName, setLegalName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [privateNotes, setPrivateNotes] = useState('')
+  // Private info (studios & agencies) — shown but not yet persisted
+  const [legalName, setLegalName]         = useState('')
+  const [phone, setPhone]                 = useState('')
+  const [privateNotes, setPrivateNotes]   = useState('')
 
   // Social verification
-  const [ofHandle, setOfHandle] = useState('')
-  const [xHandle, setXHandle] = useState('')
-  const [igHandle, setIgHandle] = useState('')
+  const [ofHandle, setOfHandle]   = useState('')
+  const [xHandle, setXHandle]     = useState('')
+  const [igHandle, setIgHandle]   = useState('')
 
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState('')
+  const [saved, setSaved]   = useState(false)
+  const [error, setError]   = useState('')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -96,11 +95,17 @@ export default function CreatorProfileManagementPage() {
       setBio(profile.bio ?? '')
       setLocation(profile.location ?? '')
       setCity(profile.city ?? '')
+      setAvatarUrl(profile.avatar_url ?? '')
       setTravelWilling(profile.travel_willing ?? false)
       setOfHandle(profile.of_handle ?? '')
       setXHandle(profile.x_handle ?? '')
-      if (profile.base_rate) {
-        setFilmRate({ enabled: true, price: profile.base_rate.toString() })
+
+      // Load saved rates; fall back to legacy base_rate as a /session entry
+      const saved = (profile as any).rates
+      if (Array.isArray(saved) && saved.length > 0) {
+        setRates(saved)
+      } else if (profile.base_rate) {
+        setRates([{ amount: profile.base_rate, unit: 'session', label: '/session' }])
       }
     }
   }, [profile])
@@ -124,30 +129,30 @@ export default function CreatorProfileManagementPage() {
     setSaving(true)
     setError('')
 
+    const sessionRate = rates.find(r => r.unit === 'session')
+    const baseRate    = sessionRate?.amount ?? (rates.length > 0 ? rates[0].amount : null)
+
     const { error: profileErr } = await supabase
       .from('profiles')
       .update({
-        display_name: displayName || null,
-        bio: bio || null,
-        location: location || null,
-        city: city || null,
+        display_name:   displayName   || null,
+        bio:            bio           || null,
+        location:       location      || null,
+        city:           city          || null,
+        avatar_url:     avatarUrl     || null,
         travel_willing: travelWilling,
-        of_handle: ofHandle || null,
-        x_handle: xHandle || null,
-        base_rate: filmRate.enabled && filmRate.price ? parseInt(filmRate.price) : null,
+        of_handle:      ofHandle      || null,
+        x_handle:       xHandle       || null,
+        rates:          rates.length > 0 ? rates : null,
+        base_rate:      baseRate,
       })
       .eq('id', user.id)
 
-    if (profileErr) {
-      setError(profileErr.message)
-      setSaving(false)
-      return
-    }
+    if (profileErr) { setError(profileErr.message); setSaving(false); return }
 
-    // Upsert listing with categories
     await supabase.from('creator_listings').upsert(
       { profile_id: user.id, categories, visible: true },
-      { onConflict: 'profile_id' }
+      { onConflict: 'profile_id' },
     )
 
     await refreshProfile()
@@ -160,6 +165,14 @@ export default function CreatorProfileManagementPage() {
 
   const previewBg = 'linear-gradient(135deg,#1A1A2E,#2D1B2E)'
 
+  // Rate shown on profile card
+  const cardRate = (() => {
+    const sr = rates.find(r => r.unit === 'session')
+    if (sr) return `$${sr.amount}/session`
+    if (rates.length > 0) return `$${rates[0].amount}${rates[0].label}`
+    return null
+  })()
+
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
       <div style={{ maxWidth: '760px', margin: '0 auto', padding: '24px 20px' }}>
@@ -167,13 +180,21 @@ export default function CreatorProfileManagementPage() {
         {/* Back */}
         <button
           onClick={() => router.push('/profile')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(242,237,230,0.55)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '22px', padding: 0, fontFamily: 'Space Grotesk, sans-serif' }}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: '6px',
+            color: 'rgba(242,237,230,0.55)', fontSize: '13px',
+            background: 'none', border: 'none', cursor: 'pointer',
+            marginBottom: '22px', padding: 0, fontFamily: 'Space Grotesk, sans-serif',
+          }}
         >
           ← Back to Account
         </button>
 
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          marginBottom: '24px', flexWrap: 'wrap', gap: '12px',
+        }}>
           <div>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
               Creator Profile
@@ -186,7 +207,8 @@ export default function CreatorProfileManagementPage() {
             onClick={handleSave}
             disabled={saving}
             style={{
-              padding: '9px 22px', borderRadius: '10px', border: 'none', cursor: saving ? 'not-allowed' : 'pointer',
+              padding: '9px 22px', borderRadius: '10px', border: 'none',
+              cursor: saving ? 'not-allowed' : 'pointer',
               background: saved ? '#4ADE80' : '#FFFFFF',
               color: saved ? '#fff' : '#0A0908',
               fontSize: '13px', fontWeight: 600, opacity: saving ? 0.6 : 1,
@@ -198,31 +220,51 @@ export default function CreatorProfileManagementPage() {
         </div>
 
         {error && (
-          <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '9px', padding: '10px 14px', marginBottom: '14px', fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <div style={{
+            background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)',
+            borderRadius: '9px', padding: '10px 14px', marginBottom: '14px',
+            fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif',
+          }}>
             {error}
           </div>
         )}
 
-        {/* ── Profile Card Preview ──────────────────────────────── */}
+        {/* ── Profile Preview ───────────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(242,237,230,0.5)', marginBottom: '16px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <h3 style={{
+            fontSize: '12px', fontWeight: 600, color: 'rgba(242,237,230,0.5)',
+            marginBottom: '16px', textTransform: 'uppercase', letterSpacing: '0.8px',
+            fontFamily: 'Space Grotesk, sans-serif',
+          }}>
             Profile Preview
           </h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <div style={{
               width: '72px', height: '72px', borderRadius: '50%', flexShrink: 0,
-              background: previewBg,
+              background: avatarUrl ? 'transparent' : previewBg,
               border: '2px solid rgba(255,255,255,0.1)',
+              overflow: 'hidden',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: 'rgba(255,255,255,0.2)',
             }}>
-              {(displayName || profile.display_name || '?')[0]?.toUpperCase()}
+              {avatarUrl
+                ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: 'rgba(255,255,255,0.2)' }}>
+                    {(displayName || profile.display_name || '?')[0]?.toUpperCase()}
+                  </span>
+              }
             </div>
             <div>
-              <div style={{ fontSize: '18px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Cormorant Garamond, serif', marginBottom: '3px' }}>
+              <div style={{
+                fontSize: '18px', fontWeight: 600, color: '#F2EDE6',
+                fontFamily: 'Cormorant Garamond, serif', marginBottom: '3px',
+              }}>
                 {displayName || profile.display_name || 'Your Name'}
-                {(profile.user_type === 'verified_creator') && (
-                  <span style={{ marginLeft: '8px', fontSize: '10px', fontWeight: 700, color: '#FFFFFF', background: 'rgba(255,255,255,0.1)', padding: '2px 8px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {profile.user_type === 'verified_creator' && (
+                  <span style={{
+                    marginLeft: '8px', fontSize: '10px', fontWeight: 700, color: '#FFFFFF',
+                    background: 'rgba(255,255,255,0.1)', padding: '2px 8px', borderRadius: '20px',
+                    border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'Space Grotesk, sans-serif',
+                  }}>
                     Verified
                   </span>
                 )}
@@ -231,65 +273,52 @@ export default function CreatorProfileManagementPage() {
                 {location || city || 'Location not set'}
                 {travelWilling && ' · Travels'}
               </div>
-              {filmRate.enabled && filmRate.price && (
+              {cardRate && (
                 <div style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  ${filmRate.price} / session
+                  {cardRate}
                 </div>
               )}
               {categories.length > 0 && (
                 <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}>
                   {categories.slice(0, 3).map(c => (
-                    <span key={c} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.06)', color: 'rgba(242,237,230,0.6)', border: '1px solid rgba(255,255,255,0.07)', fontFamily: 'Space Grotesk, sans-serif' }}>{c}</span>
+                    <span key={c} style={{
+                      padding: '2px 8px', borderRadius: '20px', fontSize: '10px',
+                      background: 'rgba(255,255,255,0.06)', color: 'rgba(242,237,230,0.6)',
+                      border: '1px solid rgba(255,255,255,0.07)', fontFamily: 'Space Grotesk, sans-serif',
+                    }}>{c}</span>
                   ))}
-                  {categories.length > 3 && <span style={{ fontSize: '10px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', padding: '2px 4px' }}>+{categories.length - 3} more</span>}
+                  {categories.length > 3 && (
+                    <span style={{ fontSize: '10px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', padding: '2px 4px' }}>
+                      +{categories.length - 3} more
+                    </span>
+                  )}
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* ── Rates ────────────────────────────────────────────── */}
+        {/* ── Rates ────────────────────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>Rates</h3>
-          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>Toggle on the rate types you offer and set your price</p>
+          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Rates
+          </h3>
+          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Add each rate type you offer. Your /session rate shows on your profile card.
+          </p>
 
-          {([
-            { label: 'Per Hour', key: 'hourly', state: hourlyRate, setState: setHourlyRate, placeholder: '150', hint: '/hr' },
-            { label: 'Per Day', key: 'daily', state: dailyRate, setState: setDailyRate, placeholder: '800', hint: '/day' },
-            { label: 'Per Film Session', key: 'film', state: filmRate, setState: setFilmRate, placeholder: '500', hint: '/session' },
-          ] as const).map(({ label, key, state, setState, placeholder, hint }) => (
-            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px', padding: '12px 14px', background: state.enabled ? 'rgba(255,255,255,0.03)' : 'transparent', borderRadius: '9px', border: `1px solid ${state.enabled ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.04)'}`, transition: 'all .15s' }}>
-              <Toggle on={state.enabled} onToggle={() => setState(p => ({ ...p, enabled: !p.enabled }))} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', fontWeight: 500, color: state.enabled ? '#F2EDE6' : 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>
-                  {label}
-                </div>
-                {state.enabled && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px' }}>
-                    <span style={{ fontSize: '14px', color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif' }}>$</span>
-                    <input
-                      type="number"
-                      value={state.price}
-                      onChange={e => setState(p => ({ ...p, price: e.target.value }))}
-                      placeholder={placeholder}
-                      min="0"
-                      style={{ ...inputStyle, width: '120px', padding: '7px 11px' }}
-                    />
-                    <span style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>{hint}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+          <RateBuilder rates={rates} onChange={setRates} />
 
-          <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
-            Film session rate is shown on your profile card. CollabX takes 8% on all bookings.
+          <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            CollabX takes 8% on all bookings.
           </p>
         </div>
 
-        {/* ── Public Info ──────────────────────────────────────── */}
+        {/* ── Public Info ──────────────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>Public Info</h3>
+          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Public Info
+          </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
             <div>
@@ -298,13 +327,18 @@ export default function CreatorProfileManagementPage() {
             </div>
             <div>
               <label style={labelStyle}>City</label>
-              <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="e.g. Los Angeles" style={inputStyle} />
+              <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="e.g. LA" style={inputStyle} />
             </div>
           </div>
 
           <div style={{ marginBottom: '12px' }}>
             <label style={labelStyle}>Location</label>
             <input type="text" value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. Los Angeles, CA" style={inputStyle} />
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <label style={labelStyle}>Profile Photo URL</label>
+            <input type="url" value={avatarUrl} onChange={e => setAvatarUrl(e.target.value)} placeholder="https://…" style={inputStyle} />
           </div>
 
           <div style={{ marginBottom: '16px' }}>
@@ -318,14 +352,21 @@ export default function CreatorProfileManagementPage() {
             />
           </div>
 
-          <div onClick={() => setTravelWilling(p => !p)} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', userSelect: 'none', marginBottom: '18px' }}>
+          <div
+            onClick={() => setTravelWilling(p => !p)}
+            style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', userSelect: 'none', marginBottom: '18px' }}
+          >
             <Toggle on={travelWilling} onToggle={() => setTravelWilling(p => !p)} />
-            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>Willing to travel for shoots</span>
+            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Willing to travel for shoots
+            </span>
           </div>
 
           <div>
             <label style={labelStyle}>Content Categories</label>
-            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>Select all that apply</p>
+            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Select all that apply
+            </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {CATEGORIES.map(cat => {
                 const active = categories.includes(cat)
@@ -351,11 +392,15 @@ export default function CreatorProfileManagementPage() {
           </div>
         </div>
 
-        {/* ── Private Info (Studios & Agencies Only) ────────────── */}
+        {/* ── Private Info (Studios & Agencies Only) ────────────────────────── */}
         <div style={{ ...sectionStyle, border: '1px solid rgba(155,111,232,0.15)', background: 'rgba(155,111,232,0.03)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
             <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>Private Info</h3>
-            <span style={{ fontSize: '10px', fontWeight: 600, color: '#9B6FE8', background: 'rgba(155,111,232,0.1)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '20px', padding: '3px 10px', fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.3px' }}>
+            <span style={{
+              fontSize: '10px', fontWeight: 600, color: '#9B6FE8',
+              background: 'rgba(155,111,232,0.1)', border: '1px solid rgba(155,111,232,0.2)',
+              borderRadius: '20px', padding: '3px 10px', fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.3px',
+            }}>
               Visible to Studios &amp; Agencies Only
             </span>
           </div>
@@ -382,7 +427,9 @@ export default function CreatorProfileManagementPage() {
               readOnly
               style={{ ...inputStyle, opacity: 0.6, cursor: 'not-allowed' }}
             />
-            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>Tied to your account email</p>
+            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Tied to your account email
+            </p>
           </div>
 
           <div style={{ marginTop: '12px' }}>
@@ -397,9 +444,11 @@ export default function CreatorProfileManagementPage() {
           </div>
         </div>
 
-        {/* ── Social Verification ───────────────────────────────── */}
+        {/* ── Social Verification ───────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>Social Verification</h3>
+          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Social Verification
+          </h3>
           <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
             Used for identity verification only — never shown to fans as clickable links.
           </p>

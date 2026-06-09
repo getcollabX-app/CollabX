@@ -9,6 +9,7 @@ export interface Profile {
   location: string | null
   city: string | null
   base_rate: number | null
+  rates: Array<{ amount: number; unit: string; label: string }> | null
   subscription_price: number | null
   travel_willing: boolean
   of_handle: string | null
@@ -31,6 +32,7 @@ export interface CreatorListing {
   categories: string[]
   visible: boolean
   accept_bookings: boolean
+  setup_complete: boolean
   rating: number
   total_collabs: number
   follower_count: string | null

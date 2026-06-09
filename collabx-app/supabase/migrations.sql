@@ -58,3 +58,12 @@ do $$ begin
       on public.profiles for update using (auth.uid() = id);
   end if;
 end $$;
+
+-- ─── Creator onboarding additions ────────────────────────────────────────────
+-- rates: JSONB array of { amount, unit, label } stored on the profile
+alter table public.profiles
+  add column if not exists rates jsonb default null;
+
+-- setup_complete: true once the creator has finished (or skipped) onboarding
+alter table public.creator_listings
+  add column if not exists setup_complete boolean not null default false;
