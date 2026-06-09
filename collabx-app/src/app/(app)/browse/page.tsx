@@ -242,6 +242,7 @@ export default function BrowsePage() {
                     return (
                       <div key={`feat-${creator.id}`} onClick={() => router.push(`/profile/${p?.id}`)} style={{ flexShrink: 0, width: '120px', cursor: 'pointer' }}>
                         <div style={{ width: '120px', height: '160px', borderRadius: '12px', background: bg, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', position: 'relative', overflow: 'hidden' }}>
+                          {p?.avatar_url && <img src={p.avatar_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
                           <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-65%)', fontFamily: 'Cormorant Garamond, serif', fontSize: '56px', fontWeight: 600, color: 'rgba(255,255,255,0.07)', userSelect: 'none', pointerEvents: 'none' }}>
                             {p?.display_name?.[0]?.toUpperCase() ?? '?'}
                           </div>
@@ -287,6 +288,7 @@ export default function BrowsePage() {
                     <div key={creator.id} className="card-lift" onClick={() => router.push(`/profile/${p?.id}`)} style={{ borderRadius: '12px', overflow: 'hidden', background: '#111010', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.07)' }}>
                       {/* Cover */}
                       <div style={{ aspectRatio: '3/4', position: 'relative', background: bg, overflow: 'hidden' }}>
+                        {p?.avatar_url && <img src={p.avatar_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
                         <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-60%)', fontFamily: 'Cormorant Garamond, serif', fontSize: '72px', fontWeight: 600, color: 'rgba(255,255,255,0.05)', userSelect: 'none', pointerEvents: 'none' }}>
                           {p?.display_name?.[0]?.toUpperCase() ?? '?'}
                         </div>
