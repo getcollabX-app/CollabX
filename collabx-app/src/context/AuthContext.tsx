@@ -71,7 +71,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    // onAuthStateChange fires INITIAL_SESSION on subscribe — handles hard refreshes and cross-tab sync.
+    // Bootstrap: race getSession() against a 5-second timeout so the app
+    // never hangs on the loading screen if Supabase is unreachable.
+    const timeout = new Promise<{ data: { session: null } }>(resolve =>
+      setTimeout(() => resolve({ data: { session: null } }), 5000)
+    )
+
+    Promise.race([supabase.auth.getSession(), timeout])
+      .then(async ({ data: { session } }) => {
+        try {
+          setSession(session)
+          setUser(session?.user ?? null)
+          if (session?.user) await fetchProfile(session.user.id)
+        } finally {
+          setLoading(false)
+        }
+      })
+      .catch(() => setLoading(false))
+
+    // Real-time: sign-in, sign-out, token refresh after initial load.
+    // Does NOT touch loading — bootstrap above owns that.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         try {
@@ -82,9 +101,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } else {
             setProfile(null)
           }
-        } finally {
-          // Always unblock the app, even if fetchProfile threw
-          setLoading(false)
+        } catch {
+          // profile fetch errors are non-fatal
         }
       }
     )
