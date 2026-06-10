@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import RateBuilder, { Rate } from '@/components/RateBuilder'
+import ImageUpload from '@/components/ImageUpload'
 
 const CATEGORIES = [
   'Solo', 'Couples', 'GG', 'GB', 'Group', 'BDSM & Dom',
@@ -338,14 +339,13 @@ export default function CreatorSetupPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label style={labelStyle}>Profile Photo URL</label>
-                  <input
-                    type="url"
-                    value={avatarUrl}
-                    onChange={e => setAvatarUrl(e.target.value)}
-                    placeholder="https://…"
-                    style={inputStyle}
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <ImageUpload
+                    shape="circle"
+                    size="lg"
+                    onUpload={url => setAvatarUrl(url)}
+                    currentUrl={avatarUrl}
+                    label="Profile photo"
                   />
                 </div>
 
