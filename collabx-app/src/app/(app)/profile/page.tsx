@@ -173,7 +173,19 @@ export default function MyProfilePage() {
     </button>
   )
 
-  if (loading) return <div style={{ minHeight: '100vh', background: '#0A0908' }} />
+  if (loading || !user) return (
+    <div style={{
+      minHeight: '100vh', background: '#0A0908',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+    }}>
+      <span style={{
+        fontFamily: 'Cormorant Garamond, serif', fontSize: '24px', fontWeight: 600,
+        color: 'rgba(242,237,230,0.2)', letterSpacing: '-0.5px',
+      }}>
+        Collab<span style={{ fontStyle: 'italic' }}>X</span>
+      </span>
+    </div>
+  )
 
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>

@@ -54,12 +54,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   const fetchProfile = async (userId: string) => {
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single()
-    if (data) setProfile(data as Profile)
+    try {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single()
+      if (data) setProfile(data as Profile)
+    } catch {
+      // Network / unexpected error — profile stays null, app continues
+    }
   }
 
   const refreshProfile = async () => {
@@ -70,14 +74,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // onAuthStateChange fires INITIAL_SESSION on subscribe — handles hard refreshes and cross-tab sync.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          await fetchProfile(session.user.id)
-        } else {
-          setProfile(null)
+        try {
+          setSession(session)
+          setUser(session?.user ?? null)
+          if (session?.user) {
+            await fetchProfile(session.user.id)
+          } else {
+            setProfile(null)
+          }
+        } finally {
+          // Always unblock the app, even if fetchProfile threw
+          setLoading(false)
         }
-        setLoading(false)
       }
     )
 
