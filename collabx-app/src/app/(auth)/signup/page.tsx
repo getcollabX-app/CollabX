@@ -18,7 +18,6 @@ function SignupForm() {
   const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [emailSent, setEmailSent] = useState(false)
 
   // Redirect already-logged-in users — skip if this component itself just
   // performed the signup and set the redirect in motion.
@@ -38,42 +37,24 @@ function SignupForm() {
     setLoading(true)
     setError('')
 
-    try {
-      // Bail out after 10 seconds regardless of network state
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Something went wrong, please try again.')), 10000)
-      )
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { display_name: displayName } },
+    })
 
-      const { data, error: signUpError } = await Promise.race([
-        supabase.auth.signUp({ email, password }),
-        timeout,
-      ])
+    if (signUpError) {
+      setError(signUpError.message)
+      setLoading(false)
+      return
+    }
 
-      if (signUpError) {
-        setError(signUpError.message)
-        setLoading(false)
-        return
-      }
-
-      if (!data.user) {
-        setError('Signup failed. Please try again.')
-        setLoading(false)
-        return
-      }
-
-      const userType = isCreator ? 'creator' : 'user'
-
-      const { error: profileError } = await supabase.from('profiles').insert({
+    if (data.user) {
+      await supabase.from('profiles').upsert({
         id: data.user.id,
         display_name: displayName,
-        user_type: userType,
+        user_type: isCreator ? 'creator' : 'user',
       })
-
-      if (profileError) {
-        setError(profileError.message)
-        setLoading(false)
-        return
-      }
 
       if (isCreator) {
         await supabase.from('creator_listings').insert({
@@ -82,22 +63,10 @@ function SignupForm() {
           visible: true,
         })
       }
-
-      // No session means Supabase requires email confirmation
-      if (!data.session) {
-        setEmailSent(true)
-        setLoading(false)
-        return
-      }
-
-      // Session present — lock the auth guard so it doesn't race, then redirect
-      redirectingRef.current = true
-      router.push(isCreator ? '/creator/setup' : (searchParams.get('redirect') ?? '/browse'))
-
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong, please try again.')
-      setLoading(false)
     }
+
+    redirectingRef.current = true
+    router.push(isCreator ? '/creator/setup' : '/browse')
   }
 
   const inputStyle = {
@@ -112,42 +81,6 @@ function SignupForm() {
     color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
     textTransform: 'uppercase' as const, letterSpacing: '0.8px',
   }
-
-  if (emailSent) return (
-    <div style={{
-      minHeight: '100vh', background: '#0A0908',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: '20px',
-    }}>
-      <div style={{ width: '100%', maxWidth: '420px', textAlign: 'center' }}>
-        <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6', marginBottom: '36px' }}>
-          Collab<span style={{ color: '#FFFFFF' }}>X</span>
-        </div>
-        <div style={{
-          background: '#111010', borderRadius: '16px',
-          border: '1px solid rgba(255,255,255,0.07)',
-          padding: '40px 32px',
-          boxShadow: '0 8px 48px rgba(0,0,0,0.5)',
-        }}>
-          <div style={{ fontSize: '32px', marginBottom: '16px' }}>✉️</div>
-          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', fontWeight: 600, color: '#F2EDE6', marginBottom: '10px' }}>
-            Check your email
-          </h2>
-          <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.6)', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px' }}>
-            We sent a confirmation link to <strong style={{ color: '#F2EDE6' }}>{email}</strong>. Click it to activate your account.
-          </p>
-          <Link href="/signin" style={{
-            display: 'block', padding: '12px', borderRadius: '10px',
-            background: '#FFFFFF', color: '#0A0908',
-            fontSize: '14px', fontWeight: 600, textDecoration: 'none',
-            fontFamily: 'Space Grotesk, sans-serif',
-          }}>
-            Go to sign in
-          </Link>
-        </div>
-      </div>
-    </div>
-  )
 
   return (
     <div style={{

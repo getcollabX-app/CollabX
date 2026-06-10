@@ -2,10 +2,11 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
+import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { Profile } from '@/types'
 
-/** Shown while auth resolves — eliminates the blank flash on every page. */
+/** Shown while auth resolves on protected pages. */
 export function AuthLoadingScreen() {
   return (
     <div style={{
@@ -48,25 +49,25 @@ const AuthContext = createContext<AuthContextType>({
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
-  const [user, setUser] = useState<User | null>(null)
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(true)
-  // Tracks whether we have ever established a session in this page lifecycle.
-  // Prevents spurious SIGNED_OUT events (fired before auth resolves on page load)
-  // from wiping user state incorrectly.
-  const hasSession = useRef(false)
+  const [session, setSession]   = useState<Session | null>(null)
+  const [user,    setUser]       = useState<User | null>(null)
+  const [profile, setProfile]   = useState<Profile | null>(null)
+  const [loading, setLoading]   = useState(true)
+  const router     = useRouter()
+  const isMounted  = useRef(true)
 
-  const fetchProfile = async (userId: string) => {
+  async function fetchProfile(userId: string) {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .single()
-      if (data) setProfile(data as Profile)
+      if (!error && data && isMounted.current) {
+        setProfile(data as Profile)
+      }
     } catch {
-      // Network / unexpected error — profile stays null, app continues
+      // Network error — profile stays null, app continues
     }
   }
 
@@ -75,89 +76,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    // Tracks which path resolves auth first — onAuthStateChange wins if it
-    // fires before getSession() returns; getSession() is the fallback only.
-    const resolved = { current: false }
+    isMounted.current = true
 
-    // Primary path: onAuthStateChange fires INITIAL_SESSION on subscribe,
-    // reading from localStorage synchronously — fastest in every normal case.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        resolved.current = true
+    // Hard fallback: if auth hasn't resolved after 3s, unblock the UI.
+    const loadingTimeout = setTimeout(() => {
+      if (isMounted.current) setLoading(false)
+    }, 3000)
 
-        if (_event === 'SIGNED_OUT') {
-          if (!hasSession.current) {
-            // Spurious SIGNED_OUT before any session seen — just unblock loading.
-            setLoading(false)
-            return
-          }
-          hasSession.current = false
-          setSession(null)
-          setUser(null)
-          setProfile(null)
-          setLoading(false)
-          return
-        }
-
-        try {
-          setSession(session)
-          setUser(session?.user ?? null)
-          if (session?.user) {
-            hasSession.current = true
-            await fetchProfile(session.user.id)
-          } else {
-            setProfile(null)
-          }
-        } finally {
-          setLoading(false)
-        }
-      }
-    )
-
-    // Fallback path: getSession() covers the rare case where the listener
-    // is delayed. Skipped entirely if onAuthStateChange already resolved.
+    // 1. Get initial session once — this is the loading-state owner.
     supabase.auth.getSession()
-      .then(async ({ data: { session } }) => {
-        if (resolved.current) return
-        resolved.current = true
-        try {
-          setSession(session)
-          setUser(session?.user ?? null)
-          if (session?.user) {
-            hasSession.current = true
-            await fetchProfile(session.user.id)
-          }
-        } finally {
+      .then(({ data: { session } }) => {
+        if (!isMounted.current) return
+        setSession(session)
+        setUser(session?.user ?? null)
+        if (session?.user) {
+          fetchProfile(session.user.id).finally(() => {
+            if (isMounted.current) {
+              clearTimeout(loadingTimeout)
+              setLoading(false)
+            }
+          })
+        } else {
+          clearTimeout(loadingTimeout)
           setLoading(false)
         }
       })
       .catch(() => {
-        if (!resolved.current) {
-          resolved.current = true
+        if (isMounted.current) {
+          clearTimeout(loadingTimeout)
           setLoading(false)
         }
       })
 
-    return () => { subscription.unsubscribe() }
+    // 2. Real-time: sign-in, sign-out, token refresh.
+    //    Does NOT call setLoading — getSession() above owns that.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        if (!isMounted.current) return
+        setSession(session)
+        setUser(session?.user ?? null)
+        if (session?.user) {
+          await fetchProfile(session.user.id)
+        } else {
+          setProfile(null)
+        }
+      }
+    )
+
+    return () => {
+      isMounted.current = false
+      clearTimeout(loadingTimeout)
+      subscription.unsubscribe()
+    }
   }, [])
 
-  const handleSignOut = async () => {
-    // Clear state immediately so UI reacts before the network call resolves
+  const signOut = async () => {
+    await supabase.auth.signOut()
     setUser(null)
     setSession(null)
     setProfile(null)
-    await supabase.auth.signOut()
+    router.push('/')
   }
 
   return (
-    <AuthContext.Provider value={{
-      session,
-      user,
-      profile,
-      loading,
-      signOut: handleSignOut,
-      refreshProfile,
-    }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   )
