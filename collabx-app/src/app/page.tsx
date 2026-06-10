@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 const CITY_DATA = [
@@ -44,7 +44,7 @@ function fuzzyCities(input: string) {
 }
 
 export default function HomePage() {
-  const { user, profile, loading } = useAuth()
+  const { user, profile } = useAuth()
   const router = useRouter()
 
   const [creators, setCreators] = useState<any[]>([])
@@ -131,8 +131,6 @@ export default function HomePage() {
     border: '1px solid rgba(255,255,255,0.08)', fontSize: '12px',
     outline: 'none', cursor: 'pointer', color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif',
   }
-
-  if (loading) return <AuthLoadingScreen />
 
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', color: '#F2EDE6' }}>
