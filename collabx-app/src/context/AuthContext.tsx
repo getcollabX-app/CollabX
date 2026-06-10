@@ -75,40 +75,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    // Bootstrap: race getSession() against a 5-second timeout so the app
-    // never hangs on the loading screen if Supabase is unreachable.
-    const timeout = new Promise<{ data: { session: null } }>(resolve =>
-      setTimeout(() => resolve({ data: { session: null } }), 5000)
-    )
+    // Tracks which path resolves auth first — onAuthStateChange wins if it
+    // fires before getSession() returns; getSession() is the fallback only.
+    const resolved = { current: false }
 
-    Promise.race([supabase.auth.getSession(), timeout])
-      .then(async ({ data: { session } }) => {
-        try {
-          setSession(session)
-          setUser(session?.user ?? null)
-          if (session?.user) {
-            hasSession.current = true
-            await fetchProfile(session.user.id)
-          }
-        } finally {
-          setLoading(false)
-        }
-      })
-      .catch(() => setLoading(false))
-
-    // Real-time: sign-in, sign-out, token refresh after initial load.
-    // Does NOT touch loading — bootstrap above owns that.
+    // Primary path: onAuthStateChange fires INITIAL_SESSION on subscribe,
+    // reading from localStorage synchronously — fastest in every normal case.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
-        // Guard against spurious SIGNED_OUT events that fire before auth
-        // resolves on page load or tab focus — only clear state if we
-        // actually had a session in this lifecycle.
+        resolved.current = true
+
         if (_event === 'SIGNED_OUT') {
-          if (!hasSession.current) return
+          if (!hasSession.current) {
+            // Spurious SIGNED_OUT before any session seen — just unblock loading.
+            setLoading(false)
+            return
+          }
           hasSession.current = false
           setSession(null)
           setUser(null)
           setProfile(null)
+          setLoading(false)
           return
         }
 
@@ -121,11 +108,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } else {
             setProfile(null)
           }
-        } catch {
-          // profile fetch errors are non-fatal
+        } finally {
+          setLoading(false)
         }
       }
     )
+
+    // Fallback path: getSession() covers the rare case where the listener
+    // is delayed. Skipped entirely if onAuthStateChange already resolved.
+    supabase.auth.getSession()
+      .then(async ({ data: { session } }) => {
+        if (resolved.current) return
+        resolved.current = true
+        try {
+          setSession(session)
+          setUser(session?.user ?? null)
+          if (session?.user) {
+            hasSession.current = true
+            await fetchProfile(session.user.id)
+          }
+        } finally {
+          setLoading(false)
+        }
+      })
+      .catch(() => {
+        if (!resolved.current) {
+          resolved.current = true
+          setLoading(false)
+        }
+      })
 
     return () => { subscription.unsubscribe() }
   }, [])
