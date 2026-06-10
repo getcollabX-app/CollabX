@@ -2,11 +2,32 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 const CATEGORIES = ['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom']
 const CITIES = ['LA','NYC','Miami','Atlanta','Vegas','Chicago','Austin','Seattle','Denver','DC','London','Manchester','Toronto','Sydney','Melbourne']
+
+// Defined at module scope so React sees a stable component type across renders.
+function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      onClick={onToggle}
+      style={{
+        width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer',
+        background: on ? '#FFFFFF' : 'rgba(255,255,255,0.1)', transition: 'background .2s',
+        position: 'relative',
+      }}
+    >
+      <div style={{
+        width: '18px', height: '18px', borderRadius: '50%',
+        background: on ? '#0A0908' : 'rgba(255,255,255,0.4)',
+        position: 'absolute', top: '3px', transition: 'left .2s',
+        left: on ? '23px' : '3px',
+      }} />
+    </button>
+  )
+}
 
 export default function MyProfilePage() {
   const { user, profile, loading, refreshProfile } = useAuth()
@@ -39,13 +60,10 @@ export default function MyProfilePage() {
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
-  }, [user, loading])
-
-  // Force fresh profile on every mount to prevent stale cross-user data
-  useEffect(() => {
-    if (user) refreshProfile()
+    // Force fresh profile once auth resolves — runs when loading flips to false
+    if (!loading && user) refreshProfile()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [loading])
 
   useEffect(() => {
     if (profile) {
@@ -67,15 +85,19 @@ export default function MyProfilePage() {
 
   const fetchListing = async () => {
     if (!user) return
-    const { data } = await supabase
-      .from('creator_listings')
-      .select('*')
-      .eq('profile_id', user.id)
-      .single()
-    if (data) {
-      setSelectedCategories(data.categories ?? [])
-      setVisible(data.visible ?? true)
-      setAcceptBookings(data.accept_bookings ?? true)
+    try {
+      const { data } = await supabase
+        .from('creator_listings')
+        .select('*')
+        .eq('profile_id', user.id)
+        .single()
+      if (data) {
+        setSelectedCategories(data.categories ?? [])
+        setVisible(data.visible ?? true)
+        setAcceptBookings(data.accept_bookings ?? true)
+      }
+    } catch {
+      // No listing row yet — defaults stay in place
     }
   }
 
@@ -156,34 +178,19 @@ export default function MyProfilePage() {
     borderRadius: '12px', padding: '22px', marginBottom: '12px',
   }
 
-  const Toggle = ({ on, onToggle }: { on: boolean; onToggle: () => void }) => (
-    <button
-      onClick={onToggle}
-      style={{
-        width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer',
-        background: on ? '#FFFFFF' : 'rgba(255,255,255,0.1)', transition: 'background .2s', position: 'relative' as const,
-      }}
-    >
-      <div style={{
-        width: '18px', height: '18px', borderRadius: '50%',
-        background: on ? '#0A0908' : 'rgba(255,255,255,0.4)',
-        position: 'absolute' as const, top: '3px', transition: 'left .2s',
-        left: on ? '23px' : '3px',
-      }} />
-    </button>
-  )
+  if (loading || !user) return <AuthLoadingScreen />
 
-  if (loading || !user) return (
-    <div style={{
-      minHeight: '100vh', background: '#0A0908',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      <span style={{
-        fontFamily: 'Cormorant Garamond, serif', fontSize: '24px', fontWeight: 600,
-        color: 'rgba(242,237,230,0.2)', letterSpacing: '-0.5px',
-      }}>
-        Collab<span style={{ fontStyle: 'italic' }}>X</span>
-      </span>
+  // Profile row doesn't exist yet (e.g. seed user without a profiles row)
+  if (!profile) return (
+    <div style={{ minHeight: '100vh', background: '#0A0908', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div style={{ textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px' }}>
+          Setting up your profile…
+        </p>
+        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.65)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+          Retry
+        </button>
+      </div>
     </div>
   )
 
