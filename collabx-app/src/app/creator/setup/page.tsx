@@ -349,10 +349,7 @@ export default function CreatorSetupPage() {
                   />
                 </div>
 
-                <div
-                  style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', userSelect: 'none' }}
-                  onClick={() => setTravelWilling(p => !p)}
-                >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', userSelect: 'none' }}>
                   <Toggle on={travelWilling} onToggle={() => setTravelWilling(p => !p)} />
                   <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>
                     Willing to travel for shoots

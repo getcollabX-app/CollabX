@@ -360,10 +360,7 @@ export default function CreatorProfileManagementPage() {
             />
           </div>
 
-          <div
-            onClick={() => setTravelWilling(p => !p)}
-            style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', userSelect: 'none', marginBottom: '18px' }}
-          >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', userSelect: 'none', marginBottom: '18px' }}>
             <Toggle on={travelWilling} onToggle={() => setTravelWilling(p => !p)} />
             <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>
               Willing to travel for shoots

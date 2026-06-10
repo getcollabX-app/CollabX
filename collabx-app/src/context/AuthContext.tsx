@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { Profile } from '@/types'
@@ -52,6 +52,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  // Tracks whether we have ever established a session in this page lifecycle.
+  // Prevents spurious SIGNED_OUT events (fired before auth resolves on page load)
+  // from wiping user state incorrectly.
+  const hasSession = useRef(false)
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -82,7 +86,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           setSession(session)
           setUser(session?.user ?? null)
-          if (session?.user) await fetchProfile(session.user.id)
+          if (session?.user) {
+            hasSession.current = true
+            await fetchProfile(session.user.id)
+          }
         } finally {
           setLoading(false)
         }
@@ -93,10 +100,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Does NOT touch loading — bootstrap above owns that.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        // Guard against spurious SIGNED_OUT events that fire before auth
+        // resolves on page load or tab focus — only clear state if we
+        // actually had a session in this lifecycle.
+        if (_event === 'SIGNED_OUT') {
+          if (!hasSession.current) return
+          hasSession.current = false
+          setSession(null)
+          setUser(null)
+          setProfile(null)
+          return
+        }
+
         try {
           setSession(session)
           setUser(session?.user ?? null)
           if (session?.user) {
+            hasSession.current = true
             await fetchProfile(session.user.id)
           } else {
             setProfile(null)

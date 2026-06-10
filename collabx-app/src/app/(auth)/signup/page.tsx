@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -10,6 +10,7 @@ function SignupForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { user, loading: authLoading } = useAuth()
+  const redirectingRef = useRef(false)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -19,9 +20,10 @@ function SignupForm() {
   const [error, setError] = useState('')
   const [emailSent, setEmailSent] = useState(false)
 
-  // Redirect already-logged-in users immediately
+  // Redirect already-logged-in users — skip if this component itself just
+  // performed the signup and set the redirect in motion.
   useEffect(() => {
-    if (!authLoading && user) router.push('/browse')
+    if (!authLoading && user && !redirectingRef.current) router.push('/browse')
   }, [user, authLoading, router])
 
   const handleSignup = async () => {
@@ -88,7 +90,8 @@ function SignupForm() {
         return
       }
 
-      // Session present — redirect immediately
+      // Session present — lock the auth guard so it doesn't race, then redirect
+      redirectingRef.current = true
       router.push(isCreator ? '/creator/setup' : (searchParams.get('redirect') ?? '/browse'))
 
     } catch (err) {
