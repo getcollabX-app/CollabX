@@ -250,7 +250,7 @@ async function createFan(d) {
     bio:          d.bio,
     location:     d.location,
     city:         d.city,
-    user_type:    'fan',
+    user_type:    'user',
     avatar_url:   d.avatarUrl,
   })
   if (profErr) {
@@ -262,28 +262,34 @@ async function createFan(d) {
 // ── main ──────────────────────────────────────────────────────────────────────
 
 async function main() {
-  console.log('CollabX seed — creating 100 creators + 50 fans\n')
+  const fansOnly = process.argv.includes('--fans-only')
+  const totalExpected = fansOnly ? 50 : 150
+
+  console.log(`CollabX seed — creating ${fansOnly ? '50 fans only' : '100 creators + 50 fans'}\n`)
 
   let cOk = 0, cFail = 0, fOk = 0, fFail = 0
 
   // Pre-generate all data so uniqueEmail deduplication runs up-front
-  const creators = Array.from({ length: 100 }, (_, i) => creatorData(i))
-  const fans     = Array.from({ length: 50  }, (_, i) => fanData(i))
+  const creators = fansOnly ? [] : Array.from({ length: 100 }, (_, i) => creatorData(i))
+  const fans     = Array.from({ length: 50 }, (_, i) => fanData(i))
 
-  console.log('── Creators ─────────────────────────────────────')
-  for (let i = 0; i < creators.length; i++) {
-    const d = creators[i]
-    try {
-      await createCreator(d)
-      cOk++
-      console.log(`  ✓ ${cOk.toString().padStart(3)}/100  ${d.displayName}  <${d.email}>`)
-    } catch (err) {
-      cFail++
-      console.log(`  ✗ FAIL ${i + 1}/100  ${d.displayName}  — ${err.message}`)
+  if (!fansOnly) {
+    console.log('── Creators ─────────────────────────────────────')
+    for (let i = 0; i < creators.length; i++) {
+      const d = creators[i]
+      try {
+        await createCreator(d)
+        cOk++
+        console.log(`  ✓ ${cOk.toString().padStart(3)}/100  ${d.displayName}  <${d.email}>`)
+      } catch (err) {
+        cFail++
+        console.log(`  ✗ FAIL ${i + 1}/100  ${d.displayName}  — ${err.message}`)
+      }
     }
+    console.log('')
   }
 
-  console.log('\n── Fans ─────────────────────────────────────────')
+  console.log('── Fans ─────────────────────────────────────────')
   for (let i = 0; i < fans.length; i++) {
     const d = fans[i]
     try {
@@ -299,9 +305,9 @@ async function main() {
   const total = cOk + fOk
   const totalFail = cFail + fFail
   console.log('\n── Summary ──────────────────────────────────────')
-  console.log(`  Creators : ${cOk} succeeded, ${cFail} failed`)
+  if (!fansOnly) console.log(`  Creators : ${cOk} succeeded, ${cFail} failed`)
   console.log(`  Fans     : ${fOk} succeeded, ${fFail} failed`)
-  console.log(`  Total    : ${total} / 150 created${totalFail > 0 ? `  (${totalFail} failed — check logs above)` : '  ✓'}`)
+  console.log(`  Total    : ${total} / ${totalExpected} created${totalFail > 0 ? `  (${totalFail} failed — check logs above)` : '  ✓'}`)
   console.log('\nAll test accounts use password: TestPass123!')
 }
 
