@@ -227,6 +227,7 @@ async function createCreator(d) {
     visible:         true,
     accept_bookings: rb(),
     setup_complete:  true,
+    boost_credits:   50,
   })
   if (listErr) {
     await supabase.auth.admin.deleteUser(uid)

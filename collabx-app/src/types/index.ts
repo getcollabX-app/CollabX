@@ -33,6 +33,9 @@ export interface CreatorListing {
   visible: boolean
   accept_bookings: boolean
   setup_complete: boolean
+  boost_credits: number
+  is_boosted: boolean
+  boost_expires_at: string | null
   rating: number
   total_collabs: number
   follower_count: string | null

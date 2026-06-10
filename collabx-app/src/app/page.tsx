@@ -58,8 +58,13 @@ export default function HomePage() {
   const [loadingCreators, setLoadingCreators] = useState(true)
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const cityRef = useRef<HTMLDivElement>(null)
+  const [ageVerified, setAgeVerified] = useState(false)
 
   // No redirect for logged-in users — they stay on this page
+
+  useEffect(() => {
+    if (localStorage.getItem('collabx-age-verified') === 'true') setAgeVerified(true)
+  }, [])
 
   useEffect(() => { fetchCreators() }, [])
   useEffect(() => { applyFilters() }, [search, city, typeFilter, travelFilter, creators])
@@ -75,10 +80,14 @@ export default function HomePage() {
   }, [])
 
   const fetchCreators = async () => {
+    fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
     const { data } = await supabase
       .from('creator_listings')
       .select('*, profile:profiles(*)')
       .eq('visible', true)
+      .order('is_boosted', { ascending: false })
+      .order('boost_expires_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
     if (data) setCreators(data)
     setLoadingCreators(false)
   }
@@ -127,6 +136,58 @@ export default function HomePage() {
 
   return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', color: '#F2EDE6' }}>
+
+      {/* Age verification gate */}
+      {!ageVerified && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 9999,
+          background: 'rgba(10,9,8,0.88)', backdropFilter: 'blur(20px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '20px',
+        }}>
+          <div style={{
+            background: '#111010', borderRadius: '20px',
+            border: '1px solid rgba(255,255,255,0.09)',
+            padding: '44px 40px', maxWidth: '420px', width: '100%',
+            boxShadow: '0 24px 80px rgba(0,0,0,0.7)',
+            textAlign: 'center',
+          }}>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6', marginBottom: '16px' }}>
+              Collab<span style={{ color: '#FFFFFF' }}>X</span>
+            </div>
+            <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '72px', fontWeight: 700, color: '#FFFFFF', lineHeight: 1, marginBottom: '20px' }}>
+              18+
+            </div>
+            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '32px' }}>
+              This platform contains adult content. You must be 18 or older to enter.
+            </p>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                onClick={() => { localStorage.setItem('collabx-age-verified', 'true'); setAgeVerified(true) }}
+                style={{
+                  flex: 1, padding: '13px', borderRadius: '10px', border: 'none',
+                  background: '#FFFFFF', color: '#0A0908', fontSize: '14px', fontWeight: 600,
+                  cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                I am 18 or older
+              </button>
+              <button
+                onClick={() => { window.location.href = 'https://www.google.com' }}
+                style={{
+                  flex: 1, padding: '13px', borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'transparent', color: 'rgba(242,237,230,0.55)',
+                  fontSize: '14px', fontWeight: 500,
+                  cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                Exit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Frosted glass top bar — only for logged-out visitors (logged-in users get SideNav's top bar) */}
       {!user && (
@@ -262,6 +323,7 @@ export default function HomePage() {
                   {filtered.slice(0, Math.min(8, filtered.length)).map((creator, idx) => {
                     const p = creator.profile
                     const bg = BG_GRADIENTS[idx % BG_GRADIENTS.length]
+                    const isBoosted = creator.is_boosted && creator.boost_expires_at && new Date(creator.boost_expires_at) > new Date()
                     return (
                       <div key={`feat-${creator.id}`} onClick={() => router.push(`/profile/${p?.id}`)} style={{ flexShrink: 0, width: '120px', cursor: 'pointer' }}>
                         <div style={{ width: '120px', height: '160px', borderRadius: '12px', background: bg, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', position: 'relative', overflow: 'hidden' }}>
@@ -274,6 +336,7 @@ export default function HomePage() {
                             <div style={{ fontSize: '11px', fontWeight: 700, color: '#FFFFFF', fontFamily: 'Space Grotesk, sans-serif' }}>{p?.display_name ?? '—'}</div>
                             {p?.base_rate && <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>${p.base_rate}</div>}
                           </div>
+                          {isBoosted && <span style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '9px', fontWeight: 700, color: '#F59E0B', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '20px', padding: '2px 6px', fontFamily: 'Space Grotesk, sans-serif', backdropFilter: 'blur(8px)' }}>⚡ Boosted</span>}
                           {creator.accept_bookings && <span style={{ position: 'absolute', top: '8px', right: '8px', width: '7px', height: '7px', borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 6px rgba(74,222,128,0.7)' }} />}
                         </div>
                       </div>
@@ -305,6 +368,7 @@ export default function HomePage() {
                   const isFav = favorites.has(creator.id)
                   const bg = BG_GRADIENTS[idx % BG_GRADIENTS.length]
                   const isVerified = p?.user_type === 'verified_creator'
+                  const isBoosted = creator.is_boosted && creator.boost_expires_at && new Date(creator.boost_expires_at) > new Date()
                   const topCats = (creator.categories || []).slice(0, 2)
 
                   return (
@@ -327,6 +391,7 @@ export default function HomePage() {
                           {p?.base_rate && <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>${p.base_rate}/session</div>}
                         </div>
                         <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {isBoosted && <span style={{ background: 'rgba(245,158,11,0.15)', backdropFilter: 'blur(8px)', color: '#F59E0B', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(245,158,11,0.3)', fontFamily: 'Space Grotesk, sans-serif' }}>⚡ Boosted</span>}
                           {isVerified && <span style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', color: '#FFFFFF', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.2)', fontFamily: 'Space Grotesk, sans-serif' }}>Verified</span>}
                           {creator.accept_bookings && <span style={{ display: 'flex', alignItems: 'center', gap: '3px', background: 'rgba(74,222,128,0.15)', backdropFilter: 'blur(8px)', color: '#4ADE80', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(74,222,128,0.25)', fontFamily: 'Space Grotesk, sans-serif' }}><span style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#4ADE80', display: 'inline-block' }} />Available</span>}
                         </div>

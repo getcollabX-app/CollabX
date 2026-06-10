@@ -12,6 +12,7 @@ function SignupForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isCreator, setIsCreator] = useState(false)
+  const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -191,15 +192,43 @@ function SignupForm() {
             <Link href="/privacy" style={{ color: 'rgba(242,237,230,0.5)' }}>Privacy Policy</Link>.
           </p>
 
+          {/* Age confirmation checkbox */}
+          <div
+            onClick={() => setAgeConfirmed(p => !p)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '10px',
+              marginBottom: '16px', cursor: 'pointer', userSelect: 'none',
+            }}
+          >
+            <div style={{
+              width: '18px', height: '18px', borderRadius: '4px', flexShrink: 0,
+              border: `1.5px solid ${ageConfirmed ? '#FFFFFF' : 'rgba(255,255,255,0.25)'}`,
+              background: ageConfirmed ? '#FFFFFF' : 'transparent',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              transition: 'all .15s',
+            }}>
+              {ageConfirmed && (
+                <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                  <path d="M2 6l3 3 5-5" stroke="#0A0908" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              )}
+            </div>
+            <span style={{ fontSize: '12px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              I confirm I am 18 years of age or older
+            </span>
+          </div>
+
           <button
             onClick={handleSignup}
-            disabled={loading}
+            disabled={loading || !ageConfirmed}
             style={{
               width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
-              fontWeight: 600, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+              fontWeight: 600, border: 'none',
+              cursor: loading || !ageConfirmed ? 'not-allowed' : 'pointer',
               background: '#FFFFFF', color: '#0A0908',
-              opacity: loading ? 0.6 : 1,
+              opacity: loading || !ageConfirmed ? 0.4 : 1,
               fontFamily: 'Space Grotesk, sans-serif',
+              transition: 'opacity .15s',
             }}
           >
             {loading ? 'Creating account…' : 'Create Account'}

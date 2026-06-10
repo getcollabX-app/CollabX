@@ -14,6 +14,13 @@ export default function DashboardPage() {
   const [available, setAvailable] = useState(false)
   const [togglingAvail, setTogglingAvail] = useState(false)
 
+  // Boost state
+  const [boostCredits, setBoostCredits] = useState(0)
+  const [isBoosted, setIsBoosted] = useState(false)
+  const [boostExpiresAt, setBoostExpiresAt] = useState<string | null>(null)
+  const [boosting, setBoosting] = useState(false)
+  const [boostToast, setBoostToast] = useState('')
+
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   useEffect(() => {
@@ -46,11 +53,46 @@ export default function DashboardPage() {
     if (!user) return
     const { data } = await supabase
       .from('creator_listings')
-      .select('accept_bookings')
+      .select('accept_bookings, boost_credits, is_boosted, boost_expires_at')
       .eq('profile_id', user.id)
       .single()
-    if (data) setAvailable(data.accept_bookings ?? false)
+    if (data) {
+      setAvailable(data.accept_bookings ?? false)
+      setBoostCredits(data.boost_credits ?? 0)
+      setIsBoosted(data.is_boosted ?? false)
+      setBoostExpiresAt(data.boost_expires_at ?? null)
+    }
   }
+
+  const handleBoost = async (hours: number, cost: number) => {
+    if (!user || boosting || boostCredits < cost) return
+    setBoosting(true)
+    const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
+    const { error } = await supabase
+      .from('creator_listings')
+      .update({ is_boosted: true, boost_expires_at: expiresAt, boost_credits: boostCredits - cost })
+      .eq('profile_id', user.id)
+    if (!error) {
+      setIsBoosted(true)
+      setBoostExpiresAt(expiresAt)
+      setBoostCredits(c => c - cost)
+    }
+    setBoosting(false)
+  }
+
+  const showComingSoon = () => {
+    setBoostToast('Coming soon')
+    setTimeout(() => setBoostToast(''), 2500)
+  }
+
+  const boostActive = isBoosted && !!boostExpiresAt && new Date(boostExpiresAt) > new Date()
+  const boostTimeLeft = boostExpiresAt ? (() => {
+    const ms = new Date(boostExpiresAt).getTime() - Date.now()
+    if (ms <= 0) return null
+    const h = Math.floor(ms / 3600000)
+    const m = Math.floor((ms % 3600000) / 60000)
+    return h > 0 ? `${h}h ${m}m` : `${m}m`
+  })() : null
 
   const toggleAvailability = async () => {
     if (!user || togglingAvail) return
@@ -161,6 +203,101 @@ export default function DashboardPage() {
                 {label}
               </button>
             ))}
+          </div>
+
+          {/* Boost */}
+          <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>
+                  ⚡ Boost your profile
+                </h3>
+                <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  Appear at the top of the browse grid
+                </p>
+              </div>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#F59E0B', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '20px', padding: '4px 12px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {boostCredits} credit{boostCredits !== 1 ? 's' : ''} remaining
+              </span>
+            </div>
+
+            {/* Current status */}
+            <div style={{ padding: '12px 14px', borderRadius: '9px', background: boostActive ? 'rgba(245,158,11,0.07)' : 'rgba(255,255,255,0.03)', border: `1px solid ${boostActive ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.06)'}`, marginBottom: '14px' }}>
+              {boostActive
+                ? <span style={{ fontSize: '12px', color: '#F59E0B', fontFamily: 'Space Grotesk, sans-serif' }}>⚡ Boosted — expires in {boostTimeLeft}</span>
+                : <span style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Not currently boosted</span>
+              }
+            </div>
+
+            {/* Boost buttons */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
+              {([
+                { label: 'Boost for 1 hour', sub: '1 credit', hours: 1, cost: 1 },
+                { label: 'Boost for 1 day',  sub: '2 credits', hours: 24, cost: 2 },
+              ] as const).map(({ label, sub, hours, cost }) => {
+                const disabled = boosting || boostCredits < cost
+                return (
+                  <button
+                    key={hours}
+                    onClick={() => handleBoost(hours, cost)}
+                    disabled={disabled}
+                    style={{
+                      padding: '10px 18px', borderRadius: '9px', border: '1px solid rgba(245,158,11,0.25)',
+                      background: disabled ? 'transparent' : 'rgba(245,158,11,0.08)',
+                      cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1,
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#F59E0B', marginBottom: '1px' }}>{label}</div>
+                    <div style={{ fontSize: '10px', color: 'rgba(245,158,11,0.6)' }}>{sub}</div>
+                  </button>
+                )
+              })}
+            </div>
+            {boostCredits === 0 && (
+              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '14px' }}>
+                No credits remaining — buy more below
+              </p>
+            )}
+
+            {/* Buy more */}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '14px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.45)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px' }}>
+                Buy more boosts
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {[
+                  { label: '5 credits', price: '$25' },
+                  { label: '12 credits', price: '$50' },
+                  { label: '30 credits', price: '$100' },
+                ].map(({ label, price }) => (
+                  <button
+                    key={label}
+                    onClick={showComingSoon}
+                    style={{
+                      padding: '8px 16px', borderRadius: '9px',
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'transparent', cursor: 'pointer',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#F2EDE6', marginBottom: '1px' }}>{label}</div>
+                    <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)' }}>{price}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Toast */}
+            {boostToast && (
+              <div style={{
+                marginTop: '12px', padding: '10px 14px', borderRadius: '9px',
+                background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
+                fontSize: '12px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif',
+              }}>
+                {boostToast}
+              </div>
+            )}
           </div>
 
           {/* Recent bookings */}

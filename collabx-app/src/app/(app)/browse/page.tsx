@@ -71,7 +71,11 @@ export default function BrowsePage() {
   }, [])
 
   const fetchCreators = async () => {
+    fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
     const { data } = await supabase.from('creator_listings').select('*, profile:profiles(*)').eq('visible', true)
+      .order('is_boosted', { ascending: false })
+      .order('boost_expires_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
     if (data) setCreators(data)
     setLoadingCreators(false)
   }
@@ -239,6 +243,7 @@ export default function BrowsePage() {
                   {filtered.slice(0, Math.min(8, filtered.length)).map((creator, idx) => {
                     const p = creator.profile
                     const bg = BG_GRADIENTS[idx % BG_GRADIENTS.length]
+                    const isBoosted = creator.is_boosted && creator.boost_expires_at && new Date(creator.boost_expires_at) > new Date()
                     return (
                       <div key={`feat-${creator.id}`} onClick={() => router.push(`/profile/${p?.id}`)} style={{ flexShrink: 0, width: '120px', cursor: 'pointer' }}>
                         <div style={{ width: '120px', height: '160px', borderRadius: '12px', background: bg, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', position: 'relative', overflow: 'hidden' }}>
@@ -251,6 +256,7 @@ export default function BrowsePage() {
                             <div style={{ fontSize: '11px', fontWeight: 700, color: '#FFFFFF', fontFamily: 'Space Grotesk, sans-serif' }}>{p?.display_name ?? '—'}</div>
                             {p?.base_rate && <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>${p.base_rate}</div>}
                           </div>
+                          {isBoosted && <span style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '9px', fontWeight: 700, color: '#F59E0B', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '20px', padding: '2px 6px', fontFamily: 'Space Grotesk, sans-serif', backdropFilter: 'blur(8px)' }}>⚡ Boosted</span>}
                           {creator.accept_bookings && <span style={{ position: 'absolute', top: '8px', right: '8px', width: '7px', height: '7px', borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 6px rgba(74,222,128,0.7)' }} />}
                         </div>
                       </div>
@@ -282,6 +288,7 @@ export default function BrowsePage() {
                   const isFav = favorites.has(creator.id)
                   const bg = BG_GRADIENTS[idx % BG_GRADIENTS.length]
                   const isVerified = p?.user_type === 'verified_creator'
+                  const isBoosted = creator.is_boosted && creator.boost_expires_at && new Date(creator.boost_expires_at) > new Date()
                   const topCats = (creator.categories || []).slice(0, 2)
 
                   return (
@@ -298,6 +305,7 @@ export default function BrowsePage() {
                           {p?.base_rate && <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>${p.base_rate}/session</div>}
                         </div>
                         <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {isBoosted && <span style={{ background: 'rgba(245,158,11,0.15)', backdropFilter: 'blur(8px)', color: '#F59E0B', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(245,158,11,0.3)', fontFamily: 'Space Grotesk, sans-serif' }}>⚡ Boosted</span>}
                           {isVerified && <span style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', color: '#FFFFFF', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.2)', fontFamily: 'Space Grotesk, sans-serif' }}>Verified</span>}
                           {creator.accept_bookings && <span style={{ display: 'flex', alignItems: 'center', gap: '3px', background: 'rgba(74,222,128,0.15)', backdropFilter: 'blur(8px)', color: '#4ADE80', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(74,222,128,0.25)', fontFamily: 'Space Grotesk, sans-serif' }}><span style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#4ADE80', display: 'inline-block' }} />Available</span>}
                         </div>
