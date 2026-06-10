@@ -14,6 +14,7 @@ export interface Profile {
   travel_willing: boolean
   of_handle: string | null
   x_handle: string | null
+  ig_handle: string | null
   avatar_url: string | null
   verified: boolean
   phone_verified: boolean

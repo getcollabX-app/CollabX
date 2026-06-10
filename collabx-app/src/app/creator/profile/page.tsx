@@ -100,6 +100,7 @@ export default function CreatorProfileManagementPage() {
       setTravelWilling(profile.travel_willing ?? false)
       setOfHandle(profile.of_handle ?? '')
       setXHandle(profile.x_handle ?? '')
+      setIgHandle(profile.ig_handle ?? '')
 
       // Load saved rates; fall back to legacy base_rate as a /session entry
       const saved = (profile as any).rates
@@ -144,6 +145,7 @@ export default function CreatorProfileManagementPage() {
         travel_willing: travelWilling,
         of_handle:      ofHandle      || null,
         x_handle:       xHandle       || null,
+        ig_handle:      igHandle      || null,
         rates:          rates.length > 0 ? rates : null,
         base_rate:      baseRate,
       })
@@ -460,18 +462,29 @@ export default function CreatorProfileManagementPage() {
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-            <div>
-              <label style={labelStyle}>OnlyFans URL</label>
-              <input type="url" value={ofHandle} onChange={e => setOfHandle(e.target.value)} placeholder="onlyfans.com/you" style={inputStyle} />
-            </div>
-            <div>
-              <label style={labelStyle}>X / Twitter URL</label>
-              <input type="url" value={xHandle} onChange={e => setXHandle(e.target.value)} placeholder="x.com/you" style={inputStyle} />
-            </div>
-            <div>
-              <label style={labelStyle}>Instagram URL</label>
-              <input type="url" value={igHandle} onChange={e => setIgHandle(e.target.value)} placeholder="instagram.com/you" style={inputStyle} />
-            </div>
+            {([
+              { label: 'OnlyFans username',    value: ofHandle,  set: setOfHandle },
+              { label: 'X / Twitter username', value: xHandle,   set: setXHandle },
+              { label: 'Instagram username',   value: igHandle,  set: setIgHandle },
+            ] as const).map(({ label, value, set }) => (
+              <div key={label}>
+                <label style={labelStyle}>{label}</label>
+                <div style={{ position: 'relative' }}>
+                  <span style={{
+                    position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
+                    fontSize: '13px', color: 'rgba(242,237,230,0.35)',
+                    fontFamily: 'Space Grotesk, sans-serif', pointerEvents: 'none', userSelect: 'none',
+                  }}>@</span>
+                  <input
+                    type="text"
+                    value={value}
+                    onChange={e => set(e.target.value.replace(/^@+/, ''))}
+                    placeholder="yourhandle"
+                    style={{ ...inputStyle, paddingLeft: '26px' }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
 
           <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.2)', marginTop: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
