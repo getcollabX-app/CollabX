@@ -21,10 +21,6 @@ create policy "Users can view own purchases"
   on public.purchases for select
   using (auth.uid() = user_id);
 
-create policy "Service role manages purchases"
-  on public.purchases for all
-  using (true) with check (true);
-
 -- ─── bookings: add payment_status column ─────────────────────────────────────
 alter table public.bookings
   add column if not exists payment_status text not null default 'unpaid'
@@ -43,7 +39,3 @@ alter table public.content_access enable row level security;
 create policy "Users can view own access"
   on public.content_access for select
   using (auth.uid() = user_id);
-
-create policy "Service role manages content_access"
-  on public.content_access for all
-  using (true) with check (true);

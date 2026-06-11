@@ -1,11 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export interface Rate {
   amount: number
   unit: string   // 'hr' | 'session' | 'day' | arbitrary custom string
   label: string  // '/hr' | '/session' | '/day' | '/custom-value'
+}
+
+interface PendingRow {
+  amount: string
+  unit: string
+  customLabel: string
 }
 
 interface Props {
@@ -27,127 +33,139 @@ const base: React.CSSProperties = {
   fontFamily: 'Space Grotesk, sans-serif',
 }
 
+const EMPTY_ROW: PendingRow = { amount: '', unit: 'session', customLabel: '' }
+
+/** Convert pending rows to committed Rate objects (skip incomplete/duplicate rows). */
+function rowsToRates(rows: PendingRow[]): Rate[] {
+  const seen = new Set<string>()
+  const result: Rate[] = []
+  for (const row of rows) {
+    const unit = row.unit === 'custom'
+      ? (row.customLabel.trim().replace(/^\//, '') || 'custom')
+      : row.unit
+    const num = parseFloat(row.amount)
+    if (!row.amount || isNaN(num) || num <= 0) continue
+    if (seen.has(unit)) continue  // silently skip duplicate units
+    seen.add(unit)
+    result.push({ amount: num, unit, label: `/${unit}` })
+  }
+  return result
+}
+
 export default function RateBuilder({ rates, onChange }: Props) {
-  const [amount, setAmount]           = useState('')
-  const [unitKey, setUnitKey]         = useState<string>('session')
-  const [customLabel, setCustomLabel] = useState('')
-  const [conflict, setConflict]       = useState<{ existing: Rate; pending: Rate } | null>(null)
+  const initializedRef = useRef(false)
+  const [rows, setRows] = useState<PendingRow[]>([{ ...EMPTY_ROW }])
 
-  const resolveUnit = () =>
-    unitKey === 'custom'
-      ? (customLabel.trim().replace(/^\//, '') || 'custom')
-      : unitKey
+  // Sync from rates prop when parent loads existing data (e.g. profile page)
+  useEffect(() => {
+    if (rates.length > 0 && !initializedRef.current) {
+      initializedRef.current = true
+      setRows(rates.map(r => ({ amount: String(r.amount), unit: r.unit, customLabel: '' })))
+    }
+  }, [rates])
 
-  const resetEntry = () => { setAmount(''); setCustomLabel('') }
-
-  const handleAdd = () => {
-    const num = parseFloat(amount)
-    if (!amount || isNaN(num) || num <= 0) return
-    const unit    = resolveUnit()
-    const label   = `/${unit}`
-    const pending: Rate = { amount: num, unit, label }
-    const existing = rates.find(r => r.unit === unit)
-    if (existing) { setConflict({ existing, pending }); return }
-    onChange([...rates, pending])
-    resetEntry()
+  const updateRow = (i: number, patch: Partial<PendingRow>) => {
+    const next = rows.map((r, idx) => idx === i ? { ...r, ...patch } : r)
+    setRows(next)
+    onChange(rowsToRates(next))
   }
 
-  const handleConfirmReplace = () => {
-    if (!conflict) return
-    onChange([...rates.filter(r => r.unit !== conflict.pending.unit), conflict.pending])
-    setConflict(null)
-    resetEntry()
+  const addRow = () => {
+    const next = [...rows, { ...EMPTY_ROW }]
+    setRows(next)
+    onChange(rowsToRates(next))
   }
 
-  const removeRate = (unit: string) => onChange(rates.filter(r => r.unit !== unit))
+  const removeRow = (i: number) => {
+    const next = rows.filter((_, idx) => idx !== i)
+    const safe = next.length > 0 ? next : [{ ...EMPTY_ROW }]
+    setRows(safe)
+    onChange(rowsToRates(safe))
+  }
 
   return (
     <div>
-      {/* Committed rate pills */}
-      {rates.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
-          {rates.map(r => (
-            <span key={r.unit} style={{
-              display: 'inline-flex', alignItems: 'center', gap: '5px',
-              padding: '5px 8px 5px 12px', borderRadius: '20px',
-              background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)',
-              fontSize: '12px', color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif',
+      {rows.map((row, i) => (
+        <div key={i} style={{ marginBottom: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+
+            {/* Dollar + amount */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '14px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>$</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={row.amount}
+                onChange={e => updateRow(i, { amount: e.target.value })}
+                placeholder="500"
+                min="0"
+                // Hide native browser spinner arrows
+                className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                style={{ ...base, width: '88px' }}
+              />
+            </div>
+
+            {/* Segmented unit selector */}
+            <div style={{
+              display: 'inline-flex', borderRadius: '9px',
+              background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
+              overflow: 'hidden',
             }}>
-              ${r.amount}{r.label}
+              {UNITS.map((u, ui) => (
+                <button
+                  key={u.key}
+                  type="button"
+                  onClick={() => updateRow(i, { unit: u.key })}
+                  style={{
+                    padding: '10px 11px',
+                    border: 'none',
+                    borderRight: ui < UNITS.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none',
+                    cursor: 'pointer',
+                    fontSize: '11px', fontWeight: 600,
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    background: row.unit === u.key ? '#FFFFFF' : 'transparent',
+                    color: row.unit === u.key ? '#0A0908' : 'rgba(242,237,230,0.5)',
+                    transition: 'background .15s, color .15s',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {u.display}
+                </button>
+              ))}
+            </div>
+
+            {/* Custom label input */}
+            {row.unit === 'custom' && (
+              <input
+                type="text"
+                value={row.customLabel}
+                onChange={e => updateRow(i, { customLabel: e.target.value })}
+                placeholder="/weekend"
+                style={{ ...base, width: '100px' }}
+              />
+            )}
+
+            {/* Remove row — only shown when more than one row exists */}
+            {rows.length > 1 && (
               <button
                 type="button"
-                onClick={() => removeRate(r.unit)}
+                onClick={() => removeRow(i)}
                 style={{
                   background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'rgba(242,237,230,0.45)', fontSize: '16px', lineHeight: 1,
-                  padding: '0 2px', display: 'flex', alignItems: 'center',
+                  color: 'rgba(242,237,230,0.35)', fontSize: '18px', lineHeight: 1,
+                  padding: '4px', display: 'flex', alignItems: 'center',
                 }}
               >×</button>
-            </span>
-          ))}
+            )}
+          </div>
         </div>
-      )}
-
-      {/* Entry row */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <span style={{ fontSize: '14px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>$</span>
-          <input
-            type="number"
-            value={amount}
-            onChange={e => setAmount(e.target.value)}
-            placeholder="500"
-            min="0"
-            style={{ ...base, width: '88px' }}
-          />
-        </div>
-
-        {/* Segmented unit selector */}
-        <div style={{
-          display: 'inline-flex', borderRadius: '9px',
-          background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
-          overflow: 'hidden',
-        }}>
-          {UNITS.map((u, i) => (
-            <button
-              key={u.key}
-              type="button"
-              onClick={() => setUnitKey(u.key)}
-              style={{
-                padding: '10px 11px',
-                border: 'none',
-                borderRight: i < UNITS.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none',
-                cursor: 'pointer',
-                fontSize: '11px', fontWeight: 600,
-                fontFamily: 'Space Grotesk, sans-serif',
-                background: unitKey === u.key ? '#FFFFFF' : 'transparent',
-                color: unitKey === u.key ? '#0A0908' : 'rgba(242,237,230,0.5)',
-                transition: 'background .15s, color .15s',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {u.display}
-            </button>
-          ))}
-        </div>
-
-        {/* Custom label input */}
-        {unitKey === 'custom' && (
-          <input
-            type="text"
-            value={customLabel}
-            onChange={e => setCustomLabel(e.target.value)}
-            placeholder="/weekend"
-            style={{ ...base, width: '100px' }}
-          />
-        )}
-      </div>
+      ))}
 
       <button
         type="button"
-        onClick={handleAdd}
+        onClick={addRow}
         style={{
-          marginTop: '10px',
+          marginTop: '2px',
           padding: '9px 16px', borderRadius: '9px',
           border: '1px solid rgba(255,255,255,0.12)',
           background: 'transparent', color: 'rgba(242,237,230,0.8)',
@@ -157,36 +175,6 @@ export default function RateBuilder({ rates, onChange }: Props) {
       >
         Add another rate +
       </button>
-
-      {/* Conflict warning */}
-      {conflict && (
-        <div style={{
-          marginTop: '12px', padding: '12px 14px', borderRadius: '9px',
-          background: 'rgba(248,113,113,0.06)', border: '1px solid rgba(248,113,113,0.2)',
-        }}>
-          <p style={{
-            fontSize: '12px', color: '#F87171', marginBottom: '10px',
-            fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55,
-          }}>
-            You already have a {conflict.existing.label} rate of ${conflict.existing.amount}. Adding this will replace it.
-          </p>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" onClick={handleConfirmReplace} style={{
-              padding: '6px 14px', borderRadius: '7px', border: 'none',
-              background: '#F87171', color: '#fff',
-              fontSize: '12px', fontWeight: 600,
-              cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-            }}>Confirm Replace</button>
-            <button type="button" onClick={() => setConflict(null)} style={{
-              padding: '6px 14px', borderRadius: '7px',
-              border: '1px solid rgba(255,255,255,0.1)',
-              background: 'transparent', color: 'rgba(242,237,230,0.65)',
-              fontSize: '12px', cursor: 'pointer',
-              fontFamily: 'Space Grotesk, sans-serif',
-            }}>Cancel</button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
