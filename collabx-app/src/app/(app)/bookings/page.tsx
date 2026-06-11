@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
@@ -30,13 +30,16 @@ function StatusPill({ status }: { status: string }) {
   )
 }
 
-export default function BookingsPage() {
+function BookingsContent() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [bookings, setBookings] = useState<any[]>([])
   const [loadingData, setLoadingData] = useState(true)
   const [tab, setTab] = useState<CreatorTab>('incoming')
   const [acting, setActing] = useState<string | null>(null)
+
+  const paymentStatus = searchParams.get('payment')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -158,9 +161,28 @@ export default function BookingsPage() {
           <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px' }}>
             Bookings
           </h1>
-          <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
             Manage your booking requests and shoots
           </p>
+
+          {paymentStatus === 'success' && (
+            <div style={{
+              background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)',
+              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+              fontSize: '13px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif',
+            }}>
+              ✓ Payment successful — your booking request has been sent to the creator.
+            </div>
+          )}
+          {paymentStatus === 'cancelled' && (
+            <div style={{
+              background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
+              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+              fontSize: '13px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif',
+            }}>
+              Payment cancelled. Your booking was not charged.
+            </div>
+          )}
 
           {/* Tabs */}
           <div style={{ display: 'flex', gap: '2px', marginBottom: '20px', background: '#111010', borderRadius: '10px', padding: '4px', border: '1px solid rgba(255,255,255,0.06)' }}>
@@ -299,9 +321,28 @@ export default function BookingsPage() {
         <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px' }}>
           My Bookings
         </h1>
-        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
           Your booking history with creators
         </p>
+
+        {paymentStatus === 'success' && (
+          <div style={{
+            background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)',
+            borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+            fontSize: '13px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif',
+          }}>
+            ✓ Payment successful — your booking request has been sent to the creator.
+          </div>
+        )}
+        {paymentStatus === 'cancelled' && (
+          <div style={{
+            background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
+            borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+            fontSize: '13px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif',
+          }}>
+            Payment cancelled. Your booking was not charged.
+          </div>
+        )}
 
         {loadingData ? (
           [...Array(3)].map((_, i) => (
@@ -352,5 +393,13 @@ export default function BookingsPage() {
         )}
       </div>
     </div>
+  )
+}
+
+export default function BookingsPage() {
+  return (
+    <Suspense>
+      <BookingsContent />
+    </Suspense>
   )
 }

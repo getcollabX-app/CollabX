@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { startCheckout } from '@/lib/checkout'
 
 const CONTENT_GRADIENTS = [
   'linear-gradient(135deg,#1A1A2E,#2D1B2E)',
@@ -44,9 +45,9 @@ function CreatorProfilePage() {
     if (id) fetchCreator()
   }, [id])
 
-  // Handle subscription success redirect back
+  // Handle Stripe payment success redirect
   useEffect(() => {
-    if (searchParams.get('subscription') === 'success') {
+    if (searchParams.get('payment') === 'success') {
       setIsSubscribed(true)
       setActiveTab('vault')
     }
@@ -71,14 +72,24 @@ function CreatorProfilePage() {
   }
 
   const checkSubscription = async () => {
-    const { data } = await supabase
+    // Check new content_access table
+    const { data: access } = await supabase
+      .from('content_access')
+      .select('user_id')
+      .eq('creator_id', id)
+      .eq('user_id', user!.id)
+      .maybeSingle()
+    if (access) { setIsSubscribed(true); return }
+
+    // Legacy fallback: NOWPayments subscriptions
+    const { data: sub } = await supabase
       .from('subscriptions')
       .select('id')
       .eq('creator_id', id)
       .eq('subscriber_id', user!.id)
       .eq('active', true)
       .maybeSingle()
-    if (data) setIsSubscribed(true)
+    if (sub) setIsSubscribed(true)
   }
 
   const handleBooking = async () => {
@@ -111,36 +122,38 @@ function CreatorProfilePage() {
       return
     }
 
-    // Redirect to custom payment page — that page handles NOWPayments
-    router.push(`/payment/${booking.id}`)
+    try {
+      await startCheckout({
+        type: 'booking',
+        referenceId: booking.id,
+        amountCents: total * 100,
+        description: `${contentType} with ${creator.display_name}`,
+        returnPath: '/bookings',
+        userId: user.id,
+      })
+    } catch (e) {
+      console.error('Booking checkout error:', e)
+      setBookingError('Failed to redirect to payment. Please try again.')
+      setBookingLoading(false)
+    }
   }
 
   const handleSubscribe = async () => {
     if (!user || !creator) return
     setSubLoading(true)
-
-    const monthlyRate = creator.subscription_price ?? 19.99
-
-    const res = await fetch('/api/checkout/subscription', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        creatorId: creator.id,
-        subscriberId: user.id,
-        creatorName: creator.display_name,
-        monthlyRate,
-      }),
-    })
-
-    if (!res.ok) {
-      // Payment not configured — unlock for demo
-      setIsSubscribed(true)
+    try {
+      await startCheckout({
+        type: 'content_access',
+        referenceId: creator.id,
+        amountCents: Math.round((creator.subscription_price ?? 19.99) * 100),
+        description: `The Vault — ${creator.display_name}`,
+        returnPath: `/profile/${creator.id}`,
+        userId: user.id,
+      })
+    } catch (e) {
+      console.error('Vault checkout error:', e)
       setSubLoading(false)
-      return
     }
-
-    const { hostedUrl } = await res.json()
-    window.location.href = hostedUrl
   }
 
   const handleMessage = async () => {
@@ -194,10 +207,20 @@ function CreatorProfilePage() {
 
           <button
             onClick={() => router.back()}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(242,237,230,0.65)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '24px', padding: 0, fontFamily: 'Space Grotesk, sans-serif' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(242,237,230,0.65)', fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '16px', padding: 0, fontFamily: 'Space Grotesk, sans-serif' }}
           >
             ← Back
           </button>
+
+          {searchParams.get('payment') === 'cancelled' && (
+            <div style={{
+              background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
+              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+              fontSize: '13px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif',
+            }}>
+              Payment cancelled. You were not charged.
+            </div>
+          )}
 
           {/* Profile header */}
           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '20px', alignItems: 'start', marginBottom: '32px' }}>

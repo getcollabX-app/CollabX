@@ -1,13 +1,21 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { startCheckout } from '@/lib/checkout'
 
-export default function DashboardPage() {
+const BOOST_PACKAGES = [
+  { label: '5 credits', price: '$25', amountCents: 2500, quantity: 5 },
+  { label: '12 credits', price: '$50', amountCents: 5000, quantity: 12 },
+  { label: '30 credits', price: '$100', amountCents: 10000, quantity: 30 },
+] as const
+
+function DashboardContent() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [bookings, setBookings] = useState<any[]>([])
   const [conversations, setConversations] = useState<any[]>([])
   const [loadingData, setLoadingData] = useState(true)
@@ -19,13 +27,14 @@ export default function DashboardPage() {
   const [isBoosted, setIsBoosted] = useState(false)
   const [boostExpiresAt, setBoostExpiresAt] = useState<string | null>(null)
   const [boosting, setBoosting] = useState(false)
-  const [boostToast, setBoostToast] = useState('')
+  const [buyingCredits, setBuyingCredits] = useState(false)
+
+  const paymentStatus = searchParams.get('payment')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
-    // Fans don't have a dashboard — send them to their profile
     if (!loading && user && profile && !isCreator && profile.user_type !== 'studio' && profile.user_type !== 'brand') {
       router.push('/profile')
     }
@@ -80,9 +89,23 @@ export default function DashboardPage() {
     setBoosting(false)
   }
 
-  const showComingSoon = () => {
-    setBoostToast('Coming soon')
-    setTimeout(() => setBoostToast(''), 2500)
+  const handleBuyCredits = async (amountCents: number, quantity: number, label: string) => {
+    if (!user || buyingCredits) return
+    setBuyingCredits(true)
+    try {
+      await startCheckout({
+        type: 'boost_credits',
+        referenceId: user.id,
+        amountCents,
+        quantity,
+        description: `CollabX Boost — ${label}`,
+        returnPath: '/dashboard',
+        userId: user.id,
+      })
+    } catch (e) {
+      console.error('Boost checkout error:', e)
+      setBuyingCredits(false)
+    }
   }
 
   const boostActive = isBoosted && !!boostExpiresAt && new Date(boostExpiresAt) > new Date()
@@ -134,6 +157,27 @@ export default function DashboardPage() {
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '28px 20px' }}>
+
+          {/* Payment status banner */}
+          {paymentStatus === 'success' && (
+            <div style={{
+              background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)',
+              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+              fontSize: '13px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif',
+              display: 'flex', alignItems: 'center', gap: '8px',
+            }}>
+              ✓ Payment successful — your boost credits have been added.
+            </div>
+          )}
+          {paymentStatus === 'cancelled' && (
+            <div style={{
+              background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
+              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
+              fontSize: '13px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif',
+            }}>
+              Payment cancelled. Your boost credits were not charged.
+            </div>
+          )}
 
           {/* Header */}
           <div style={{ marginBottom: '28px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
@@ -229,7 +273,7 @@ export default function DashboardPage() {
               }
             </div>
 
-            {/* Boost buttons */}
+            {/* Activate boost buttons */}
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
               {([
                 { label: 'Boost for 1 hour', sub: '1 credit', hours: 1, cost: 1 },
@@ -254,31 +298,31 @@ export default function DashboardPage() {
                 )
               })}
             </div>
+
             {boostCredits === 0 && (
               <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '14px' }}>
                 No credits remaining — buy more below
               </p>
             )}
 
-            {/* Buy more */}
+            {/* Buy more credits */}
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '14px' }}>
               <div style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.45)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px' }}>
                 Buy more boosts
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {[
-                  { label: '5 credits', price: '$25' },
-                  { label: '12 credits', price: '$50' },
-                  { label: '30 credits', price: '$100' },
-                ].map(({ label, price }) => (
+                {BOOST_PACKAGES.map(({ label, price, amountCents, quantity }) => (
                   <button
                     key={label}
-                    onClick={showComingSoon}
+                    onClick={() => handleBuyCredits(amountCents, quantity, label)}
+                    disabled={buyingCredits}
                     style={{
                       padding: '8px 16px', borderRadius: '9px',
                       border: '1px solid rgba(255,255,255,0.1)',
-                      background: 'transparent', cursor: 'pointer',
+                      background: 'transparent', cursor: buyingCredits ? 'not-allowed' : 'pointer',
                       fontFamily: 'Space Grotesk, sans-serif',
+                      opacity: buyingCredits ? 0.5 : 1,
+                      transition: 'opacity .15s',
                     }}
                   >
                     <div style={{ fontSize: '12px', fontWeight: 600, color: '#F2EDE6', marginBottom: '1px' }}>{label}</div>
@@ -286,18 +330,12 @@ export default function DashboardPage() {
                   </button>
                 ))}
               </div>
+              {buyingCredits && (
+                <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', marginTop: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  Redirecting to payment…
+                </p>
+              )}
             </div>
-
-            {/* Toast */}
-            {boostToast && (
-              <div style={{
-                marginTop: '12px', padding: '10px 14px', borderRadius: '9px',
-                background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
-                fontSize: '12px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif',
-              }}>
-                {boostToast}
-              </div>
-            )}
           </div>
 
           {/* Recent bookings */}
@@ -365,5 +403,13 @@ export default function DashboardPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense>
+      <DashboardContent />
+    </Suspense>
   )
 }
