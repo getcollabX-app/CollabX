@@ -63,11 +63,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .select('*')
         .eq('id', userId)
         .single()
-      if (!error && data && isMounted.current) {
+      if (error) {
+        console.error('fetchProfile error:', error)
+        return
+      }
+      if (data && isMounted.current) {
         setProfile(data as Profile)
       }
-    } catch {
-      // Network error — profile stays null, app continues
+    } catch (e) {
+      console.error('fetchProfile network error:', e)
     }
   }
 
@@ -110,8 +114,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // 2. Real-time: sign-in, sign-out, token refresh.
     //    Does NOT call setLoading — getSession() above owns that.
+    //    Skips INITIAL_SESSION because getSession() already handles it.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        if (event === 'INITIAL_SESSION') return
         if (!isMounted.current) return
         setSession(session)
         setUser(session?.user ?? null)

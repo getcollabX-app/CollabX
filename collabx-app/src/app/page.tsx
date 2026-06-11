@@ -81,13 +81,14 @@ export default function HomePage() {
 
   const fetchCreators = async () => {
     fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('creator_listings')
       .select('*, profile:profiles(*)')
       .eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('boost_expires_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
+    if (error) console.error('Creator listings query failed:', error)
     if (data) setCreators(data)
     setLoadingCreators(false)
   }
