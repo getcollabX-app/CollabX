@@ -82,42 +82,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     isMounted.current = true
 
-    // Hard fallback: if auth hasn't resolved after 3s, unblock the UI.
+    // Hard fallback: if INITIAL_SESSION never fires, unblock the UI after 3s.
     const loadingTimeout = setTimeout(() => {
       if (isMounted.current) setLoading(false)
     }, 3000)
 
-    // 1. Get initial session once — this is the loading-state owner.
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => {
-        if (!isMounted.current) return
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          fetchProfile(session.user.id).finally(() => {
-            if (isMounted.current) {
-              clearTimeout(loadingTimeout)
-              setLoading(false)
-            }
-          })
-        } else {
-          clearTimeout(loadingTimeout)
-          setLoading(false)
-        }
-      })
-      .catch(() => {
-        if (isMounted.current) {
-          clearTimeout(loadingTimeout)
-          setLoading(false)
-        }
-      })
-
-    // 2. Real-time: sign-in, sign-out, token refresh.
-    //    Does NOT call setLoading — getSession() above owns that.
-    //    Skips INITIAL_SESSION because getSession() already handles it.
+    // Single source of truth for all auth events.
+    // INITIAL_SESSION fires after the Supabase client has fully initialised its
+    // internal session state, so fetchProfile here reliably sends the JWT.
+    // Using getSession() + INITIAL_SESSION skip was unreliable because the
+    // client's internal auth state wasn't ready for API calls at that point.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        if (event === 'INITIAL_SESSION') return
         if (!isMounted.current) return
         setSession(session)
         setUser(session?.user ?? null)
@@ -125,6 +101,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await fetchProfile(session.user.id)
         } else {
           setProfile(null)
+        }
+        if (event === 'INITIAL_SESSION') {
+          clearTimeout(loadingTimeout)
+          setLoading(false)
         }
       }
     )
