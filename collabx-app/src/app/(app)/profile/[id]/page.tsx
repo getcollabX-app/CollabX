@@ -2,7 +2,7 @@
 
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { startCheckout } from '@/lib/checkout'
 
@@ -59,16 +59,19 @@ function CreatorProfilePage() {
   }, [user, id])
 
   const fetchCreator = async () => {
-    const [{ data: profileData }, { data: listingData }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', id).single(),
-      supabase.from('creator_listings').select('*').eq('profile_id', id).single(),
-    ])
-    if (profileData) {
-      setCreator(profileData)
-      setBidAmount(profileData.base_rate?.toString() ?? '')
+    try {
+      const [{ data: profileData }, { data: listingData }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', id).single(),
+        supabase.from('creator_listings').select('*').eq('profile_id', id).single(),
+      ])
+      if (profileData) {
+        setCreator(profileData)
+        setBidAmount(profileData.base_rate?.toString() ?? '')
+      }
+      if (listingData) setListing(listingData)
+    } finally {
+      setLoadingProfile(false)
     }
-    if (listingData) setListing(listingData)
-    setLoadingProfile(false)
   }
 
   const checkSubscription = async () => {
@@ -176,7 +179,7 @@ function CreatorProfilePage() {
     router.push(`/messages?conv=${newConv.id}`)
   }
 
-  if (loading || loadingProfile) return null
+  if (loading || loadingProfile) return <AuthLoadingScreen />
 
   if (!creator) return (
     <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
