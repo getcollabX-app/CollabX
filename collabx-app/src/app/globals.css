@@ -1,24 +1,47 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&display=swap');
 @import "tailwindcss";
 
+/* ── Design tokens ──────────────────────────────────────────── */
 :root {
-  --accent: #FFFFFF;
-  --accent-muted: rgba(255,255,255,0.6);
-  --accent-subtle: rgba(255,255,255,0.07);
-  --accent-border: rgba(255,255,255,0.12);
-  --accent-glow: 0 0 24px rgba(255,255,255,0.08);
-  --green: #4ADE80;
-  --green-dim: rgba(74,222,128,0.12);
-  --ghost: #9B6FE8;
-  --ghost-dim: rgba(155,111,232,0.12);
-  --red: #F87171;
-  --amber: #FBBF24;
-  --surface-1: #111010;
-  --surface-2: #181717;
-  --surface-3: #1F1E1E;
-  --border: rgba(255,255,255,0.08);
+  /* Named token pairs (always accessible) */
+  --cx-bg-light:          #F0F0EB;
+  --cx-bg-dark:           #131610;
+  --cx-card-light:        #FAFAF8;
+  --cx-card-dark:         #1E2220;
+  --cx-text-light:        #111111;
+  --cx-text-dark:         #F0F2F4;
+  --cx-text-muted-light:  rgba(0,0,0,0.5);
+  --cx-text-muted-dark:   rgba(255,255,255,0.5);
+  --cx-teal-light:        #0d9488;
+  --cx-teal-dark:         #2dd4bf;
+  --cx-border-light:      rgba(0,0,0,0.08);
+  --cx-border-dark:       rgba(255,255,255,0.07);
+  --cx-green:             #22c55e;
+
+  /* Semantic aliases — light mode defaults */
+  --bg:         var(--cx-bg-light);
+  --card:       var(--cx-card-light);
+  --text:       var(--cx-text-light);
+  --text-muted: var(--cx-text-muted-light);
+  --teal:       var(--cx-teal-light);
+  --border:     var(--cx-border-light);
+  --green:      var(--cx-green);
+
+  /* Legacy compat — red/amber kept for status badges */
+  --red:   #ef4444;
+  --amber: #f59e0b;
 }
 
+html.dark {
+  --bg:         var(--cx-bg-dark);
+  --card:       var(--cx-card-dark);
+  --text:       var(--cx-text-dark);
+  --text-muted: var(--cx-text-muted-dark);
+  --teal:       var(--cx-teal-dark);
+  --border:     var(--cx-border-dark);
+}
+
+/* ── Reset ──────────────────────────────────────────────────── */
 * { box-sizing: border-box; padding: 0; margin: 0; }
 
 html, body {
@@ -28,59 +51,69 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ── Base ───────────────────────────────────────────────────── */
 @keyframes bodyFadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
 
 body {
-  background: #0A0908;
-  color: #F2EDE6;
+  background: var(--bg);
+  color: var(--text);
   font-family: 'Space Grotesk', sans-serif;
+  font-weight: 400;
   animation: bodyFadeIn 0.2s ease forwards;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 300;
 }
 
 a { color: inherit; text-decoration: none; }
 
 ::-webkit-scrollbar { width: 3px; height: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
 
-/* ── Noise grain ────────────────────────────────────────────── */
+/* ── Noise grain (neutral texture, works on any background) ── */
 body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: 9999;
   pointer-events: none;
-  opacity: 0.035;
+  opacity: 0.025;
   background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/></filter><rect width='256' height='256' filter='url(%23n)'/></svg>");
   background-repeat: repeat;
   background-size: 256px 256px;
 }
 
-/* ── Button active press state ──────────────────────────────── */
+/* ── Button / link press ────────────────────────────────────── */
 button:active, a:active { transform: scale(0.97); }
 button { transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease; }
 
-/* ── Input focus glow ───────────────────────────────────────── */
+/* ── Input focus ────────────────────────────────────────────── */
 input:focus, textarea:focus, select:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(255,255,255,0.12);
+  box-shadow: 0 0 0 2px rgba(13,148,136,0.25);
+}
+html.dark input:focus, html.dark textarea:focus, html.dark select:focus {
+  box-shadow: 0 0 0 2px rgba(45,212,191,0.25);
 }
 
-/* ── Card fade-up animation ─────────────────────────────────── */
+/* ── Animations ─────────────────────────────────────────────── */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.fade-up { animation: fadeUp 0.45s ease both; }
+.fade-up   { animation: fadeUp 0.45s ease both; }
 .fade-up-1 { animation: fadeUp 0.45s 0.05s ease both; }
 .fade-up-2 { animation: fadeUp 0.45s 0.10s ease both; }
 .fade-up-3 { animation: fadeUp 0.45s 0.15s ease both; }
 .fade-up-4 { animation: fadeUp 0.45s 0.20s ease both; }
 
-/* ── Page route transition ──────────────────────────────────── */
 @keyframes pageFadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -90,13 +123,17 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
 /* ── Skeleton loading ───────────────────────────────────────── */
 @keyframes shimmer {
   0%   { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  100% { background-position:  400px 0; }
 }
 .skeleton {
-  background: linear-gradient(90deg, #181717 25%, #1F1E1E 50%, #181717 75%);
+  background: linear-gradient(90deg, #e5e5e0 25%, #ebebE6 50%, #e5e5e0 75%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
   border-radius: 6px;
+}
+html.dark .skeleton {
+  background: linear-gradient(90deg, #1E2220 25%, #252b28 50%, #1E2220 75%);
+  background-size: 800px 100%;
 }
 
 /* ── Hero shimmer ───────────────────────────────────────────── */
@@ -108,9 +145,9 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
 .hero-shimmer {
   background: linear-gradient(120deg,
     transparent 0%,
-    rgba(255,255,255,0.025) 40%,
-    rgba(255,255,255,0.04) 50%,
-    rgba(255,255,255,0.025) 60%,
+    rgba(13,148,136,0.04) 40%,
+    rgba(13,148,136,0.07) 50%,
+    rgba(13,148,136,0.04) 60%,
     transparent 100%
   );
   background-size: 300% 300%;
@@ -145,12 +182,13 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
 }
 
 /* ── Card hover lift ─────────────────────────────────────────── */
-.card-lift {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
+.card-lift { transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .card-lift:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.12);
+}
+html.dark .card-lift:hover {
+  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
 }
 
 /* ── Typing indicator ────────────────────────────────────────── */
@@ -160,7 +198,7 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
 }
 .typing-dot {
   width: 5px; height: 5px; border-radius: 50%;
-  background: rgba(242,237,230,0.5);
+  background: var(--text-muted);
   display: inline-block;
   animation: typingBounce 1.2s infinite ease;
 }
@@ -170,7 +208,6 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
 /* ── Desktop sidebar layout ─────────────────────────────────── */
 @media (min-width: 1024px) {
   .bottom-nav { display: none !important; }
-  /* Only apply sidebar offsets when the user is logged in (sidebar-visible on body) */
   body.sidebar-visible .main-content { margin-left: 220px; padding-top: 56px; }
 }
 @media (max-width: 1023px) {
