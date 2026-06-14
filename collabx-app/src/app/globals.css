@@ -4,9 +4,9 @@
 /* ── Design tokens ──────────────────────────────────────────── */
 :root {
   /* Named token pairs (always accessible) */
-  --cx-bg-light:          #F0F0EB;
+  --cx-bg-light:          #F5F0E8;
   --cx-bg-dark:           #131610;
-  --cx-card-light:        #FAFAF8;
+  --cx-card-light:        #FEFCF8;
   --cx-card-dark:         #1E2220;
   --cx-text-light:        #111111;
   --cx-text-dark:         #F0F2F4;
@@ -223,6 +223,9 @@ html.dark .card-lift:hover {
 @media (max-width: 1023px) {
   .side-nav { display: none !important; }
   .desktop-topbar { display: none !important; }
+  body {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
   main,
   .page-root,
   .main-content,

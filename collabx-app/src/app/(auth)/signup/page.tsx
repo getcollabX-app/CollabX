@@ -57,7 +57,7 @@ function SignupForm() {
 
   const inputStyle: React.CSSProperties = {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
-    background: 'var(--bg)', border: '1px solid var(--border)',
+    background: 'var(--card)', border: '1px solid var(--border)',
     fontSize: '14px', outline: 'none', color: 'var(--text)',
     fontFamily: 'Space Grotesk, sans-serif',
   }

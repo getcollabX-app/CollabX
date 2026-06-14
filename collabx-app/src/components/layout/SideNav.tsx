@@ -5,14 +5,14 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
-const CompassIcon = ({ size = 18 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <circle cx="12" cy="12" r="7" stroke="currentColor" strokeWidth="1.5"/>
-    <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-    <polygon points="12,4 13,10 12,12 11,10" fill="currentColor"/>
-    <polygon points="12,20 11,14 12,12 13,14" fill="currentColor" opacity="0.4"/>
-    <polygon points="4,12 10,11 12,12 10,13" fill="currentColor"/>
-    <polygon points="20,12 14,13 12,12 14,11" fill="currentColor" opacity="0.4"/>
+const CompassLogo = ({ size = 28 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 28 28" fill="none">
+    <circle cx="14" cy="14" r="8" stroke="var(--teal)" strokeWidth="1.8" fill="none"/>
+    <circle cx="14" cy="14" r="1.8" fill="var(--teal)"/>
+    <polygon points="14,5 15,11 14,13 13,11" fill="var(--teal)"/>
+    <polygon points="14,23 13,17 14,15 15,17" fill="var(--teal)" opacity="0.4"/>
+    <polygon points="5,14 11,13 13,14 11,15" fill="var(--teal)"/>
+    <polygon points="23,14 17,15 15,14 17,13" fill="var(--teal)" opacity="0.4"/>
   </svg>
 )
 
@@ -65,7 +65,7 @@ export default function SideNav() {
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const navItems: NavItem[] = [
-    { href: '/discover',  label: 'Discover',  icon: <CompassIcon /> },
+    { href: '/discover',  label: 'Discover',  icon: <CompassLogo size={20} /> },
     { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
     { href: '/roster',    label: 'Roster',    icon: <UsersIcon /> },
     { href: '/profile',   label: 'Me',        icon: <UserIcon /> },
@@ -92,7 +92,7 @@ export default function SideNav() {
       >
         <Link href="/discover" style={{ display: 'flex', alignItems: 'center', gap: '9px', textDecoration: 'none' }}>
           <span style={{ color: 'var(--teal)', display: 'flex', alignItems: 'center' }}>
-            <CompassIcon size={22} />
+            <CompassLogo size={22} />
           </span>
           <span style={{
             fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,

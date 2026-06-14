@@ -66,16 +66,6 @@ function Toast({ message }: { message: string }) {
   )
 }
 
-// ─── Stars ────────────────────────────────────────────────────────────────────
-function Stars({ rating }: { rating: number }) {
-  const r = Math.round(Math.max(0, Math.min(5, rating)))
-  return (
-    <span style={{ color: '#f59e0b', fontSize: '12px', letterSpacing: '0.5px' }}>
-      {'★'.repeat(r)}{'☆'.repeat(5 - r)}
-    </span>
-  )
-}
-
 // ─── Photo layer (card background) ───────────────────────────────────────────
 function PhotoLayer({ creator }: { creator: Creator }) {
   const p = creator.profiles
@@ -105,7 +95,7 @@ function PhotoLayer({ creator }: { creator: Creator }) {
   )
 }
 
-// ─── Expand View ──────────────────────────────────────────────────────────────
+// ─── Expand View (booking flow) ───────────────────────────────────────────────
 function ExpandView({
   creator,
   user,
@@ -131,11 +121,6 @@ function ExpandView({
   const perks = creator.roster_perks
     ? creator.roster_perks.split('\n').filter(Boolean)
     : ['Exclusive content', 'Priority messaging', '3-day free trial']
-
-  const handleAddToRoster = () => {
-    if (!user) { router.push('/signup'); return }
-    onAddToRoster()
-  }
 
   const handleMessage = () => {
     if (isOnRoster) {
@@ -206,10 +191,7 @@ function ExpandView({
       display: 'flex', flexDirection: 'column',
       animation: 'slideUpFull 0.3s cubic-bezier(0.34,1.56,0.64,1)',
     }}>
-      {/* Scrollable content */}
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: '20px' }}>
-
-        {/* Close */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '16px 16px 0' }}>
           <button onClick={onClose} style={{
             background: 'var(--card)', border: '1px solid var(--border)',
@@ -220,7 +202,6 @@ function ExpandView({
           }}>×</button>
         </div>
 
-        {/* Avatar + name */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 16px 24px' }}>
           <div style={{
             width: '72px', height: '72px', borderRadius: '50%',
@@ -239,14 +220,13 @@ function ExpandView({
           <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', margin: '0 0 6px', textAlign: 'center' }}>
             {p.display_name ?? 'Creator'}
           </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
-            {p.city && <span>{p.city}</span>}
-            {p.city && creator.rating != null && <span style={{ opacity: 0.4 }}>·</span>}
-            {creator.rating != null && <Stars rating={creator.rating} />}
-          </div>
+          {p.city && (
+            <span style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              {p.city}
+            </span>
+          )}
         </div>
 
-        {/* Roster section */}
         <div style={{ margin: '0 16px 20px', padding: '16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: perks.length ? '10px' : '14px' }}>
             <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', color: 'var(--text)' }}>Roster</span>
@@ -270,7 +250,7 @@ function ExpandView({
             </div>
           ) : (
             <>
-              <button onClick={handleAddToRoster} style={{
+              <button onClick={onAddToRoster} style={{
                 width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
                 background: 'var(--teal)', color: '#fff',
                 fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
@@ -284,7 +264,6 @@ function ExpandView({
           )}
         </div>
 
-        {/* Rates */}
         {(p.base_rate || (p.rates && p.rates.length > 0)) && (
           <div style={{ margin: '0 16px 20px' }}>
             <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
@@ -307,7 +286,6 @@ function ExpandView({
           </div>
         )}
 
-        {/* Content grid */}
         <div style={{ margin: '0 16px 24px' }}>
           <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
             Content
@@ -334,7 +312,6 @@ function ExpandView({
         </div>
       </div>
 
-      {/* Bottom action bar */}
       <div style={{ padding: '12px 16px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', gap: '10px' }}>
         <div style={{ flex: 1, position: 'relative' }}>
           <button onClick={handleMessage} style={{
@@ -366,7 +343,6 @@ function ExpandView({
         </button>
       </div>
 
-      {/* Booking modal */}
       {showBooking && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ padding: '16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -426,15 +402,19 @@ export default function DiscoverPage() {
   const [expanded, setExpanded] = useState<Creator | null>(null)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<string | null>(null)
+  const [msgTooltip, setMsgTooltip] = useState(false)
 
+  // Horizontal swipe (pass/join)
   const [dragX, setDragX] = useState(0)
-  const [dragY, setDragY] = useState(0)
-  const [isDragging, setIsDragging] = useState(false)
   const [animating, setAnimating] = useState(false)
   const startXRef = useRef(0)
-  const startYRef = useRef(0)
 
-  // Fetch unconditionally on mount
+  // Curtain vertical drag
+  const [cardY, setCardY] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [isRevealed, setIsRevealed] = useState(false)
+  const dragStartYRef = useRef(0)
+
   useEffect(() => {
     supabase
       .from('creator_listings')
@@ -449,7 +429,6 @@ export default function DiscoverPage() {
       })
   }, [])
 
-  // Load user's existing roster entries
   useEffect(() => {
     if (!user) return
     supabase.from('roster').select('creator_id').eq('fan_id', user.id).then(({ data }) => {
@@ -486,14 +465,13 @@ export default function DiscoverPage() {
 
     setAnimating(true)
     setIsDragging(false)
-    setDragY(0)
+    setIsRevealed(false)
+    setCardY(0)
 
     const flyX = direction === 'right' ? window.innerWidth + 150 : -(window.innerWidth + 150)
     setDragX(flyX)
 
-    if (direction === 'right') {
-      insertRoster(creator.profiles.id)
-    }
+    if (direction === 'right') insertRoster(creator.profiles.id)
 
     setTimeout(() => {
       setCurrentIndex(prev => prev + 1)
@@ -502,130 +480,280 @@ export default function DiscoverPage() {
     }, 320)
   }, [animating, creators, currentIndex, insertRoster])
 
-  // Keyboard support
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (expanded) {
-        if (e.key === 'Escape') setExpanded(null)
-        return
-      }
+      if (expanded) { if (e.key === 'Escape') setExpanded(null); return }
       if (e.key === 'ArrowRight') commitSwipe('right')
       else if (e.key === 'ArrowLeft') commitSwipe('left')
-      else if (e.key === 'ArrowUp' && creators[currentIndex]) {
-        e.preventDefault()
-        setExpanded(creators[currentIndex])
-      }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setIsRevealed(true) }
+      else if (e.key === 'ArrowDown') setIsRevealed(false)
     }
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
-  }, [commitSwipe, expanded, creators, currentIndex])
+  }, [commitSwipe, expanded])
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (animating || !creators[currentIndex]) return
     e.currentTarget.setPointerCapture(e.pointerId)
     startXRef.current = e.clientX
-    startYRef.current = e.clientY
+    dragStartYRef.current = e.clientY
     setIsDragging(true)
-    setDragX(0)
-    setDragY(0)
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (!isDragging) return
-    setDragX(e.clientX - startXRef.current)
-    setDragY(e.clientY - startYRef.current)
+    const dx = e.clientX - startXRef.current
+    const dy = e.clientY - dragStartYRef.current
+
+    if (isRevealed) {
+      if (dy > 0) setCardY(dy)
+    } else {
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        setDragX(dx)
+        setCardY(0)
+      } else {
+        if (dy < 0) setCardY(dy)
+        setDragX(0)
+      }
+    }
   }
 
   const onPointerUp = () => {
     if (!isDragging) return
     setIsDragging(false)
-    const dx = dragX
-    const dy = dragY
 
-    if (dy < -80 && Math.abs(dy) > Math.abs(dx)) {
-      setDragX(0)
-      setDragY(0)
-      setExpanded(creators[currentIndex])
-    } else if (dx > 80) {
-      commitSwipe('right')
-    } else if (dx < -80) {
-      commitSwipe('left')
+    if (isRevealed) {
+      if (cardY > 60) { setIsRevealed(false); setCardY(0) }
+      else setCardY(0)
     } else {
-      setDragX(0)
-      setDragY(0)
+      if (cardY < -60 && Math.abs(cardY) > Math.abs(dragX)) {
+        setIsRevealed(true)
+        setCardY(0)
+        setDragX(0)
+      } else if (dragX > 80) {
+        commitSwipe('right')
+      } else if (dragX < -80) {
+        commitSwipe('left')
+      } else {
+        setCardY(0)
+        setDragX(0)
+      }
     }
   }
 
   if (fetching) return <AuthLoadingScreen />
 
   const current = creators[currentIndex]
-  const behind1 = creators[currentIndex + 1]
-  const behind2 = creators[currentIndex + 2]
   const isEnd = currentIndex >= creators.length
 
-  const overlayOpacity = Math.min(Math.abs(dragX) / 80, 1)
-  const showRight = dragX > 10
-  const showLeft = dragX < -10
+  const overlayOpacity = !isRevealed ? Math.min(Math.abs(dragX) / 80, 1) : 0
+  const showRight = !isRevealed && dragX > 10
+  const showLeft = !isRevealed && dragX < -10
+
+  const cardTransform = isRevealed
+    ? `translateY(calc(-75% + ${cardY}px))`
+    : `translateY(${cardY}px) translateX(${dragX}px) rotate(${dragX * 0.06}deg)`
 
   const cardTransition = isDragging
     ? 'none'
     : animating
     ? 'transform 0.32s cubic-bezier(0.55,0,1,0.45)'
-    : 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
+    : 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)'
 
-  const CARD_BASE: React.CSSProperties = {
-    borderRadius: '20px',
-    overflow: 'hidden',
-    background: 'var(--card)',
-    border: '1px solid var(--border)',
-    boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+  const handleMessage = () => {
+    if (!current) return
+    if (rosterIds.has(current.profiles.id)) {
+      router.push('/roster')
+    } else {
+      setMsgTooltip(true)
+      setTimeout(() => setMsgTooltip(false), 2500)
+    }
   }
 
   return (
     <div style={{
       height: 'calc(100vh - 60px)',
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', justifyContent: 'center',
-      overflow: 'hidden', background: 'var(--bg)',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      background: 'var(--bg)',
       userSelect: 'none',
     }}>
+
+      {/* ── Nav pills ─────────────────────────────────────────────────────── */}
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 16px 0', flexShrink: 0 }}>
+        <div style={{
+          display: 'flex', gap: '2px',
+          background: 'rgba(0,0,0,0.06)',
+          borderRadius: '99px', padding: '3px',
+        }}>
+          {['Discover', 'Bookings', 'Roster'].map(item => (
+            <button
+              key={item}
+              onClick={() => item !== 'Discover' && router.push('/' + item.toLowerCase())}
+              style={{
+                fontSize: '11px', padding: '5px 14px',
+                borderRadius: '99px', border: 'none', cursor: 'pointer',
+                background: item === 'Discover' ? 'var(--card)' : 'transparent',
+                color: item === 'Discover' ? 'var(--teal)' : 'var(--text-muted)',
+                fontWeight: item === 'Discover' ? 500 : 400,
+                boxShadow: item === 'Discover' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+                fontFamily: 'Space Grotesk, sans-serif',
+                transition: 'all 0.15s',
+              }}
+            >{item}</button>
+          ))}
+        </div>
+      </div>
+
       {isEnd ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', padding: '40px 20px', textAlign: 'center' }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center' }}>
           <div style={{ fontSize: '48px' }}>✨</div>
-          <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text)', margin: 0 }}>
+          <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text)', margin: '12px 0 8px' }}>
             You've seen everyone
           </h2>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', maxWidth: '240px', margin: 0 }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', maxWidth: '240px', margin: '0 0 20px' }}>
             Check back soon for new creators joining CollabX.
           </p>
           <button
-            onClick={() => setCurrentIndex(0)}
-            style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer', marginTop: '8px' }}
+            onClick={() => { setCurrentIndex(0); setIsRevealed(false); setCardY(0) }}
+            style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
           >
             Start over
           </button>
         </div>
       ) : (
-        <div style={{
-          position: 'relative',
-          width: 'min(360px, calc(100vw - 32px))',
-          height: 'min(580px, calc(100vh - 140px))',
-        }}>
-          {/* card-behind-2 */}
-          {behind2 && (
-            <div style={{ position: 'absolute', inset: 0, transform: 'scale(0.92) translateY(16px)', opacity: 0.4, ...CARD_BASE }}>
-              <PhotoLayer creator={behind2} />
-            </div>
-          )}
+        /* ── Card area ──────────────────────────────────────────────────── */
+        <div style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: '8px 8px 0' }}>
 
-          {/* card-behind-1 */}
-          {behind1 && (
-            <div style={{ position: 'absolute', inset: 0, transform: 'scale(0.96) translateY(8px)', opacity: 0.7, ...CARD_BASE }}>
-              <PhotoLayer creator={behind1} />
-            </div>
-          )}
+          {/* LAYER 1 — Profile content (behind card) */}
+          <div style={{
+            position: 'absolute', inset: 0,
+            overflowY: isRevealed ? 'auto' : 'hidden',
+            WebkitOverflowScrolling: 'touch' as any,
+          }}>
+            {current && (
+              <div style={{ padding: '0 16px 40px', paddingTop: '25%' }}>
 
-          {/* Current card */}
+                {/* Avatar + name */}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '16px', marginBottom: '16px' }}>
+                  <div style={{
+                    width: '80px', height: '80px', borderRadius: '50%',
+                    background: 'var(--card)', border: '2px solid var(--border)',
+                    overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    marginBottom: '10px', flexShrink: 0,
+                  }}>
+                    {current.profiles.avatar_url ? (
+                      <img src={current.profiles.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '32px', fontWeight: 300, color: 'var(--text-muted)' }}>
+                        {current.profiles.display_name?.[0]?.toUpperCase() ?? '?'}
+                      </span>
+                    )}
+                  </div>
+                  <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 4px', textAlign: 'center' }}>
+                    {current.profiles.display_name ?? 'Creator'}
+                  </h2>
+                  {current.profiles.city && (
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                      {current.profiles.city}
+                    </span>
+                  )}
+                </div>
+
+                {/* Rates */}
+                {(current.profiles.base_rate || (current.profiles.rates && current.profiles.rates.length > 0)) && (
+                  <div style={{ marginBottom: '16px' }}>
+                    <div style={{ fontSize: '8px', letterSpacing: '0.12em', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, textTransform: 'uppercase', marginBottom: '8px' }}>
+                      Rates
+                    </div>
+                    {current.profiles.base_rate && (
+                      <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '4px' }}>
+                        ${current.profiles.base_rate.toLocaleString()} / session
+                      </div>
+                    )}
+                    {current.profiles.rates?.map((rate, i) => (
+                      <div key={i} style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        {rate.label ?? rate.unit}: ${rate.amount.toLocaleString()}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Roster */}
+                <div style={{ marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Roster</span>
+                    <span style={{ fontSize: '13px', color: 'var(--teal)', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}>
+                      {current.roster_price != null ? `$${current.roster_price}/mo` : 'Free'}
+                    </span>
+                  </div>
+                  {current.roster_perks && (
+                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 10px' }}>
+                      {current.roster_perks}
+                    </p>
+                  )}
+                  {rosterIds.has(current.profiles.id) ? (
+                    <div style={{ padding: '10px', borderRadius: '10px', background: 'rgba(13,148,136,0.08)', border: '1px solid rgba(13,148,136,0.2)', textAlign: 'center', fontSize: '13px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>
+                      ✓ On your roster
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => insertRoster(current.profiles.id)}
+                        style={{
+                          width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
+                          background: 'var(--teal)', color: '#fff',
+                          fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        Add to Roster
+                      </button>
+                      <p style={{ textAlign: 'center', fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+                        3-day free trial · cancel anytime
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                {/* Action buttons */}
+                <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
+                  <button onClick={handleMessage} style={{
+                    flex: 1, padding: '14px', borderRadius: '12px',
+                    border: '1px solid var(--border)', background: 'var(--card)',
+                    color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif',
+                    fontSize: '13px', cursor: 'pointer',
+                  }}>
+                    Message
+                  </button>
+                  {msgTooltip && (
+                    <div style={{
+                      position: 'absolute', bottom: 'calc(100% + 6px)', left: 0,
+                      background: 'var(--text)', color: 'var(--bg)',
+                      padding: '6px 12px', borderRadius: '8px',
+                      fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap',
+                      pointerEvents: 'none',
+                    }}>
+                      Add to Roster to message
+                    </div>
+                  )}
+                  <button
+                    onClick={() => setExpanded(current)}
+                    style={{
+                      flex: 2, padding: '14px', borderRadius: '12px', border: 'none',
+                      background: 'var(--teal)', color: '#fff',
+                      fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', cursor: 'pointer',
+                    }}
+                  >
+                    Book Now
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* LAYER 2 — Swipe card (slides over profile) */}
           {current && (
             <div
               onPointerDown={onPointerDown}
@@ -633,17 +761,21 @@ export default function DiscoverPage() {
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
               style={{
-                position: 'absolute', inset: 0,
-                transform: `translateX(${dragX}px) rotate(${dragX * 0.06}deg)`,
+                transform: cardTransform,
                 transition: cardTransition,
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '20px',
+                overflow: 'hidden',
                 cursor: isDragging ? 'grabbing' : 'grab',
                 touchAction: 'none',
-                ...CARD_BASE,
+                zIndex: 10,
+                boxShadow: '0 -4px 32px rgba(0,0,0,0.14)',
               }}
             >
               <PhotoLayer creator={current} />
 
-              {/* Progress bar — absolute top, thin segments */}
+              {/* Progress bar */}
               <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '2px' }}>
                 {creators.map((_, i) => (
                   <div key={i} style={{
@@ -663,14 +795,14 @@ export default function DiscoverPage() {
                 }} />
               )}
 
-              {/* Dark gradient overlay */}
+              {/* Gradient overlay */}
               <div style={{
                 position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%', zIndex: 1,
                 background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.5) 55%, transparent 100%)',
                 pointerEvents: 'none',
               }} />
 
-              {/* Location badge */}
+              {/* City badge */}
               {current.profiles.city && (
                 <div style={{
                   position: 'absolute', bottom: 70, left: 12, zIndex: 2,
@@ -684,17 +816,17 @@ export default function DiscoverPage() {
                 </div>
               )}
 
-              {/* Info area */}
+              {/* Info overlay */}
               <div style={{
                 position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2,
-                padding: '12px 16px 20px',
+                padding: '12px 16px 28px',
                 height: '35%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
               }}>
                 <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 8px', lineHeight: 1.2 }}>
                   {current.profiles.display_name ?? 'Creator'}
                 </h2>
                 {(current.categories ?? []).length > 0 && (
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                     {(current.categories ?? []).slice(0, 3).map((cat: string) => (
                       <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
                         {cat}
@@ -702,40 +834,31 @@ export default function DiscoverPage() {
                     ))}
                   </div>
                 )}
-                {current.profiles.bio && (
-                  <p style={{
-                    fontSize: '11px', color: 'rgba(255,255,255,0.6)',
-                    margin: 0, lineHeight: 1.5,
-                    overflow: 'hidden', display: '-webkit-box',
-                    WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                  } as React.CSSProperties}>
-                    {current.profiles.bio}
-                  </p>
-                )}
               </div>
 
-              {/* Right overlay (JOIN) */}
+              {/* Drag handle */}
+              <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 3, display: 'flex', justifyContent: 'center', paddingBottom: '10px' }}>
+                <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.35)' }} />
+              </div>
+
+              {/* JOIN overlay */}
               <div style={{
                 position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
                 background: 'linear-gradient(135deg, rgba(34,197,94,0.22), transparent)',
-                opacity: showRight ? overlayOpacity : 0,
-                pointerEvents: 'none',
-                display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start',
-                padding: '24px',
+                opacity: showRight ? overlayOpacity : 0, pointerEvents: 'none',
+                display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', padding: '24px',
               }}>
                 <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 12px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>
                   JOIN
                 </div>
               </div>
 
-              {/* Left overlay (PASS) */}
+              {/* PASS overlay */}
               <div style={{
                 position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
                 background: 'linear-gradient(225deg, rgba(239,68,68,0.22), transparent)',
-                opacity: showLeft ? overlayOpacity : 0,
-                pointerEvents: 'none',
-                display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end',
-                padding: '24px',
+                opacity: showLeft ? overlayOpacity : 0, pointerEvents: 'none',
+                display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', padding: '24px',
               }}>
                 <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 12px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>
                   PASS
