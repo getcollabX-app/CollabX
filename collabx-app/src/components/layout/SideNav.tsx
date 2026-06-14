@@ -5,15 +5,17 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
-const CompassLogo = ({ size = 28 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 28 28" fill="none">
-    <circle cx="14" cy="14" r="8" stroke="var(--teal)" strokeWidth="1.8" fill="none"/>
-    <circle cx="14" cy="14" r="1.8" fill="var(--teal)"/>
-    <polygon points="14,5 15,11 14,13 13,11" fill="var(--teal)"/>
-    <polygon points="14,23 13,17 14,15 15,17" fill="var(--teal)" opacity="0.4"/>
-    <polygon points="5,14 11,13 13,14 11,15" fill="var(--teal)"/>
-    <polygon points="23,14 17,15 15,14 17,13" fill="var(--teal)" opacity="0.4"/>
-  </svg>
+const FoxLogo = ({ size = 28 }: { size?: number }) => (
+  <div style={{
+    width: size, height: size,
+    borderRadius: Math.round(size * 0.28) + 'px',
+    overflow: 'hidden',
+    background: '#040404',
+    flexShrink: 0,
+    boxShadow: '0 0 6px rgba(168,85,247,0.3)',
+  }}>
+    <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+  </div>
 )
 
 const CalendarIcon = () => (
@@ -65,7 +67,7 @@ export default function SideNav() {
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const navItems: NavItem[] = [
-    { href: '/discover',  label: 'Discover',  icon: <CompassLogo size={20} /> },
+    { href: '/discover',  label: 'Discover',  icon: <FoxLogo size={20} /> },
     { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
     { href: '/roster',    label: 'Roster',    icon: <UsersIcon /> },
     { href: '/profile',   label: 'Me',        icon: <UserIcon /> },
@@ -92,7 +94,7 @@ export default function SideNav() {
       >
         <Link href="/discover" style={{ display: 'flex', alignItems: 'center', gap: '9px', textDecoration: 'none' }}>
           <span style={{ color: 'var(--teal)', display: 'flex', alignItems: 'center' }}>
-            <CompassLogo size={22} />
+            <FoxLogo size={22} />
           </span>
           <span style={{
             fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,

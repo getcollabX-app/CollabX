@@ -12,18 +12,57 @@ export function AuthLoadingScreen() {
     <div style={{
       minHeight: '100vh',
       background: 'var(--bg)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
+      display: 'flex', flexDirection: 'column',
+      alignItems: 'center', justifyContent: 'center',
+      gap: '20px',
     }}>
-      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style={{ animation: 'spin 2s linear infinite' }}>
-        <circle cx="20" cy="20" r="14" stroke="var(--border)" strokeWidth="2.5"/>
-        <circle cx="20" cy="20" r="2.5" fill="var(--teal)"/>
-        <polygon points="20,7 21.5,16 20,18.5 18.5,16" fill="var(--teal)"/>
-        <polygon points="20,33 18.5,24 20,21.5 21.5,24" fill="var(--teal)" opacity="0.4"/>
-        <polygon points="7,20 16,18.5 18.5,20 16,21.5" fill="var(--teal)"/>
-        <polygon points="33,20 24,21.5 21.5,20 24,18.5" fill="var(--teal)" opacity="0.4"/>
-      </svg>
+      {/* Fox with glow-sweep → eye-wink → eye-spark animation */}
+      <div style={{ position: 'relative', width: '120px', height: '120px' }}>
+        <div style={{
+          width: '120px', height: '120px',
+          borderRadius: '28px', overflow: 'hidden',
+          background: '#040404',
+          boxShadow: '0 0 48px rgba(168,85,247,0.2), 0 0 100px rgba(168,85,247,0.08)',
+          position: 'relative',
+        }}>
+          <img
+            src="/fox-logo.png"
+            alt=""
+            style={{
+              width: '100%', height: '100%',
+              objectFit: 'cover', display: 'block',
+              animation: 'foxGlow 3s ease-in-out infinite',
+            }}
+          />
+          {/* Light-beam sweep from tail to eye */}
+          <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+            <div style={{
+              position: 'absolute', top: '-20%', bottom: '-20%', width: '55%',
+              background: 'linear-gradient(90deg, transparent 0%, rgba(168,85,247,0.22) 50%, transparent 100%)',
+              animation: 'foxSweep 3s ease-in-out infinite',
+              pointerEvents: 'none',
+            }} />
+          </div>
+        </div>
+        {/* Eye spark — sits above the container at ~eye position */}
+        <div style={{
+          position: 'absolute',
+          left: '63%', top: '30%',
+          width: '12px', height: '12px',
+          marginLeft: '-6px', marginTop: '-6px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(200,130,255,0.85) 40%, transparent 100%)',
+          animation: 'foxEyeSpark 3s ease-in-out infinite',
+          pointerEvents: 'none', zIndex: 10,
+        }} />
+      </div>
+      <span style={{
+        fontFamily: 'Georgia, serif', fontStyle: 'italic',
+        fontWeight: 300, fontSize: '18px',
+        color: 'var(--text-muted)', letterSpacing: '-0.2px',
+      }}>
+        Collab<span style={{ color: 'var(--teal)' }}>X</span>
+      </span>
     </div>
   )
 }
