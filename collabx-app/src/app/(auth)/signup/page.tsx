@@ -22,7 +22,7 @@ function SignupForm() {
   // Redirect already-logged-in users — skip if this component itself just
   // performed the signup and set the redirect in motion.
   useEffect(() => {
-    if (!authLoading && user && !redirectingRef.current) router.push('/browse')
+    if (!authLoading && user && !redirectingRef.current) router.push('/discover')
   }, [user, authLoading, router])
 
   const handleSignup = async () => {
@@ -66,7 +66,7 @@ function SignupForm() {
     }
 
     redirectingRef.current = true
-    router.push(isCreator ? '/creator/setup' : '/browse')
+    router.push(isCreator ? '/creator/setup' : '/discover')
   }
 
   const inputStyle = {

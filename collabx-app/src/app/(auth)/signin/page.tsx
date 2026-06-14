@@ -29,7 +29,7 @@ function SigninForm() {
       return
     }
 
-    const redirect = searchParams.get('redirect') ?? '/browse'
+    const redirect = searchParams.get('redirect') ?? '/discover'
     router.push(redirect)
   }
 
