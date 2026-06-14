@@ -97,7 +97,7 @@ function FanView({
   ]
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px 0' }}>
 
         <h1 style={{
@@ -287,7 +287,7 @@ function CreatorView({
   ]
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
       <div style={{ maxWidth: '760px', margin: '0 auto', padding: '20px 16px 0' }}>
 
         <h1 style={{

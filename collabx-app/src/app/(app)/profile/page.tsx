@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { startCheckout } from '@/lib/checkout'
 
 // ─── Dark mode toggle ──────────────────────────────────────────────────────────
 
@@ -56,42 +55,11 @@ function DarkToggle() {
 
 // ─── Credits section ───────────────────────────────────────────────────────────
 
-const PRESETS = [
-  { credits: 50,  cents: 500,  label: '50 credits', price: '$5' },
-  { credits: 100, cents: 900,  label: '100 credits', price: '$9' },
-  { credits: 200, cents: 1600, label: '200 credits', price: '$16' },
-]
-
-function CreditsSection({ userId, balance }: { userId: string; balance: number }) {
-  const [selected, setSelected] = useState<number | null>(null)
-  const [custom, setCustom] = useState('')
-  const [buying, setBuying] = useState<string | null>(null)
-
-  const customCredits = parseInt(custom) || 0
-  const customDollars = ((customCredits * 10) / 100).toFixed(2)
-
-  const buy = async (credits: number, cents: number, key: string) => {
-    setBuying(key)
-    try {
-      await startCheckout({
-        type: 'boost_credits',
-        referenceId: userId,
-        amountCents: cents,
-        quantity: credits,
-        description: `${credits} CollabX Credits`,
-        returnPath: '/profile',
-        userId,
-      })
-    } catch (e: any) {
-      alert(e.message ?? 'Checkout failed')
-      setBuying(null)
-    }
-  }
-
+function CreditsSection({ balance }: { balance: number }) {
+  const router = useRouter()
   return (
     <div style={{ marginBottom: '28px' }}>
-      {/* Balance display */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0 24px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0 20px' }}>
         <span style={{
           fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
           fontSize: '52px', color: 'var(--teal)', lineHeight: 1,
@@ -105,83 +73,17 @@ function CreditsSection({ userId, balance }: { userId: string; balance: number }
           credits
         </span>
       </div>
-
-      {/* Buy Credits label */}
-      <div style={{
-        fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)',
-        fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase',
-        letterSpacing: '0.8px', marginBottom: '10px',
-      }}>
+      <button
+        onClick={() => router.push('/credits')}
+        style={{
+          width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
+          background: 'var(--teal)', color: '#fff',
+          fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px',
+          cursor: 'pointer',
+        }}
+      >
         Buy Credits
-      </div>
-
-      {/* Preset buttons */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
-        {PRESETS.map(p => {
-          const isSel = selected === p.credits
-          const isBuying = buying === String(p.credits)
-          return (
-            <button
-              key={p.credits}
-              onClick={() => { setSelected(p.credits); setCustom(''); buy(p.credits, p.cents, String(p.credits)) }}
-              disabled={buying !== null}
-              style={{
-                padding: '12px 6px', borderRadius: '10px', cursor: 'pointer',
-                background: 'var(--card)',
-                border: `1px solid ${isSel ? 'var(--teal)' : 'var(--border)'}`,
-                color: isSel ? 'var(--teal)' : 'var(--text)',
-                fontFamily: 'Space Grotesk, sans-serif', fontSize: '11px', fontWeight: 500,
-                textAlign: 'center', lineHeight: 1.5,
-                opacity: buying !== null && !isBuying ? 0.4 : 1,
-                transition: 'border-color .15s, color .15s, opacity .15s',
-              }}
-            >
-              {isBuying ? '…' : (
-                <>
-                  <div>{p.label}</div>
-                  <div style={{ color: 'var(--teal)', fontSize: '12px', fontWeight: 600 }}>{p.price}</div>
-                </>
-              )}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Custom amount */}
-      <div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={custom}
-            onChange={e => { setCustom(e.target.value.replace(/\D/g, '')); setSelected(null) }}
-            placeholder="Enter amount"
-            style={{
-              flex: 1, padding: '10px 14px', borderRadius: '10px',
-              background: 'var(--card)', border: '1px solid var(--border)',
-              color: 'var(--text)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
-            }}
-          />
-          <button
-            onClick={() => buy(customCredits, Math.round(customCredits * 10), 'custom')}
-            disabled={customCredits < 1 || buying !== null}
-            style={{
-              padding: '10px 18px', borderRadius: '10px', border: 'none',
-              background: customCredits > 0 ? 'var(--teal)' : 'var(--border)',
-              color: customCredits > 0 ? '#fff' : 'var(--text-muted)',
-              fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px',
-              cursor: customCredits > 0 && buying === null ? 'pointer' : 'not-allowed',
-            }}
-          >
-            {buying === 'custom' ? '…' : 'Buy'}
-          </button>
-        </div>
-        {customCredits > 0 && (
-          <p style={{ margin: '5px 0 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-            ${customDollars}
-          </p>
-        )}
-      </div>
+      </button>
     </div>
   )
 }
@@ -365,7 +267,7 @@ export default function MyProfilePage() {
     : 0
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
       <div style={{ maxWidth: '480px', margin: '0 auto', padding: '24px 16px 0' }}>
 
         {/* Identity row */}
@@ -480,7 +382,7 @@ export default function MyProfilePage() {
         )}
 
         {/* ── CREDITS (all users) ──────────────────────────────────────────── */}
-        <CreditsSection userId={user.id} balance={credits} />
+        <CreditsSection balance={credits} />
 
         {/* ── SETTINGS ─────────────────────────────────────────────────────── */}
         <div style={{ borderTop: '1px solid var(--border)' }}>

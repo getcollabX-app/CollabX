@@ -263,7 +263,7 @@ function RosterPageInner() {
   ]
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
 
       {/* Post-first-message banner */}
       {showBanner && (

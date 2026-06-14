@@ -87,6 +87,7 @@ export default function SideNav() {
           borderBottom: '1px solid var(--border)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '0 24px',
+          color: 'var(--text)',
         }}
       >
         <Link href="/discover" style={{ display: 'flex', alignItems: 'center', gap: '9px', textDecoration: 'none' }}>
@@ -123,7 +124,7 @@ export default function SideNav() {
           position: 'fixed', top: '56px', left: 0, bottom: 0, width: '220px', zIndex: 90,
           background: 'var(--card)', borderRight: '1px solid var(--border)',
           display: 'flex', flexDirection: 'column', paddingTop: '8px',
-          overflowY: 'auto',
+          overflowY: 'auto', color: 'var(--text)',
         }}
       >
         {navItems.map(({ href, label, icon }) => {

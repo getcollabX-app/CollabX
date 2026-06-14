@@ -14,41 +14,32 @@ function SigninForm() {
   const [error, setError] = useState('')
 
   const handleSignin = async () => {
-    if (!email || !password) {
-      setError('Please fill in all fields')
-      return
-    }
+    if (!email || !password) { setError('Please fill in all fields'); return }
     setLoading(true)
     setError('')
-
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
-
-    if (signInError) {
-      setError(signInError.message)
-      setLoading(false)
-      return
-    }
-
+    if (signInError) { setError(signInError.message); setLoading(false); return }
     const redirect = searchParams.get('redirect') ?? '/discover'
     router.push(redirect)
   }
 
-  const inputStyle = {
+  const inputStyle: React.CSSProperties = {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
-    background: '#181717', border: '1px solid rgba(255,255,255,0.09)',
-    fontSize: '14px', outline: 'none', color: '#F2EDE6',
+    background: 'var(--bg)', border: '1px solid var(--border)',
+    fontSize: '14px', outline: 'none', color: 'var(--text)',
     fontFamily: 'Space Grotesk, sans-serif',
   }
 
-  const labelStyle = {
+  const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '11px', fontWeight: 600,
-    color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
-    textTransform: 'uppercase' as const, letterSpacing: '0.8px',
+    color: 'var(--text-muted)', marginBottom: '6px',
+    textTransform: 'uppercase', letterSpacing: '0.8px',
+    fontFamily: 'Space Grotesk, sans-serif',
   }
 
   return (
     <div style={{
-      minHeight: '100vh', background: '#0A0908',
+      minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '20px',
     }}>
@@ -56,29 +47,35 @@ function SigninForm() {
 
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
-            Collab<span style={{ color: '#FFFFFF' }}>X</span>
+          <span style={{
+            fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+            fontSize: '28px', color: 'var(--text)',
+          }}>
+            Collab<span style={{ color: 'var(--teal)' }}>X</span>
           </span>
         </div>
 
         <div style={{
-          background: '#111010', borderRadius: '16px',
-          border: '1px solid rgba(255,255,255,0.07)',
+          background: 'var(--card)', borderRadius: '16px',
+          border: '1px solid var(--border)',
           padding: '32px',
-          boxShadow: '0 8px 48px rgba(0,0,0,0.5)',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.06)',
         }}>
-          <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', marginBottom: '6px', color: '#F2EDE6', fontWeight: 600 }}>
+          <h2 style={{
+            fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+            fontSize: '26px', marginBottom: '6px', color: 'var(--text)',
+          }}>
             Welcome back
           </h2>
-          <p style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', marginBottom: '26px' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Space Grotesk, sans-serif' }}>
             Sign in to your CollabX account
           </p>
 
           {error && (
             <div style={{
-              background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)',
+              background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
               borderRadius: '9px', padding: '10px 14px', marginBottom: '16px',
-              fontSize: '13px', color: '#F87171',
+              fontSize: '13px', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif',
             }}>
               {error}
             </div>
@@ -115,24 +112,25 @@ function SigninForm() {
             style={{
               width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
               fontWeight: 600, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
-              background: '#FFFFFF', color: '#0A0908',
+              background: 'var(--teal)', color: '#fff',
               opacity: loading ? 0.6 : 1, marginBottom: '16px',
               fontFamily: 'Space Grotesk, sans-serif',
+              transition: 'opacity .15s',
             }}
           >
             {loading ? 'Signing in…' : 'Sign In'}
           </button>
 
-          <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(242,237,230,0.55)' }}>
+          <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
             No account?{' '}
             <Link
               href={`/signup${searchParams.get('redirect') ? `?redirect=${encodeURIComponent(searchParams.get('redirect')!)}` : ''}`}
-              style={{ color: '#F2EDE6', fontWeight: 600 }}
+              style={{ color: 'var(--text)', fontWeight: 600 }}
             >
               Join free
             </Link>
             {' · '}
-            <Link href="/forgot-password" style={{ color: 'rgba(242,237,230,0.55)' }}>Forgot password?</Link>
+            <Link href="/forgot-password" style={{ color: 'var(--text-muted)' }}>Forgot password?</Link>
           </p>
         </div>
       </div>
