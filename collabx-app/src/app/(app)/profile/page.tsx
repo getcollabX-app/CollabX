@@ -1,566 +1,615 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { startCheckout } from '@/lib/checkout'
 
-const CATEGORIES = ['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom']
-const CITIES = ['LA','NYC','Miami','Atlanta','Vegas','Chicago','Austin','Seattle','Denver','DC','London','Manchester','Toronto','Sydney','Melbourne']
+// ─── Dark mode toggle ──────────────────────────────────────────────────────────
 
-// Defined at module scope so React sees a stable component type across renders.
-function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+function DarkToggle() {
+  const [dark, setDark] = useState(false)
+
+  useEffect(() => {
+    setDark(document.documentElement.classList.contains('dark'))
+  }, [])
+
+  const toggle = () => {
+    const next = !dark
+    setDark(next)
+    document.documentElement.classList.toggle('dark', next)
+    localStorage.setItem('theme', next ? 'dark' : 'light')
+  }
+
   return (
-    <button
-      onClick={onToggle}
-      style={{
-        width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer',
-        background: on ? '#FFFFFF' : 'rgba(255,255,255,0.1)', transition: 'background .2s',
-        position: 'relative',
-      }}
-    >
-      <div style={{
-        width: '18px', height: '18px', borderRadius: '50%',
-        background: on ? '#0A0908' : 'rgba(255,255,255,0.4)',
-        position: 'absolute', top: '3px', transition: 'left .2s',
-        left: on ? '23px' : '3px',
-      }} />
-    </button>
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      padding: '14px 0', borderBottom: '1px solid var(--border)',
+    }}>
+      <div>
+        <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          Dark Mode
+        </div>
+        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '1px' }}>
+          Adjust appearance
+        </div>
+      </div>
+      <button
+        onClick={toggle}
+        style={{
+          width: '44px', height: '24px', borderRadius: '12px', border: 'none',
+          cursor: 'pointer', position: 'relative', flexShrink: 0,
+          background: dark ? 'var(--teal)' : 'var(--border)',
+          transition: 'background .2s',
+        }}
+      >
+        <div style={{
+          width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
+          position: 'absolute', top: '3px', transition: 'left .2s',
+          left: dark ? '23px' : '3px',
+        }} />
+      </button>
+    </div>
   )
 }
+
+// ─── Credits section ───────────────────────────────────────────────────────────
+
+const PRESETS = [
+  { credits: 50,  cents: 500,  label: '50 credits', price: '$5' },
+  { credits: 100, cents: 900,  label: '100 credits', price: '$9' },
+  { credits: 200, cents: 1600, label: '200 credits', price: '$16' },
+]
+
+function CreditsSection({ userId, balance }: { userId: string; balance: number }) {
+  const [selected, setSelected] = useState<number | null>(null)
+  const [custom, setCustom] = useState('')
+  const [buying, setBuying] = useState<string | null>(null)
+
+  const customCredits = parseInt(custom) || 0
+  const customDollars = ((customCredits * 10) / 100).toFixed(2)
+
+  const buy = async (credits: number, cents: number, key: string) => {
+    setBuying(key)
+    try {
+      await startCheckout({
+        type: 'boost_credits',
+        referenceId: userId,
+        amountCents: cents,
+        quantity: credits,
+        description: `${credits} CollabX Credits`,
+        returnPath: '/profile',
+        userId,
+      })
+    } catch (e: any) {
+      alert(e.message ?? 'Checkout failed')
+      setBuying(null)
+    }
+  }
+
+  return (
+    <div style={{ marginBottom: '28px' }}>
+      {/* Balance display */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0 24px' }}>
+        <span style={{
+          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+          fontSize: '52px', color: 'var(--teal)', lineHeight: 1,
+        }}>
+          {balance}
+        </span>
+        <span style={{
+          fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
+          marginTop: '4px', textTransform: 'uppercase', letterSpacing: '0.8px',
+        }}>
+          credits
+        </span>
+      </div>
+
+      {/* Buy Credits label */}
+      <div style={{
+        fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)',
+        fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase',
+        letterSpacing: '0.8px', marginBottom: '10px',
+      }}>
+        Buy Credits
+      </div>
+
+      {/* Preset buttons */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+        {PRESETS.map(p => {
+          const isSel = selected === p.credits
+          const isBuying = buying === String(p.credits)
+          return (
+            <button
+              key={p.credits}
+              onClick={() => { setSelected(p.credits); setCustom(''); buy(p.credits, p.cents, String(p.credits)) }}
+              disabled={buying !== null}
+              style={{
+                padding: '12px 6px', borderRadius: '10px', cursor: 'pointer',
+                background: 'var(--card)',
+                border: `1px solid ${isSel ? 'var(--teal)' : 'var(--border)'}`,
+                color: isSel ? 'var(--teal)' : 'var(--text)',
+                fontFamily: 'Space Grotesk, sans-serif', fontSize: '11px', fontWeight: 500,
+                textAlign: 'center', lineHeight: 1.5,
+                opacity: buying !== null && !isBuying ? 0.4 : 1,
+                transition: 'border-color .15s, color .15s, opacity .15s',
+              }}
+            >
+              {isBuying ? '…' : (
+                <>
+                  <div>{p.label}</div>
+                  <div style={{ color: 'var(--teal)', fontSize: '12px', fontWeight: 600 }}>{p.price}</div>
+                </>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Custom amount */}
+      <div>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={custom}
+            onChange={e => { setCustom(e.target.value.replace(/\D/g, '')); setSelected(null) }}
+            placeholder="Enter amount"
+            style={{
+              flex: 1, padding: '10px 14px', borderRadius: '10px',
+              background: 'var(--card)', border: '1px solid var(--border)',
+              color: 'var(--text)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
+            }}
+          />
+          <button
+            onClick={() => buy(customCredits, Math.round(customCredits * 10), 'custom')}
+            disabled={customCredits < 1 || buying !== null}
+            style={{
+              padding: '10px 18px', borderRadius: '10px', border: 'none',
+              background: customCredits > 0 ? 'var(--teal)' : 'var(--border)',
+              color: customCredits > 0 ? '#fff' : 'var(--text-muted)',
+              fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px',
+              cursor: customCredits > 0 && buying === null ? 'pointer' : 'not-allowed',
+            }}
+          >
+            {buying === 'custom' ? '…' : 'Buy'}
+          </button>
+        </div>
+        {customCredits > 0 && (
+          <p style={{ margin: '5px 0 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            ${customDollars}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ─── Avatar upload ─────────────────────────────────────────────────────────────
+
+function AvatarUpload({ userId, avatarUrl, displayName, onUpload }: {
+  userId: string
+  avatarUrl: string | null
+  displayName: string | null
+  onUpload: (url: string) => void
+}) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [uploading, setUploading] = useState(false)
+  const [hover, setHover] = useState(false)
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const ext = file.name.split('.').pop() ?? 'jpg'
+      const path = `${userId}/avatar.${ext}`
+      const { error: upErr } = await supabase.storage
+        .from('avatars')
+        .upload(path, file, { upsert: true })
+      if (upErr) throw upErr
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`
+      await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', userId)
+      onUpload(publicUrl)
+    } catch (e: any) {
+      console.error('avatar upload error:', e)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div style={{ position: 'relative', width: '72px', height: '72px', flexShrink: 0 }}>
+      <div
+        onClick={() => !uploading && fileRef.current?.click()}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        style={{
+          width: '72px', height: '72px', borderRadius: '50%',
+          background: 'var(--card)', border: '2px solid var(--border)',
+          overflow: 'hidden', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          position: 'relative',
+        }}
+      >
+        {avatarUrl ? (
+          <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : (
+          <span style={{
+            fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+            fontSize: '26px', color: 'var(--text-muted)',
+          }}>
+            {displayName?.[0]?.toUpperCase() ?? '?'}
+          </span>
+        )}
+        <div style={{
+          position: 'absolute', inset: 0,
+          background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          opacity: hover || uploading ? 1 : 0,
+          transition: 'opacity .15s',
+        }}>
+          <span style={{ fontSize: '11px', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
+            {uploading ? '…' : 'Edit'}
+          </span>
+        </div>
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />
+    </div>
+  )
+}
+
+// ─── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MyProfilePage() {
   const { user, profile, loading, refreshProfile } = useAuth()
   const router = useRouter()
 
-  const [displayName, setDisplayName] = useState('')
-  const [bio, setBio] = useState('')
-  const [location, setLocation] = useState('')
-  const [city, setCity] = useState('')
-  const [baseRate, setBaseRate] = useState('')
-  const [subscriptionPrice, setSubscriptionPrice] = useState('')
-  const [dmRate, setDmRate] = useState('')
-  const [videoCallRate, setVideoCallRate] = useState('')
-  const [travelWilling, setTravelWilling] = useState(false)
-  const [ofHandle, setOfHandle] = useState('')
-  const [xHandle, setXHandle] = useState('')
-  const [igHandle, setIgHandle] = useState('')
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
-  const [visible, setVisible] = useState(true)
-  const [acceptBookings, setAcceptBookings] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState('')
-  const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [deleteConfirmText, setDeleteConfirmText] = useState('')
-  const [deleteLoading, setDeleteLoading] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+
+  // Creator stats
+  const [monthEarnings, setMonthEarnings]   = useState(0)
+  const [monthBookings, setMonthBookings]   = useState(0)
+  const [rosterCount,   setRosterCount]     = useState(0)
+  const [statsLoading,  setStatsLoading]    = useState(true)
+
+  // Delete modal
+  const [showDeleteModal, setShowDeleteModal]       = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText]   = useState('')
+  const [deleteLoading, setDeleteLoading]           = useState(false)
+  const [deleteError, setDeleteError]               = useState('')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
-    // Force fresh profile once auth resolves — runs when loading flips to false
-    if (!loading && user) refreshProfile()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading])
+  }, [user, loading])
 
   useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.display_name ?? '')
-      setBio(profile.bio ?? '')
-      setLocation(profile.location ?? '')
-      setCity(profile.city ?? '')
-      setBaseRate(profile.base_rate?.toString() ?? '')
-      setSubscriptionPrice(profile.subscription_price?.toString() ?? '')
-      setTravelWilling(profile.travel_willing ?? false)
-      setOfHandle(profile.of_handle ?? '')
-      setXHandle(profile.x_handle ?? '')
-    }
+    if (profile) setAvatarUrl(profile.avatar_url ?? null)
   }, [profile])
 
   useEffect(() => {
-    if (user && isCreator) fetchListing()
-  }, [user, isCreator])
+    if (user && !loading) {
+      if (isCreator) fetchCreatorStats()
+      else setStatsLoading(false)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, loading, isCreator])
 
-  const fetchListing = async () => {
+  const fetchCreatorStats = async () => {
     if (!user) return
-    try {
-      const { data } = await supabase
-        .from('creator_listings')
-        .select('*')
-        .eq('profile_id', user.id)
-        .single()
-      if (data) {
-        setSelectedCategories(data.categories ?? [])
-        setVisible(data.visible ?? true)
-        setAcceptBookings(data.accept_bookings ?? true)
-      }
-    } catch {
-      // No listing row yet — defaults stay in place
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+
+    const [{ data: bookings }, { count: rCount }] = await Promise.all([
+      supabase
+        .from('bookings')
+        .select('total_amount')
+        .eq('creator_id', user.id)
+        .eq('status', 'completed')
+        .gte('created_at', startOfMonth.toISOString()),
+      supabase
+        .from('roster')
+        .select('fan_id', { count: 'exact', head: true })
+        .eq('creator_id', user.id)
+        .in('status', ['trial', 'subscribed']),
+    ])
+
+    const total = bookings?.reduce((s: number, b: any) => s + (b.total_amount ?? 0), 0) ?? 0
+    setMonthEarnings(total)
+    setMonthBookings(bookings?.length ?? 0)
+    setRosterCount(rCount ?? 0)
+    setStatsLoading(false)
+  }
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    if (typeof window !== 'undefined') {
+      Object.keys(localStorage)
+        .filter(k => k.startsWith('collabx'))
+        .forEach(k => localStorage.removeItem(k))
     }
-  }
-
-  const toggleCategory = (cat: string) => {
-    setSelectedCategories(prev =>
-      prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
-    )
-  }
-
-  const handleSave = async () => {
-    if (!user) return
-    setSaving(true)
-    setError('')
-
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .update({
-        display_name: displayName,
-        bio: bio || null,
-        location: location || null,
-        city: city || null,
-        base_rate: baseRate ? parseInt(baseRate) : null,
-        subscription_price: subscriptionPrice ? parseInt(subscriptionPrice) : null,
-        travel_willing: travelWilling,
-        of_handle: ofHandle || null,
-        x_handle: xHandle || null,
-      })
-      .eq('id', user.id)
-
-    if (profileError) {
-      setError(profileError.message)
-      setSaving(false)
-      return
-    }
-
-    if (isCreator) {
-      const { data: existing } = await supabase
-        .from('creator_listings')
-        .select('id')
-        .eq('profile_id', user.id)
-        .single()
-
-      const listingData = {
-        categories: selectedCategories,
-        visible,
-        accept_bookings: acceptBookings,
-      }
-
-      if (existing) {
-        await supabase.from('creator_listings').update(listingData).eq('profile_id', user.id)
-      } else {
-        await supabase.from('creator_listings').insert({ profile_id: user.id, ...listingData })
-      }
-    }
-
-    await refreshProfile()
-    setSaved(true)
-    setTimeout(() => setSaved(false), 3000)
-    setSaving(false)
-  }
-
-  const inputStyle = {
-    width: '100%', padding: '11px 14px', borderRadius: '10px',
-    background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
-    fontSize: '14px', outline: 'none', color: '#F2EDE6',
-    fontFamily: 'Space Grotesk, sans-serif',
-  }
-
-  const labelStyle = {
-    display: 'block', fontSize: '10px', fontWeight: 600,
-    color: 'rgba(242,237,230,0.65)', marginBottom: '6px',
-    textTransform: 'uppercase' as const, letterSpacing: '0.8px',
-    fontFamily: 'Space Grotesk, sans-serif',
-  }
-
-  const sectionStyle = {
-    background: '#111010', border: '1px solid rgba(255,255,255,0.06)',
-    borderRadius: '12px', padding: '22px', marginBottom: '12px',
+    router.push('/')
   }
 
   if (loading || !user) return <AuthLoadingScreen />
 
-  // Profile row doesn't exist yet (e.g. seed user without a profiles row)
   if (!profile) return (
-    <div style={{ minHeight: '100vh', background: '#0A0908', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
       <div style={{ textAlign: 'center' }}>
-        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px' }}>
+        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>
           Setting up your profile…
         </p>
-        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.65)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <button
+          onClick={() => refreshProfile()}
+          style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+        >
           Retry
         </button>
       </div>
     </div>
   )
 
+  const credits = (profile as any).boost_credits ?? 0
+  const memberSince = profile.created_at
+    ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : '—'
+
+  // Visibility score: paid bookings (×3, cap 60) + has credits (20) + roster (cap 20)
+  const visibilityScore = !statsLoading
+    ? Math.min(100, Math.min(monthBookings * 3, 60) + (credits > 0 ? 20 : 0) + Math.min(rosterCount, 20))
+    : 0
+
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
-      <div style={{ paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '680px', margin: '0 auto', padding: '28px 20px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+      <div style={{ maxWidth: '480px', margin: '0 auto', padding: '24px 16px 0' }}>
 
-          {/* Personalized greeting for fans */}
-          {!isCreator && displayName && (
-            <div style={{ marginBottom: '20px' }}>
-              <p style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '32px', fontWeight: 600, color: '#F2EDE6', lineHeight: 1 }}>
-                Welcome back,<br />
-                <span style={{ color: 'rgba(255,255,255,0.75)', fontStyle: 'italic' }}>{displayName}.</span>
-              </p>
-            </div>
-          )}
-
-          {/* Creator management shortcut */}
-          {isCreator && (
-            <button
-              onClick={() => router.push('/creator/profile')}
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                padding: '14px 18px', borderRadius: '12px', marginBottom: '20px',
-                border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)',
-                cursor: 'pointer', transition: 'background .15s',
-              }}
-              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.07)'}
-              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.04)'}
-            >
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>
-                  Manage Creator Profile
-                </div>
-                <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  Rates, categories, social verification, private info
-                </div>
-              </div>
-              <span style={{ fontSize: '18px', color: 'rgba(242,237,230,0.4)' }}>→</span>
-            </button>
-          )}
-
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '12px' }}>
-            <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
-              {isCreator ? 'Creator Profile' : 'Account'}
+        {/* Identity row */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '28px' }}>
+          <AvatarUpload
+            userId={user.id}
+            avatarUrl={avatarUrl}
+            displayName={profile.display_name}
+            onUpload={url => { setAvatarUrl(url); refreshProfile() }}
+          />
+          <div>
+            <h1 style={{
+              fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+              fontSize: '20px', color: 'var(--text)', margin: '0 0 4px',
+            }}>
+              {profile.display_name ?? 'User'}
             </h1>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              style={{
-                padding: '9px 22px', borderRadius: '10px', border: 'none', cursor: saving ? 'not-allowed' : 'pointer',
-                background: saved ? '#4ADE80' : '#FFFFFF',
-                color: saved ? '#fff' : '#0A0908',
-                fontSize: '13px', fontWeight: 600, opacity: saving ? 0.6 : 1,
-                transition: 'background .3s', fontFamily: 'Space Grotesk, sans-serif',
-              }}
-            >
-              {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save Changes'}
-            </button>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+              Member since {memberSince}
+            </p>
           </div>
+        </div>
 
-          {error && (
-            <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '9px', padding: '10px 14px', marginBottom: '16px', fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif' }}>
-              {error}
-            </div>
-          )}
-
-          {/* Basic info */}
-          <div style={sectionStyle}>
-            <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>Basic Info</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
-              <div>
-                <label style={labelStyle}>Display Name</label>
-                <input type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Your name on CollabX" style={inputStyle} />
-              </div>
-              <div>
-                <label style={labelStyle}>City</label>
-                <input type="text" value={city} onChange={e => setCity(e.target.value)} list="cities-list" placeholder="e.g. Los Angeles" style={inputStyle} />
-                <datalist id="cities-list">{CITIES.map(c => <option key={c} value={c} />)}</datalist>
-              </div>
-            </div>
-            <div style={{ marginBottom: '12px' }}>
-              <label style={labelStyle}>Location</label>
-              <input type="text" value={location} onChange={e => setLocation(e.target.value)} placeholder="e.g. Los Angeles, CA" style={inputStyle} />
-            </div>
-            <div style={{ marginBottom: '14px' }}>
-              <label style={labelStyle}>Bio</label>
-              <textarea
-                value={bio}
-                onChange={e => setBio(e.target.value)}
-                rows={4}
-                placeholder="Tell bookers about yourself, your style, and what you offer…"
-                style={{ ...inputStyle, resize: 'vertical' as const }}
-              />
-            </div>
-            <div
-              onClick={() => setTravelWilling(p => !p)}
-              style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', userSelect: 'none' }}
-            >
-              <Toggle on={travelWilling} onToggle={() => setTravelWilling(p => !p)} />
-              <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>Willing to travel for shoots</span>
-            </div>
-          </div>
-
-          {/* Social verification — creator only */}
-          {isCreator && (
-            <div style={sectionStyle}>
-              <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>Social Verification</h3>
-              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                URLs used for identity verification only — never shown as clickable links to fans.
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={labelStyle}>OnlyFans URL</label>
-                  <input type="url" value={ofHandle} onChange={e => setOfHandle(e.target.value)} placeholder="onlyfans.com/you" style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>X / Twitter URL</label>
-                  <input type="url" value={xHandle} onChange={e => setXHandle(e.target.value)} placeholder="x.com/you" style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>Instagram URL</label>
-                  <input type="url" value={igHandle} onChange={e => setIgHandle(e.target.value)} placeholder="instagram.com/you" style={inputStyle} />
-                </div>
-              </div>
-              <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.2)', marginTop: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                Linking 2+ socials unlocks the &quot;Socials Verified&quot; badge. CollabX review unlocks &quot;CollabX Verified&quot;.
-              </p>
-            </div>
-          )}
-
-          {/* Creator rates */}
-          {isCreator && (
-            <div style={sectionStyle}>
-              <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>Rates</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
-                <div>
-                  <label style={labelStyle}>Session Rate ($/session)</label>
-                  <input type="number" value={baseRate} onChange={e => setBaseRate(e.target.value)} placeholder="e.g. 500" style={inputStyle} min="0" />
-                </div>
-                <div>
-                  <label style={labelStyle}>Vault Price ($/month)</label>
-                  <input type="number" value={subscriptionPrice} onChange={e => setSubscriptionPrice(e.target.value)} placeholder="e.g. 19" style={inputStyle} min="5" />
-                </div>
-                <div>
-                  <label style={labelStyle}>Paid DM Rate ($/message) · min $5</label>
-                  <input type="number" value={dmRate} onChange={e => setDmRate(e.target.value)} placeholder="e.g. 10" style={inputStyle} min="5" />
-                </div>
-                <div>
-                  <label style={labelStyle}>Video Call Rate ($/min) · min $5</label>
-                  <input type="number" value={videoCallRate} onChange={e => setVideoCallRate(e.target.value)} placeholder="e.g. 5" style={inputStyle} min="5" />
-                </div>
-              </div>
-              <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif' }}>CollabX takes 8% on all transactions.</p>
-            </div>
-          )}
-
-          {/* Categories */}
-          {isCreator && (
-            <div style={sectionStyle}>
-              <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>Content Categories</h3>
-              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>Select all that apply</p>
-              <div style={{ display: 'flex', flexWrap: 'wrap' as const, gap: '6px' }}>
-                {CATEGORIES.map(cat => {
-                  const active = selectedCategories.includes(cat)
-                  return (
-                    <button
-                      key={cat}
-                      onClick={() => toggleCategory(cat)}
-                      style={{
-                        padding: '5px 13px', borderRadius: '20px', fontSize: '11px', fontWeight: 500,
-                        cursor: 'pointer', transition: 'all .15s',
-                        border: `1px solid ${active ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.07)'}`,
-                        background: active ? 'rgba(255,255,255,0.1)' : 'transparent',
-                        color: active ? '#FFFFFF' : 'rgba(242,237,230,0.65)',
-                        fontFamily: 'Space Grotesk, sans-serif',
-                      }}
-                    >
-                      {cat}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Listing settings */}
-          {isCreator && (
-            <div style={sectionStyle}>
-              <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>Listing Settings</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {[
-                  { label: 'Profile Visible', sub: 'Show in browse results', on: visible, toggle: () => setVisible(p => !p) },
-                  { label: 'Available Now', sub: 'Appear in the Available Now tab', on: acceptBookings, toggle: () => setAcceptBookings(p => !p) },
-                ].map(({ label, sub, on, toggle }) => (
-                  <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</div>
-                      <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>{sub}</div>
-                    </div>
-                    <Toggle on={on} onToggle={toggle} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Account info */}
-          <div style={sectionStyle}>
-            <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>Account</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {[
-                { label: 'Email', value: user?.email },
-                { label: 'Account Type', value: profile?.user_type?.replace('_', ' ') },
-                { label: 'Member Since', value: profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : '—' },
-              ].map(({ label, value }) => (
-                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  <span style={{ color: 'rgba(242,237,230,0.65)' }}>{label}</span>
-                  <span style={{ color: 'rgba(242,237,230,0.75)', textTransform: 'capitalize' }}>{value ?? '—'}</span>
-                </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap' }}>
-              <button
-                onClick={async () => {
-                  await supabase.auth.signOut()
-                  if (typeof window !== 'undefined') {
-                    Object.keys(localStorage)
-                      .filter(k => k.startsWith('collabx'))
-                      .forEach(k => localStorage.removeItem(k))
-                  }
-                  router.push('/')
-                }}
-                style={{
-                  padding: '9px 18px', borderRadius: '9px',
-                  border: '1px solid rgba(248,113,113,0.2)', background: 'rgba(248,113,113,0.06)',
-                  color: '#F87171', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-                }}
-              >
-                Sign Out
-              </button>
-              <button
-                onClick={() => { setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
-                style={{
-                  padding: '9px 18px', borderRadius: '9px',
-                  border: '1px solid rgba(255,255,255,0.07)', background: 'transparent',
-                  color: 'rgba(242,237,230,0.5)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-                }}
-              >
-                Delete Account
-              </button>
-            </div>
-          </div>
-
-          {/* Delete account modal */}
-          {showDeleteModal && (
+        {/* ── CREATOR ONLY ─────────────────────────────────────────────────── */}
+        {isCreator && !statsLoading && (
+          <>
+            {/* Earnings box — teal gradient border */}
             <div style={{
-              position: 'fixed', inset: 0, zIndex: 1000,
-              background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
+              background: 'linear-gradient(135deg, var(--teal), #2dd4bf, var(--teal))',
+              padding: '1.5px', borderRadius: '17.5px', marginBottom: '12px',
             }}>
               <div style={{
-                width: '100%', maxWidth: '420px',
-                background: '#111010', borderRadius: '16px',
-                border: '1px solid rgba(248,113,113,0.2)',
-                padding: '28px',
-                boxShadow: '0 8px 48px rgba(0,0,0,0.6)',
+                background: 'var(--card)', borderRadius: '16px',
+                padding: '20px', textAlign: 'center',
               }}>
-                <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '22px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
-                  Delete your account?
-                </h3>
-                <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.45)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
-                  This permanently deletes your account, profile, and all data. This cannot be undone.
-                </p>
-
-                {deleteError && (
-                  <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '14px', fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif' }}>
-                    {deleteError}
-                  </div>
-                )}
-
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.65)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  Type DELETE to confirm
-                </label>
-                <input
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={e => setDeleteConfirmText(e.target.value)}
-                  placeholder="DELETE"
-                  style={{
-                    width: '100%', padding: '11px 14px', borderRadius: '10px',
-                    background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
-                    fontSize: '14px', outline: 'none', color: '#F2EDE6',
-                    fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px',
-                  }}
-                />
-
-                <div style={{ display: 'flex', gap: '10px' }}>
-                  <button
-                    onClick={() => setShowDeleteModal(false)}
-                    style={{
-                      flex: 1, padding: '11px', borderRadius: '10px',
-                      border: '1px solid rgba(255,255,255,0.08)', background: 'transparent',
-                      color: 'rgba(242,237,230,0.5)', fontSize: '13px', cursor: 'pointer',
-                      fontFamily: 'Space Grotesk, sans-serif',
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    disabled={deleteConfirmText !== 'DELETE' || deleteLoading}
-                    onClick={async () => {
-                      if (deleteConfirmText !== 'DELETE') return
-                      setDeleteLoading(true)
-                      setDeleteError('')
-                      try {
-                        const { data: { session } } = await supabase.auth.getSession()
-                        const res = await fetch('/api/account/delete', {
-                          method: 'DELETE',
-                          headers: { Authorization: `Bearer ${session?.access_token}` },
-                        })
-                        if (!res.ok) {
-                          const { error } = await res.json()
-                          setDeleteError(error ?? 'Something went wrong')
-                          setDeleteLoading(false)
-                          return
-                        }
-                        await supabase.auth.signOut()
-                        router.push('/')
-                      } catch {
-                        setDeleteError('Network error. Please try again.')
-                        setDeleteLoading(false)
-                      }
-                    }}
-                    style={{
-                      flex: 1, padding: '11px', borderRadius: '10px', border: 'none',
-                      background: deleteConfirmText === 'DELETE' ? '#F87171' : 'rgba(248,113,113,0.15)',
-                      color: deleteConfirmText === 'DELETE' ? '#fff' : 'rgba(248,113,113,0.35)',
-                      fontSize: '13px', fontWeight: 600,
-                      cursor: deleteConfirmText === 'DELETE' && !deleteLoading ? 'pointer' : 'not-allowed',
-                      opacity: deleteLoading ? 0.6 : 1,
-                      transition: 'all .15s', fontFamily: 'Space Grotesk, sans-serif',
-                    }}
-                  >
-                    {deleteLoading ? 'Deleting…' : 'Delete Account'}
-                  </button>
-                </div>
+                <span style={{
+                  fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+                  fontSize: '42px', color: 'var(--teal)', lineHeight: 1, display: 'block',
+                }}>
+                  ${monthEarnings.toLocaleString()}
+                </span>
+                <span style={{
+                  fontSize: '11px', color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  textTransform: 'uppercase', letterSpacing: '0.8px',
+                  display: 'block', marginTop: '4px',
+                }}>
+                  earned this month
+                </span>
+                <span style={{
+                  fontSize: '12px', color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif', display: 'block', marginTop: '8px',
+                }}>
+                  {monthBookings} booking{monthBookings !== 1 ? 's' : ''} · {rosterCount} roster member{rosterCount !== 1 ? 's' : ''}
+                </span>
               </div>
             </div>
-          )}
 
-          {/* Bottom save */}
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            style={{
-              width: '100%', padding: '13px', borderRadius: '10px', border: 'none',
-              background: saved ? '#4ADE80' : '#FFFFFF',
-              color: saved ? '#fff' : '#0A0908',
-              fontSize: '14px', fontWeight: 600,
-              cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
-              transition: 'background .3s', fontFamily: 'Space Grotesk, sans-serif',
-            }}
-          >
-            {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save Changes'}
-          </button>
+            {/* Visibility score */}
+            <div style={{
+              background: 'var(--card)', border: '1px solid var(--border)',
+              borderRadius: '14px', padding: '16px', marginBottom: '12px',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{
+                  fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px',
+                }}>
+                  Visibility Score
+                </span>
+                <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  {visibilityScore}/100
+                </span>
+              </div>
+              <div style={{ height: '6px', background: 'var(--border)', borderRadius: '3px', overflow: 'hidden', marginBottom: '8px' }}>
+                <div style={{
+                  height: '100%', borderRadius: '3px', background: 'var(--teal)',
+                  width: `${visibilityScore}%`,
+                  transition: 'width 0.7s cubic-bezier(0.34,1.56,0.64,1)',
+                }} />
+              </div>
+              <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                More bookings through CollabX = higher visibility
+              </p>
+            </div>
+
+            {/* Dashboard + Edit Profile */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
+              <button
+                onClick={() => router.push('/dashboard')}
+                style={{
+                  flex: 1, padding: '12px', borderRadius: '12px', border: 'none',
+                  background: 'var(--teal)', color: '#fff',
+                  fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
+                }}
+              >
+                Dashboard
+              </button>
+              <button
+                onClick={() => router.push('/creator/profile')}
+                style={{
+                  flex: 1, padding: '12px', borderRadius: '12px',
+                  border: '1px solid var(--border)', background: 'transparent',
+                  color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif',
+                  fontWeight: 500, fontSize: '14px', cursor: 'pointer',
+                }}
+              >
+                Edit Profile
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* ── CREDITS (all users) ──────────────────────────────────────────── */}
+        <CreditsSection userId={user.id} balance={credits} />
+
+        {/* ── SETTINGS ─────────────────────────────────────────────────────── */}
+        <div style={{ borderTop: '1px solid var(--border)' }}>
+          <DarkToggle />
+          <div style={{ padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
+            <button
+              onClick={handleSignOut}
+              style={{
+                width: '100%', padding: '12px', borderRadius: '10px',
+                border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.05)',
+                color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif',
+                fontWeight: 500, fontSize: '14px', cursor: 'pointer',
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+          <div style={{ padding: '14px 0' }}>
+            <button
+              onClick={() => { setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
+              style={{
+                background: 'none', border: 'none', cursor: 'pointer',
+                fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: 0,
+              }}
+            >
+              Delete Account
+            </button>
+          </div>
         </div>
+
       </div>
+
+      {/* Delete modal */}
+      {showDeleteModal && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 1000,
+          background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
+        }}>
+          <div style={{
+            width: '100%', maxWidth: '400px',
+            background: 'var(--card)', borderRadius: '16px',
+            border: '1px solid rgba(239,68,68,0.2)', padding: '28px',
+          }}>
+            <h3 style={{
+              fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+              fontSize: '22px', color: 'var(--text)', marginBottom: '8px',
+            }}>
+              Delete your account?
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
+              This permanently deletes your account and all data. Cannot be undone.
+            </p>
+            {deleteError && (
+              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '14px', fontSize: '13px', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {deleteError}
+              </div>
+            )}
+            <label style={{
+              display: 'block', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)',
+              marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px',
+              fontFamily: 'Space Grotesk, sans-serif',
+            }}>
+              Type DELETE to confirm
+            </label>
+            <input
+              type="text"
+              value={deleteConfirmText}
+              onChange={e => setDeleteConfirmText(e.target.value)}
+              placeholder="DELETE"
+              style={{
+                width: '100%', padding: '11px 14px', borderRadius: '10px',
+                background: 'var(--bg)', border: '1px solid var(--border)',
+                fontSize: '14px', color: 'var(--text)',
+                fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px',
+              }}
+            />
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                style={{
+                  flex: 1, padding: '11px', borderRadius: '10px',
+                  border: '1px solid var(--border)', background: 'transparent',
+                  color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                disabled={deleteConfirmText !== 'DELETE' || deleteLoading}
+                onClick={async () => {
+                  if (deleteConfirmText !== 'DELETE') return
+                  setDeleteLoading(true)
+                  setDeleteError('')
+                  try {
+                    const { data: { session } } = await supabase.auth.getSession()
+                    const res = await fetch('/api/account/delete', {
+                      method: 'DELETE',
+                      headers: { Authorization: `Bearer ${session?.access_token}` },
+                    })
+                    if (!res.ok) {
+                      const { error } = await res.json()
+                      setDeleteError(error ?? 'Something went wrong')
+                      setDeleteLoading(false)
+                      return
+                    }
+                    await supabase.auth.signOut()
+                    router.push('/')
+                  } catch {
+                    setDeleteError('Network error. Please try again.')
+                    setDeleteLoading(false)
+                  }
+                }}
+                style={{
+                  flex: 1, padding: '11px', borderRadius: '10px', border: 'none',
+                  background: deleteConfirmText === 'DELETE' ? '#ef4444' : 'rgba(239,68,68,0.15)',
+                  color: deleteConfirmText === 'DELETE' ? '#fff' : 'rgba(239,68,68,0.35)',
+                  fontSize: '13px', fontWeight: 500,
+                  cursor: deleteConfirmText === 'DELETE' && !deleteLoading ? 'pointer' : 'not-allowed',
+                  opacity: deleteLoading ? 0.6 : 1, fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                {deleteLoading ? 'Deleting…' : 'Delete Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
