@@ -91,7 +91,7 @@ export default function AvailableNowPage() {
               Check back soon or browse the full catalogue.
             </p>
             <button
-              onClick={() => router.push('/browse')}
+              onClick={() => router.push('/discover')}
               style={{ padding: '11px 24px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: 'rgba(242,237,230,0.75)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}
             >
               Browse all creators

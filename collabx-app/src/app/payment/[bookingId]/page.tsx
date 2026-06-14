@@ -158,12 +158,12 @@ export default function PaymentPage() {
         <p style={{ fontSize: '14px', color: '#F87171', marginBottom: '20px', fontFamily: 'Space Grotesk, sans-serif' }}>
           {paymentError}
         </p>
-        <button onClick={() => router.push('/browse')} style={{
+        <button onClick={() => router.push('/discover')} style={{
           padding: '10px 22px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)',
           background: 'transparent', color: 'rgba(242,237,230,0.6)', cursor: 'pointer',
           fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
         }}>
-          Back to Browse
+          Back to Discover
         </button>
       </div>
     )
@@ -183,7 +183,7 @@ export default function PaymentPage() {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         maxWidth: '480px',
       }}>
-        <Link href="/browse" style={{ fontSize: '20px', color: 'rgba(242,237,230,0.65)', textDecoration: 'none', lineHeight: 1 }}>←</Link>
+        <Link href="/discover" style={{ fontSize: '20px', color: 'rgba(242,237,230,0.65)', textDecoration: 'none', lineHeight: 1 }}>←</Link>
         <span style={{ fontFamily: 'Cormorant Garamond, serif', fontWeight: 600, fontSize: '18px', color: '#F2EDE6' }}>
           Collab<span style={{ color: '#FFFFFF' }}>X</span>
         </span>

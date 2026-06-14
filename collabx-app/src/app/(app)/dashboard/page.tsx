@@ -234,7 +234,7 @@ function DashboardContent() {
           {/* Quick links */}
           <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
             {[
-              { label: 'Browse', href: '/browse' },
+              { label: 'Discover', href: '/discover' },
               { label: 'Messages', href: '/messages' },
               { label: 'Bookings', href: '/bookings' },
               { label: 'My Profile', href: '/profile' },

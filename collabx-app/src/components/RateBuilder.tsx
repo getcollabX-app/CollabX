@@ -28,8 +28,8 @@ const UNITS = [
 
 const base: React.CSSProperties = {
   padding: '10px 13px', borderRadius: '9px',
-  background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
-  fontSize: '13px', outline: 'none', color: '#F2EDE6',
+  background: 'var(--card)', border: '1px solid var(--border)',
+  fontSize: '13px', outline: 'none', color: 'var(--text)',
   fontFamily: 'Space Grotesk, sans-serif',
 }
 
@@ -91,7 +91,7 @@ export default function RateBuilder({ rates, onChange }: Props) {
 
             {/* Dollar + amount */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '14px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>$</span>
+              <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>$</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -108,7 +108,7 @@ export default function RateBuilder({ rates, onChange }: Props) {
             {/* Segmented unit selector */}
             <div style={{
               display: 'inline-flex', borderRadius: '9px',
-              background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--card)', border: '1px solid var(--border)',
               overflow: 'hidden',
             }}>
               {UNITS.map((u, ui) => (
@@ -119,12 +119,12 @@ export default function RateBuilder({ rates, onChange }: Props) {
                   style={{
                     padding: '10px 11px',
                     border: 'none',
-                    borderRight: ui < UNITS.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none',
+                    borderRight: ui < UNITS.length - 1 ? '1px solid var(--border)' : 'none',
                     cursor: 'pointer',
-                    fontSize: '11px', fontWeight: 600,
+                    fontSize: '11px', fontWeight: 500,
                     fontFamily: 'Space Grotesk, sans-serif',
-                    background: row.unit === u.key ? '#FFFFFF' : 'transparent',
-                    color: row.unit === u.key ? '#0A0908' : 'rgba(242,237,230,0.5)',
+                    background: row.unit === u.key ? 'var(--teal)' : 'transparent',
+                    color: row.unit === u.key ? '#fff' : 'var(--text-muted)',
                     transition: 'background .15s, color .15s',
                     whiteSpace: 'nowrap',
                   }}
@@ -152,7 +152,7 @@ export default function RateBuilder({ rates, onChange }: Props) {
                 onClick={() => removeRow(i)}
                 style={{
                   background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'rgba(242,237,230,0.35)', fontSize: '18px', lineHeight: 1,
+                  color: 'var(--text-muted)', fontSize: '18px', lineHeight: 1,
                   padding: '4px', display: 'flex', alignItems: 'center',
                 }}
               >×</button>
@@ -167,9 +167,9 @@ export default function RateBuilder({ rates, onChange }: Props) {
         style={{
           marginTop: '2px',
           padding: '9px 16px', borderRadius: '9px',
-          border: '1px solid rgba(255,255,255,0.12)',
-          background: 'transparent', color: 'rgba(242,237,230,0.8)',
-          fontSize: '12px', fontWeight: 500,
+          border: '1px solid var(--border)',
+          background: 'transparent', color: 'var(--text)',
+          fontSize: '12px', fontWeight: 400,
           cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
         }}
       >

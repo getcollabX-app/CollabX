@@ -11,21 +11,19 @@ export function AuthLoadingScreen() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#0A0908',
+      background: 'var(--bg)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
     }}>
-      <span style={{
-        fontFamily: 'Cormorant Garamond, serif',
-        fontWeight: 700,
-        fontSize: '24px',
-        color: 'rgba(242,237,230,0.3)',
-        letterSpacing: '-0.5px',
-        animation: 'pageFadeIn 0.6s ease both',
-      }}>
-        Collab<span style={{ color: 'rgba(255,255,255,0.45)', fontStyle: 'italic' }}>X</span>
-      </span>
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style={{ animation: 'spin 2s linear infinite' }}>
+        <circle cx="20" cy="20" r="14" stroke="var(--border)" strokeWidth="2.5"/>
+        <circle cx="20" cy="20" r="2.5" fill="var(--teal)"/>
+        <polygon points="20,7 21.5,16 20,18.5 18.5,16" fill="var(--teal)"/>
+        <polygon points="20,33 18.5,24 20,21.5 21.5,24" fill="var(--teal)" opacity="0.4"/>
+        <polygon points="7,20 16,18.5 18.5,20 16,21.5" fill="var(--teal)"/>
+        <polygon points="33,20 24,21.5 21.5,20 24,18.5" fill="var(--teal)" opacity="0.4"/>
+      </svg>
     </div>
   )
 }

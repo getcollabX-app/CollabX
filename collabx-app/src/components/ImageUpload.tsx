@@ -72,16 +72,14 @@ export default function ImageUpload({
   // ── derived border / background ───────────────────────────────────────────
 
   const borderStyle = isDragOver
-    ? '1px solid rgba(255,255,255,1)'
+    ? '1px solid var(--teal)'
     : previewUrl
-      ? `1px solid ${isHovering ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.06)'}`
-      : `1px dashed ${isHovering ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.2)'}`
+      ? `1px solid var(--border)`
+      : `1px dashed var(--border)`
 
   const bgColor = isDragOver
-    ? 'rgba(255,255,255,0.05)'
-    : (isHovering && !previewUrl)
-      ? '#181717'
-      : '#111010'
+    ? 'rgba(13,148,136,0.06)'
+    : 'var(--card)'
 
   // ── render ────────────────────────────────────────────────────────────────
 
@@ -125,18 +123,16 @@ export default function ImageUpload({
 
         {/* Loading spinner */}
         {isLoading && (
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" style={{ position: 'relative', zIndex: 1 }}>
-            <circle cx="14" cy="14" r="11" stroke="rgba(255,255,255,0.12)" strokeWidth="2.5"/>
-            <path d="M14 3a11 11 0 0 1 11 11" stroke="rgba(255,255,255,0.85)" strokeWidth="2.5" strokeLinecap="round">
-              <animateTransform attributeName="transform" type="rotate" from="0 14 14" to="360 14 14" dur="0.75s" repeatCount="indefinite"/>
-            </path>
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" style={{ position: 'relative', zIndex: 1, animation: 'spin 1s linear infinite' }}>
+            <circle cx="14" cy="14" r="11" stroke="var(--border)" strokeWidth="2.5"/>
+            <path d="M14 3a11 11 0 0 1 11 11" stroke="var(--teal)" strokeWidth="2.5" strokeLinecap="round"/>
           </svg>
         )}
 
         {/* Empty state: + icon */}
         {!previewUrl && !isLoading && (
           <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ position: 'relative', zIndex: 1 }}>
-            <path d="M11 4v14M4 11h14" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeLinecap="round"/>
+            <path d="M11 4v14M4 11h14" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
           </svg>
         )}
 
@@ -161,8 +157,8 @@ export default function ImageUpload({
 
       {label && (
         <span style={{
-          fontSize: '10px', fontWeight: 600, letterSpacing: '0.7px',
-          textTransform: 'uppercase', color: 'rgba(242,237,230,0.5)',
+          fontSize: '10px', fontWeight: 500, letterSpacing: '0.7px',
+          textTransform: 'uppercase', color: 'var(--text-muted)',
           fontFamily: 'Space Grotesk, sans-serif',
         }}>
           {label}

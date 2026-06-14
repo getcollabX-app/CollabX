@@ -245,3 +245,8 @@ html.dark .card-lift:hover {
   animation: marquee 24s linear infinite;
   white-space: nowrap;
 }
+
+/* ── Spinner ─────────────────────────────────────────────────── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

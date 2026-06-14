@@ -186,8 +186,8 @@ function CreatorProfilePage() {
       <div style={{ paddingBottom: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
         <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.65)' }}>
           <p style={{ fontSize: '16px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif' }}>Creator not found</p>
-          <button onClick={() => router.push('/browse')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.5)', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
-            ← Back to Browse
+          <button onClick={() => router.push('/discover')} style={{ marginTop: '16px', padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(242,237,230,0.5)', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            ← Back
           </button>
         </div>
       </div>

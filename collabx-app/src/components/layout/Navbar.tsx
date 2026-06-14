@@ -46,7 +46,7 @@ export default function Navbar() {
       {user && (
         <div style={{ display: 'flex', gap: '2px' }}>
           {[
-            { href: '/browse', label: 'Browse' },
+            { href: '/discover', label: 'Discover' },
             { href: '/live', label: 'Live' },
             { href: '/messages', label: 'Messages' },
             { href: '/bookings', label: 'Bookings' },
