@@ -19,7 +19,7 @@ function DarkToggle() {
     const next = !dark
     setDark(next)
     document.documentElement.classList.toggle('dark', next)
-    localStorage.setItem('theme', next ? 'dark' : 'light')
+    localStorage.setItem('cx-dark', next ? '1' : '0')
   }
 
   return (

@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
+import Script from 'next/script'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
 import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
+import PWAPrompt from '@/components/PWAPrompt'
+import UpdateBanner from '@/components/UpdateBanner'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
@@ -24,14 +27,53 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#0d9488" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="CollabX" />
+        <link rel="apple-touch-icon" href="/icon-192.png" />
+        {/* Prevent dark-mode flash: apply stored preference before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: `
+try {
+  if (localStorage.getItem('cx-dark') === '1') {
+    document.documentElement.classList.add('dark');
+  }
+} catch(e) {}
+` }} />
+      </head>
       <body>
         <AuthProvider>
+          <UpdateBanner />
           <SideNav />
           <div className="main-content">
             {children}
           </div>
           <BottomNav />
+          <PWAPrompt />
         </AuthProvider>
+
+        {/* Service worker registration */}
+        <Script id="sw-register" strategy="afterInteractive">{`
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => {
+      const newSW = reg.installing;
+      if (!newSW) return;
+      newSW.addEventListener('statechange', () => {
+        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+          newSW.postMessage({ type: 'SKIP_WAITING' });
+        }
+      });
+    });
+  }).catch(err => console.warn('SW registration failed:', err));
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    window.__swUpdated = true;
+  });
+}
+`}</Script>
       </body>
     </html>
   )
