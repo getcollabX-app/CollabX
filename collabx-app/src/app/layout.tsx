@@ -6,6 +6,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
 import PWAPrompt from '@/components/PWAPrompt'
 import UpdateBanner from '@/components/UpdateBanner'
+import VersionCheck from '@/components/VersionCheck'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
@@ -46,6 +47,7 @@ try {
       <body>
         <AuthProvider>
           <UpdateBanner />
+          <VersionCheck />
           <SideNav />
           <div className="main-content">
             {children}
