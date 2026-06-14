@@ -39,7 +39,7 @@ const icons = {
   ),
   discover: (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"/>
     </svg>
   ),
   analytics: (
@@ -63,21 +63,23 @@ type NavItem = { href: string; label: string; icon: React.ReactNode }
 
 const FAN_TABS: NavItem[] = [
   { href: '/browse', label: 'Browse', icon: icons.browse },
+  { href: '/discover', label: 'Discover', icon: icons.discover },
   { href: '/available', label: 'Available', icon: icons.available },
-  { href: '/messages', label: 'Chat', icon: icons.chat },
+  { href: '/roster', label: 'Roster', icon: icons.roster },
   { href: '/profile', label: 'Me', icon: icons.me },
 ]
 
 const CREATOR_TABS: NavItem[] = [
   { href: '/browse', label: 'Browse', icon: icons.browse },
+  { href: '/discover', label: 'Discover', icon: icons.discover },
   { href: '/available', label: 'Available', icon: icons.available },
-  { href: '/messages', label: 'Chat', icon: icons.chat },
+  { href: '/roster', label: 'Roster', icon: icons.roster },
   { href: '/bookings', label: 'Bookings', icon: icons.bookings },
   { href: '/dashboard', label: 'Dash', icon: icons.dash },
 ]
 
 const STUDIO_TABS: NavItem[] = [
-  { href: '/browse', label: 'Discover', icon: icons.discover },
+  { href: '/discover', label: 'Discover', icon: icons.discover },
   { href: '/dashboard', label: 'Analytics', icon: icons.analytics },
   { href: '/bookings', label: 'Roster', icon: icons.roster },
   { href: '/profile', label: 'Account', icon: icons.account },

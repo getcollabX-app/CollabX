@@ -11,15 +11,20 @@ const icons = {
       <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
     </svg>
   ),
+  discover: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"/>
+    </svg>
+  ),
   available: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
       <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
     </svg>
   ),
-  chat: (
+  roster: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
     </svg>
   ),
   bookings: (
@@ -57,9 +62,10 @@ export default function SideNav() {
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const navItems = [
-    { href: '/browse',    label: 'Browse',   icon: icons.browse,    show: true },
+    { href: '/browse',    label: 'Browse',    icon: icons.browse,    show: true },
+    { href: '/discover',  label: 'Discover',  icon: icons.discover,  show: true },
     { href: '/available', label: 'Available', icon: icons.available, show: true },
-    { href: '/messages',  label: 'Chat',      icon: icons.chat,      show: true },
+    { href: '/roster',    label: 'Roster',    icon: icons.roster,    show: true },
     { href: '/bookings',  label: 'Bookings',  icon: icons.bookings,  show: isCreator },
     { href: '/dashboard', label: 'Dash',      icon: icons.dash,      show: isCreator },
     { href: '/profile',   label: 'Me',        icon: icons.me,        show: true },
