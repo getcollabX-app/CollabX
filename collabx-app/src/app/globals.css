@@ -208,11 +208,14 @@ html.dark .card-lift:hover {
 /* ── Desktop sidebar layout ─────────────────────────────────── */
 @media (min-width: 1024px) {
   .bottom-nav { display: none !important; }
-  body.sidebar-visible .main-content { margin-left: 220px; padding-top: 56px; }
+  .main-content { margin-left: 220px; padding-top: 56px; }
 }
 @media (max-width: 1023px) {
   .side-nav { display: none !important; }
   .desktop-topbar { display: none !important; }
+  main, .page-root, .main-content {
+    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+  }
 }
 
 /* ── Marquee ticker ──────────────────────────────────────────── */

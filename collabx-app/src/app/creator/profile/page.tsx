@@ -7,6 +7,17 @@ import { supabase } from '@/lib/supabase'
 import RateBuilder, { Rate } from '@/components/RateBuilder'
 import ImageUpload from '@/components/ImageUpload'
 
+function sanitizeBio(text: string): string {
+  return text
+    .replace(/@[\w.]+/g, '')
+    .replace(/\+?[\d\s\-().]{7,}/g, '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/www\.\S+/g, '')
+    .replace(/\b(onlyfans|instagram|twitter|snapchat|telegram|whatsapp|ig|of)\b[\s:./\w]*/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
 const CATEGORIES = [
   'Solo', 'Couples', 'GG', 'GB', 'Group', 'BDSM & Dom',
   'Roleplay', 'Fetish & Kink', 'Outdoor', 'Lifestyle & GFE', 'Studio/Pro', 'Custom',
@@ -93,7 +104,7 @@ export default function CreatorProfileManagementPage() {
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.display_name ?? '')
-      setBio(profile.bio ?? '')
+      setBio(sanitizeBio(profile.bio ?? ''))
       setLocation(profile.location ?? '')
       setCity(profile.city ?? '')
       setAvatarUrl(profile.avatar_url ?? '')
@@ -138,7 +149,7 @@ export default function CreatorProfileManagementPage() {
       .from('profiles')
       .update({
         display_name:   displayName   || null,
-        bio:            bio           || null,
+        bio:            sanitizeBio(bio) || null,
         location:       location      || null,
         city:           city          || null,
         avatar_url:     avatarUrl     || null,
@@ -358,6 +369,9 @@ export default function CreatorProfileManagementPage() {
               placeholder="Tell bookers about yourself, your style, and what you offer…"
               style={{ ...inputStyle, resize: 'vertical' }}
             />
+            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '5px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              External links, handles, and contact info are removed automatically
+            </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', userSelect: 'none', marginBottom: '18px' }}>
