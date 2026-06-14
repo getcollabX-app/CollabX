@@ -1,303 +1,455 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
-type CreatorTab = 'incoming' | 'upcoming' | 'past'
+type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'disputed'
 
-const STATUS_COLOR: Record<string, string> = {
-  pending: '#FBBF24', confirmed: '#4ADE80', completed: 'rgba(255,255,255,0.65)',
-  cancelled: 'rgba(242,237,230,0.45)', disputed: '#F87171',
-}
-const STATUS_BG: Record<string, string> = {
-  pending: 'rgba(251,191,36,0.1)', confirmed: 'rgba(74,222,128,0.1)',
-  completed: 'rgba(255,255,255,0.05)', cancelled: 'rgba(255,255,255,0.03)',
-  disputed: 'rgba(248,113,113,0.1)',
+type Booking = {
+  id: string
+  booker_id: string
+  creator_id: string
+  content_type: string | null
+  shoot_date: string
+  total_amount: number
+  escrow_held: number | null
+  status: BookingStatus
+  notes: string | null
+  booker_confirmed: boolean | null
+  creator_confirmed: boolean | null
+  created_at: string
 }
 
-function StatusPill({ status }: { status: string }) {
+type Profile = {
+  id: string
+  display_name: string | null
+  avatar_url: string | null
+  user_type: string | null
+}
+
+// ─── Shared helpers ───────────────────────────────────────────────────────────
+
+const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
+  pending:   { color: '#f59e0b',       bg: 'rgba(245,158,11,0.1)' },
+  confirmed: { color: 'var(--teal)',   bg: 'rgba(13,148,136,0.1)' },
+  completed: { color: 'var(--text-muted)', bg: 'var(--border)' },
+  cancelled: { color: 'var(--text-muted)', bg: 'var(--border)' },
+  disputed:  { color: '#ef4444',       bg: 'rgba(239,68,68,0.1)' },
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const s = STATUS_STYLE[status] ?? STATUS_STYLE.cancelled
   return (
     <span style={{
-      padding: '3px 9px', borderRadius: '20px', fontSize: '10px', fontWeight: 600,
-      background: STATUS_BG[status] ?? 'rgba(255,255,255,0.05)',
-      color: STATUS_COLOR[status] ?? 'rgba(242,237,230,0.65)',
-      fontFamily: 'Space Grotesk, sans-serif', border: `1px solid ${STATUS_COLOR[status] ?? 'rgba(255,255,255,0.1)'}22`,
+      padding: '2px 8px', borderRadius: '20px', fontSize: '10px', fontWeight: 500,
+      background: s.bg, color: s.color, fontFamily: 'Space Grotesk, sans-serif',
+      flexShrink: 0,
     }}>
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   )
 }
 
-function BookingsContent() {
-  const { user, profile, loading } = useAuth()
+function formatDate(d: string) {
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+// ─── Fan view ─────────────────────────────────────────────────────────────────
+
+type FanTab = 'upcoming' | 'past'
+
+function FanView({
+  bookings,
+  profiles,
+  paymentStatus,
+}: {
+  bookings: Booking[]
+  profiles: Record<string, Profile>
+  paymentStatus: string | null
+}) {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const [bookings, setBookings] = useState<any[]>([])
-  const [loadingData, setLoadingData] = useState(true)
-  const [tab, setTab] = useState<CreatorTab>('incoming')
-  const [acting, setActing] = useState<string | null>(null)
+  const [tab, setTab] = useState<FanTab>('upcoming')
+  const [clearedAt, setClearedAt] = useState<number | null>(() => {
+    if (typeof window === 'undefined') return null
+    const v = localStorage.getItem('bookings_cleared_at')
+    return v ? Number(v) : null
+  })
 
-  const paymentStatus = searchParams.get('payment')
+  const upcoming = bookings.filter(b => ['pending', 'confirmed'].includes(b.status))
+  const allPast   = bookings.filter(b => ['completed', 'cancelled', 'disputed'].includes(b.status))
+  const past = clearedAt
+    ? allPast.filter(b => new Date(b.created_at).getTime() > clearedAt)
+    : allPast
 
-  const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+  const current = tab === 'upcoming' ? upcoming : past
 
-  useEffect(() => {
-    if (!loading && !user) router.push('/signin')
-  }, [user, loading])
-
-  useEffect(() => {
-    if (user) fetchBookings()
-  }, [user])
-
-  const fetchBookings = async () => {
-    if (!user) return
-    const { data } = await supabase
-      .from('bookings')
-      .select('*')
-      .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
-      .order('created_at', { ascending: false })
-
-    if (data) {
-      const enriched = await Promise.all(data.map(async b => {
-        const otherId = b.booker_id === user.id ? b.creator_id : b.booker_id
-        const { data: p } = await supabase
-          .from('profiles').select('display_name').eq('id', otherId).single()
-        return {
-          ...b,
-          otherName: p?.display_name ?? 'Unknown',
-          isCreatorSide: b.creator_id === user.id,
-        }
-      }))
-      setBookings(enriched)
-    }
-    setLoadingData(false)
+  const clearPast = () => {
+    const t = Date.now()
+    localStorage.setItem('bookings_cleared_at', String(t))
+    setClearedAt(t)
   }
 
-  const acceptBooking = async (b: any) => {
+  const TABS: { key: FanTab; label: string }[] = [
+    { key: 'upcoming', label: 'Upcoming' },
+    { key: 'past',     label: 'Past' },
+  ]
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+      <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px 0' }}>
+
+        <h1 style={{
+          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+          fontSize: '24px', color: 'var(--text)', margin: '0 0 20px',
+        }}>
+          Bookings
+        </h1>
+
+        {paymentStatus === 'success' && (
+          <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            ✓ Payment successful — your booking request has been sent to the creator.
+          </div>
+        )}
+        {paymentStatus === 'cancelled' && (
+          <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Payment cancelled. You were not charged.
+          </div>
+        )}
+
+        {/* Tabs row */}
+        <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border)', marginBottom: '0' }}>
+          <div style={{ display: 'flex', flex: 1 }}>
+            {TABS.map(({ key, label }) => (
+              <button key={key} onClick={() => setTab(key)} style={{
+                padding: '9px 14px', background: 'none', border: 'none', cursor: 'pointer',
+                color: tab === key ? 'var(--teal)' : 'var(--text-muted)',
+                fontFamily: 'Space Grotesk, sans-serif', fontWeight: tab === key ? 500 : 400,
+                fontSize: '13px',
+                borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`,
+                marginBottom: '-1px', transition: 'color .15s, border-color .15s',
+              }}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'past' && past.length > 0 && (
+            <button onClick={clearPast} style={{
+              background: 'none', border: 'none', cursor: 'pointer',
+              fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
+              padding: '4px 2px',
+            }}>
+              Clear
+            </button>
+          )}
+        </div>
+
+        {/* Cards */}
+        {current.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', textAlign: 'center' }}>
+            <div style={{ fontSize: '36px', marginBottom: '14px' }}>📅</div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 8px' }}>
+              {tab === 'upcoming' ? 'No upcoming bookings' : 'No past bookings'}
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 22px' }}>
+              Discover creators and book your first session
+            </p>
+            <button onClick={() => router.push('/discover')} style={{
+              padding: '11px 24px', borderRadius: '12px',
+              border: '1px solid var(--border)', background: 'transparent',
+              color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif',
+              fontSize: '14px', cursor: 'pointer',
+            }}>
+              Discover creators →
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '12px' }}>
+            {current.map(b => {
+              const creator = profiles[b.creator_id]
+              const fee = Math.round(b.total_amount * 0.08)
+              return (
+                <div key={b.id} style={{
+                  background: 'var(--card)', border: '1px solid var(--border)',
+                  borderRadius: '14px', padding: '14px 16px',
+                  opacity: tab === 'past' ? 0.65 : 1,
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '5px', flexWrap: 'wrap' }}>
+                        <span style={{
+                          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+                          fontSize: '15px', color: 'var(--text)',
+                        }}>
+                          {creator?.display_name ?? 'Creator'}
+                        </span>
+                        <StatusBadge status={b.status} />
+                      </div>
+                      <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+                        {b.content_type ?? 'Session'} · {formatDate(b.shoot_date)}
+                      </p>
+                    </div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        ${b.total_amount}
+                      </div>
+                      <div style={{ fontSize: '10px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                        + ${fee} fee
+                      </div>
+                    </div>
+                  </div>
+                  {b.notes && (
+                    <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', borderLeft: '2px solid var(--border)' }}>
+                      {b.notes}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+      </div>
+    </div>
+  )
+}
+
+// ─── Creator view ─────────────────────────────────────────────────────────────
+
+type CreatorTabKey = 'roster' | 'studio' | 'brands'
+
+function CreatorView({
+  bookings,
+  profiles,
+  rosterFanIds,
+  paymentStatus,
+  userId,
+  refetch,
+}: {
+  bookings: Booking[]
+  profiles: Record<string, Profile>
+  rosterFanIds: Set<string>
+  paymentStatus: string | null
+  userId: string
+  refetch: () => void
+}) {
+  const [tab, setTab] = useState<CreatorTabKey>('roster')
+  const [acting, setActing] = useState<string | null>(null)
+
+  const mine = bookings.filter(b => b.creator_id === userId)
+
+  const tabBookings: Record<CreatorTabKey, Booking[]> = {
+    roster: mine.filter(b => rosterFanIds.has(b.booker_id)),
+    studio: mine.filter(b => profiles[b.booker_id]?.user_type === 'studio'),
+    brands: mine.filter(b => profiles[b.booker_id]?.user_type === 'brand'),
+  }
+
+  const current = tabBookings[tab]
+
+  const acceptBooking = async (b: Booking) => {
     setActing(b.id)
     await supabase.from('bookings').update({
       status: 'confirmed',
       released_amount: Math.round(b.total_amount * 0.2),
     }).eq('id', b.id)
-    await fetchBookings()
+    refetch()
     setActing(null)
   }
 
-  const declineBooking = async (b: any) => {
-    if (!window.confirm('Decline this booking request? The booker will be notified.')) return
+  const declineBooking = async (b: Booking) => {
+    if (!window.confirm('Decline this booking? The booker will be notified.')) return
     setActing(b.id)
     await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
-    await fetchBookings()
+    refetch()
     setActing(null)
   }
 
-  const confirmShoot = async (b: any) => {
+  const confirmShoot = async (b: Booking) => {
     setActing(b.id)
-    const update = b.isCreatorSide ? { creator_confirmed: true } : { booker_confirmed: true }
-    const { data } = await supabase.from('bookings').update(update).eq('id', b.id).select().single()
+    const { data } = await supabase
+      .from('bookings')
+      .update({ creator_confirmed: true })
+      .eq('id', b.id)
+      .select()
+      .single()
     if (data?.booker_confirmed && data?.creator_confirmed) {
       await supabase.from('bookings').update({ status: 'completed' }).eq('id', b.id)
     }
-    await fetchBookings()
+    refetch()
     setActing(null)
   }
 
-  // Payout after 8% platform fee
-  const payout = (total: number) => Math.round(total * 0.92)
+  const TABS: { key: CreatorTabKey; label: string }[] = [
+    { key: 'roster', label: 'Roster' },
+    { key: 'studio', label: 'Studio' },
+    { key: 'brands', label: 'Brands' },
+  ]
 
-  if (loading) return (
-    <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
-      <div style={{ maxWidth: '960px', margin: '0 auto', padding: '28px 20px' }}>
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="skeleton" style={{ height: '80px', borderRadius: '10px', marginBottom: '8px' }} />
-        ))}
-      </div>
-    </div>
-  )
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: '80px' }}>
+      <div style={{ maxWidth: '760px', margin: '0 auto', padding: '20px 16px 0' }}>
 
-  // ─── Creator view ─────────────────────────────────────────────────────────
-  if (isCreator) {
-    const creatorBookings = bookings.filter(b => b.isCreatorSide)
-    const incoming = creatorBookings.filter(b => b.status === 'pending')
-    const upcoming = creatorBookings.filter(b => b.status === 'confirmed')
-    const past = creatorBookings.filter(b => ['completed', 'cancelled', 'disputed'].includes(b.status))
+        <h1 style={{
+          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+          fontSize: '24px', color: 'var(--text)', margin: '0 0 20px',
+        }}>
+          Bookings
+        </h1>
 
-    const tabData = { incoming, upcoming, past }
-    const current = tabData[tab]
-
-    const TabBtn = ({ t, label }: { t: CreatorTab; label: string }) => {
-      const count = tabData[t].length
-      const active = tab === t
-      return (
-        <button
-          onClick={() => setTab(t)}
-          style={{
-            flex: 1, padding: '9px 8px', borderRadius: '7px', border: 'none', cursor: 'pointer',
-            background: active ? 'rgba(255,255,255,0.09)' : 'transparent',
-            color: active ? '#FFFFFF' : 'rgba(242,237,230,0.45)',
-            fontSize: '12px', fontWeight: active ? 600 : 400,
-            fontFamily: 'Space Grotesk, sans-serif', transition: 'all .15s',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
-          }}
-        >
-          {label}
-          {count > 0 && (
-            <span style={{
-              background: active ? '#FFFFFF' : 'rgba(255,255,255,0.1)',
-              color: active ? '#0A0908' : 'rgba(255,255,255,0.55)',
-              borderRadius: '10px', padding: '1px 6px', fontSize: '10px', fontWeight: 700,
-            }}>{count}</span>
-          )}
-        </button>
-      )
-    }
-
-    return (
-      <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
-        <div style={{ maxWidth: '960px', margin: '0 auto', padding: '24px 20px' }}>
-
-          <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px' }}>
-            Bookings
-          </h1>
-          <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
-            Manage your booking requests and shoots
-          </p>
-
-          {paymentStatus === 'success' && (
-            <div style={{
-              background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)',
-              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
-              fontSize: '13px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif',
-            }}>
-              ✓ Payment successful — your booking request has been sent to the creator.
-            </div>
-          )}
-          {paymentStatus === 'cancelled' && (
-            <div style={{
-              background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
-              borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
-              fontSize: '13px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif',
-            }}>
-              Payment cancelled. Your booking was not charged.
-            </div>
-          )}
-
-          {/* Tabs */}
-          <div style={{ display: 'flex', gap: '2px', marginBottom: '20px', background: '#111010', borderRadius: '10px', padding: '4px', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <TabBtn t="incoming" label="Incoming" />
-            <TabBtn t="upcoming" label="Upcoming" />
-            <TabBtn t="past" label="Past" />
+        {paymentStatus === 'success' && (
+          <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            ✓ Payment received — new booking request awaiting your confirmation.
           </div>
+        )}
 
-          {loadingData ? (
-            [...Array(3)].map((_, i) => (
-              <div key={i} className="skeleton" style={{ height: '80px', borderRadius: '10px', marginBottom: '8px' }} />
-            ))
-          ) : current.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-              <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                {tab === 'incoming' ? 'No pending requests' : tab === 'upcoming' ? 'No confirmed bookings yet' : 'No past bookings'}
-              </p>
-              {tab === 'incoming' && (
-                <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.35)', marginTop: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  New requests will appear here when fans book you
-                </p>
-              )}
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {/* Tabs */}
+        <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: '0' }}>
+          {TABS.map(({ key, label }) => {
+            const count = tabBookings[key].length
+            return (
+              <button key={key} onClick={() => setTab(key)} style={{
+                padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer',
+                color: tab === key ? 'var(--teal)' : 'var(--text-muted)',
+                fontFamily: 'Space Grotesk, sans-serif', fontWeight: tab === key ? 500 : 400,
+                fontSize: '13px',
+                borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`,
+                marginBottom: '-1px', transition: 'color .15s, border-color .15s',
+                display: 'flex', alignItems: 'center', gap: '5px',
+              }}>
+                {label}
+                {count > 0 && (
+                  <span style={{
+                    fontSize: '10px', borderRadius: '10px', padding: '1px 5px',
+                    background: 'rgba(13,148,136,0.15)', color: 'var(--teal)',
+                  }}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Cards / empty */}
+        {(tab === 'studio' || tab === 'brands') && current.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', textAlign: 'center' }}>
+            <div style={{ fontSize: '36px', marginBottom: '14px' }}>🔜</div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>
+              Coming soon
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+              {tab === 'studio' ? 'Studio' : 'Brand'} bookings will appear here
+            </p>
+          </div>
+        ) : current.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', textAlign: 'center' }}>
+            <div style={{ fontSize: '36px', marginBottom: '14px' }}>📅</div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>
+              No bookings yet
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+              Roster bookings from your fans appear here
+            </p>
+          </div>
+        ) : (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '12px' }}>
               {current.map(b => {
+                const booker = profiles[b.booker_id]
                 const isActing = acting === b.id
                 const shootPassed = new Date() >= new Date(b.shoot_date)
-                const myConfirmed = b.isCreatorSide ? b.creator_confirmed : b.booker_confirmed
-                const theirConfirmed = b.isCreatorSide ? b.booker_confirmed : b.creator_confirmed
 
                 return (
-                  <div key={b.id} style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '16px 18px' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-
-                      {/* Booking info */}
-                      <div style={{ flex: 1, minWidth: '180px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
-                            {b.otherName}
-                          </span>
-                          <StatusPill status={b.status} />
+                  <div key={b.id} style={{
+                    background: 'var(--card)', border: '1px solid var(--border)',
+                    borderRadius: '14px', padding: '14px 16px',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                      {/* Booker */}
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
+                        <div style={{
+                          width: '34px', height: '34px', borderRadius: '50%', flexShrink: 0,
+                          background: 'var(--bg)', border: '1px solid var(--border)',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          overflow: 'hidden',
+                        }}>
+                          {booker?.avatar_url ? (
+                            <img src={booker.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '14px', color: 'var(--text-muted)' }}>
+                              {booker?.display_name?.[0]?.toUpperCase() ?? '?'}
+                            </span>
+                          )}
                         </div>
-                        <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                          <span>{b.content_type}</span>
-                          <span>·</span>
-                          <span>{new Date(b.shoot_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                            <span style={{
+                              fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+                              fontSize: '15px', color: 'var(--text)',
+                            }}>
+                              {booker?.display_name ?? 'Fan'}
+                            </span>
+                            <StatusBadge status={b.status} />
+                          </div>
+                          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+                            {b.content_type ?? 'Session'} · {formatDate(b.shoot_date)}
+                          </p>
                         </div>
                       </div>
 
-                      {/* Amounts + actions */}
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', flexShrink: 0 }}>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: '18px', fontWeight: 700, color: 'rgba(255,255,255,0.85)', fontFamily: 'Space Grotesk, sans-serif' }}>${b.total_amount}</div>
-                          {b.status === 'completed' && (
-                            <div style={{ fontSize: '11px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>
-                              Your payout: <strong>${payout(b.total_amount)}</strong>
-                            </div>
-                          )}
-                          {b.status === 'confirmed' && (
-                            <div style={{ fontSize: '11px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif' }}>
-                              ${b.escrow_held} in escrow
-                            </div>
-                          )}
-                          {b.status === 'pending' && (
-                            <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                              You earn: ${payout(b.total_amount)}
-                            </div>
-                          )}
+                      {/* Amount */}
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap' }}>
+                          ${b.total_amount}
                         </div>
-
-                        {/* Incoming: Accept / Decline */}
-                        {b.status === 'pending' && (
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button
-                              onClick={() => declineBooking(b)}
-                              disabled={isActing}
-                              style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid rgba(248,113,113,0.25)', background: 'rgba(248,113,113,0.06)', color: '#F87171', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: isActing ? 0.5 : 1 }}
-                            >
-                              Decline
-                            </button>
-                            <button
-                              onClick={() => acceptBooking(b)}
-                              disabled={isActing}
-                              style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#FFFFFF', color: '#0A0908', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: isActing ? 0.5 : 1 }}
-                            >
-                              {isActing ? 'Accepting…' : '✓ Accept'}
-                            </button>
-                          </div>
-                        )}
-
-                        {/* Upcoming: confirm shoot done */}
-                        {b.status === 'confirmed' && shootPassed && !myConfirmed && (
-                          <button
-                            onClick={() => confirmShoot(b)}
-                            disabled={isActing}
-                            style={{ padding: '7px 16px', borderRadius: '8px', border: 'none', background: '#4ADE80', color: '#0A0908', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: isActing ? 0.5 : 1 }}
-                          >
-                            {isActing ? 'Confirming…' : '✓ Confirm Shoot Done'}
-                          </button>
-                        )}
-                        {b.status === 'confirmed' && shootPassed && myConfirmed && !theirConfirmed && (
-                          <span style={{ fontSize: '11px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif' }}>⏳ Waiting for booker to confirm</span>
-                        )}
-                        {b.status === 'confirmed' && !shootPassed && (
-                          <span style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Shoot upcoming</span>
-                        )}
-                        {b.status === 'completed' && (
-                          <span style={{ fontSize: '11px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>✓ Funds released</span>
-                        )}
+                        <div style={{ fontSize: '10px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                          you receive ${b.total_amount}
+                        </div>
                       </div>
                     </div>
 
+                    {/* Pending actions */}
+                    {b.status === 'pending' && (
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                        <button onClick={() => declineBooking(b)} disabled={isActing} style={{
+                          flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer',
+                          border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)',
+                          color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                          fontSize: '13px', opacity: isActing ? 0.5 : 1,
+                        }}>
+                          Decline
+                        </button>
+                        <button onClick={() => acceptBooking(b)} disabled={isActing} style={{
+                          flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer',
+                          border: 'none', background: 'var(--teal)', color: '#fff',
+                          fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                          fontSize: '13px', opacity: isActing ? 0.5 : 1,
+                        }}>
+                          {isActing ? 'Confirming…' : '✓ Confirm'}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Shoot complete button */}
+                    {b.status === 'confirmed' && shootPassed && !b.creator_confirmed && (
+                      <button onClick={() => confirmShoot(b)} disabled={isActing} style={{
+                        width: '100%', marginTop: '12px', padding: '9px', borderRadius: '9px',
+                        border: 'none', background: 'var(--green)', color: '#fff',
+                        fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px',
+                        cursor: 'pointer', opacity: isActing ? 0.5 : 1,
+                      }}>
+                        {isActing ? 'Confirming…' : '✓ Mark Shoot Complete'}
+                      </button>
+                    )}
+                    {b.status === 'confirmed' && shootPassed && b.creator_confirmed && !b.booker_confirmed && (
+                      <p style={{ margin: '10px 0 0', fontSize: '11px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        ⏳ Waiting for booker to confirm
+                      </p>
+                    )}
+
                     {b.notes && (
-                      <div style={{ marginTop: '12px', padding: '10px 12px', background: 'rgba(255,255,255,0.03)', borderRadius: '8px', fontSize: '12px', color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif', borderLeft: '2px solid rgba(255,255,255,0.07)' }}>
+                      <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', borderLeft: '2px solid var(--border)' }}>
                         {b.notes}
                       </div>
                     )}
@@ -305,94 +457,109 @@ function BookingsContent() {
                 )
               })}
             </div>
-          )}
-        </div>
+
+            <p style={{
+              textAlign: 'center', fontSize: '11px', color: 'var(--text-muted)',
+              fontFamily: 'Space Grotesk, sans-serif', margin: '20px 0 0',
+              paddingTop: '16px', borderTop: '1px solid var(--border)',
+            }}>
+              8% platform fee is charged to the booker — you keep your full rate
+            </p>
+          </>
+        )}
+
       </div>
+    </div>
+  )
+}
+
+// ─── Data loader ──────────────────────────────────────────────────────────────
+
+function BookingsContent() {
+  const { user, profile, loading } = useAuth()
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
+  const [bookings, setBookings]       = useState<Booking[]>([])
+  const [profiles, setProfiles]       = useState<Record<string, Profile>>({})
+  const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
+  const [fetching, setFetching]       = useState(true)
+
+  const paymentStatus = searchParams.get('payment')
+  const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+
+  useEffect(() => {
+    if (!loading && !user) router.push('/signin')
+  }, [user, loading])
+
+  useEffect(() => {
+    if (user && !loading) fetchAll()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, loading])
+
+  const fetchAll = async () => {
+    if (!user) return
+
+    const { data: bData } = await supabase
+      .from('bookings')
+      .select('*')
+      .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
+      .order('shoot_date', { ascending: false })
+
+    const allBookings = (bData ?? []) as Booking[]
+    setBookings(allBookings)
+
+    // Batch-fetch all counterpart profiles to avoid N+1
+    const ids = new Set<string>()
+    allBookings.forEach(b => {
+      if (b.booker_id !== user.id)  ids.add(b.booker_id)
+      if (b.creator_id !== user.id) ids.add(b.creator_id)
+    })
+
+    if (ids.size > 0) {
+      const { data: pData } = await supabase
+        .from('profiles')
+        .select('id, display_name, avatar_url, user_type')
+        .in('id', [...ids])
+      const map: Record<string, Profile> = {}
+      pData?.forEach((p: Profile) => { map[p.id] = p })
+      setProfiles(map)
+    }
+
+    // Creator: load roster fan IDs for tab classification
+    if (isCreator) {
+      const { data: rData } = await supabase
+        .from('roster')
+        .select('fan_id')
+        .eq('creator_id', user.id)
+        .in('status', ['trial', 'subscribed'])
+      setRosterFanIds(new Set(rData?.map((r: any) => r.fan_id) ?? []))
+    }
+
+    setFetching(false)
+  }
+
+  if (loading || fetching) return <AuthLoadingScreen />
+
+  if (isCreator) {
+    return (
+      <CreatorView
+        bookings={bookings}
+        profiles={profiles}
+        rosterFanIds={rosterFanIds}
+        paymentStatus={paymentStatus}
+        userId={user!.id}
+        refetch={fetchAll}
+      />
     )
   }
 
-  // ─── Fan view ─────────────────────────────────────────────────────────────
-  const fanBookings = bookings.filter(b => b.booker_id === user?.id)
-
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
-      <div style={{ maxWidth: '760px', margin: '0 auto', padding: '24px 20px' }}>
-
-        <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px' }}>
-          My Bookings
-        </h1>
-        <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
-          Your booking history with creators
-        </p>
-
-        {paymentStatus === 'success' && (
-          <div style={{
-            background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.25)',
-            borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
-            fontSize: '13px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif',
-          }}>
-            ✓ Payment successful — your booking request has been sent to the creator.
-          </div>
-        )}
-        {paymentStatus === 'cancelled' && (
-          <div style={{
-            background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
-            borderRadius: '10px', padding: '12px 16px', marginBottom: '20px',
-            fontSize: '13px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif',
-          }}>
-            Payment cancelled. Your booking was not charged.
-          </div>
-        )}
-
-        {loadingData ? (
-          [...Array(3)].map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: '72px', borderRadius: '10px', marginBottom: '8px' }} />
-          ))
-        ) : fanBookings.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 20px' }}>
-            <div style={{ fontSize: '32px', marginBottom: '14px', opacity: 0.25 }}>📅</div>
-            <p style={{ fontSize: '15px', fontWeight: 600, color: 'rgba(242,237,230,0.65)', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>No bookings yet</p>
-            <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.4)', marginBottom: '28px', fontFamily: 'Space Grotesk, sans-serif' }}>Browse creators and book your first session</p>
-            <button
-              onClick={() => router.push('/browse')}
-              style={{ padding: '11px 24px', borderRadius: '10px', background: '#FFFFFF', color: '#0A0908', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
-            >
-              Browse Creators
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {fanBookings.map(b => (
-              <div
-                key={b.id}
-                style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '16px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}
-              >
-                <div style={{ flex: 1, minWidth: '180px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '5px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>{b.otherName}</span>
-                    <StatusPill status={b.status} />
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                    <span>{b.content_type}</span>
-                    <span>·</span>
-                    <span>{new Date(b.shoot_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.85)', fontFamily: 'Space Grotesk, sans-serif' }}>${b.total_amount}</div>
-                  {b.status === 'confirmed' && (
-                    <div style={{ fontSize: '11px', color: '#FBBF24', fontFamily: 'Space Grotesk, sans-serif' }}>${b.escrow_held} held</div>
-                  )}
-                  {b.status === 'completed' && (
-                    <div style={{ fontSize: '11px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>✓ Completed</div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+    <FanView
+      bookings={bookings.filter(b => b.booker_id === user?.id)}
+      profiles={profiles}
+      paymentStatus={paymentStatus}
+    />
   )
 }
 
