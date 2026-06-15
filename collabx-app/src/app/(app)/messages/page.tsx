@@ -8,6 +8,11 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 
+function formatMsgTime(iso: string): string {
+  const d = new Date(iso)
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 function MessagesPage() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
@@ -85,7 +90,7 @@ function MessagesPage() {
       .single()
     if (newConv) {
       const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type').eq('id', creatorId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
       const enriched = { ...newConv, otherProfile }
       setConversations(prev => [enriched, ...prev])
       openConversation(enriched)
@@ -105,7 +110,7 @@ function MessagesPage() {
     const enriched = await Promise.all(convData.map(async (conv) => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await supabase
-        .from('profiles').select('id, display_name, user_type').eq('id', otherId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', otherId).single()
       return { ...conv, otherProfile: p }
     }))
 
@@ -200,7 +205,7 @@ function MessagesPage() {
     setMessages(prev => [...prev, optimistic])
 
     if (wasEmpty) {
-      const bannerKey = `cx-msg-banner-${selectedConv.id}`
+      const bannerKey = `cx_msg_banner_${selectedConv.id}`
       if (typeof window !== 'undefined' && !localStorage.getItem(bannerKey)) {
         localStorage.setItem(bannerKey, '1')
         setShowFirstMsgBanner(true)
@@ -425,76 +430,96 @@ function MessagesPage() {
             ) : (
               <>
                 {/* Chat header */}
-                <div style={{
-                  padding: '12px 18px', borderBottom: '1px solid var(--border)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  gap: '8px', flexShrink: 0, background: 'var(--card)',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <button
-                      className="msg-back-btn"
-                      onClick={backToList}
-                      style={{
-                        background: 'none', border: 'none', cursor: 'pointer',
-                        color: 'var(--text-muted)', fontSize: '20px',
-                        padding: '0 4px 0 0', lineHeight: 1, flexShrink: 0,
-                      }}
-                    >
-                      ←
-                    </button>
-                    <div style={{
-                      width: '34px', height: '34px', borderRadius: '50%', flexShrink: 0,
-                      background: ghostMode ? 'rgba(155,111,232,0.15)' : 'var(--bg)',
-                      border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.4)' : 'var(--border)'}`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '14px',
-                      fontWeight: 300, color: 'var(--text-muted)', transition: 'all .3s',
-                    }}>
-                      {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
-                    </div>
-                    <div>
-                      <div style={{
-                        fontSize: '14px', fontWeight: 300, color: 'var(--text)',
-                        fontFamily: 'Georgia, serif', fontStyle: 'italic',
-                      }}>
-                        {selectedConv.otherProfile?.display_name ?? 'Unknown'}
-                      </div>
-                      {ghostMode && (
-                        <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px' }}>
-                          GHOST SESSION ACTIVE
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                <div
+                  onClick={() => router.push(`/profile/${selectedConv.otherProfile?.id}`)}
+                  style={{
+                    padding: '12px 16px 10px', borderBottom: '1px solid var(--border)',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                    flexShrink: 0, background: 'var(--card)', cursor: 'pointer', position: 'relative',
+                  }}
+                >
+                  {/* Back button */}
+                  <button
+                    className="msg-back-btn"
+                    onClick={e => { e.stopPropagation(); backToList() }}
+                    style={{
+                      position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)',
+                      background: 'none', border: 'none', cursor: 'pointer',
+                      color: 'var(--text-muted)', fontSize: '20px', lineHeight: 1, padding: 0,
+                    }}
+                  >
+                    ←
+                  </button>
 
-                  <div style={{ flexShrink: 0 }}>
+                  {/* Ghost button */}
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }}
+                  >
                     {!ghostMode ? (
                       <button
                         onClick={startGhostSession}
                         style={{
-                          display: 'flex', alignItems: 'center', gap: '6px',
-                          padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
+                          padding: '5px 10px', borderRadius: '8px', cursor: 'pointer',
                           border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)',
-                          color: 'rgba(155,111,232,0.8)', fontSize: '12px', fontWeight: 500,
+                          color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500,
                           fontFamily: 'Space Grotesk, sans-serif',
                         }}
                       >
-                        👻 Ghost
+                        👻
                       </button>
                     ) : (
                       <button
                         onClick={endGhostSession}
                         style={{
-                          padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
+                          padding: '5px 10px', borderRadius: '8px', cursor: 'pointer',
                           border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)',
-                          color: 'var(--red)', fontSize: '12px', fontWeight: 500,
+                          color: 'var(--red)', fontSize: '11px', fontWeight: 500,
                           fontFamily: 'Space Grotesk, sans-serif',
                         }}
                       >
-                        End Session
+                        End
                       </button>
                     )}
                   </div>
+
+                  {/* Avatar */}
+                  <div style={{
+                    width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
+                    background: selectedConv.otherProfile?.avatar_url ? 'transparent' : 'var(--teal)',
+                    border: ghostMode ? '2px solid rgba(155,111,232,0.4)' : 'none',
+                    overflow: 'hidden',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    {selectedConv.otherProfile?.avatar_url ? (
+                      <img
+                        src={selectedConv.otherProfile.avatar_url}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <span style={{
+                        fontFamily: 'Space Grotesk, sans-serif', fontSize: '16px',
+                        fontWeight: 500, color: '#fff',
+                      }}>
+                        {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Name */}
+                  <div style={{
+                    fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px',
+                    fontWeight: 500, color: 'var(--text)', marginTop: '4px',
+                  }}>
+                    {selectedConv.otherProfile?.display_name ?? 'Unknown'}
+                  </div>
+
+                  {ghostMode && (
+                    <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>
+                      GHOST SESSION ACTIVE
+                    </div>
+                  )}
                 </div>
 
                 {/* Ghost banner */}
@@ -512,18 +537,18 @@ function MessagesPage() {
                 {/* First-message banner */}
                 {showFirstMsgBanner && (
                   <div style={{
-                    padding: '8px 12px 8px 14px', flexShrink: 0,
+                    margin: '8px 16px', padding: '8px 10px 8px 14px', flexShrink: 0,
                     borderLeft: '3px solid var(--teal)',
-                    borderBottom: '1px solid var(--border)',
-                    background: 'rgba(13,148,136,0.07)',
-                    display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px',
+                    background: 'rgba(13,148,136,0.06)',
+                    borderRadius: '0 8px 8px 0',
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
                   }}>
-                    <p style={{
-                      fontSize: '12px', color: 'var(--text)',
-                      fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.5,
+                    <span style={{
+                      fontSize: '12px', color: 'var(--text-muted)',
+                      fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5,
                     }}>
                       Creators prioritize messages from subscribers and bookers
-                    </p>
+                    </span>
                     <button
                       onClick={() => setShowFirstMsgBanner(false)}
                       style={{
@@ -554,25 +579,40 @@ function MessagesPage() {
                       <span className="typing-dot" />
                     </div>
                   )}
-                  {messages.map(msg => {
+                  {messages.map((msg, i) => {
                     const isMine = msg.sender_id === user?.id
+                    const prevMsg = messages[i - 1]
+                    const differentSender = i > 0 && prevMsg?.sender_id !== msg.sender_id
                     return (
                       <div
                         key={msg.id}
                         style={{
-                          maxWidth: '72%', padding: '10px 14px',
+                          display: 'flex', flexDirection: 'column',
+                          alignItems: isMine ? 'flex-end' : 'flex-start',
+                          marginTop: differentSender ? '8px' : '0',
+                        }}
+                      >
+                        <div style={{
+                          maxWidth: '75%', padding: '10px 14px',
                           fontSize: '14px', lineHeight: 1.55,
-                          alignSelf: isMine ? 'flex-end' : 'flex-start',
                           background: isMine
                             ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)')
                             : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
                           color: isMine ? '#fff' : 'var(--text)',
-                          borderRadius: isMine ? '14px 14px 3px 14px' : '14px 14px 14px 3px',
+                          borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                           border: !isMine && !ghostMode ? '1px solid var(--border)' : 'none',
                           fontFamily: 'Space Grotesk, sans-serif',
-                        }}
-                      >
-                        {msg.content}
+                        }}>
+                          {msg.content}
+                        </div>
+                        {msg.created_at && (
+                          <span style={{
+                            fontSize: '10px', color: 'var(--text-muted)',
+                            fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px',
+                          }}>
+                            {formatMsgTime(msg.created_at)}
+                          </span>
+                        )}
                       </div>
                     )
                   })}
