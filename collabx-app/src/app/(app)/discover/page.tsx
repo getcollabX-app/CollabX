@@ -788,30 +788,22 @@ export default function DiscoverPage() {
 
                 {/* Gradient overlay — all cards */}
                 <div style={{
-                  position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%', zIndex: 1,
-                  background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.5) 55%, transparent 100%)',
+                  position: 'absolute', bottom: 0, left: 0, right: 0, height: '40%', zIndex: 1,
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 100%)',
                   pointerEvents: 'none',
                 }} />
 
-                {/* Name + categories — all cards */}
-                <div style={{
-                  position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2,
-                  padding: '12px 16px 28px',
-                  height: '35%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-                }}>
-                  <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 8px', lineHeight: 1.2 }}>
-                    {c.profiles.display_name ?? 'Creator'}
-                  </h2>
-                  {isTop && (c.categories ?? []).length > 0 && (
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                      {(c.categories ?? []).slice(0, 3).map((cat: string) => (
-                        <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
-                          {cat}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {/* Background card name */}
+                {!isTop && (
+                  <div style={{
+                    position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2,
+                    padding: '12px 16px 14px',
+                  }}>
+                    <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: 0, lineHeight: 1.2 }}>
+                      {c.profiles.display_name ?? 'Creator'}
+                    </h2>
+                  </div>
+                )}
 
                 {/* Top-card-only overlays */}
                 {isTop && (
@@ -836,23 +828,83 @@ export default function DiscoverPage() {
                       }} />
                     )}
 
-                    {/* City badge */}
-                    {c.profiles.city && (
-                      <div style={{
-                        position: 'absolute', bottom: 70, left: 12, zIndex: 2,
-                        padding: '4px 10px', borderRadius: '20px',
-                        backdropFilter: 'blur(12px)', background: 'rgba(0,0,0,0.35)',
-                        color: 'rgba(255,255,255,0.85)', fontSize: '11px',
-                        fontFamily: 'Space Grotesk, sans-serif',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                      }}>
-                        {c.profiles.city}
+                    {/* Action buttons + name/city/pills */}
+                    <div style={{
+                      position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 20,
+                      display: 'flex', flexDirection: 'column', alignItems: 'center',
+                      padding: '0 16px 14px',
+                      opacity: isRevealed ? 0 : 1,
+                      pointerEvents: isRevealed ? 'none' : 'auto',
+                      transition: 'opacity 0.25s',
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px', marginBottom: '12px' }}>
+                        <button
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); commitSwipe('left') }}
+                          style={{
+                            width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer',
+                            background: showLeft ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.12)',
+                            border: `1px solid ${showLeft ? 'rgba(239,68,68,0.7)' : 'rgba(255,255,255,0.2)'}`,
+                            backdropFilter: 'blur(8px)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            transition: 'background 0.15s, border-color 0.15s',
+                          }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                          </svg>
+                        </button>
+                        <button
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); setExpanded(c) }}
+                          style={{
+                            width: '52px', height: '52px', borderRadius: '50%', cursor: 'pointer',
+                            background: 'rgba(255,255,255,0.12)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            backdropFilter: 'blur(8px)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          }}
+                        >
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                          </svg>
+                        </button>
+                        <button
+                          onPointerDown={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); commitSwipe('right') }}
+                          style={{
+                            width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer',
+                            background: showRight ? 'rgba(34,197,94,0.25)' : 'rgba(255,255,255,0.12)',
+                            border: `1px solid ${showRight ? 'rgba(34,197,94,0.7)' : 'rgba(255,255,255,0.2)'}`,
+                            backdropFilter: 'blur(8px)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            transition: 'background 0.15s, border-color 0.15s',
+                          }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                          </svg>
+                        </button>
                       </div>
-                    )}
-
-                    {/* Drag handle */}
-                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 3, display: 'flex', justifyContent: 'center', paddingBottom: '10px' }}>
-                      <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.35)' }} />
+                      <div style={{ width: '100%' }}>
+                        <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 4px', lineHeight: 1.2 }}>
+                          {c.profiles.display_name ?? 'Creator'}
+                        </h2>
+                        {c.profiles.city && (
+                          <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif', display: 'block', marginBottom: '6px' }}>
+                            {c.profiles.city}
+                          </span>
+                        )}
+                        {(c.categories ?? []).length > 0 && (
+                          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            {(c.categories ?? []).slice(0, 3).map((cat: string) => (
+                              <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
+                                {cat}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {/* JOIN overlay */}
