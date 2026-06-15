@@ -509,7 +509,7 @@ function MessagesPage() {
 
                   {/* Name */}
                   <div style={{
-                    fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px',
+                    fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px',
                     fontWeight: 500, color: 'var(--text)', marginTop: '4px',
                   }}>
                     {selectedConv.otherProfile?.display_name ?? 'Unknown'}
