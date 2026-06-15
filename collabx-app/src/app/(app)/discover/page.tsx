@@ -102,12 +102,14 @@ function ExpandView({
   isOnRoster,
   onClose,
   onAddToRoster,
+  onSignupRequired,
 }: {
   creator: Creator
   user: any
   isOnRoster: boolean
   onClose: () => void
   onAddToRoster: () => void
+  onSignupRequired: (title: string) => void
 }) {
   const router = useRouter()
   const p = creator.profiles
@@ -123,6 +125,7 @@ function ExpandView({
     : ['Exclusive content', 'Priority messaging', '3-day free trial']
 
   const handleMessage = () => {
+    if (!user) { onSignupRequired(`Sign up to message ${p.display_name ?? 'this creator'}`); return }
     if (isOnRoster) {
       router.push('/roster')
     } else {
@@ -132,7 +135,7 @@ function ExpandView({
   }
 
   const handleUnlock = async () => {
-    if (!user) { router.push('/signup'); return }
+    if (!user) { onSignupRequired(`Sign up to unlock ${p.display_name ?? 'this creator'}'s exclusive content`); return }
     try {
       await startCheckout({
         type: 'content_access',
@@ -148,7 +151,7 @@ function ExpandView({
   }
 
   const handleBook = async () => {
-    if (!user) { router.push('/signup'); return }
+    if (!user) { onSignupRequired(`Sign up to book a session with ${p.display_name ?? 'this creator'}`); return }
     if (!bookDate) return
     setBookLoading(true)
     try {
@@ -465,7 +468,7 @@ export default function DiscoverPage() {
 
     // Intercept right swipe for logged-out users
     if (direction === 'right' && !user) {
-      setSignupModal(creator.profiles.display_name ?? 'this creator')
+      setSignupModal(`Add ${creator.profiles.display_name ?? 'this creator'} to your Roster`)
       return
     }
 
@@ -566,6 +569,7 @@ export default function DiscoverPage() {
 
   const handleMessage = () => {
     if (!current) return
+    if (!user) { setSignupModal(`Sign up to message ${current.profiles.display_name ?? 'this creator'}`); return }
     if (rosterIds.has(current.profiles.id)) {
       router.push('/roster')
     } else {
@@ -737,7 +741,10 @@ export default function DiscoverPage() {
                   ) : (
                     <>
                       <button
-                        onClick={() => insertRoster(current.profiles.id)}
+                        onClick={() => {
+                          if (!user) { setSignupModal(`Sign up to add ${current.profiles.display_name ?? 'this creator'} to your Roster`); return }
+                          insertRoster(current.profiles.id)
+                        }}
                         style={{
                           width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
                           background: 'var(--teal)', color: '#fff',
@@ -775,7 +782,10 @@ export default function DiscoverPage() {
                     </div>
                   )}
                   <button
-                    onClick={() => setExpanded(current)}
+                    onClick={() => {
+                      if (!user) { setSignupModal(`Sign up to book a session with ${current.profiles.display_name ?? 'this creator'}`); return }
+                      setExpanded(current)
+                    }}
                     style={{
                       flex: 2, padding: '14px', borderRadius: '12px', border: 'none',
                       background: 'var(--teal)', color: '#fff',
@@ -794,6 +804,8 @@ export default function DiscoverPage() {
             const idx = currentIndex + offset
             const c = creators[idx]
             if (!c) return null
+            // Hide background cards when top card is revealed so profile panel shows through
+            if (isRevealed && offset !== 0) return null
             const isTop = offset === 0
 
             return (
@@ -892,11 +904,7 @@ export default function DiscoverPage() {
                         </button>
                         <button
                           onPointerDown={e => e.stopPropagation()}
-                          onClick={e => {
-                            e.stopPropagation()
-                            if (!user) { setSignupModal(c.profiles.display_name ?? 'this creator'); return }
-                            setExpanded(c)
-                          }}
+                          onClick={e => { e.stopPropagation(); setExpanded(c) }}
                           style={{
                             width: '52px', height: '52px', borderRadius: '50%', cursor: 'pointer',
                             background: 'rgba(255,255,255,0.12)',
@@ -985,6 +993,7 @@ export default function DiscoverPage() {
           isOnRoster={rosterIds.has(expanded.profiles.id)}
           onClose={() => setExpanded(null)}
           onAddToRoster={() => insertRoster(expanded.profiles.id)}
+          onSignupRequired={setSignupModal}
         />
       )}
 
@@ -1013,7 +1022,7 @@ export default function DiscoverPage() {
               <img src="/fox-logo.png" width="32" height="32" style={{ objectFit: 'contain' }} alt="" />
             </div>
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--text)', textAlign: 'center', margin: '12px 0 6px' }}>
-              Add {signupModal} to your Roster
+              {signupModal}
             </p>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>
               Connect, chat and meet your favourite creators
