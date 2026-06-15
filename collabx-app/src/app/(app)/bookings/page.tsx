@@ -236,6 +236,7 @@ function CreatorView({
 }) {
   const [tab, setTab] = useState<CreatorTabKey>('roster')
   const [acting, setActing] = useState<string | null>(null)
+  const [actingError, setActingError] = useState<string | null>(null)
 
   const mine = bookings.filter(b => b.creator_id === userId)
 
@@ -247,38 +248,56 @@ function CreatorView({
 
   const current = tabBookings[tab]
 
-  const acceptBooking = async (b: Booking) => {
-    setActing(b.id)
-    await supabase.from('bookings').update({
+  const runAction = async (bookingId: string, fn: () => Promise<void>) => {
+    setActing(bookingId)
+    setActingError(null)
+    const timeout = setTimeout(() => {
+      setActing(null)
+      setActingError('Request timed out. Please try again.')
+      setTimeout(() => setActingError(null), 4000)
+    }, 8000)
+    try {
+      await fn()
+      clearTimeout(timeout)
+      refetch()
+    } catch {
+      clearTimeout(timeout)
+      setActingError('Something went wrong. Please try again.')
+      setTimeout(() => setActingError(null), 4000)
+    } finally {
+      setActing(null)
+    }
+  }
+
+  const acceptBooking = (b: Booking) => runAction(b.id, async () => {
+    const { error } = await supabase.from('bookings').update({
       status: 'confirmed',
       released_amount: Math.round(b.total_amount * 0.2),
     }).eq('id', b.id)
-    refetch()
-    setActing(null)
-  }
+    if (error) throw error
+  })
 
-  const declineBooking = async (b: Booking) => {
+  const declineBooking = (b: Booking) => {
     if (!window.confirm('Decline this booking? The booker will be notified.')) return
-    setActing(b.id)
-    await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
-    refetch()
-    setActing(null)
+    runAction(b.id, async () => {
+      const { error } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
+      if (error) throw error
+    })
   }
 
-  const confirmShoot = async (b: Booking) => {
-    setActing(b.id)
-    const { data } = await supabase
+  const confirmShoot = (b: Booking) => runAction(b.id, async () => {
+    const { data, error } = await supabase
       .from('bookings')
       .update({ creator_confirmed: true })
       .eq('id', b.id)
       .select()
       .single()
+    if (error) throw error
     if (data?.booker_confirmed && data?.creator_confirmed) {
-      await supabase.from('bookings').update({ status: 'completed' }).eq('id', b.id)
+      const { error: e2 } = await supabase.from('bookings').update({ status: 'completed' }).eq('id', b.id)
+      if (e2) throw e2
     }
-    refetch()
-    setActing(null)
-  }
+  })
 
   const TABS: { key: CreatorTabKey; label: string }[] = [
     { key: 'roster', label: 'Roster' },
@@ -330,6 +349,13 @@ function CreatorView({
             )
           })}
         </div>
+
+        {/* Action error banner */}
+        {actingError && (
+          <div style={{ margin: '12px 0 0', padding: '10px 14px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', fontSize: '13px', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif' }}>
+            {actingError}
+          </div>
+        )}
 
         {/* Cards / empty */}
         {(tab === 'studio' || tab === 'brands') && current.length === 0 ? (
@@ -484,6 +510,7 @@ function BookingsContent() {
   const [profiles, setProfiles]       = useState<Record<string, Profile>>({})
   const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
   const [fetching, setFetching]       = useState(true)
+  const [fetchError, setFetchError]   = useState(false)
 
   const paymentStatus = searchParams.get('payment')
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
@@ -500,11 +527,13 @@ function BookingsContent() {
   const fetchAll = async () => {
     if (!user) return
 
-    const { data: bData } = await supabase
+    const { data: bData, error: bErr } = await supabase
       .from('bookings')
       .select('*')
       .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
       .order('shoot_date', { ascending: false })
+
+    if (bErr) { setFetchError(true); setFetching(false); return }
 
     const allBookings = (bData ?? []) as Booking[]
     setBookings(allBookings)
@@ -539,7 +568,22 @@ function BookingsContent() {
     setFetching(false)
   }
 
+  useEffect(() => {
+    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [router])
+
   if (loading || fetching) return <AuthLoadingScreen />
+
+  if (fetchError) return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={() => { setFetchError(false); fetchAll() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to Discover</button>
+    </div>
+  )
 
   if (isCreator) {
     return (

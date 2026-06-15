@@ -166,7 +166,7 @@ function AvatarUpload({ userId, avatarUrl, displayName, onUpload }: {
 // ─── Main page ─────────────────────────────────────────────────────────────────
 
 export default function MyProfilePage() {
-  const { user, profile, loading, refreshProfile } = useAuth()
+  const { user, profile, loading, refreshProfile, signOut } = useAuth()
   const router = useRouter()
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
@@ -188,6 +188,12 @@ export default function MyProfilePage() {
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
   }, [user, loading])
+
+  useEffect(() => {
+    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [router])
 
   useEffect(() => {
     if (profile) setAvatarUrl(profile.avatar_url ?? null)
@@ -248,9 +254,15 @@ export default function MyProfilePage() {
         </p>
         <button
           onClick={() => refreshProfile()}
-          style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+          style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', display: 'block', width: '100%' }}
         >
           Retry
+        </button>
+        <button
+          onClick={() => signOut()}
+          style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'block', width: '100%' }}
+        >
+          Sign Out
         </button>
       </div>
     </div>

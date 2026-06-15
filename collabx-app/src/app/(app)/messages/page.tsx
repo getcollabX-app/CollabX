@@ -25,6 +25,7 @@ function MessagesPage() {
   const [ghostMode, setGhostMode] = useState(false)
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
   const [loadingConvs, setLoadingConvs] = useState(true)
+  const [fetchError, setFetchError] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
   const [showFirstMsgBanner, setShowFirstMsgBanner] = useState(false)
@@ -39,6 +40,12 @@ function MessagesPage() {
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
   }, [user, loading])
+
+  useEffect(() => {
+    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [router])
 
   useEffect(() => {
     if (user) fetchConversations()
@@ -99,12 +106,13 @@ function MessagesPage() {
 
   const fetchConversations = async () => {
     if (!user) return
-    const { data: convData } = await supabase
+    const { data: convData, error: convErr } = await supabase
       .from('conversations')
       .select('*')
       .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
       .order('created_at', { ascending: false })
 
+    if (convErr) { setFetchError(true); setLoadingConvs(false); return }
     if (!convData) { setLoadingConvs(false); return }
 
     const enriched = await Promise.all(convData.map(async (conv) => {
@@ -212,10 +220,27 @@ function MessagesPage() {
       }
     }
 
-    const { data } = await supabase.from('messages').insert({
+    const { data, error: sendErr } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
     }).select().single()
-    if (data) setMessages(prev => prev.map(m => m.id === optimistic.id ? data : m))
+    if (data) {
+      setMessages(prev => prev.map(m => m.id === optimistic.id ? data : m))
+    } else if (sendErr) {
+      setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, failed: true } : m))
+    }
+  }
+
+  const retryMessage = async (msg: any) => {
+    if (!selectedConv || !user) return
+    setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: false } : m))
+    const { data, error: sendErr } = await supabase.from('messages').insert({
+      conversation_id: selectedConv.id, sender_id: user.id, content: msg.content, is_ghost: false,
+    }).select().single()
+    if (data) {
+      setMessages(prev => prev.map(m => m.id === msg.id ? data : m))
+    } else if (sendErr) {
+      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true } : m))
+    }
   }
 
   const selectConversation = (conv: any) => {
@@ -235,6 +260,15 @@ function MessagesPage() {
   }
 
   if (loading) return <AuthLoadingScreen />
+
+  if (fetchError) return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={() => { setFetchError(false); fetchConversations() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to Discover</button>
+    </div>
+  )
 
   const GHOST = '#9B6FE8'
 
@@ -595,24 +629,37 @@ function MessagesPage() {
                         <div style={{
                           maxWidth: '75%', padding: '10px 14px',
                           fontSize: '14px', lineHeight: 1.55,
-                          background: isMine
-                            ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)')
-                            : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                          color: isMine ? '#fff' : 'var(--text)',
+                          background: msg.failed
+                            ? 'rgba(239,68,68,0.08)'
+                            : isMine
+                              ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)')
+                              : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                          color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
                           borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                          border: !isMine && !ghostMode ? '1px solid var(--border)' : 'none',
+                          border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
                           fontFamily: 'Space Grotesk, sans-serif',
                         }}>
                           {msg.content}
                         </div>
-                        {msg.created_at && (
+                        {msg.failed ? (
+                          <button
+                            onClick={() => retryMessage(msg)}
+                            style={{
+                              marginTop: '3px', background: 'none', border: 'none',
+                              color: '#ef4444', fontSize: '10px', cursor: 'pointer',
+                              fontFamily: 'Space Grotesk, sans-serif', padding: 0,
+                            }}
+                          >
+                            Failed · Tap to retry
+                          </button>
+                        ) : msg.created_at ? (
                           <span style={{
                             fontSize: '10px', color: 'var(--text-muted)',
                             fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px',
                           }}>
                             {formatMsgTime(msg.created_at)}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     )
                   })}

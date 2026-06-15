@@ -255,6 +255,11 @@ html.dark .card-lift:hover {
   to { transform: rotate(360deg); }
 }
 
+@keyframes pulse {
+  0%,100% { opacity: 0.5; transform: scale(0.95); }
+  50%      { opacity: 1;   transform: scale(1.05); }
+}
+
 /* ── Fox logo animation ──────────────────────────────────────── */
 /* Glow builds from tail through body, reaches eye, wink, spark  */
 @keyframes foxGlow {

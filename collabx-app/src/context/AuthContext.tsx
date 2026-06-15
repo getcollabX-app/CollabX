@@ -74,6 +74,7 @@ interface AuthContextType {
   loading: boolean
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
+  sessionExpired: boolean
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -83,15 +84,19 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   signOut: async () => {},
   refreshProfile: async () => {},
+  sessionExpired: false,
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession]   = useState<Session | null>(null)
-  const [user,    setUser]       = useState<User | null>(null)
-  const [profile, setProfile]   = useState<Profile | null>(null)
-  const [loading, setLoading]   = useState(true)
-  const router     = useRouter()
-  const isMounted  = useRef(true)
+  const [session, setSession]       = useState<Session | null>(null)
+  const [user,    setUser]          = useState<User | null>(null)
+  const [profile, setProfile]       = useState<Profile | null>(null)
+  const [loading, setLoading]       = useState(true)
+  const [sessionExpired, setSessionExpired] = useState(false)
+  const router               = useRouter()
+  const isMounted            = useRef(true)
+  const hadUserRef           = useRef(false)
+  const intentionalSignOutRef = useRef(false)
 
   async function fetchProfile(userId: string) {
     try {
@@ -135,9 +140,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(session)
         setUser(session?.user ?? null)
         if (session?.user) {
+          hadUserRef.current = true
           await fetchProfile(session.user.id)
         } else {
           setProfile(null)
+          // Show expired banner when session drops mid-session (not on page load or deliberate sign-out)
+          if (hadUserRef.current && event !== 'INITIAL_SESSION' && !intentionalSignOutRef.current) {
+            setSessionExpired(true)
+          }
+          hadUserRef.current = false
         }
         if (event === 'INITIAL_SESSION') {
           clearTimeout(loadingTimeout)
@@ -154,15 +165,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const signOut = async () => {
+    intentionalSignOutRef.current = true
+    hadUserRef.current = false
     await supabase.auth.signOut()
     setUser(null)
     setSession(null)
     setProfile(null)
+    setSessionExpired(false)
+    intentionalSignOutRef.current = false
     router.push('/')
   }
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, signOut, refreshProfile, sessionExpired }}>
+      {/* Session-expired banner — non-blocking, user can still browse logged out */}
+      {sessionExpired && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9000,
+          background: 'rgba(245,158,11,0.95)', backdropFilter: 'blur(4px)',
+          padding: '10px 16px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+        }}>
+          <span style={{ fontSize: '13px', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Your session expired. Sign in to continue.
+          </span>
+          <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+            <button
+              onClick={() => router.push('/signin')}
+              style={{ padding: '5px 14px', borderRadius: '8px', border: 'none', background: '#fff', color: '#92400e', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => setSessionExpired(false)}
+              style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.8)', cursor: 'pointer', fontSize: '18px', padding: 0, lineHeight: 1 }}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       {children}
     </AuthContext.Provider>
   )

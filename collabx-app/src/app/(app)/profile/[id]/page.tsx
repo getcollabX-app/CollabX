@@ -20,6 +20,7 @@ function CreatorProfilePage() {
   const [shootDate, setShootDate] = useState('')
   const [contentType, setContentType] = useState('Solo')
   const [notes, setNotes] = useState('')
+  const [fetchError, setFetchError] = useState(false)
   const [bookingLoading, setBookingLoading] = useState(false)
   const [bookingError, setBookingError] = useState('')
   const [activeTab, setActiveTab] = useState<'public' | 'vault'>('public')
@@ -41,17 +42,27 @@ function CreatorProfilePage() {
     if (user && id) checkSubscription()
   }, [user, id])
 
+  useEffect(() => {
+    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [router])
+
   const fetchCreator = async () => {
     try {
-      const [{ data: profileData }, { data: listingData }] = await Promise.all([
+      const [{ data: profileData, error: pErr }, { data: listingData }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', id).single(),
         supabase.from('creator_listings').select('*').eq('profile_id', id).single(),
       ])
+      // PGRST116 = no rows — treat as not found, not a fetch error
+      if (pErr && pErr.code !== 'PGRST116') { setFetchError(true); setLoadingProfile(false); return }
       if (profileData) {
         setCreator(profileData)
         setBidAmount(profileData.base_rate?.toString() ?? '')
       }
       if (listingData) setListing(listingData)
+    } catch {
+      setFetchError(true)
     } finally {
       setLoadingProfile(false)
     }
@@ -86,6 +97,11 @@ function CreatorProfilePage() {
     setBookingLoading(true)
     setBookingError('')
 
+    const timeout = setTimeout(() => {
+      setBookingLoading(false)
+      setBookingError('Request timed out. Please try again.')
+    }, 8000)
+
     const { data: booking, error: bookingErr } = await supabase.from('bookings').insert({
       booker_id: user.id,
       creator_id: creator.id,
@@ -100,6 +116,7 @@ function CreatorProfilePage() {
     }).select().single()
 
     if (bookingErr || !booking) {
+      clearTimeout(timeout)
       setBookingError(bookingErr?.message ?? 'Failed to create booking')
       setBookingLoading(false)
       return
@@ -110,11 +127,13 @@ function CreatorProfilePage() {
         type: 'booking',
         referenceId: booking.id,
         amountCents: total * 100,
-        description: `${contentType} with ${creator.display_name}`,
+        description: `${contentType} with ${creator.display_name ?? 'creator'}`,
         returnPath: '/bookings',
         userId: user.id,
       })
+      clearTimeout(timeout)
     } catch (e) {
+      clearTimeout(timeout)
       console.error('Booking checkout error:', e)
       setBookingError('Failed to redirect to payment. Please try again.')
       setBookingLoading(false)
@@ -161,23 +180,35 @@ function CreatorProfilePage() {
 
   if (loading || loadingProfile) return <AuthLoadingScreen />
 
+  if (fetchError) return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={() => { setFetchError(false); fetchCreator() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to Discover</button>
+    </div>
+  )
+
   if (!creator) return (
     <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
         <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '16px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
-            Creator not found
+          <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
+            This profile is no longer available
+          </p>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            The creator may have removed their profile
           </p>
           <button
             onClick={() => router.push('/discover')}
             style={{
-              marginTop: '16px', padding: '9px 20px', borderRadius: '9px',
+              padding: '9px 20px', borderRadius: '9px',
               border: '1px solid var(--border)', background: 'transparent',
               color: 'var(--text-muted)', cursor: 'pointer', fontSize: '13px',
               fontFamily: 'Space Grotesk, sans-serif',
             }}
           >
-            ← Back
+            ← Back to Discover
           </button>
         </div>
       </div>

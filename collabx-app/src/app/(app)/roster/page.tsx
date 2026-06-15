@@ -156,6 +156,7 @@ function RosterPageInner() {
   const [lastMessages, setLastMessages] = useState<Record<string, LastMessage>>({})
   const [convIdsByCreator, setConvIdsByCreator] = useState<Record<string, string>>({})
   const [fetching, setFetching] = useState(true)
+  const [fetchError, setFetchError] = useState(false)
   const [tab, setTab] = useState<FilterTab>('all')
   const [showBanner, setShowBanner] = useState(false)
 
@@ -173,12 +174,15 @@ function RosterPageInner() {
 
   const fetchAll = async () => {
     if (!user) return
+    try {
 
-    const { data: rosterData } = await supabase
+    const { data: rosterData, error: rosterErr } = await supabase
       .from('roster')
       .select('*, profiles!roster_creator_id_fkey(id, display_name, city, avatar_url, subscription_price)')
       .eq('fan_id', user.id)
       .order('created_at', { ascending: false })
+
+    if (rosterErr) { setFetchError(true); setFetching(false); return }
 
     const { data: convData } = await supabase
       .from('conversations')
@@ -217,6 +221,11 @@ function RosterPageInner() {
     if (rosterData) setRoster(rosterData as unknown as RosterEntry[])
     setConvIdsByCreator(convByCreator)
     setFetching(false)
+
+    } catch {
+      setFetchError(true)
+      setFetching(false)
+    }
   }
 
   const toggleFavorite = useCallback(async (entry: RosterEntry) => {
@@ -242,7 +251,22 @@ function RosterPageInner() {
     router.push(`/messages?creator=${entry.creator_id}`)
   }
 
+  useEffect(() => {
+    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [router])
+
   if (loading || fetching) return <AuthLoadingScreen />
+
+  if (fetchError) return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={() => { setFetchError(false); fetchAll() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to Discover</button>
+    </div>
+  )
 
   const favorites = roster.filter(r => r.is_favorite)
   const filtered = tab === 'all' ? roster : roster.filter(r => r.status === tab)
@@ -383,6 +407,7 @@ function RosterPageInner() {
           <div>
             {filtered.map(entry => {
               const p = entry.profiles
+              if (!p?.id) return null // creator was deleted/banned
               const lastMsg = lastMessages[p.id]
               const isSub = entry.status === 'subscribed'
               const isTrial = entry.status === 'trial'

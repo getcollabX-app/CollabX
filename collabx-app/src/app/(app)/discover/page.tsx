@@ -402,6 +402,7 @@ export default function DiscoverPage() {
   const [creators, setCreators] = useState<Creator[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [fetching, setFetching] = useState(true)
+  const [fetchError, setFetchError] = useState(false)
   const [expanded, setExpanded] = useState<Creator | null>(null)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<string | null>(null)
@@ -418,7 +419,9 @@ export default function DiscoverPage() {
   const [isExiting, setIsExiting] = useState(false)
   const [exitDirection, setExitDirection] = useState(0)
 
-  useEffect(() => {
+  const doFetch = () => {
+    setFetching(true)
+    setFetchError(false)
     supabase
       .from('creator_listings')
       .select('*, profiles(*)')
@@ -426,11 +429,13 @@ export default function DiscoverPage() {
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
       .then(({ data, error }) => {
-        if (error) console.error('discover fetch error:', error)
-        if (data) setCreators(data as unknown as Creator[])
+        if (error) { setFetchError(true); setFetching(false); return }
+        setCreators(data as unknown as Creator[])
         setFetching(false)
       })
-  }, [])
+  }
+
+  useEffect(() => { doFetch() }, [])
 
   useEffect(() => {
     if (!user) return
@@ -438,6 +443,12 @@ export default function DiscoverPage() {
       if (data) setRosterIds(new Set(data.map((r: any) => r.creator_id)))
     })
   }, [user])
+
+  useEffect(() => {
+    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [router])
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -542,6 +553,15 @@ export default function DiscoverPage() {
 
   if (fetching) return <AuthLoadingScreen />
 
+  if (fetchError) return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+      <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
+      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={doFetch} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+    </div>
+  )
+
   const current = creators[currentIndex]
   const isEnd = currentIndex >= creators.length
 
@@ -643,11 +663,20 @@ export default function DiscoverPage() {
       </div>
       )}
 
-      {isEnd ? (
+      {creators.length === 0 ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center' }}>
-          <div style={{ fontSize: '48px' }}>✨</div>
-          <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text)', margin: '12px 0 8px' }}>
-            You've seen everyone
+          <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.4 }} alt="" />
+          <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 8px' }}>
+            No creators found
+          </h2>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', maxWidth: '220px', margin: 0 }}>
+            Check back soon — creators are joining every day.
+          </p>
+        </div>
+      ) : isEnd ? (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center' }}>
+          <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text)', margin: '0 0 8px' }}>
+            You&apos;ve seen everyone
           </h2>
           <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', maxWidth: '240px', margin: '0 0 20px' }}>
             Check back soon for new creators joining CollabX.
