@@ -239,8 +239,7 @@ function RosterPageInner() {
   }, [user])
 
   const navigateToConv = (entry: RosterEntry) => {
-    const convId = convIdsByCreator[entry.profiles.id]
-    router.push(convId ? `/messages?conv=${convId}` : `/messages?to=${entry.profiles.id}`)
+    router.push(`/messages?creator=${entry.creator_id}`)
   }
 
   if (loading || fetching) return <AuthLoadingScreen />

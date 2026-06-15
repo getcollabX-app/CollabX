@@ -22,9 +22,9 @@ function MessagesPage() {
   const [loadingConvs, setLoadingConvs] = useState(true)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
+  const [showFirstMsgBanner, setShowFirstMsgBanner] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  // Creator inbox classification
   const [bookerIds, setBookerIds] = useState<Set<string>>(new Set())
   const [subscriberIds, setSubscriberIds] = useState<Set<string>>(new Set())
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
@@ -63,6 +63,35 @@ function MessagesPage() {
     return () => { supabase.removeChannel(channel) }
   }, [selectedConv, ghostMode])
 
+  const openConversation = (conv: any) => {
+    setSelectedConv(conv)
+    setMobileView('chat')
+    setShowFirstMsgBanner(false)
+  }
+
+  const findOrCreateConversation = async (creatorId: string, allConvs: any[]) => {
+    if (!user) return
+    const existing = allConvs.find(c =>
+      c.participant_1 === creatorId || c.participant_2 === creatorId
+    )
+    if (existing) {
+      openConversation(existing)
+      return
+    }
+    const { data: newConv } = await supabase
+      .from('conversations')
+      .insert({ participant_1: user.id, participant_2: creatorId })
+      .select()
+      .single()
+    if (newConv) {
+      const { data: otherProfile } = await supabase
+        .from('profiles').select('id, display_name, user_type').eq('id', creatorId).single()
+      const enriched = { ...newConv, otherProfile }
+      setConversations(prev => [enriched, ...prev])
+      openConversation(enriched)
+    }
+  }
+
   const fetchConversations = async () => {
     if (!user) return
     const { data: convData } = await supabase
@@ -76,23 +105,27 @@ function MessagesPage() {
     const enriched = await Promise.all(convData.map(async (conv) => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await supabase
-        .from('profiles')
-        .select('id, display_name, user_type')
-        .eq('id', otherId)
-        .single()
+        .from('profiles').select('id, display_name, user_type').eq('id', otherId).single()
       return { ...conv, otherProfile: p }
     }))
 
     setConversations(enriched)
     setLoadingConvs(false)
 
+    // ?conv=id — open specific conversation
     const convId = searchParams.get('conv')
     if (convId) {
       const match = enriched.find(c => c.id === convId)
-      if (match) { setSelectedConv(match); setMobileView('chat') }
+      if (match) { openConversation(match); return }
     }
 
-    // For creators: fetch booker and subscriber sets to classify inbox
+    // ?creator=profileId — find or create conversation with that creator
+    const creatorId = searchParams.get('creator')
+    if (creatorId) {
+      await findOrCreateConversation(creatorId, enriched)
+      return
+    }
+
     if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
       const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
         supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
@@ -105,14 +138,10 @@ function MessagesPage() {
 
   const fetchMessages = async (convId: string) => {
     const { data } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('conversation_id', convId)
-      .order('created_at', { ascending: true })
+      .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
     if (data) setMessages(data)
   }
 
-  // Filter conversations for creator inbox tabs
   const filteredConversations = useMemo(() => {
     if (!isCreator) return conversations
     const otherId = (conv: any) => conv.otherProfile?.id
@@ -121,8 +150,7 @@ function MessagesPage() {
     return conversations.filter(c => !bookerIds.has(otherId(c)) && !subscriberIds.has(otherId(c)))
   }, [conversations, inboxTab, isCreator, bookerIds, subscriberIds])
 
-  // ─── Ghost Session ──────────────────────────────────────────────────────────
-
+  // ─── Ghost Session ───────────────────────────────────────────────────────────
   const startGhostSession = useCallback(() => {
     if (!selectedConv || !user) return
     setMessages([])
@@ -131,21 +159,15 @@ function MessagesPage() {
     const ch = supabase.channel(`ghost:${selectedConv.id}`, {
       config: { broadcast: { self: false } },
     })
-
     ch.on('broadcast', { event: 'ghost_message' }, ({ payload }) => {
       setMessages(prev => [...prev, {
         id: payload.id, sender_id: payload.sender_id,
         content: payload.content, is_ghost: true, created_at: payload.created_at,
       }])
     })
-
     ch.on('broadcast', { event: 'ghost_end' }, () => {
-      setMessages([])
-      setGhostMode(false)
-      setGhostChannel(null)
-      ch.unsubscribe()
+      setMessages([]); setGhostMode(false); setGhostChannel(null); ch.unsubscribe()
     })
-
     ch.subscribe()
     setGhostChannel(ch)
   }, [selectedConv, user])
@@ -154,17 +176,15 @@ function MessagesPage() {
     if (!ghostChannel) return
     await ghostChannel.send({ type: 'broadcast', event: 'ghost_end', payload: {} })
     ghostChannel.unsubscribe()
-    setGhostChannel(null)
-    setGhostMode(false)
-    setMessages([])
+    setGhostChannel(null); setGhostMode(false); setMessages([])
   }, [ghostChannel])
 
-  // ─── Send ───────────────────────────────────────────────────────────────────
-
+  // ─── Send ────────────────────────────────────────────────────────────────────
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedConv || !user) return
     const content = newMessage.trim()
     setNewMessage('')
+    const wasEmpty = messages.length === 0
 
     if (ghostMode && ghostChannel) {
       const payload = { id: `ghost-${Date.now()}`, sender_id: user.id, content, created_at: new Date().toISOString() }
@@ -179,10 +199,17 @@ function MessagesPage() {
     }
     setMessages(prev => [...prev, optimistic])
 
+    if (wasEmpty) {
+      const bannerKey = `cx-msg-banner-${selectedConv.id}`
+      if (typeof window !== 'undefined' && !localStorage.getItem(bannerKey)) {
+        localStorage.setItem(bannerKey, '1')
+        setShowFirstMsgBanner(true)
+      }
+    }
+
     const { data } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
     }).select().single()
-
     if (data) setMessages(prev => prev.map(m => m.id === optimistic.id ? data : m))
   }
 
@@ -192,6 +219,7 @@ function MessagesPage() {
     setMessages([])
     setGhostMode(false)
     setMobileView('chat')
+    setShowFirstMsgBanner(false)
     setShowTyping(true)
     setTimeout(() => setShowTyping(false), 2200)
   }
@@ -211,32 +239,74 @@ function MessagesPage() {
     { key: 'general', label: 'General' },
   ]
 
+  // Full-page empty state
+  if (!loadingConvs && conversations.length === 0) {
+    return (
+      <div style={{
+        minHeight: '100vh', background: 'var(--bg)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        paddingBottom: '72px',
+      }}>
+        <div style={{ textAlign: 'center', padding: '60px 24px' }}>
+          <p style={{
+            fontFamily: 'Georgia, serif', fontStyle: 'italic',
+            fontSize: '20px', color: 'var(--text)', marginBottom: '8px',
+          }}>
+            No messages yet
+          </p>
+          <p style={{
+            fontSize: '13px', color: 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px',
+          }}>
+            Add creators to your Roster to start chatting
+          </p>
+          <button
+            onClick={() => router.push('/discover')}
+            style={{
+              background: 'var(--teal)', color: '#fff',
+              border: 'none', borderRadius: '10px', padding: '12px 24px',
+              fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
+              fontWeight: 500, cursor: 'pointer',
+            }}
+          >
+            Discover Creators
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
-      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: '72px' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+      <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
         <div
           className="msg-grid"
           style={{
             display: 'grid', gridTemplateColumns: '280px 1fr',
-            flex: 1, overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.06)',
+            flex: 1, overflow: 'hidden', borderTop: '1px solid var(--border)',
           }}
         >
 
-          {/* Sidebar */}
+          {/* ── Sidebar ─────────────────────────────────────────────────────── */}
           <div
             className={mobileView === 'chat' ? 'msg-sidebar msg-sidebar-hidden' : 'msg-sidebar'}
-            style={{ borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+            style={{ borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg)' }}
           >
-            <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>Messages</h3>
+            <div style={{
+              padding: '14px 16px', borderBottom: '1px solid var(--border)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            }}>
+              <h3 style={{
+                fontSize: '15px', fontWeight: 500, color: 'var(--text)',
+                fontFamily: 'Georgia, serif', fontStyle: 'italic', margin: 0,
+              }}>
+                Messages
+              </h3>
             </div>
 
             {/* Creator inbox tabs */}
             {isCreator && (
-              <div style={{
-                display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.06)',
-                flexShrink: 0,
-              }}>
+              <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
                 {INBOX_TABS.map(({ key, label }) => (
                   <button
                     key={key}
@@ -244,10 +314,11 @@ function MessagesPage() {
                     style={{
                       flex: 1, padding: '9px 4px', border: 'none', cursor: 'pointer',
                       background: 'transparent',
-                      color: inboxTab === key ? '#F2EDE6' : 'rgba(242,237,230,0.35)',
-                      fontFamily: 'Space Grotesk, sans-serif', fontWeight: inboxTab === key ? 700 : 400,
+                      color: inboxTab === key ? 'var(--text)' : 'var(--text-muted)',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontWeight: inboxTab === key ? 500 : 400,
                       fontSize: '11px', letterSpacing: '0.3px',
-                      borderBottom: inboxTab === key ? '2px solid #FFFFFF' : '2px solid transparent',
+                      borderBottom: inboxTab === key ? '2px solid var(--teal)' : '2px solid transparent',
                       transition: 'all 0.15s',
                     }}
                   >
@@ -260,7 +331,7 @@ function MessagesPage() {
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {loadingConvs ? (
                 <div style={{ padding: '12px' }}>
-                  {[...Array(4)].map((_,i) => (
+                  {[...Array(4)].map((_, i) => (
                     <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'center', padding: '10px 0' }}>
                       <div className="skeleton" style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0 }} />
                       <div style={{ flex: 1 }}>
@@ -271,11 +342,11 @@ function MessagesPage() {
                   ))}
                 </div>
               ) : filteredConversations.length === 0 ? (
-                <div style={{ padding: '32px 16px', textAlign: 'center', color: 'rgba(242,237,230,0.45)' }}>
-                  <p style={{ fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <div style={{ padding: '32px 16px', textAlign: 'center' }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 4px' }}>
                     {isCreator && inboxTab !== 'general' ? `No ${inboxTab} conversations` : 'No conversations yet'}
                   </p>
-                  <p style={{ fontSize: '11px', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
                     {isCreator ? 'Conversations appear here once fans message you' : 'Message a creator from their profile'}
                   </p>
                 </div>
@@ -292,36 +363,41 @@ function MessagesPage() {
                       style={{
                         display: 'flex', alignItems: 'center', gap: '11px',
                         padding: '14px', cursor: 'pointer',
-                        borderBottom: '1px solid rgba(255,255,255,0.04)',
-                        background: isActive ? '#181717' : 'transparent',
+                        borderBottom: '1px solid var(--border)',
+                        background: isActive ? 'rgba(13,148,136,0.07)' : 'transparent',
+                        borderLeft: isActive ? '3px solid var(--teal)' : '3px solid transparent',
                         transition: 'background .1s',
                       }}
                     >
                       <div style={{
                         width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
-                        background: '#1F1E1E', border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--card)', border: '1px solid var(--border)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontFamily: 'Cormorant Garamond, serif', fontSize: '16px', fontWeight: 600, color: 'rgba(255,255,255,0.4)',
+                        fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '16px', fontWeight: 300,
+                        color: 'var(--text-muted)',
                       }}>
                         {other?.display_name?.[0]?.toUpperCase() ?? '?'}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
+                          <span style={{
+                            fontSize: '14px', fontWeight: 400, color: 'var(--text)',
+                            fontFamily: 'Georgia, serif', fontStyle: 'italic',
+                          }}>
                             {other?.display_name ?? 'Unknown'}
                           </span>
                           {isBooked && (
-                            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(74,222,128,0.1)', color: '#4ADE80', fontWeight: 700, fontFamily: 'Space Grotesk, sans-serif' }}>
+                            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>
                               BOOKED
                             </span>
                           )}
                           {isSub && !isBooked && (
-                            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontWeight: 700, fontFamily: 'Space Grotesk, sans-serif' }}>
+                            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif' }}>
                               SUB
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginTop: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>
                           Tap to open
                         </div>
                       </div>
@@ -332,47 +408,59 @@ function MessagesPage() {
             </div>
           </div>
 
-          {/* Chat pane */}
+          {/* ── Chat pane ───────────────────────────────────────────────────── */}
           <div
             className={mobileView === 'list' ? 'msg-chat msg-chat-hidden' : 'msg-chat'}
-            style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}
+            style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', background: 'var(--bg)' }}
           >
             {!selectedConv ? (
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(242,237,230,0.45)' }}>
-                <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif' }}>Select a conversation</p>
-                <p style={{ fontSize: '12px', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>or message a creator from their profile</p>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  Select a conversation
+                </p>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  or message a creator from their profile
+                </p>
               </div>
             ) : (
               <>
                 {/* Chat header */}
                 <div style={{
-                  padding: '12px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexShrink: 0,
+                  padding: '12px 18px', borderBottom: '1px solid var(--border)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  gap: '8px', flexShrink: 0, background: 'var(--card)',
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <button
                       className="msg-back-btn"
                       onClick={backToList}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(242,237,230,0.6)', fontSize: '20px', padding: '0 4px 0 0', lineHeight: 1, flexShrink: 0 }}
+                      style={{
+                        background: 'none', border: 'none', cursor: 'pointer',
+                        color: 'var(--text-muted)', fontSize: '20px',
+                        padding: '0 4px 0 0', lineHeight: 1, flexShrink: 0,
+                      }}
                     >
                       ←
                     </button>
                     <div style={{
-                      width: '34px', height: '34px', borderRadius: '50%',
-                      background: ghostMode ? 'rgba(155,111,232,0.2)' : '#1F1E1E',
-                      border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                      width: '34px', height: '34px', borderRadius: '50%', flexShrink: 0,
+                      background: ghostMode ? 'rgba(155,111,232,0.15)' : 'var(--bg)',
+                      border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.4)' : 'var(--border)'}`,
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontFamily: 'Cormorant Garamond, serif', fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.4)',
-                      transition: 'all .3s', flexShrink: 0,
+                      fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '14px',
+                      fontWeight: 300, color: 'var(--text-muted)', transition: 'all .3s',
                     }}>
                       {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
                     </div>
                     <div>
-                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>
+                      <div style={{
+                        fontSize: '14px', fontWeight: 300, color: 'var(--text)',
+                        fontFamily: 'Georgia, serif', fontStyle: 'italic',
+                      }}>
                         {selectedConv.otherProfile?.display_name ?? 'Unknown'}
                       </div>
                       {ghostMode && (
-                        <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, letterSpacing: '0.5px' }}>
+                        <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px' }}>
                           GHOST SESSION ACTIVE
                         </div>
                       )}
@@ -387,7 +475,7 @@ function MessagesPage() {
                           display: 'flex', alignItems: 'center', gap: '6px',
                           padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
                           border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)',
-                          color: 'rgba(155,111,232,0.7)', fontSize: '12px', fontWeight: 600,
+                          color: 'rgba(155,111,232,0.8)', fontSize: '12px', fontWeight: 500,
                           fontFamily: 'Space Grotesk, sans-serif',
                         }}
                       >
@@ -398,8 +486,8 @@ function MessagesPage() {
                         onClick={endGhostSession}
                         style={{
                           padding: '7px 13px', borderRadius: '8px', cursor: 'pointer',
-                          border: '1px solid rgba(248,113,113,0.3)', background: 'rgba(248,113,113,0.06)',
-                          color: '#F87171', fontSize: '12px', fontWeight: 600,
+                          border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)',
+                          color: 'var(--red)', fontSize: '12px', fontWeight: 500,
                           fontFamily: 'Space Grotesk, sans-serif',
                         }}
                       >
@@ -421,15 +509,46 @@ function MessagesPage() {
                   </div>
                 )}
 
+                {/* First-message banner */}
+                {showFirstMsgBanner && (
+                  <div style={{
+                    padding: '8px 12px 8px 14px', flexShrink: 0,
+                    borderLeft: '3px solid var(--teal)',
+                    borderBottom: '1px solid var(--border)',
+                    background: 'rgba(13,148,136,0.07)',
+                    display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px',
+                  }}>
+                    <p style={{
+                      fontSize: '12px', color: 'var(--text)',
+                      fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.5,
+                    }}>
+                      Creators prioritize messages from subscribers and bookers
+                    </p>
+                    <button
+                      onClick={() => setShowFirstMsgBanner(false)}
+                      style={{
+                        background: 'none', border: 'none', color: 'var(--text-muted)',
+                        cursor: 'pointer', fontSize: '16px', padding: 0, lineHeight: 1, flexShrink: 0,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+
                 {/* Messages */}
                 <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {messages.length === 0 && (
-                    <div style={{ textAlign: 'center', color: 'rgba(242,237,230,0.45)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
                       {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
                     </div>
                   )}
                   {showTyping && (
-                    <div style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '5px', padding: '10px 14px', background: '#181717', borderRadius: '14px 14px 14px 3px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div style={{
+                      alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '5px',
+                      padding: '10px 14px', background: 'var(--card)',
+                      borderRadius: '14px 14px 14px 3px', border: '1px solid var(--border)',
+                    }}>
                       <span className="typing-dot" />
                       <span className="typing-dot" />
                       <span className="typing-dot" />
@@ -445,11 +564,11 @@ function MessagesPage() {
                           fontSize: '14px', lineHeight: 1.55,
                           alignSelf: isMine ? 'flex-end' : 'flex-start',
                           background: isMine
-                            ? (ghostMode ? 'rgba(155,111,232,0.6)' : '#FFFFFF')
-                            : (ghostMode ? 'rgba(155,111,232,0.12)' : '#181717'),
-                          color: isMine ? (ghostMode ? '#fff' : '#0A0908') : '#F2EDE6',
+                            ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)')
+                            : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                          color: isMine ? '#fff' : 'var(--text)',
                           borderRadius: isMine ? '14px 14px 3px 14px' : '14px 14px 14px 3px',
-                          border: !isMine && !ghostMode ? '1px solid rgba(255,255,255,0.06)' : 'none',
+                          border: !isMine && !ghostMode ? '1px solid var(--border)' : 'none',
                           fontFamily: 'Space Grotesk, sans-serif',
                         }}
                       >
@@ -462,36 +581,47 @@ function MessagesPage() {
 
                 {/* Input */}
                 <div style={{
-                  padding: '12px 14px', borderTop: '1px solid rgba(255,255,255,0.06)',
-                  display: 'flex', gap: '8px', alignItems: 'center',
-                  background: ghostMode ? 'rgba(155,111,232,0.04)' : 'transparent', flexShrink: 0,
+                  padding: '10px 14px',
+                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom))',
+                  borderTop: '1px solid var(--border)',
+                  background: 'var(--bg)', flexShrink: 0,
+                  display: 'flex', alignItems: 'center',
                 }}>
-                  <input
-                    type="text"
-                    value={newMessage}
-                    onChange={e => setNewMessage(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && sendMessage()}
-                    placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
-                    style={{
-                      flex: 1, padding: '10px 14px', borderRadius: '24px', background: '#181717',
-                      border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.3)' : 'rgba(255,255,255,0.07)'}`,
-                      color: '#F2EDE6', fontSize: '14px', outline: 'none',
-                      fontFamily: 'Space Grotesk, sans-serif',
-                    }}
-                  />
-                  <button
-                    onClick={sendMessage}
-                    style={{
-                      width: '40px', height: '40px', borderRadius: '50%', border: 'none',
-                      background: ghostMode ? GHOST : '#FFFFFF',
-                      color: ghostMode ? '#fff' : '#0A0908',
-                      fontSize: '18px', cursor: 'pointer', flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      transition: 'background .2s',
-                    }}
-                  >
-                    ↑
-                  </button>
+                  <div style={{
+                    flex: 1, display: 'flex', alignItems: 'center',
+                    background: 'var(--card)',
+                    border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.3)' : 'var(--border)'}`,
+                    borderRadius: '99px',
+                    padding: '2px 2px 2px 16px',
+                  }}>
+                    <input
+                      type="text"
+                      value={newMessage}
+                      onChange={e => setNewMessage(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && sendMessage()}
+                      placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
+                      style={{
+                        flex: 1, background: 'none', border: 'none', outline: 'none',
+                        color: 'var(--text)', fontSize: '14px', padding: '8px 0',
+                        fontFamily: 'Space Grotesk, sans-serif',
+                      }}
+                    />
+                    <button
+                      onClick={sendMessage}
+                      style={{
+                        width: '36px', height: '36px', borderRadius: '50%', border: 'none',
+                        background: ghostMode ? GHOST : 'var(--teal)',
+                        color: '#fff', cursor: 'pointer', flexShrink: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        transition: 'background .2s',
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="12" y1="19" x2="12" y2="5"/>
+                        <polyline points="5 12 12 5 19 12"/>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </>
             )}
