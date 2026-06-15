@@ -20,7 +20,7 @@
  *   FOR ALL USING (auth.uid() = fan_id);
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -403,17 +403,16 @@ export default function DiscoverPage() {
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<string | null>(null)
   const [msgTooltip, setMsgTooltip] = useState(false)
-
-  // Horizontal swipe (pass/join)
-  const [dragX, setDragX] = useState(0)
-  const [animating, setAnimating] = useState(false)
-  const startXRef = useRef(0)
-
-  // Curtain vertical drag
-  const [cardY, setCardY] = useState(0)
-  const [isDragging, setIsDragging] = useState(false)
   const [isRevealed, setIsRevealed] = useState(false)
-  const dragStartYRef = useRef(0)
+
+  // Card stack gesture state
+  const [dragStartX, setDragStartX] = useState(0)
+  const [dragStartY, setDragStartY] = useState(0)
+  const [currentDragX, setCurrentDragX] = useState(0)
+  const [currentDragY, setCurrentDragY] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [isExiting, setIsExiting] = useState(false)
+  const [exitDirection, setExitDirection] = useState(0)
 
   useEffect(() => {
     supabase
@@ -459,26 +458,26 @@ export default function DiscoverPage() {
   }, [user, router])
 
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
-    if (animating) return
+    if (isExiting) return
     const creator = creators[currentIndex]
     if (!creator) return
 
-    setAnimating(true)
+    const dir = direction === 'right' ? 1 : -1
+    setExitDirection(dir)
+    setIsExiting(true)
     setIsDragging(false)
     setIsRevealed(false)
-    setCardY(0)
-
-    const flyX = direction === 'right' ? window.innerWidth + 150 : -(window.innerWidth + 150)
-    setDragX(flyX)
+    setCurrentDragX(0)
+    setCurrentDragY(0)
 
     if (direction === 'right') insertRoster(creator.profiles.id)
 
     setTimeout(() => {
       setCurrentIndex(prev => prev + 1)
-      setDragX(0)
-      setAnimating(false)
-    }, 320)
-  }, [animating, creators, currentIndex, insertRoster])
+      setIsExiting(false)
+      setExitDirection(0)
+    }, 300)
+  }, [isExiting, creators, currentIndex, insertRoster])
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -493,29 +492,19 @@ export default function DiscoverPage() {
   }, [commitSwipe, expanded])
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (animating || !creators[currentIndex]) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    startXRef.current = e.clientX
-    dragStartYRef.current = e.clientY
+    if (isExiting || !creators[currentIndex]) return
     setIsDragging(true)
+    setDragStartX(e.clientX)
+    setDragStartY(e.clientY)
+    setCurrentDragX(0)
+    setCurrentDragY(0)
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (!isDragging) return
-    const dx = e.clientX - startXRef.current
-    const dy = e.clientY - dragStartYRef.current
-
-    if (isRevealed) {
-      if (dy > 0) setCardY(dy)
-    } else {
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        setDragX(dx)
-        setCardY(0)
-      } else {
-        if (dy < 0) setCardY(dy)
-        setDragX(0)
-      }
-    }
+    setCurrentDragX(e.clientX - dragStartX)
+    setCurrentDragY(e.clientY - dragStartY)
   }
 
   const onPointerUp = () => {
@@ -523,20 +512,20 @@ export default function DiscoverPage() {
     setIsDragging(false)
 
     if (isRevealed) {
-      if (cardY > 60) { setIsRevealed(false); setCardY(0) }
-      else setCardY(0)
+      if (currentDragY > 60) setIsRevealed(false)
+      setCurrentDragX(0)
+      setCurrentDragY(0)
     } else {
-      if (cardY < -60 && Math.abs(cardY) > Math.abs(dragX)) {
+      if (currentDragY < -80 && Math.abs(currentDragY) > Math.abs(currentDragX)) {
         setIsRevealed(true)
-        setCardY(0)
-        setDragX(0)
-      } else if (dragX > 80) {
-        commitSwipe('right')
-      } else if (dragX < -80) {
-        commitSwipe('left')
+        setCurrentDragX(0)
+        setCurrentDragY(0)
+      } else if (Math.abs(currentDragX) > 100) {
+        if (currentDragX > 0) commitSwipe('right')
+        else commitSwipe('left')
       } else {
-        setCardY(0)
-        setDragX(0)
+        setCurrentDragX(0)
+        setCurrentDragY(0)
       }
     }
   }
@@ -546,19 +535,27 @@ export default function DiscoverPage() {
   const current = creators[currentIndex]
   const isEnd = currentIndex >= creators.length
 
-  const overlayOpacity = !isRevealed ? Math.min(Math.abs(dragX) / 80, 1) : 0
-  const showRight = !isRevealed && dragX > 10
-  const showLeft = !isRevealed && dragX < -10
+  // ── Top card transform ───────────────────────────────────────────────────
+  let topTransform = 'none'
+  let topTransition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
+  let topOpacity = 1
 
-  const cardTransform = isRevealed
-    ? `translateY(calc(-75% + ${cardY}px))`
-    : `translateY(${cardY}px) translateX(${dragX}px) rotate(${dragX * 0.06}deg)`
+  if (isExiting) {
+    topTransform = `translateX(${exitDirection * 150}%) rotate(${exitDirection * 20}deg)`
+    topTransition = 'transform 0.3s ease, opacity 0.3s ease'
+    topOpacity = 0
+  } else if (isRevealed) {
+    const closeY = isDragging && currentDragY > 0 ? currentDragY : 0
+    topTransform = `translateY(calc(-75% + ${closeY}px))`
+    topTransition = isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
+  } else if (isDragging) {
+    topTransform = `translateX(${currentDragX}px) translateY(${currentDragY}px) rotate(${currentDragX / 20}deg)`
+    topTransition = 'none'
+  }
 
-  const cardTransition = isDragging
-    ? 'none'
-    : animating
-    ? 'transform 0.32s cubic-bezier(0.55,0,1,0.45)'
-    : 'transform 0.4s cubic-bezier(0.32, 0.72, 0, 1)'
+  const overlayOpacity = !isRevealed && isDragging ? Math.min(Math.abs(currentDragX) / 80, 1) : 0
+  const showRight = !isRevealed && currentDragX > 10
+  const showLeft = !isRevealed && currentDragX < -10
 
   const handleMessage = () => {
     if (!current) return
@@ -616,7 +613,14 @@ export default function DiscoverPage() {
             Check back soon for new creators joining CollabX.
           </p>
           <button
-            onClick={() => { setCurrentIndex(0); setIsRevealed(false); setCardY(0) }}
+            onClick={() => {
+              setCurrentIndex(0)
+              setIsRevealed(false)
+              setCurrentDragX(0)
+              setCurrentDragY(0)
+              setIsExiting(false)
+              setExitDirection(0)
+            }}
             style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
           >
             Start over
@@ -626,7 +630,7 @@ export default function DiscoverPage() {
         /* ── Card area ──────────────────────────────────────────────────── */
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: '8px 8px 0' }}>
 
-          {/* LAYER 1 — Profile content (behind card) */}
+          {/* LAYER 1 — Profile content (revealed beneath card stack) */}
           <div style={{
             position: 'absolute', inset: 0,
             overflowY: isRevealed ? 'auto' : 'hidden',
@@ -635,7 +639,6 @@ export default function DiscoverPage() {
             {current && (
               <div style={{ padding: '0 16px 40px', paddingTop: '25%' }}>
 
-                {/* Avatar + name */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '16px', marginBottom: '16px' }}>
                   <div style={{
                     width: '80px', height: '80px', borderRadius: '50%',
@@ -661,7 +664,6 @@ export default function DiscoverPage() {
                   )}
                 </div>
 
-                {/* Rates */}
                 {(current.profiles.base_rate || (current.profiles.rates && current.profiles.rates.length > 0)) && (
                   <div style={{ marginBottom: '16px' }}>
                     <div style={{ fontSize: '8px', letterSpacing: '0.12em', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, textTransform: 'uppercase', marginBottom: '8px' }}>
@@ -680,7 +682,6 @@ export default function DiscoverPage() {
                   </div>
                 )}
 
-                {/* Roster */}
                 <div style={{ marginBottom: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Roster</span>
@@ -717,7 +718,6 @@ export default function DiscoverPage() {
                   )}
                 </div>
 
-                {/* Action buttons */}
                 <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
                   <button onClick={handleMessage} style={{
                     flex: 1, padding: '14px', borderRadius: '12px',
@@ -753,119 +753,136 @@ export default function DiscoverPage() {
             )}
           </div>
 
-          {/* LAYER 2 — Swipe card (slides over profile) */}
-          {current && (
-            <div
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              style={{
-                transform: cardTransform,
-                transition: cardTransition,
-                position: 'absolute',
-                inset: 0,
-                borderRadius: '20px',
-                overflow: 'hidden',
-                cursor: isDragging ? 'grabbing' : 'grab',
-                touchAction: 'none',
-                zIndex: 10,
-                boxShadow: '0 -4px 32px rgba(0,0,0,0.14)',
-              }}
-            >
-              <PhotoLayer creator={current} />
+          {/* LAYER 2 — Card stack (rendered bottom-to-top: offset 2, 1, 0) */}
+          {([2, 1, 0] as const).map(offset => {
+            const idx = currentIndex + offset
+            const c = creators[idx]
+            if (!c) return null
+            const isTop = offset === 0
 
-              {/* Progress bar */}
-              <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '2px' }}>
-                {creators.map((_, i) => (
-                  <div key={i} style={{
-                    flex: 1, height: '2.5px', borderRadius: '1.5px',
-                    background: i <= currentIndex ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.2)',
-                    transition: 'background 0.3s',
-                  }} />
-                ))}
-              </div>
+            return (
+              <div
+                key={c.id}
+                onPointerDown={isTop ? onPointerDown : undefined}
+                onPointerMove={isTop ? onPointerMove : undefined}
+                onPointerUp={isTop ? onPointerUp : undefined}
+                onPointerCancel={isTop ? onPointerUp : undefined}
+                style={{
+                  position: 'absolute', inset: 0,
+                  borderRadius: '20px', overflow: 'hidden',
+                  transform: isTop
+                    ? topTransform
+                    : offset === 1
+                    ? 'scale(0.96) translateY(8px)'
+                    : 'scale(0.92) translateY(16px)',
+                  transition: isTop ? topTransition : 'none',
+                  opacity: isTop ? topOpacity : 1,
+                  cursor: isTop ? (isDragging ? 'grabbing' : 'grab') : 'default',
+                  touchAction: isTop ? 'none' : 'auto',
+                  pointerEvents: isTop ? 'auto' : 'none',
+                  zIndex: isTop ? 30 : offset === 1 ? 20 : 10,
+                  boxShadow: '0 -4px 32px rgba(0,0,0,0.14)',
+                }}
+              >
+                <PhotoLayer creator={c} />
 
-              {/* Availability dot */}
-              {current.profiles.available_now && (
+                {/* Gradient overlay — all cards */}
                 <div style={{
-                  position: 'absolute', top: 12, right: 12, zIndex: 2,
-                  width: '8px', height: '8px', borderRadius: '50%',
-                  background: '#22c55e', boxShadow: '0 0 6px rgba(34,197,94,0.7)',
+                  position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%', zIndex: 1,
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.5) 55%, transparent 100%)',
+                  pointerEvents: 'none',
                 }} />
-              )}
 
-              {/* Gradient overlay */}
-              <div style={{
-                position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%', zIndex: 1,
-                background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.5) 55%, transparent 100%)',
-                pointerEvents: 'none',
-              }} />
-
-              {/* City badge */}
-              {current.profiles.city && (
+                {/* Name + categories — all cards */}
                 <div style={{
-                  position: 'absolute', bottom: 70, left: 12, zIndex: 2,
-                  padding: '4px 10px', borderRadius: '20px',
-                  backdropFilter: 'blur(12px)', background: 'rgba(0,0,0,0.35)',
-                  color: 'rgba(255,255,255,0.85)', fontSize: '11px',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2,
+                  padding: '12px 16px 28px',
+                  height: '35%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
                 }}>
-                  {current.profiles.city}
+                  <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 8px', lineHeight: 1.2 }}>
+                    {c.profiles.display_name ?? 'Creator'}
+                  </h2>
+                  {isTop && (c.categories ?? []).length > 0 && (
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                      {(c.categories ?? []).slice(0, 3).map((cat: string) => (
+                        <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
+                          {cat}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
 
-              {/* Info overlay */}
-              <div style={{
-                position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2,
-                padding: '12px 16px 28px',
-                height: '35%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-              }}>
-                <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 8px', lineHeight: 1.2 }}>
-                  {current.profiles.display_name ?? 'Creator'}
-                </h2>
-                {(current.categories ?? []).length > 0 && (
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                    {(current.categories ?? []).slice(0, 3).map((cat: string) => (
-                      <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
-                        {cat}
-                      </span>
-                    ))}
-                  </div>
+                {/* Top-card-only overlays */}
+                {isTop && (
+                  <>
+                    {/* Progress bar */}
+                    <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '2px' }}>
+                      {creators.map((_, i) => (
+                        <div key={i} style={{
+                          flex: 1, height: '2.5px', borderRadius: '1.5px',
+                          background: i <= currentIndex ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.2)',
+                          transition: 'background 0.3s',
+                        }} />
+                      ))}
+                    </div>
+
+                    {/* Availability dot */}
+                    {c.profiles.available_now && (
+                      <div style={{
+                        position: 'absolute', top: 12, right: 12, zIndex: 2,
+                        width: '8px', height: '8px', borderRadius: '50%',
+                        background: '#22c55e', boxShadow: '0 0 6px rgba(34,197,94,0.7)',
+                      }} />
+                    )}
+
+                    {/* City badge */}
+                    {c.profiles.city && (
+                      <div style={{
+                        position: 'absolute', bottom: 70, left: 12, zIndex: 2,
+                        padding: '4px 10px', borderRadius: '20px',
+                        backdropFilter: 'blur(12px)', background: 'rgba(0,0,0,0.35)',
+                        color: 'rgba(255,255,255,0.85)', fontSize: '11px',
+                        fontFamily: 'Space Grotesk, sans-serif',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                      }}>
+                        {c.profiles.city}
+                      </div>
+                    )}
+
+                    {/* Drag handle */}
+                    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 3, display: 'flex', justifyContent: 'center', paddingBottom: '10px' }}>
+                      <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.35)' }} />
+                    </div>
+
+                    {/* JOIN overlay */}
+                    <div style={{
+                      position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
+                      background: 'linear-gradient(135deg, rgba(34,197,94,0.22), transparent)',
+                      opacity: showRight ? overlayOpacity : 0, pointerEvents: 'none',
+                      display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', padding: '24px',
+                    }}>
+                      <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 12px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>
+                        JOIN
+                      </div>
+                    </div>
+
+                    {/* PASS overlay */}
+                    <div style={{
+                      position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
+                      background: 'linear-gradient(225deg, rgba(239,68,68,0.22), transparent)',
+                      opacity: showLeft ? overlayOpacity : 0, pointerEvents: 'none',
+                      display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', padding: '24px',
+                    }}>
+                      <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 12px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>
+                        PASS
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
-
-              {/* Drag handle */}
-              <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 3, display: 'flex', justifyContent: 'center', paddingBottom: '10px' }}>
-                <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.35)' }} />
-              </div>
-
-              {/* JOIN overlay */}
-              <div style={{
-                position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
-                background: 'linear-gradient(135deg, rgba(34,197,94,0.22), transparent)',
-                opacity: showRight ? overlayOpacity : 0, pointerEvents: 'none',
-                display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', padding: '24px',
-              }}>
-                <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 12px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>
-                  JOIN
-                </div>
-              </div>
-
-              {/* PASS overlay */}
-              <div style={{
-                position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
-                background: 'linear-gradient(225deg, rgba(239,68,68,0.22), transparent)',
-                opacity: showLeft ? overlayOpacity : 0, pointerEvents: 'none',
-                display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', padding: '24px',
-              }}>
-                <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 12px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>
-                  PASS
-                </div>
-              </div>
-            </div>
-          )}
+            )
+          })}
         </div>
       )}
 
