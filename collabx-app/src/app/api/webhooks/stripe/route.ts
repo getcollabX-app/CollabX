@@ -43,6 +43,20 @@ export async function POST(req: NextRequest) {
     .update({ status: 'completed', stripe_session_id: session.id })
     .eq('id', purchase_id)
 
+  // Increment fan's lifetime_spend for tier calculation
+  const { data: spendRow } = await supabase
+    .from('purchases')
+    .select('user_id, amount_cents')
+    .eq('stripe_session_id', session.id)
+    .single()
+
+  if (spendRow?.user_id) {
+    await supabase.rpc('increment_lifetime_spend', {
+      user_id: spendRow.user_id,
+      amount: (spendRow.amount_cents ?? 0) / 100,
+    })
+  }
+
   if (type === 'booking') {
     await supabase
       .from('bookings')

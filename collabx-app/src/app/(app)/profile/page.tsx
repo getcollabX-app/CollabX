@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { getTier, getTierColor, getTierTextColor, getNextTier, getNextTierThreshold } from '@/lib/tiers'
 
 // ─── Dark mode toggle ──────────────────────────────────────────────────────────
 
@@ -273,6 +274,11 @@ export default function MyProfilePage() {
     ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : '—'
 
+  const spend = (profile as any).lifetime_spend ?? 0
+  const tier = getTier(spend)
+  const nextTier = getNextTier(spend)
+  const nextTierThreshold = getNextTierThreshold(spend)
+
   // Visibility score: paid bookings (×3, cap 60) + has credits (20) + roster (cap 20)
   const visibilityScore = !statsLoading
     ? Math.min(100, Math.min(monthBookings * 3, 60) + (credits > 0 ? 20 : 0) + Math.min(rosterCount, 20))
@@ -297,9 +303,34 @@ export default function MyProfilePage() {
             }}>
               {profile.display_name ?? 'User'}
             </h1>
+            <span style={{
+              display: 'inline-block',
+              background: getTierColor(tier),
+              color: getTierTextColor(tier),
+              fontSize: '10px', fontWeight: 500,
+              padding: '3px 10px', borderRadius: '99px',
+              letterSpacing: '0.08em',
+              marginBottom: '4px',
+            }}>
+              {tier.toUpperCase()}
+            </span>
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
               Member since {memberSince}
             </p>
+            {nextTier && nextTierThreshold && (
+              <>
+                <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  ${nextTierThreshold - spend} to {nextTier}
+                </div>
+                <div style={{ width: '160px', height: '3px', background: 'var(--border)', borderRadius: '2px', margin: '6px 0 0' }}>
+                  <div style={{
+                    width: `${Math.min((spend / nextTierThreshold) * 100, 100)}%`,
+                    height: '100%', background: getTierColor(nextTier),
+                    borderRadius: '2px', transition: 'width 0.5s ease',
+                  }} />
+                </div>
+              </>
+            )}
           </div>
         </div>
 

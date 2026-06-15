@@ -5,6 +5,7 @@ import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { Profile } from '@/types'
+import { getTier } from '@/lib/tiers'
 
 /** Shown while auth resolves on protected pages. */
 export function AuthLoadingScreen() {
@@ -75,6 +76,7 @@ interface AuthContextType {
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
   sessionExpired: boolean
+  tier: string
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -85,6 +87,7 @@ const AuthContext = createContext<AuthContextType>({
   signOut: async () => {},
   refreshProfile: async () => {},
   sessionExpired: false,
+  tier: 'Member',
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -93,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile]       = useState<Profile | null>(null)
   const [loading, setLoading]       = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [tier, setTier]             = useState<string>('Member')
   const router               = useRouter()
   const isMounted            = useRef(true)
   const hadUserRef           = useRef(false)
@@ -111,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (data && isMounted.current) {
         setProfile(data as Profile)
+        setTier(getTier((data as any).lifetime_spend ?? 0))
       }
     } catch (e) {
       console.error('fetchProfile network error:', e)
@@ -144,6 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await fetchProfile(session.user.id)
         } else {
           setProfile(null)
+          setTier('Member')
           // Show expired banner when session drops mid-session (not on page load or deliberate sign-out)
           if (hadUserRef.current && event !== 'INITIAL_SESSION' && !intentionalSignOutRef.current) {
             setSessionExpired(true)
@@ -171,13 +177,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null)
     setSession(null)
     setProfile(null)
+    setTier('Member')
     setSessionExpired(false)
     intentionalSignOutRef.current = false
     router.push('/')
   }
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, signOut, refreshProfile, sessionExpired }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, signOut, refreshProfile, sessionExpired, tier }}>
       {/* Session-expired banner — non-blocking, user can still browse logged out */}
       {sessionExpired && (
         <div style={{

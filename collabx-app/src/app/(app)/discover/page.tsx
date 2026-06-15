@@ -25,6 +25,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { startCheckout } from '@/lib/checkout'
+import { getTier } from '@/lib/tiers'
 
 type CreatorProfile = {
   id: string
@@ -396,7 +397,7 @@ function ExpandView({
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function DiscoverPage() {
-  const { user } = useAuth()
+  const { user, profile: fanProfile } = useAuth()
   const router = useRouter()
 
   const [creators, setCreators] = useState<Creator[]>([])
@@ -457,12 +458,16 @@ export default function DiscoverPage() {
 
   const insertRoster = useCallback(async (creatorProfileId: string) => {
     if (!user) { router.push('/signup'); return }
+    const trialDays: Record<string, number> = { Member: 3, Gold: 7, Platinum: 14, Black: 30 }
+    const fanTier = getTier((fanProfile as any)?.lifetime_spend ?? 0)
+    const days = fanTier === 'Obsidian' ? 36500 : (trialDays[fanTier] ?? 3)
+    const expires_at = new Date(Date.now() + days * 86400000).toISOString()
     const { error } = await supabase.from('roster').upsert({
       fan_id: user.id,
       creator_id: creatorProfileId,
       status: 'trial',
       trial_started_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+      expires_at,
     }, { onConflict: 'fan_id,creator_id' })
     if (error) {
       console.error('roster upsert error:', error)
@@ -470,7 +475,7 @@ export default function DiscoverPage() {
       setRosterIds(prev => new Set([...prev, creatorProfileId]))
       showToast('Added to your Roster')
     }
-  }, [user, router])
+  }, [user, router, fanProfile])
 
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
     if (isExiting) return

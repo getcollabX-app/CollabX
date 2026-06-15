@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
+import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 
@@ -97,7 +98,7 @@ function MessagesPage() {
       .single()
     if (newConv) {
       const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
       const enriched = { ...newConv, otherProfile }
       setConversations(prev => [enriched, ...prev])
       openConversation(enriched)
@@ -118,7 +119,7 @@ function MessagesPage() {
     const enriched = await Promise.all(convData.map(async (conv) => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', otherId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single()
       return { ...conv, otherProfile: p }
     }))
 
@@ -395,6 +396,7 @@ function MessagesPage() {
                   const isActive = selectedConv?.id === conv.id
                   const isBooked = isCreator && bookerIds.has(other?.id)
                   const isSub = isCreator && subscriberIds.has(other?.id)
+                  const fanTier = isCreator ? getTier((other as any)?.lifetime_spend ?? 0) : 'Member'
                   return (
                     <div
                       key={conv.id}
@@ -433,6 +435,18 @@ function MessagesPage() {
                           {isSub && !isBooked && (
                             <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif' }}>
                               SUB
+                            </span>
+                          )}
+                          {fanTier !== 'Member' && (
+                            <span style={{
+                              fontSize: '9px', fontWeight: 500,
+                              padding: '2px 7px', borderRadius: '99px',
+                              background: getTierColor(fanTier),
+                              color: getTierTextColor(fanTier),
+                              letterSpacing: '0.06em',
+                              fontFamily: 'Space Grotesk, sans-serif',
+                            }}>
+                              {fanTier.toUpperCase()}
                             </span>
                           )}
                         </div>
