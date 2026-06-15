@@ -404,6 +404,8 @@ export default function DiscoverPage() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [fetching, setFetching] = useState(true)
   const [fetchError, setFetchError] = useState(false)
+  const [setupComplete, setSetupComplete] = useState<boolean | null>(null)
+  const [setupBannerDismissed, setSetupBannerDismissed] = useState(false)
   const [expanded, setExpanded] = useState<Creator | null>(null)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<string | null>(null)
@@ -420,20 +422,70 @@ export default function DiscoverPage() {
   const [isExiting, setIsExiting] = useState(false)
   const [exitDirection, setExitDirection] = useState(0)
 
-  const doFetch = () => {
+  /*
+   * get_weighted_creators() — run in Supabase SQL Editor:
+   *
+   * CREATE OR REPLACE FUNCTION get_weighted_creators()
+   * RETURNS TABLE (
+   *   listing_id uuid, profile_id uuid, categories text[], roster_price numeric,
+   *   roster_perks text, display_name text, bio text, city text, base_rate numeric,
+   *   avatar_url text, rates jsonb, available_now boolean, is_boosted boolean
+   * ) LANGUAGE sql STABLE AS $$
+   *   SELECT cl.id, cl.profile_id, cl.categories, cl.roster_price, cl.roster_perks,
+   *          p.display_name, p.bio, p.city, p.base_rate, p.avatar_url, p.rates,
+   *          p.available_now, cl.is_boosted
+   *   FROM creator_listings cl
+   *   JOIN profiles p ON p.id = cl.profile_id
+   *   WHERE cl.visible = true
+   *   ORDER BY
+   *     cl.is_boosted DESC,
+   *     (CASE WHEN cl.boost_expires_at > now() THEN 1 ELSE 0 END) DESC,
+   *     RANDOM()
+   * $$;
+   */
+  const doFetch = async () => {
     setFetching(true)
     setFetchError(false)
-    supabase
+
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_weighted_creators')
+
+    if (!rpcErr && rpcData) {
+      const mapped = (rpcData as any[]).map(row => ({
+        id: row.listing_id,
+        profile_id: row.profile_id,
+        content_type: null,
+        categories: row.categories,
+        rating: null,
+        roster_price: row.roster_price,
+        roster_perks: row.roster_perks,
+        profiles: {
+          id: row.profile_id,
+          display_name: row.display_name,
+          city: row.city,
+          bio: row.bio,
+          avatar_url: row.avatar_url,
+          base_rate: row.base_rate,
+          rates: row.rates,
+          subscription_price: null,
+          available_now: row.available_now,
+          cx_verified: null,
+        },
+      })) as Creator[]
+      setCreators(mapped)
+      setFetching(false)
+      return
+    }
+
+    // Fallback to basic query if RPC unavailable
+    const { data, error } = await supabase
       .from('creator_listings')
       .select('*, profiles(*)')
       .eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (error) { setFetchError(true); setFetching(false); return }
-        setCreators(data as unknown as Creator[])
-        setFetching(false)
-      })
+    if (error) { setFetchError(true); setFetching(false); return }
+    setCreators(data as unknown as Creator[])
+    setFetching(false)
   }
 
   useEffect(() => { doFetch() }, [])
@@ -450,6 +502,19 @@ export default function DiscoverPage() {
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [router])
+
+  useEffect(() => {
+    if (!user || !fanProfile) return
+    const isCreatorUser = fanProfile.user_type === 'creator' || fanProfile.user_type === 'verified_creator'
+    if (!isCreatorUser) { setSetupComplete(true); return }
+    supabase.from('creator_listings')
+      .select('setup_complete')
+      .eq('profile_id', user.id)
+      .single()
+      .then(({ data }) => {
+        setSetupComplete(data?.setup_complete ?? false)
+      })
+  }, [user, fanProfile])
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -666,6 +731,30 @@ export default function DiscoverPage() {
           ))}
         </div>
       </div>
+      )}
+
+      {/* ── Incomplete-setup banner (creators only) ───────────────────────── */}
+      {user && setupComplete === false && !setupBannerDismissed && (
+        <div style={{
+          margin: '8px 12px 0', padding: '10px 14px', flexShrink: 0,
+          background: 'rgba(13,148,136,0.06)', borderLeft: '3px solid var(--teal)',
+          borderRadius: '0 8px 8px 0',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+        }}>
+          <span style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Your profile isn&apos;t live yet.{' '}
+            <button onClick={() => router.push('/creator/setup')} style={{
+              background: 'none', border: 'none', color: 'var(--teal)', cursor: 'pointer',
+              fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: 0, fontWeight: 500,
+            }}>
+              Complete your setup to appear in Discover →
+            </button>
+          </span>
+          <button onClick={() => setSetupBannerDismissed(true)} style={{
+            background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer',
+            fontSize: '18px', padding: 0, lineHeight: 1, flexShrink: 0,
+          }}>×</button>
+        </div>
       )}
 
       {creators.length === 0 ? (

@@ -601,6 +601,15 @@ export default function CreatorSetupPage() {
                     onUpload={u => setCardUrls(p => { const n = [...p]; n[i] = u; return n })} />
                 ))}
               </div>
+              <div style={{ textAlign: 'center', marginTop: '20px' }}>
+                <button onClick={() => setStep(step + 1)} style={{
+                  background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px',
+                  cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                  textDecoration: 'underline', textUnderlineOffset: '3px',
+                }}>
+                  Skip this step →
+                </button>
+              </div>
             </div>
           )}
 
@@ -642,6 +651,15 @@ export default function CreatorSetupPage() {
                     style={{ ...inputStyle, paddingLeft: '24px' }} />
                 </div>
                 <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>One-time price fans pay to unlock your vault</p>
+              </div>
+              <div style={{ textAlign: 'center', marginTop: '20px' }}>
+                <button onClick={() => setStep(step + 1)} style={{
+                  background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px',
+                  cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                  textDecoration: 'underline', textUnderlineOffset: '3px',
+                }}>
+                  Skip this step →
+                </button>
               </div>
             </div>
           )}

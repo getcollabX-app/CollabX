@@ -12,6 +12,12 @@ const BOOST_PACKAGES = [
   { label: '30 credits', price: '$100', amountCents: 10000, quantity: 30 },
 ] as const
 
+const BOOST_DURATIONS = [
+  { hours: 1, cost: 1 },
+  { hours: 3, cost: 2 },
+  { hours: 24, cost: 5 },
+]
+
 function DashboardContent() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
@@ -28,6 +34,9 @@ function DashboardContent() {
   const [boostExpiresAt, setBoostExpiresAt] = useState<string | null>(null)
   const [boosting, setBoosting] = useState(false)
   const [buyingCredits, setBuyingCredits] = useState(false)
+  const [selectedDuration, setSelectedDuration] = useState<{ hours: number; cost: number } | null>(null)
+  const [boostSuccess, setBoostSuccess] = useState<string | null>(null)
+  const [boostError, setBoostError] = useState<string | null>(null)
 
   const paymentStatus = searchParams.get('payment')
 
@@ -60,33 +69,58 @@ function DashboardContent() {
 
   const fetchAvailability = async () => {
     if (!user) return
-    const { data } = await supabase
-      .from('creator_listings')
-      .select('accept_bookings, boost_credits, is_boosted, boost_expires_at')
-      .eq('profile_id', user.id)
-      .single()
-    if (data) {
-      setAvailable(data.accept_bookings ?? false)
-      setBoostCredits(data.boost_credits ?? 0)
-      setIsBoosted(data.is_boosted ?? false)
-      setBoostExpiresAt(data.boost_expires_at ?? null)
+    const [{ data: listingData }, { data: profileData }] = await Promise.all([
+      supabase.from('creator_listings')
+        .select('accept_bookings, is_boosted, boost_expires_at')
+        .eq('profile_id', user.id)
+        .single(),
+      supabase.from('profiles')
+        .select('boost_credits')
+        .eq('id', user.id)
+        .single(),
+    ])
+    if (listingData) {
+      setAvailable(listingData.accept_bookings ?? false)
+      setIsBoosted(listingData.is_boosted ?? false)
+      setBoostExpiresAt(listingData.boost_expires_at ?? null)
+    }
+    if (profileData) {
+      setBoostCredits((profileData as any).boost_credits ?? 0)
     }
   }
 
-  const handleBoost = async (hours: number, cost: number) => {
-    if (!user || boosting || boostCredits < cost) return
+  const activateBoost = async () => {
+    if (!selectedDuration || !user || boosting || boostCredits < selectedDuration.cost) return
     setBoosting(true)
-    const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
-    const { error } = await supabase
-      .from('creator_listings')
-      .update({ is_boosted: true, boost_expires_at: expiresAt, boost_credits: boostCredits - cost })
-      .eq('profile_id', user.id)
-    if (!error) {
+    setBoostError(null)
+    setBoostSuccess(null)
+    const timeout = setTimeout(() => {
+      setBoosting(false)
+      setBoostError('Request timed out. Please try again.')
+    }, 8000)
+    try {
+      const { error: e1 } = await supabase
+        .from('profiles')
+        .update({ boost_credits: boostCredits - selectedDuration.cost })
+        .eq('id', user.id)
+      if (e1) throw e1
+      const expiresAt = new Date(Date.now() + selectedDuration.hours * 3600000).toISOString()
+      const { error: e2 } = await supabase
+        .from('creator_listings')
+        .update({ is_boosted: true, boost_expires_at: expiresAt })
+        .eq('profile_id', user.id)
+      if (e2) throw e2
+      clearTimeout(timeout)
       setIsBoosted(true)
       setBoostExpiresAt(expiresAt)
-      setBoostCredits(c => c - cost)
+      setBoostCredits(c => c - selectedDuration.cost)
+      setBoostSuccess('🚀 Boost activated! You\'ll appear at the top of Discover.')
+    } catch {
+      clearTimeout(timeout)
+      setBoostError('Something went wrong. Please try again.')
+    } finally {
+      setBoosting(false)
     }
-    setBoosting(false)
   }
 
   const handleBuyCredits = async (amountCents: number, quantity: number, label: string) => {
@@ -251,64 +285,100 @@ function DashboardContent() {
 
           {/* Boost */}
           <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>
-                  ⚡ Boost your profile
-                </h3>
-                <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  Appear at the top of the browse grid
-                </p>
+            <h3 style={{ fontSize: '14px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }}>
+              ⚡ Boost Your Profile
+            </h3>
+
+            {boostActive ? (
+              <div style={{ background: 'var(--teal)', borderRadius: '12px', padding: '14px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '14px', fontWeight: 500, color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>⚡ Boost active</div>
+                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>Expires in {boostTimeLeft}</div>
               </div>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: '#F59E0B', background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '20px', padding: '4px 12px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                {boostCredits} credit{boostCredits !== 1 ? 's' : ''} remaining
-              </span>
-            </div>
+            ) : (
+              <>
+                <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.55)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }}>
+                  {boostCredits} boost credit{boostCredits !== 1 ? 's' : ''} available
+                </p>
 
-            {/* Current status */}
-            <div style={{ padding: '12px 14px', borderRadius: '9px', background: boostActive ? 'rgba(245,158,11,0.07)' : 'rgba(255,255,255,0.03)', border: `1px solid ${boostActive ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.06)'}`, marginBottom: '14px' }}>
-              {boostActive
-                ? <span style={{ fontSize: '12px', color: '#F59E0B', fontFamily: 'Space Grotesk, sans-serif' }}>⚡ Boosted — expires in {boostTimeLeft}</span>
-                : <span style={{ fontSize: '12px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>Not currently boosted</span>
-              }
-            </div>
+                {boostCredits === 0 ? (
+                  <div style={{ marginBottom: '16px' }}>
+                    <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px' }}>
+                      Buy credits to boost your profile
+                    </p>
+                    <button onClick={() => router.push('/credits')} style={{
+                      padding: '10px 20px', borderRadius: '9px',
+                      border: '1px solid rgba(245,158,11,0.3)', background: 'rgba(245,158,11,0.08)',
+                      color: '#F59E0B', fontFamily: 'Space Grotesk, sans-serif',
+                      fontWeight: 500, fontSize: '13px', cursor: 'pointer',
+                    }}>
+                      Buy Credits →
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '14px' }}>
+                      {BOOST_DURATIONS.map(d => {
+                        const isSelected = selectedDuration?.hours === d.hours
+                        const canAfford = boostCredits >= d.cost
+                        return (
+                          <div
+                            key={d.hours}
+                            onClick={() => canAfford && setSelectedDuration(d)}
+                            style={{
+                              background: isSelected ? 'rgba(13,148,136,0.12)' : '#181717',
+                              border: `1px solid ${isSelected ? 'var(--teal)' : 'rgba(255,255,255,0.08)'}`,
+                              borderRadius: '12px', padding: '12px', textAlign: 'center',
+                              cursor: canAfford ? 'pointer' : 'not-allowed',
+                              opacity: canAfford ? 1 : 0.4,
+                              transition: 'border-color .15s, background .15s',
+                            }}
+                          >
+                            <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '24px', fontWeight: 300, color: '#F2EDE6' }}>{d.hours}</div>
+                            <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>{d.hours === 1 ? 'hour' : 'hours'}</div>
+                            <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.35)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '4px' }}>{d.cost} {d.cost === 1 ? 'credit' : 'credits'}</div>
+                          </div>
+                        )
+                      })}
+                    </div>
 
-            {/* Activate boost buttons */}
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-              {([
-                { label: 'Boost for 1 hour', sub: '1 credit', hours: 1, cost: 1 },
-                { label: 'Boost for 1 day',  sub: '2 credits', hours: 24, cost: 2 },
-              ] as const).map(({ label, sub, hours, cost }) => {
-                const disabled = boosting || boostCredits < cost
-                return (
-                  <button
-                    key={hours}
-                    onClick={() => handleBoost(hours, cost)}
-                    disabled={disabled}
-                    style={{
-                      padding: '10px 18px', borderRadius: '9px', border: '1px solid rgba(245,158,11,0.25)',
-                      background: disabled ? 'transparent' : 'rgba(245,158,11,0.08)',
-                      cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1,
-                      fontFamily: 'Space Grotesk, sans-serif',
-                    }}
-                  >
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#F59E0B', marginBottom: '1px' }}>{label}</div>
-                    <div style={{ fontSize: '10px', color: 'rgba(245,158,11,0.6)' }}>{sub}</div>
-                  </button>
-                )
-              })}
-            </div>
+                    {boostSuccess && (
+                      <div style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: '9px', padding: '10px 14px', marginBottom: '12px', fontSize: '12px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        {boostSuccess}
+                      </div>
+                    )}
+                    {boostError && (
+                      <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '9px', padding: '10px 14px', marginBottom: '12px', fontSize: '12px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        {boostError}
+                      </div>
+                    )}
 
-            {boostCredits === 0 && (
-              <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '14px' }}>
-                No credits remaining — buy more below
-              </p>
+                    <button
+                      onClick={activateBoost}
+                      disabled={!selectedDuration || boosting || (!!selectedDuration && boostCredits < selectedDuration.cost)}
+                      style={{
+                        width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
+                        background: selectedDuration && !boosting ? 'var(--teal)' : 'rgba(255,255,255,0.06)',
+                        color: selectedDuration && !boosting ? '#fff' : 'rgba(242,237,230,0.3)',
+                        fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px',
+                        cursor: selectedDuration && !boosting ? 'pointer' : 'not-allowed',
+                        transition: 'background .15s', marginBottom: '14px',
+                      }}
+                    >
+                      {boosting ? 'Activating…' : 'Activate Boost'}
+                    </button>
+                  </>
+                )}
+              </>
             )}
+
+            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '16px' }}>
+              Boosts place you at the top of Discover for the selected duration. Consistent bookings through CollabX also increase your visibility permanently.
+            </p>
 
             {/* Buy more credits */}
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '14px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: 'rgba(242,237,230,0.45)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px' }}>
-                Buy more boosts
+              <div style={{ fontSize: '11px', fontWeight: 500, color: 'rgba(242,237,230,0.45)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px' }}>
+                Buy more credits
               </div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {BOOST_PACKAGES.map(({ label, price, amountCents, quantity }) => (
@@ -325,7 +395,7 @@ function DashboardContent() {
                       transition: 'opacity .15s',
                     }}
                   >
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: '#F2EDE6', marginBottom: '1px' }}>{label}</div>
+                    <div style={{ fontSize: '12px', fontWeight: 500, color: '#F2EDE6', marginBottom: '1px' }}>{label}</div>
                     <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)' }}>{price}</div>
                   </button>
                 ))}
