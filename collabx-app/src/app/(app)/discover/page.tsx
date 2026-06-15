@@ -82,12 +82,12 @@ function PhotoLayer({ creator }: { creator: Creator }) {
   return (
     <div style={{
       position: 'absolute', inset: 0,
-      background: 'linear-gradient(135deg, var(--card) 0%, var(--bg) 100%)',
+      background: 'linear-gradient(160deg, color-mix(in srgb, var(--card) 100%, black 0%), color-mix(in srgb, var(--card) 80%, black 20%))',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <span style={{
-        fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '100px', fontWeight: 300,
-        color: 'var(--border)',
+        fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '80px', fontWeight: 400,
+        color: 'rgba(0,0,0,0.08)', userSelect: 'none',
       }}>
         {p.display_name?.[0]?.toUpperCase() ?? '?'}
       </span>
@@ -404,6 +404,7 @@ export default function DiscoverPage() {
   const [toast, setToast] = useState<string | null>(null)
   const [msgTooltip, setMsgTooltip] = useState(false)
   const [isRevealed, setIsRevealed] = useState(false)
+  const [signupModal, setSignupModal] = useState<string | null>(null) // creator display_name
 
   // Card stack gesture state
   const [dragStartX, setDragStartX] = useState(0)
@@ -462,6 +463,12 @@ export default function DiscoverPage() {
     const creator = creators[currentIndex]
     if (!creator) return
 
+    // Intercept right swipe for logged-out users
+    if (direction === 'right' && !user) {
+      setSignupModal(creator.profiles.display_name ?? 'this creator')
+      return
+    }
+
     const dir = direction === 'right' ? 1 : -1
     setExitDirection(dir)
     setIsExiting(true)
@@ -477,7 +484,7 @@ export default function DiscoverPage() {
       setIsExiting(false)
       setExitDirection(0)
     }, 300)
-  }, [isExiting, creators, currentIndex, insertRoster])
+  }, [isExiting, creators, currentIndex, insertRoster, user])
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -569,7 +576,7 @@ export default function DiscoverPage() {
 
   return (
     <div style={{
-      height: 'calc(100vh - 60px)',
+      height: user ? 'calc(100vh - 60px)' : '100vh',
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
@@ -577,7 +584,35 @@ export default function DiscoverPage() {
       userSelect: 'none',
     }}>
 
-      {/* ── Nav pills ─────────────────────────────────────────────────────── */}
+      {/* ── Logged-out top bar ────────────────────────────────────────────── */}
+      {!user && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100,
+          height: '56px', background: 'var(--bg)', borderBottom: '1px solid var(--border)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '0 20px', flexShrink: 0,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <img src="/fox-logo.png" width="32" height="32" style={{ objectFit: 'contain' }} alt="" />
+            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'var(--text)', marginLeft: '8px' }}>
+              Collab<span style={{ color: 'var(--teal)' }}>X</span>
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={() => router.push('/signin')}
+              style={{ border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', borderRadius: '99px', padding: '6px 16px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >Sign In</button>
+            <button
+              onClick={() => router.push('/signup')}
+              style={{ border: 'none', background: 'var(--teal)', color: '#fff', borderRadius: '99px', padding: '6px 16px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >Join Free</button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Nav pills (logged-in only) ─────────────────────────────────────── */}
+      {user && (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 16px 0', flexShrink: 0 }}>
         <div style={{
           display: 'flex', gap: '2px',
@@ -602,6 +637,7 @@ export default function DiscoverPage() {
           ))}
         </div>
       </div>
+      )}
 
       {isEnd ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center' }}>
@@ -628,7 +664,7 @@ export default function DiscoverPage() {
         </div>
       ) : (
         /* ── Card area ──────────────────────────────────────────────────── */
-        <div style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: '8px 8px 0' }}>
+        <div style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: user ? '8px 8px 0' : '64px 8px 0' }}>
 
           {/* LAYER 1 — Profile content (revealed beneath card stack) */}
           <div style={{
@@ -776,7 +812,7 @@ export default function DiscoverPage() {
                     ? 'scale(0.96) translateY(8px)'
                     : 'scale(0.92) translateY(16px)',
                   transition: isTop ? topTransition : 'none',
-                  opacity: isTop ? topOpacity : 1,
+                  opacity: isTop ? topOpacity : offset === 1 ? 0.8 : 0.6,
                   cursor: isTop ? (isDragging ? 'grabbing' : 'grab') : 'default',
                   touchAction: isTop ? 'none' : 'auto',
                   pointerEvents: isTop ? 'auto' : 'none',
@@ -856,7 +892,11 @@ export default function DiscoverPage() {
                         </button>
                         <button
                           onPointerDown={e => e.stopPropagation()}
-                          onClick={e => { e.stopPropagation(); setExpanded(c) }}
+                          onClick={e => {
+                            e.stopPropagation()
+                            if (!user) { setSignupModal(c.profiles.display_name ?? 'this creator'); return }
+                            setExpanded(c)
+                          }}
                           style={{
                             width: '52px', height: '52px', borderRadius: '50%', cursor: 'pointer',
                             background: 'rgba(255,255,255,0.12)',
@@ -949,6 +989,53 @@ export default function DiscoverPage() {
       )}
 
       {toast && <Toast message={toast} />}
+
+      {/* ── Signup intercept modal ────────────────────────────────────────── */}
+      {signupModal && (
+        <div
+          onClick={() => setSignupModal(null)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 200,
+            background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'flex-end',
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: '100%', background: 'var(--bg)',
+              borderRadius: '20px 20px 0 0',
+              padding: '24px 20px 40px',
+              animation: 'slideUp 0.3s ease',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>
+              <img src="/fox-logo.png" width="32" height="32" style={{ objectFit: 'contain' }} alt="" />
+            </div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--text)', textAlign: 'center', margin: '12px 0 6px' }}>
+              Add {signupModal} to your Roster
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Connect, chat and meet your favourite creators
+            </p>
+            <button
+              onClick={() => router.push('/signup')}
+              style={{ width: '100%', background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: 500, cursor: 'pointer', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Join Free
+            </button>
+            <button
+              onClick={() => router.push('/signin')}
+              style={{ width: '100%', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Sign In
+            </button>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Free to join · No credit card required
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
