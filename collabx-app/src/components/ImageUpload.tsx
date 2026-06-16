@@ -18,6 +18,26 @@ const SIZE_PX: Record<NonNullable<ImageUploadProps['size']>, number> = {
   lg: 200,
 }
 
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+
+async function uploadWithRetry(bucket: string, path: string, file: File, retries = 3): Promise<string> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .upload(path, file, { upsert: true, contentType: file.type })
+    if (!error && data) {
+      const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
+      return urlData.publicUrl
+    }
+    if (attempt < retries) {
+      await new Promise(r => setTimeout(r, 1000 * attempt))
+    } else {
+      throw new Error(error?.message ?? 'Upload failed')
+    }
+  }
+  throw new Error('Upload failed after retries')
+}
+
 export default function ImageUpload({
   onUpload,
   currentUrl,
@@ -26,7 +46,8 @@ export default function ImageUpload({
   label,
 }: ImageUploadProps) {
   const { user } = useAuth()
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef   = useRef<HTMLInputElement>(null)
+  const lastFileRef = useRef<File | null>(null)
 
   const [previewUrl, setPreviewUrl] = useState(currentUrl ?? '')
   const [isLoading,  setIsLoading]  = useState(false)
@@ -34,36 +55,37 @@ export default function ImageUpload({
   const [isHovering, setIsHovering] = useState(false)
   const [error,      setError]      = useState('')
 
-  // Keep preview in sync when parent updates currentUrl externally
   useEffect(() => { setPreviewUrl(currentUrl ?? '') }, [currentUrl])
 
   const px     = SIZE_PX[size]
   const radius = shape === 'circle' ? '50%' : '12px'
 
   const upload = async (file: File) => {
-    if (!user)                          { setError('Not signed in'); return }
-    if (!file.type.startsWith('image/')) { setError('Please select an image file'); return }
+    if (!user) { setError('Not signed in'); return }
+    if (file.size > 10 * 1024 * 1024) { setError('Max 10MB per image'); return }
+    if (!ALLOWED_TYPES.includes(file.type)) { setError('JPG, PNG, GIF or WebP only'); return }
 
+    lastFileRef.current = file
     setIsLoading(true)
     setError('')
 
-    const path = `${user.id}/${Date.now()}-${file.name}`
-
-    const { error: uploadErr } = await supabase.storage
-      .from('avatars')
-      .upload(path, file, { contentType: file.type, upsert: true })
-
-    if (uploadErr) {
-      setError(uploadErr.message)
+    try {
+      const path = `${user.id}/${Date.now()}-${file.name}`
+      const uploadPromise = uploadWithRetry('avatars', path, file)
+      const timeoutPromise = new Promise<string>((_, reject) =>
+        setTimeout(() => reject(new Error('Upload timed out')), 30000)
+      )
+      const publicUrl = await Promise.race([uploadPromise, timeoutPromise])
+      setPreviewUrl(publicUrl)
+      onUpload(publicUrl)
+    } catch (e: any) {
+      setError(e.message ?? 'Upload failed')
+    } finally {
       setIsLoading(false)
-      return
     }
-
-    const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-    setPreviewUrl(data.publicUrl)
-    onUpload(data.publicUrl)
-    setIsLoading(false)
   }
+
+  const retry = () => { if (lastFileRef.current) upload(lastFileRef.current) }
 
   const handleFiles = (files: FileList | null) => {
     if (files && files.length > 0) upload(files[0])
@@ -166,12 +188,26 @@ export default function ImageUpload({
       )}
 
       {error && (
-        <span style={{
-          fontSize: '11px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif',
-          maxWidth: px, textAlign: 'center', lineHeight: 1.4,
-        }}>
-          {error}
-        </span>
+        <div style={{ maxWidth: px, textAlign: 'center' }}>
+          <span style={{
+            fontSize: '11px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif',
+            lineHeight: 1.4, display: 'block', marginBottom: '4px',
+          }}>
+            {error}
+          </span>
+          {lastFileRef.current && (
+            <button
+              onClick={retry}
+              style={{
+                fontSize: '11px', color: 'var(--red)', background: 'none', border: 'none',
+                cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                textDecoration: 'underline', textUnderlineOffset: '2px', padding: 0,
+              }}
+            >
+              ↺ Retry
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

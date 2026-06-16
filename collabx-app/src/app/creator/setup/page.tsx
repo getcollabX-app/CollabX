@@ -79,6 +79,43 @@ async function getGifDurationMs(file: File): Promise<number> {
   return total
 }
 
+// ── upload helpers ────────────────────────────────────────────────────────────
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+
+function validateFile(file: File): string | null {
+  if (file.size > 10 * 1024 * 1024) return 'Max 10MB per image'
+  if (!ALLOWED_TYPES.includes(file.type)) return 'JPG, PNG, GIF or WebP only'
+  return null
+}
+
+async function uploadWithRetry(bucket: string, path: string, file: File, retries = 3): Promise<string> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .upload(path, file, { upsert: true, contentType: file.type })
+    if (!error && data) {
+      const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
+      return urlData.publicUrl
+    }
+    if (attempt < retries) {
+      await new Promise(r => setTimeout(r, 1000 * attempt))
+    } else {
+      throw new Error(error?.message ?? 'Upload failed')
+    }
+  }
+  throw new Error('Upload failed after retries')
+}
+
+async function uploadWithTimeout(bucket: string, path: string, file: File): Promise<string> {
+  const timeoutPromise = new Promise<string>((_, reject) =>
+    setTimeout(() => reject(new Error('Upload timed out')), 30000)
+  )
+  return Promise.race([uploadWithRetry(bucket, path, file), timeoutPromise])
+}
+
+type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
+
 // ── shared styles ─────────────────────────────────────────────────────────────
 
 const inputStyle: React.CSSProperties = {
@@ -142,41 +179,69 @@ function Spinner() {
 
 function CardSlot({ url, onUpload, uid }: { url: string; onUpload: (u: string) => void; uid: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [loading, setLoading] = useState(false)
+  const [status, setStatus] = useState<SlotStatus>('idle')
   const [err, setErr] = useState('')
+  const lastFileRef = useRef<File | null>(null)
 
-  const handleFile = async (file: File) => {
-    setErr('')
+  const attemptUpload = async (file: File) => {
+    const validErr = validateFile(file)
+    if (validErr) { setErr(validErr); return }
     if (file.type === 'image/gif') {
       const ms = await getGifDurationMs(file)
       if (ms > 2000) { setErr('GIF must be under 2 seconds'); return }
     }
-    if (!file.type.startsWith('image/')) return
-    setLoading(true)
-    const path = `${uid}/cards/${Date.now()}-${file.name}`
-    const { error } = await supabase.storage.from('content').upload(path, file, { upsert: true })
-    if (!error) {
-      const { data } = supabase.storage.from('content').getPublicUrl(path)
-      onUpload(data.publicUrl)
+    lastFileRef.current = file
+    setStatus('uploading')
+    setErr('')
+    try {
+      const path = `${uid}/cards/${Date.now()}-${file.name}`
+      const publicUrl = await uploadWithTimeout('content', path, file)
+      onUpload(publicUrl)
+      setStatus('done')
+    } catch (e: any) {
+      setErr(e.message ?? 'Upload failed')
+      setStatus('error')
     }
-    setLoading(false)
   }
+
+  const retry = () => { if (lastFileRef.current) attemptUpload(lastFileRef.current) }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <div onClick={() => inputRef.current?.click()} style={{
-        aspectRatio: '3/4', borderRadius: '10px', overflow: 'hidden',
-        background: 'var(--bg)', border: `1px ${url ? 'solid' : 'dashed'} var(--border)`,
-        cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
+      <div
+        onClick={() => status === 'error' ? retry() : status !== 'uploading' ? inputRef.current?.click() : undefined}
+        style={{
+          aspectRatio: '3/4', borderRadius: '10px', overflow: 'hidden',
+          background: status === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
+          border: `1px ${status === 'error' ? 'solid' : url || status === 'done' ? 'solid' : 'dashed'} ${status === 'error' ? 'var(--red)' : 'var(--border)'}`,
+          cursor: status === 'uploading' ? 'wait' : 'pointer',
+          position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}
+      >
         <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
-          onChange={e => { if (e.target.files?.[0]) handleFile(e.target.files[0]); e.target.value = '' }} />
-        {url
-          ? <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-          : loading
-            ? <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}><circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/><path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/></svg>
-            : <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/></svg>
-        }
+          onChange={e => { if (e.target.files?.[0]) attemptUpload(e.target.files[0]); e.target.value = '' }} />
+        {url && status === 'done' && (
+          <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+        )}
+        {status === 'uploading' && (
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
+            <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
+            <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
+          </svg>
+        )}
+        {status === 'error' && (
+          <div style={{ textAlign: 'center', padding: '8px' }}>
+            <div style={{ fontSize: '20px', color: 'var(--red)', marginBottom: '4px' }}>↺</div>
+            <div style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.3 }}>
+              Failed — tap to retry
+            </div>
+          </div>
+        )}
+        {status === 'idle' && (
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
+          </svg>
+        )}
       </div>
       {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
     </div>
@@ -185,34 +250,67 @@ function CardSlot({ url, onUpload, uid }: { url: string; onUpload: (u: string) =
 
 function ContentSlot({ url, onUpload, uid, path }: { url: string; onUpload: (u: string) => void; uid: string; path: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [loading, setLoading] = useState(false)
+  const [status, setStatus] = useState<SlotStatus>('idle')
+  const [err, setErr] = useState('')
+  const lastFileRef = useRef<File | null>(null)
 
-  const handleFile = async (file: File) => {
-    if (!file.type.startsWith('image/')) return
-    setLoading(true)
-    const sp = `${uid}/${path}/${Date.now()}-${file.name}`
-    const { error } = await supabase.storage.from('content').upload(sp, file, { upsert: true })
-    if (!error) {
-      const { data } = supabase.storage.from('content').getPublicUrl(sp)
-      onUpload(data.publicUrl)
+  const attemptUpload = async (file: File) => {
+    const validErr = validateFile(file)
+    if (validErr) { setErr(validErr); return }
+    lastFileRef.current = file
+    setStatus('uploading')
+    setErr('')
+    try {
+      const sp = `${uid}/${path}/${Date.now()}-${file.name}`
+      const publicUrl = await uploadWithTimeout('content', sp, file)
+      onUpload(publicUrl)
+      setStatus('done')
+    } catch (e: any) {
+      setErr(e.message ?? 'Upload failed')
+      setStatus('error')
     }
-    setLoading(false)
   }
 
+  const retry = () => { if (lastFileRef.current) attemptUpload(lastFileRef.current) }
+
   return (
-    <div onClick={() => inputRef.current?.click()} style={{
-      aspectRatio: '1', borderRadius: '10px', overflow: 'hidden',
-      background: 'var(--bg)', border: `1px ${url ? 'solid' : 'dashed'} var(--border)`,
-      cursor: 'pointer', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
-        onChange={e => { if (e.target.files?.[0]) handleFile(e.target.files[0]); e.target.value = '' }} />
-      {url
-        ? <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-        : loading
-          ? <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}><circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/><path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/></svg>
-          : <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/></svg>
-      }
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div
+        onClick={() => status === 'error' ? retry() : status !== 'uploading' ? inputRef.current?.click() : undefined}
+        style={{
+          aspectRatio: '1', borderRadius: '10px', overflow: 'hidden',
+          background: status === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
+          border: `1px ${status === 'error' ? 'solid' : url || status === 'done' ? 'solid' : 'dashed'} ${status === 'error' ? 'var(--red)' : 'var(--border)'}`,
+          cursor: status === 'uploading' ? 'wait' : 'pointer',
+          position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}
+      >
+        <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
+          onChange={e => { if (e.target.files?.[0]) attemptUpload(e.target.files[0]); e.target.value = '' }} />
+        {url && status === 'done' && (
+          <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+        )}
+        {status === 'uploading' && (
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
+            <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
+            <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
+          </svg>
+        )}
+        {status === 'error' && (
+          <div style={{ textAlign: 'center', padding: '6px' }}>
+            <div style={{ fontSize: '18px', color: 'var(--red)', marginBottom: '2px' }}>↺</div>
+            <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.3 }}>
+              Failed
+            </div>
+          </div>
+        )}
+        {status === 'idle' && (
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
+          </svg>
+        )}
+      </div>
+      {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
     </div>
   )
 }
