@@ -37,6 +37,10 @@ function DashboardContent() {
   const [selectedDuration, setSelectedDuration] = useState<{ hours: number; cost: number } | null>(null)
   const [boostSuccess, setBoostSuccess] = useState<string | null>(null)
   const [boostError, setBoostError] = useState<string | null>(null)
+  const [availableNow, setAvailableNow] = useState(false)
+  const [bookingSuccess, setBookingSuccess] = useState<string | null>(null)
+  const [savingAcceptBookings, setSavingAcceptBookings] = useState(false)
+  const [savingAvailNow, setSavingAvailNow] = useState(false)
 
   const paymentStatus = searchParams.get('payment')
 
@@ -75,7 +79,7 @@ function DashboardContent() {
         .eq('profile_id', user.id)
         .single(),
       supabase.from('profiles')
-        .select('boost_credits')
+        .select('boost_credits, available_now')
         .eq('id', user.id)
         .single(),
     ])
@@ -86,7 +90,40 @@ function DashboardContent() {
     }
     if (profileData) {
       setBoostCredits((profileData as any).boost_credits ?? 0)
+      setAvailableNow((profileData as any).available_now ?? false)
     }
+  }
+
+  const toggleAcceptBookings = async () => {
+    if (!user || savingAcceptBookings) return
+    setSavingAcceptBookings(true)
+    const next = !available
+    setAvailable(next)
+    const timeout = setTimeout(() => {
+      setSavingAcceptBookings(false)
+      setAvailable(!next)
+    }, 8000)
+    const { error } = await supabase.from('creator_listings').update({ accept_bookings: next }).eq('profile_id', user.id)
+    clearTimeout(timeout)
+    if (error) setAvailable(!next)
+    else { setBookingSuccess('Booking settings updated'); setTimeout(() => setBookingSuccess(null), 3000) }
+    setSavingAcceptBookings(false)
+  }
+
+  const toggleAvailableNow = async () => {
+    if (!user || savingAvailNow) return
+    setSavingAvailNow(true)
+    const next = !availableNow
+    setAvailableNow(next)
+    const timeout = setTimeout(() => {
+      setSavingAvailNow(false)
+      setAvailableNow(!next)
+    }, 8000)
+    const { error } = await supabase.from('profiles').update({ available_now: next }).eq('id', user.id)
+    clearTimeout(timeout)
+    if (error) setAvailableNow(!next)
+    else { setBookingSuccess('Booking settings updated'); setTimeout(() => setBookingSuccess(null), 3000) }
+    setSavingAvailNow(false)
   }
 
   const activateBoost = async () => {
@@ -281,6 +318,47 @@ function DashboardContent() {
                 {label}
               </button>
             ))}
+          </div>
+
+          {/* Booking Settings */}
+          <div style={{ background: '#111010', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '20px', marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '14px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }}>
+              Booking Settings
+            </h3>
+
+            {bookingSuccess && (
+              <div style={{ background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: '9px', padding: '10px 14px', marginBottom: '14px', fontSize: '12px', color: '#4ADE80', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {bookingSuccess}
+              </div>
+            )}
+
+            {/* Accept bookings toggle */}
+            <div
+              onClick={toggleAcceptBookings}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,0.06)', cursor: savingAcceptBookings ? 'not-allowed' : 'pointer', opacity: savingAcceptBookings ? 0.6 : 1, userSelect: 'none' }}
+            >
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>Accept bookings</div>
+                <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Allow brands to book sessions with you</div>
+              </div>
+              <div style={{ width: '40px', height: '22px', borderRadius: '11px', background: available ? 'var(--teal)' : 'rgba(255,255,255,0.12)', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
+                <div style={{ position: 'absolute', top: '3px', left: available ? '21px' : '3px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+              </div>
+            </div>
+
+            {/* Available now toggle */}
+            <div
+              onClick={toggleAvailableNow}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', cursor: savingAvailNow ? 'not-allowed' : 'pointer', opacity: savingAvailNow ? 0.6 : 1, userSelect: 'none' }}
+            >
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>Available now</div>
+                <div style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Show a green dot on your profile and in Discover</div>
+              </div>
+              <div style={{ width: '40px', height: '22px', borderRadius: '11px', background: availableNow ? 'var(--teal)' : 'rgba(255,255,255,0.12)', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
+                <div style={{ position: 'absolute', top: '3px', left: availableNow ? '21px' : '3px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+              </div>
+            </div>
           </div>
 
           {/* Boost */}

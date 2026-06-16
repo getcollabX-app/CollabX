@@ -52,6 +52,14 @@ const DashIcon = () => (
   </svg>
 )
 
+const BuildingIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+    <rect x="3" y="3" width="18" height="18" rx="2"/>
+    <path d="M3 9h18"/>
+    <path d="M9 21V9"/>
+  </svg>
+)
+
 type NavItem = { href: string; label: string; icon: React.ReactNode }
 
 export default function SideNav() {
@@ -68,6 +76,7 @@ export default function SideNav() {
 
   const navItems: NavItem[] = [
     { href: '/discover',  label: 'Discover',  icon: <FoxLogo size={20} /> },
+    { href: '/studio',    label: 'Studio',    icon: <BuildingIcon /> },
     { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
     { href: '/roster',    label: 'Roster',    icon: <UsersIcon /> },
     { href: '/profile',   label: 'Me',        icon: <UserIcon /> },

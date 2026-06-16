@@ -443,20 +443,31 @@ function CreatorProfilePage() {
                           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color: 'var(--text-muted)' as string }}>
                             <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                           </svg>
-                          <button
-                            onClick={handleSubscribe}
-                            disabled={subLoading}
-                            style={{
-                              padding: '10px 24px', borderRadius: '10px', border: 'none',
-                              background: 'var(--teal)', color: '#fff',
-                              fontSize: '13px', fontWeight: 500,
-                              fontFamily: 'Space Grotesk, sans-serif',
-                              cursor: subLoading ? 'not-allowed' : 'pointer',
-                              opacity: subLoading ? 0.6 : 1,
-                            }}
-                          >
-                            {subLoading ? 'Redirecting…' : `Unlock · $${creator.subscription_price ?? '19.99'}/mo`}
-                          </button>
+                          {!user ? (
+                            <div style={{ textAlign: 'center', padding: '0 12px' }}>
+                              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
+                                Join CollabX to unlock this creator&apos;s vault
+                              </p>
+                              <button onClick={() => router.push('/signup')} style={{ padding: '9px 22px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}>
+                                Join Free
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={handleSubscribe}
+                              disabled={subLoading}
+                              style={{
+                                padding: '10px 24px', borderRadius: '10px', border: 'none',
+                                background: 'var(--teal)', color: '#fff',
+                                fontSize: '13px', fontWeight: 500,
+                                fontFamily: 'Space Grotesk, sans-serif',
+                                cursor: subLoading ? 'not-allowed' : 'pointer',
+                                opacity: subLoading ? 0.6 : 1,
+                              }}
+                            >
+                              {subLoading ? 'Redirecting…' : `Unlock · $${creator.subscription_price ?? '19.99'}/mo`}
+                            </button>
+                          )}
                         </div>
                       </div>
                     )
@@ -473,6 +484,24 @@ function CreatorProfilePage() {
                 borderRadius: '14px', padding: '22px', position: 'sticky', top: '20px',
               }}
             >
+              {!user ? (
+                <div style={{ textAlign: 'center' }}>
+                  <img src="/fox-logo.png" width="48" height="48" style={{ objectFit: 'contain', marginBottom: '12px' }} alt="" />
+                  <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'var(--text)', marginBottom: '6px' }}>
+                    Book {creator.display_name ?? 'this creator'}
+                  </p>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5 }}>
+                    Join CollabX to book sessions, message creators and more.
+                  </p>
+                  <button onClick={() => router.push('/signup')} style={{ width: '100%', background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '12px', padding: '13px', fontSize: '14px', cursor: 'pointer', marginBottom: '8px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    Join Free
+                  </button>
+                  <button onClick={() => router.push('/signin')} style={{ width: '100%', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '12px', padding: '13px', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    Sign In
+                  </button>
+                </div>
+              ) : (
+              <>
               <div style={{
                 fontFamily: 'Georgia, serif', fontSize: '24px', fontWeight: 400,
                 fontStyle: 'italic', color: 'var(--text)', marginBottom: '2px',
@@ -568,6 +597,8 @@ function CreatorProfilePage() {
               >
                 Send Message
               </button>
+              </>
+              )}
             </div>
           </div>
         </div>

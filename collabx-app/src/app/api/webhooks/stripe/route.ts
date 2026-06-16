@@ -9,11 +9,13 @@ const supabase = createClient(
 )
 
 export async function POST(req: NextRequest) {
+  console.log('Stripe webhook received')
   const rawBody = await req.text()
   const sig = req.headers.get('stripe-signature') ?? ''
   const secret = process.env.STRIPE_WEBHOOK_SECRET
 
   if (!secret) {
+    console.error('Webhook error: STRIPE_WEBHOOK_SECRET not configured')
     return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 500 })
   }
 
@@ -25,6 +27,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Signature verification failed: ${err.message}` }, { status: 400 })
   }
 
+  console.log('Stripe webhook signature verified successfully, event type:', event.type)
+
   if (event.type !== 'checkout.session.completed') {
     return NextResponse.json({ received: true })
   }
@@ -33,15 +37,17 @@ export async function POST(req: NextRequest) {
   const { purchase_id, type, reference_id, quantity } = session.metadata ?? {}
 
   if (!purchase_id || !type) {
-    console.error('Stripe webhook: missing metadata on session', session.id)
+    console.error('Webhook error: missing metadata on session', session.id)
     return NextResponse.json({ error: 'Missing metadata' }, { status: 400 })
   }
 
   // Mark purchase as completed
-  await supabase
+  const { error: purchaseErr } = await supabase
     .from('purchases')
     .update({ status: 'completed', stripe_session_id: session.id })
     .eq('id', purchase_id)
+  if (purchaseErr) console.error('Webhook error: failed to update purchase', purchase_id, purchaseErr)
+  else console.log('Updated purchases:', purchase_id, 'status: completed')
 
   // Increment fan's lifetime_spend for tier calculation
   const { data: spendRow } = await supabase
@@ -58,10 +64,12 @@ export async function POST(req: NextRequest) {
   }
 
   if (type === 'booking') {
-    await supabase
+    const { error: bookingErr } = await supabase
       .from('bookings')
       .update({ payment_status: 'paid' })
       .eq('id', reference_id)
+    if (bookingErr) console.error('Webhook error: failed to update booking payment_status for:', reference_id, bookingErr)
+    else console.log('Updated bookings payment_status for:', reference_id)
   }
 
   if (type === 'boost_credits') {
@@ -73,10 +81,12 @@ export async function POST(req: NextRequest) {
         .eq('profile_id', reference_id)
         .single()
 
-      await supabase
+      const { error: creditsErr } = await supabase
         .from('creator_listings')
         .update({ boost_credits: (listing?.boost_credits ?? 0) + qty })
         .eq('profile_id', reference_id)
+      if (creditsErr) console.error('Webhook error: failed to update boost_credits for:', reference_id, creditsErr)
+      else console.log('Updated boost_credits for:', reference_id, '+', qty)
     }
   }
 
@@ -88,12 +98,14 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (purchase?.user_id && reference_id) {
-      await supabase
+      const { error: accessErr } = await supabase
         .from('content_access')
         .upsert(
           { user_id: purchase.user_id, creator_id: reference_id, granted_at: new Date().toISOString() },
           { onConflict: 'user_id,creator_id' },
         )
+      if (accessErr) console.error('Webhook error: failed to grant content_access for:', reference_id, accessErr)
+      else console.log('Granted content_access:', purchase.user_id, '→', reference_id)
     }
   }
 
