@@ -128,7 +128,7 @@ function ExpandView({
   const handleMessage = () => {
     if (!user) { onSignupRequired(`Sign up to message ${p.display_name ?? 'this creator'}`); return }
     if (isOnRoster) {
-      router.push('/roster')
+      router.push(`/messages?creator=${p.id}`)
     } else {
       setMsgTooltip(true)
       setTimeout(() => setMsgTooltip(false), 2500)
@@ -661,7 +661,7 @@ export default function DiscoverPage() {
     if (!current) return
     if (!user) { setSignupModal(`Sign up to message ${current.profiles.display_name ?? 'this creator'}`); return }
     if (rosterIds.has(current.profiles.id)) {
-      router.push('/roster')
+      router.push(`/messages?creator=${current.profiles.id}`)
     } else {
       setMsgTooltip(true)
       setTimeout(() => setMsgTooltip(false), 2500)
