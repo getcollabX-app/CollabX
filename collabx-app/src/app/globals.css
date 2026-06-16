@@ -3,33 +3,40 @@
 
 /* ── Design tokens ──────────────────────────────────────────── */
 :root {
-  /* Named token pairs (always accessible) */
-  --cx-bg-light:          #F5F0E8;
-  --cx-bg-dark:           #131610;
-  --cx-card-light:        #FEFCF8;
-  --cx-card-dark:         #1E2220;
-  --cx-text-light:        #111111;
-  --cx-text-dark:         #F0F2F4;
-  --cx-text-muted-light:  rgba(0,0,0,0.5);
-  --cx-text-muted-dark:   rgba(255,255,255,0.5);
-  --cx-teal-light:        #0d9488;
-  --cx-teal-dark:         #2dd4bf;
-  --cx-border-light:      rgba(0,0,0,0.08);
-  --cx-border-dark:       rgba(255,255,255,0.07);
-  --cx-green:             #22c55e;
+  /* Brand colors */
+  --cx-purple-deep:    #6B21A8;
+  --cx-purple:         #9B5CF6;
+  --cx-purple-light:   #C084FC;
+  --cx-purple-glow:    rgba(155,92,246,0.15);
+  --cx-green:          #22c55e;
+  --cx-red:            #ef4444;
+  --cx-amber:          #f59e0b;
+
+  /* Light mode tokens */
+  --cx-bg-light:       #F5F0E8;
+  --cx-card-light:     #FEFCF8;
+  --cx-text-light:     #111111;
+  --cx-text-muted-light: rgba(0,0,0,0.5);
+  --cx-border-light:   rgba(0,0,0,0.08);
+
+  /* Dark mode tokens */
+  --cx-bg-dark:        #0D0A12;
+  --cx-card-dark:      #171320;
+  --cx-text-dark:      #F0EDF8;
+  --cx-text-muted-dark: rgba(240,237,248,0.5);
+  --cx-border-dark:    rgba(155,92,246,0.12);
 
   /* Semantic aliases — light mode defaults */
   --bg:         var(--cx-bg-light);
   --card:       var(--cx-card-light);
   --text:       var(--cx-text-light);
   --text-muted: var(--cx-text-muted-light);
-  --teal:       var(--cx-teal-light);
+  --teal:       var(--cx-purple);
   --border:     var(--cx-border-light);
   --green:      var(--cx-green);
-
-  /* Legacy compat — red/amber kept for status badges */
-  --red:   #ef4444;
-  --amber: #f59e0b;
+  --red:        var(--cx-red);
+  --amber:      var(--cx-amber);
+  --glow:       var(--cx-purple-glow);
 }
 
 html.dark {
@@ -37,19 +44,26 @@ html.dark {
   --card:       var(--cx-card-dark);
   --text:       var(--cx-text-dark);
   --text-muted: var(--cx-text-muted-dark);
-  --teal:       var(--cx-teal-dark);
+  --teal:       var(--cx-purple-light);
   --border:     var(--cx-border-dark);
 }
 
 /* ── Reset ──────────────────────────────────────────────────── */
 * { box-sizing: border-box; padding: 0; margin: 0; }
+* { -webkit-tap-highlight-color: transparent; }
 
 html, body {
   max-width: 100vw;
   overflow-x: hidden;
   scroll-behavior: smooth;
-  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: manipulation;
   background: var(--bg);
+}
+
+input, textarea, select {
+  font-size: 16px !important;
 }
 
 /* ── Base ───────────────────────────────────────────────────── */
@@ -98,10 +112,12 @@ button { transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s e
 /* ── Input focus ────────────────────────────────────────────── */
 input:focus, textarea:focus, select:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(13,148,136,0.25);
+  box-shadow: 0 0 0 2px rgba(155,92,246,0.3);
 }
-html.dark input:focus, html.dark textarea:focus, html.dark select:focus {
-  box-shadow: 0 0 0 2px rgba(45,212,191,0.25);
+html.dark input:focus,
+html.dark textarea:focus,
+html.dark select:focus {
+  box-shadow: 0 0 0 2px rgba(192,132,252,0.3);
 }
 
 /* ── Animations ─────────────────────────────────────────────── */
@@ -124,6 +140,11 @@ html.dark input:focus, html.dark textarea:focus, html.dark select:focus {
   to   { opacity: 1; }
 }
 main, .page-root { animation: pageFadeIn 0.25s ease both; }
+.page-root, main, .main-content {
+  min-height: 100dvh;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
 
 /* ── Skeleton loading ───────────────────────────────────────── */
 @keyframes shimmer {
@@ -137,7 +158,7 @@ main, .page-root { animation: pageFadeIn 0.25s ease both; }
   border-radius: 6px;
 }
 html.dark .skeleton {
-  background: linear-gradient(90deg, #1E2220 25%, #252b28 50%, #1E2220 75%);
+  background: linear-gradient(90deg, #171320 25%, #1f1828 50%, #171320 75%);
   background-size: 800px 100%;
 }
 
@@ -150,9 +171,9 @@ html.dark .skeleton {
 .hero-shimmer {
   background: linear-gradient(120deg,
     transparent 0%,
-    rgba(13,148,136,0.04) 40%,
-    rgba(13,148,136,0.07) 50%,
-    rgba(13,148,136,0.04) 60%,
+    rgba(155,92,246,0.04) 40%,
+    rgba(155,92,246,0.07) 50%,
+    rgba(155,92,246,0.04) 60%,
     transparent 100%
   );
   background-size: 300% 300%;
@@ -193,7 +214,7 @@ html.dark .skeleton {
   box-shadow: 0 12px 32px rgba(0,0,0,0.12);
 }
 html.dark .card-lift:hover {
-  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  box-shadow: 0 12px 32px rgba(155,92,246,0.2);
 }
 
 /* ── Typing indicator ────────────────────────────────────────── */

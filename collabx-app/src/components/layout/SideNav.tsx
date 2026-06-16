@@ -5,17 +5,20 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
-const FoxLogo = ({ size = 28 }: { size?: number }) => (
-  <div style={{
-    width: size, height: size,
-    borderRadius: Math.round(size * 0.28) + 'px',
-    overflow: 'hidden',
-    background: '#040404',
-    flexShrink: 0,
-    boxShadow: '0 0 6px rgba(168,85,247,0.3)',
-  }}>
-    <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-  </div>
+const CompassIcon = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24"
+    fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round">
+    <circle cx="12" cy="12" r="9"/>
+    <polygon points="12,5 13.5,10.5 12,12 10.5,10.5"
+      fill="currentColor" stroke="none"/>
+    <polygon points="12,19 10.5,13.5 12,12 13.5,13.5"
+      fill="currentColor" stroke="none" opacity="0.4"/>
+    <polygon points="5,12 10.5,10.5 12,12 10.5,13.5"
+      fill="currentColor" stroke="none"/>
+    <polygon points="19,12 13.5,13.5 12,12 13.5,10.5"
+      fill="currentColor" stroke="none" opacity="0.4"/>
+  </svg>
 )
 
 const CalendarIcon = () => (
@@ -75,7 +78,7 @@ export default function SideNav() {
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const navItems: NavItem[] = [
-    { href: '/discover',  label: 'Discover',  icon: <FoxLogo size={20} /> },
+    { href: '/discover',  label: 'Discover',  icon: <CompassIcon size={20} /> },
     { href: '/studio',    label: 'Studio',    icon: <BuildingIcon /> },
     { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
     { href: '/roster',    label: 'Roster',    icon: <UsersIcon /> },
@@ -101,13 +104,12 @@ export default function SideNav() {
           color: 'var(--text)',
         }}
       >
-        <Link href="/discover" style={{ display: 'flex', alignItems: 'center', gap: '9px', textDecoration: 'none' }}>
-          <span style={{ color: 'var(--teal)', display: 'flex', alignItems: 'center' }}>
-            <FoxLogo size={22} />
-          </span>
+        <Link href="/discover" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+          <img src="/fox-logo.png" width="28" height="28"
+            style={{ objectFit: 'contain' }} alt="CollabX" />
           <span style={{
             fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
-            fontSize: '19px', color: 'var(--text)', letterSpacing: '-0.3px',
+            fontSize: '18px', color: 'var(--text)', letterSpacing: '-0.3px',
           }}>
             Collab<span style={{ color: 'var(--teal)' }}>X</span>
           </span>

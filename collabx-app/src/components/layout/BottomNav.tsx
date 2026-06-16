@@ -4,14 +4,20 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
-const FoxIcon = () => (
-  <div style={{
-    width: '24px', height: '24px',
-    borderRadius: '7px', overflow: 'hidden',
-    background: '#040404', flexShrink: 0,
-  }}>
-    <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-  </div>
+const CompassIcon = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24"
+    fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round">
+    <circle cx="12" cy="12" r="9"/>
+    <polygon points="12,5 13.5,10.5 12,12 10.5,10.5"
+      fill="currentColor" stroke="none"/>
+    <polygon points="12,19 10.5,13.5 12,12 13.5,13.5"
+      fill="currentColor" stroke="none" opacity="0.4"/>
+    <polygon points="5,12 10.5,10.5 12,12 10.5,13.5"
+      fill="currentColor" stroke="none"/>
+    <polygon points="19,12 13.5,13.5 12,12 13.5,10.5"
+      fill="currentColor" stroke="none" opacity="0.4"/>
+  </svg>
 )
 
 const CalendarIcon = () => (
@@ -40,7 +46,7 @@ const UserIcon = () => (
 )
 
 const NAV_ITEMS = [
-  { href: '/discover', label: 'Discover', icon: <FoxIcon /> },
+  { href: '/discover', label: 'Discover', icon: <CompassIcon /> },
   { href: '/bookings', label: 'Bookings', icon: <CalendarIcon /> },
   { href: '/roster',   label: 'Roster',   icon: <UsersIcon /> },
   { href: '/profile',  label: 'Me',       icon: <UserIcon /> },
