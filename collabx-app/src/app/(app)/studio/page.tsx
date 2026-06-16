@@ -22,17 +22,11 @@ type StudioCreator = {
 
 export default function StudioPage() {
   const router = useRouter()
-  const { profile, loading } = useAuth()
+  const { profile } = useAuth()
   const [creators, setCreators] = useState<StudioCreator[]>([])
   const [fetching, setFetching] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
-
-  useEffect(() => {
-    if (!loading && profile?.user_type !== 'studio' && profile?.user_type !== 'brand') {
-      router.replace('/discover')
-    }
-  }, [loading, profile])
 
   const doFetch = async () => {
     setFetching(true)
@@ -79,6 +73,11 @@ export default function StudioPage() {
   }
 
   useEffect(() => { doFetch() }, [])
+
+  if (profile && profile.user_type !== 'studio' && profile.user_type !== 'brand') {
+    router.replace('/discover')
+    return null
+  }
 
   const filtered = creators.filter(c => {
     if (activeFilter === 'All') return true
