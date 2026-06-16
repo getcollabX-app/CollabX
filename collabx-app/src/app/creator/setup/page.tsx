@@ -220,7 +220,7 @@ function CardSlot({ url, onUpload, uid }: { url: string; onUpload: (u: string) =
       >
         <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
           onChange={e => { if (e.target.files?.[0]) attemptUpload(e.target.files[0]); e.target.value = '' }} />
-        {url && status === 'done' && (
+        {url && status !== 'uploading' && status !== 'error' && (
           <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
         )}
         {status === 'uploading' && (
@@ -237,7 +237,7 @@ function CardSlot({ url, onUpload, uid }: { url: string; onUpload: (u: string) =
             </div>
           </div>
         )}
-        {status === 'idle' && (
+        {!url && status === 'idle' && (
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
             <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
           </svg>
@@ -287,7 +287,7 @@ function ContentSlot({ url, onUpload, uid, path }: { url: string; onUpload: (u: 
       >
         <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
           onChange={e => { if (e.target.files?.[0]) attemptUpload(e.target.files[0]); e.target.value = '' }} />
-        {url && status === 'done' && (
+        {url && status !== 'uploading' && status !== 'error' && (
           <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
         )}
         {status === 'uploading' && (
@@ -304,7 +304,7 @@ function ContentSlot({ url, onUpload, uid, path }: { url: string; onUpload: (u: 
             </div>
           </div>
         )}
-        {status === 'idle' && (
+        {!url && status === 'idle' && (
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
             <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
           </svg>
@@ -332,7 +332,7 @@ function detectDevice(): DeviceKind {
 // ── main component ────────────────────────────────────────────────────────────
 
 export default function CreatorSetupPage() {
-  const { user, profile, loading } = useAuth()
+  const { user, loading } = useAuth()
   const router = useRouter()
 
   const [step, setStep]         = useState(0)
@@ -376,20 +376,8 @@ export default function CreatorSetupPage() {
   useEffect(() => {
     if (loading) return
     if (!user) { router.push('/signin'); return }
-    checkDone()
+    loadAndResume()
   }, [user, loading])
-
-  useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.display_name ?? '')
-      setAvatarUrl(profile.avatar_url ?? '')
-      setBio(profile.bio ?? '')
-      setLocation(profile.location ?? '')
-      setCity(profile.city ?? '')
-      if (profile.base_rate) setBaseRate(String(profile.base_rate))
-      if (profile.rates) setRates(profile.rates)
-    }
-  }, [profile])
 
   useEffect(() => {
     setDevice(detectDevice())
@@ -399,12 +387,58 @@ export default function CreatorSetupPage() {
     return () => window.removeEventListener('beforeinstallprompt', onPrompt)
   }, [])
 
-  const checkDone = async () => {
+  const loadAndResume = async () => {
     if (!user) return
     try {
-      const { data } = await supabase.from('creator_listings').select('setup_complete').eq('profile_id', user.id).single()
-      if (data?.setup_complete) { router.push('/discover'); return }
-    } catch { /* not yet set up */ }
+      const [{ data: pd }, { data: ld }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user.id).single(),
+        supabase.from('creator_listings').select('*').eq('profile_id', user.id).single(),
+      ])
+      if (ld?.setup_complete) { router.push('/discover'); return }
+      if (pd) {
+        setDisplayName(pd.display_name ?? '')
+        setBio(pd.bio ?? '')
+        setLocation(pd.location ?? '')
+        setCity(pd.city ?? '')
+        setAvatarUrl(pd.avatar_url ?? '')
+        if (Array.isArray(pd.discovery_card_urls) && pd.discovery_card_urls.length) {
+          const arr = [...pd.discovery_card_urls as string[]]
+          while (arr.length < 6) arr.push('')
+          setCardUrls(arr)
+        }
+        if (Array.isArray(pd.preview_content_urls) && pd.preview_content_urls.length) {
+          const arr = [...pd.preview_content_urls as string[]]
+          while (arr.length < 6) arr.push('')
+          setPreviewUrls(arr)
+        }
+        if (Array.isArray(pd.exclusive_content_urls) && pd.exclusive_content_urls.length) {
+          const arr = [...pd.exclusive_content_urls as string[]]
+          while (arr.length < 6) arr.push('')
+          setExclusiveUrls(arr)
+        }
+        if (pd.content_unlock_price) setUnlockPrice(String(pd.content_unlock_price))
+        if (pd.available_now != null) setAvailableNow(pd.available_now as boolean)
+        if (pd.base_rate) setBaseRate(String(pd.base_rate))
+        if (pd.rates) setRates(pd.rates as Rate[])
+      }
+      if (ld) {
+        if (Array.isArray(ld.categories) && ld.categories.length) setCategories(ld.categories as string[])
+        if (ld.accept_bookings != null) setAcceptBookings(ld.accept_bookings as boolean)
+        if (Array.isArray(ld.who_can_book) && ld.who_can_book.length) setWhoCanBook(ld.who_can_book as string[])
+        if (ld.roster_price) setRosterPrice(String(ld.roster_price))
+        if (ld.roster_perks) setRosterPerks(ld.roster_perks as string)
+      }
+      // Determine resume step
+      let s = 0
+      if (!pd?.display_name) s = 0
+      else if (!pd.bio && !pd.location) s = 1
+      else if (!(Array.isArray(pd.discovery_card_urls) && pd.discovery_card_urls.length)) s = 2
+      else if (!(Array.isArray(pd.preview_content_urls) && pd.preview_content_urls.length) && !(Array.isArray(pd.exclusive_content_urls) && pd.exclusive_content_urls.length)) s = 3
+      else if (ld?.accept_bookings === null || ld?.accept_bookings === undefined) s = 4
+      else if (ld?.accept_bookings === true && !pd?.base_rate) s = 5
+      else s = 6
+      setStep(s)
+    } catch { /* first visit — stay at step 0 */ }
     setChecking(false)
   }
 
@@ -439,8 +473,8 @@ export default function CreatorSetupPage() {
 
   // ── per-step saves ────────────────────────────────────────────────────────
 
-  const saveIdentity = async (): Promise<boolean> => {
-    if (!user) return false
+  const saveIdentity = async (): Promise<string | null> => {
+    if (!user) return 'Not signed in'
     const { error: e } = await supabase.from('profiles').update({
       display_name: displayName.trim() || null,
       bio: bio || null,
@@ -448,29 +482,32 @@ export default function CreatorSetupPage() {
       city: city || null,
       avatar_url: avatarUrl || null,
     }).eq('id', user.id)
-    return !e
+    if (e) { console.error('saveIdentity:', e); return e.message }
+    return null
   }
 
-  const saveCards = async (): Promise<boolean> => {
-    if (!user) return false
+  const saveCards = async (): Promise<string | null> => {
+    if (!user) return 'Not signed in'
     const { error: e } = await supabase.from('profiles').update({
       discovery_card_urls: cardUrls.filter(Boolean),
     }).eq('id', user.id)
-    return !e
+    if (e) { console.error('saveCards:', e); return e.message }
+    return null
   }
 
-  const saveContent = async (): Promise<boolean> => {
-    if (!user) return false
+  const saveContent = async (): Promise<string | null> => {
+    if (!user) return 'Not signed in'
     const { error: e } = await supabase.from('profiles').update({
       preview_content_urls: previewUrls.filter(Boolean),
       exclusive_content_urls: exclusiveUrls.filter(Boolean),
       content_unlock_price: parseFloat(unlockPrice) || 9.99,
     }).eq('id', user.id)
-    return !e
+    if (e) { console.error('saveContent:', e); return e.message }
+    return null
   }
 
-  const saveBookings = async (): Promise<boolean> => {
-    if (!user) return false
+  const saveBookings = async (): Promise<string | null> => {
+    if (!user) return 'Not signed in'
     const [pRes, lRes] = await Promise.all([
       supabase.from('profiles').update({ available_now: availableNow }).eq('id', user.id),
       supabase.from('creator_listings').upsert({
@@ -482,11 +519,13 @@ export default function CreatorSetupPage() {
         setup_complete: false,
       }, { onConflict: 'profile_id' }),
     ])
-    return !pRes.error && !lRes.error
+    const e = pRes.error ?? lRes.error
+    if (e) { console.error('saveBookings:', e); return e.message }
+    return null
   }
 
-  const saveRates = async (): Promise<boolean> => {
-    if (!user) return false
+  const saveRates = async (): Promise<string | null> => {
+    if (!user) return 'Not signed in'
     const [pRes, lRes] = await Promise.all([
       supabase.from('profiles').update({
         base_rate: parseFloat(baseRate) || null,
@@ -498,20 +537,22 @@ export default function CreatorSetupPage() {
         roster_perks: rosterPerks || null,
       }, { onConflict: 'profile_id' }),
     ])
-    return !pRes.error && !lRes.error
+    const e = pRes.error ?? lRes.error
+    if (e) { console.error('saveRates:', e); return e.message }
+    return null
   }
 
   const handleNext = async () => {
     setSaving(true)
     setError('')
-    let ok = true
-    if (step === 1) ok = await saveIdentity()
-    else if (step === 2) ok = await saveCards()
-    else if (step === 3) ok = await saveContent()
-    else if (step === 4) ok = await saveBookings()
-    else if (step === 5) ok = await saveRates()
-    if (ok) nextStep()
-    else setError('Failed to save. Please try again.')
+    let err: string | null = null
+    if (step === 1) err = await saveIdentity()
+    else if (step === 2) err = await saveCards()
+    else if (step === 3) err = await saveContent()
+    else if (step === 4) err = await saveBookings()
+    else if (step === 5) err = await saveRates()
+    if (!err) nextStep()
+    else setError(err)
     setSaving(false)
   }
 
