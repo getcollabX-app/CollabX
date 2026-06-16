@@ -170,6 +170,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  // Tab backgrounding recovery: re-validate session and unblock any stuck loading state
+  useEffect(() => {
+    let fallback: ReturnType<typeof setTimeout> | null = null
+
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || !isMounted.current) return
+      // 8-second safety net — if refreshSession hangs, force loading off anyway
+      fallback = setTimeout(() => {
+        if (isMounted.current) setLoading(false)
+      }, 8000)
+      try {
+        // Fires TOKEN_REFRESHED in onAuthStateChange, updating session/profile state
+        // and reconnecting the Supabase realtime WebSocket after it drops while backgrounded
+        await supabase.auth.refreshSession()
+      } catch {}
+      if (fallback) { clearTimeout(fallback); fallback = null }
+      if (isMounted.current) setLoading(false)
+    }
+
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      if (fallback) clearTimeout(fallback)
+    }
+  }, [])
+
   const signOut = async () => {
     intentionalSignOutRef.current = true
     hadUserRef.current = false
