@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getStripe } from '@/lib/stripe'
+import { sendEmail, emailTemplate } from '@/lib/email'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -70,6 +71,29 @@ export async function POST(req: NextRequest) {
       .eq('id', reference_id)
     if (bookingErr) console.error('Webhook error: failed to update booking payment_status for:', reference_id, bookingErr)
     else console.log('Updated bookings payment_status for:', reference_id)
+
+    // Notify creator of new booking request
+    const { data: booking } = await supabase
+      .from('bookings')
+      .select('creator_id')
+      .eq('id', reference_id)
+      .single()
+    if (booking?.creator_id) {
+      const { data: adminData } = await supabase.auth.admin.getUserById(booking.creator_id)
+      const creatorEmail = adminData?.user?.email
+      if (creatorEmail) {
+        await sendEmail(
+          creatorEmail,
+          'New booking request',
+          emailTemplate(
+            'New booking request',
+            'You have a new booking request. Check your Bookings tab to respond.',
+            'View Booking',
+            'https://collabxapp.com/bookings',
+          ),
+        )
+      }
+    }
   }
 
   if (type === 'boost_credits') {
@@ -87,6 +111,21 @@ export async function POST(req: NextRequest) {
         .eq('profile_id', reference_id)
       if (creditsErr) console.error('Webhook error: failed to update boost_credits for:', reference_id, creditsErr)
       else console.log('Updated boost_credits for:', reference_id, '+', qty)
+
+      const { data: adminData } = await supabase.auth.admin.getUserById(reference_id)
+      const userEmail = adminData?.user?.email
+      if (userEmail) {
+        await sendEmail(
+          userEmail,
+          'Credits purchased',
+          emailTemplate(
+            'Purchase confirmed',
+            'Your credits have been added to your account.',
+            'View Balance',
+            'https://collabxapp.com/profile',
+          ),
+        )
+      }
     }
   }
 
@@ -106,6 +145,21 @@ export async function POST(req: NextRequest) {
         )
       if (accessErr) console.error('Webhook error: failed to grant content_access for:', reference_id, accessErr)
       else console.log('Granted content_access:', purchase.user_id, '→', reference_id)
+
+      const { data: adminData } = await supabase.auth.admin.getUserById(purchase.user_id)
+      const userEmail = adminData?.user?.email
+      if (userEmail) {
+        await sendEmail(
+          userEmail,
+          'Content unlocked',
+          emailTemplate(
+            'Content unlocked',
+            'You now have access to the exclusive content.',
+            'View Content',
+            'https://collabxapp.com/discover',
+          ),
+        )
+      }
     }
   }
 

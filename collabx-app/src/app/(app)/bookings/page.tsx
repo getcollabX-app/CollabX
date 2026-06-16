@@ -275,6 +275,11 @@ function CreatorView({
       released_amount: Math.round(b.total_amount * 0.2),
     }).eq('id', b.id)
     if (error) throw error
+    fetch('/api/notify/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'confirmed', fanId: b.booker_id }),
+    }).catch(() => {})
   })
 
   const declineBooking = (b: Booking) => {
@@ -282,6 +287,11 @@ function CreatorView({
     runAction(b.id, async () => {
       const { error } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
       if (error) throw error
+      fetch('/api/notify/booking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'declined', fanId: b.booker_id }),
+      }).catch(() => {})
     })
   }
 

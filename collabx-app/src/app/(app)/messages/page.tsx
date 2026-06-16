@@ -226,6 +226,14 @@ function MessagesPage() {
     }).select().single()
     if (data) {
       setMessages(prev => prev.map(m => m.id === optimistic.id ? data : m))
+      const recipientId = selectedConv.participant_1 === user.id
+        ? selectedConv.participant_2
+        : selectedConv.participant_1
+      fetch('/api/notify/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipientId }),
+      }).catch(() => {})
     } else if (sendErr) {
       setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, failed: true } : m))
     }
