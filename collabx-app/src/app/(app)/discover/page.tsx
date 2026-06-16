@@ -117,8 +117,13 @@ function ExpandView({
 
   const [showBooking, setShowBooking] = useState(false)
   const [bookDate, setBookDate] = useState('')
+  const [bookTime, setBookTime] = useState('')
+  const [bookCity, setBookCity] = useState('')
+  const [bookPhone, setBookPhone] = useState('')
+  const [bookRateId, setBookRateId] = useState('')
   const [bookNotes, setBookNotes] = useState('')
   const [bookLoading, setBookLoading] = useState(false)
+  const [bookSuccess, setBookSuccess] = useState(false)
   const [msgTooltip, setMsgTooltip] = useState(false)
 
   const perks = creator.roster_perks
@@ -156,32 +161,36 @@ function ExpandView({
     if (!bookDate) return
     setBookLoading(true)
     try {
-      const rate = p.base_rate ?? 350
+      const selectedRate = bookRateId && p.rates
+        ? p.rates.find(r => r.label === bookRateId) ?? null
+        : null
+      const rate = selectedRate?.amount ?? p.base_rate ?? 350
       const { data: booking, error } = await supabase.from('bookings').insert({
         creator_id: p.id,
         booker_id: user.id,
         shoot_date: bookDate,
+        time_of_day: bookTime || null,
         content_type: creator.content_type ?? 'session',
         notes: bookNotes || null,
         total_amount: rate,
         bid_amount: rate,
         escrow_held: Math.round(rate * 0.8),
-        released_amount: Math.round(rate * 0.2),
+        released_amount: 0,
         status: 'pending',
+        booker_phone: bookPhone || null,
+        booker_city: bookCity || null,
+        selected_rate_id: bookRateId || null,
       }).select().single()
-
       if (error || !booking) throw new Error(error?.message ?? 'Could not create booking')
-
-      await startCheckout({
-        type: 'booking',
-        referenceId: booking.id,
-        amountCents: Math.round(rate * 100),
-        description: `Session with ${p.display_name ?? 'Creator'}`,
-        returnPath: '/bookings',
-        userId: user.id,
-      })
+      fetch('/api/notify/booking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'created', creatorId: p.id }),
+      }).catch(() => {})
+      setBookSuccess(true)
     } catch (e: any) {
       alert(e.message ?? 'Booking failed')
+    } finally {
       setBookLoading(false)
     }
   }
@@ -350,38 +359,91 @@ function ExpandView({
       {showBooking && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ padding: '16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <button onClick={() => setShowBooking(false)} style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '20px', padding: 0, lineHeight: 1 }}>←</button>
+            <button onClick={() => { setShowBooking(false); setBookSuccess(false) }} style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '20px', padding: 0, lineHeight: 1 }}>←</button>
             <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)' }}>
               Book {p.display_name}
             </span>
           </div>
-          <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
-            {p.base_rate && (
-              <div style={{ padding: '13px 16px', background: 'var(--card)', borderRadius: '12px', border: '1px solid var(--border)', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{creator.content_type ?? 'Session'}</span>
-                <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${p.base_rate.toLocaleString()}</span>
+
+          {bookSuccess ? (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+              <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(34,197,94,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
+                <span style={{ fontSize: '24px' }}>✓</span>
               </div>
-            )}
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Date</label>
-              <input type="date" value={bookDate} onChange={e => setBookDate(e.target.value)} min={todayStr} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
+              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Request sent!</p>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5, marginBottom: '24px' }}>
+                {p.display_name ?? 'The creator'} will review your request and respond shortly.
+              </p>
+              <button onClick={() => { setShowBooking(false); setBookSuccess(false) }} style={{ padding: '12px 28px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>
+                Done
+              </button>
             </div>
-            <div style={{ marginBottom: '24px' }}>
-              <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Notes (optional)</label>
-              <textarea value={bookNotes} onChange={e => setBookNotes(e.target.value)} placeholder="What's the shoot about?" rows={4} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none' }} />
-            </div>
-          </div>
-          <div style={{ padding: '12px 16px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)' }}>
-            <button onClick={handleBook} disabled={!bookDate || bookLoading} style={{
-              width: '100%', padding: '14px', borderRadius: '12px', border: 'none',
-              background: !bookDate || bookLoading ? 'var(--border)' : 'var(--teal)',
-              color: !bookDate || bookLoading ? 'var(--text-muted)' : '#fff',
-              fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '15px',
-              cursor: !bookDate || bookLoading ? 'not-allowed' : 'pointer',
-            }}>
-              {bookLoading ? 'Processing…' : `Confirm Booking${p.base_rate ? ` · $${p.base_rate.toLocaleString()}` : ''}`}
-            </button>
-          </div>
+          ) : (
+            <>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '20px 16px' }}>
+                {/* Rate selection */}
+                {(p.base_rate || (p.rates && p.rates.length > 0)) && (
+                  <div style={{ marginBottom: '18px' }}>
+                    <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '8px' }}>Rate / Package</label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {p.base_rate && (
+                        <button onClick={() => setBookRateId('')} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${!bookRateId ? 'var(--teal)' : 'var(--border)'}`, background: !bookRateId ? 'rgba(13,148,136,0.06)' : 'var(--card)', cursor: 'pointer', width: '100%' }}>
+                          <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{creator.content_type ?? 'Session'}</span>
+                          <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${p.base_rate.toLocaleString()}</span>
+                        </button>
+                      )}
+                      {p.rates?.map((rate, i) => (
+                        <button key={i} onClick={() => setBookRateId(rate.label)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${bookRateId === rate.label ? 'var(--teal)' : 'var(--border)'}`, background: bookRateId === rate.label ? 'rgba(13,148,136,0.06)' : 'var(--card)', cursor: 'pointer', width: '100%' }}>
+                          <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{rate.label}</span>
+                          <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${rate.amount.toLocaleString()}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Date + Time row */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Date *</label>
+                    <input type="date" value={bookDate} onChange={e => setBookDate(e.target.value)} min={todayStr} style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Time</label>
+                    <input type="time" value={bookTime} onChange={e => setBookTime(e.target.value)} style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
+                  </div>
+                </div>
+
+                {/* City + Phone row */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>City</label>
+                    <input type="text" value={bookCity} onChange={e => setBookCity(e.target.value)} placeholder="City" style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Phone</label>
+                    <input type="tel" value={bookPhone} onChange={e => setBookPhone(e.target.value)} placeholder="+1 555 0100" style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '8px' }}>
+                  <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Notes (optional)</label>
+                  <textarea value={bookNotes} onChange={e => setBookNotes(e.target.value)} placeholder="What's the shoot about?" rows={3} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none' }} />
+                </div>
+              </div>
+              <div style={{ padding: '12px 16px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)' }}>
+                <button onClick={handleBook} disabled={!bookDate || bookLoading} style={{
+                  width: '100%', padding: '14px', borderRadius: '12px', border: 'none',
+                  background: !bookDate || bookLoading ? 'var(--border)' : 'var(--teal)',
+                  color: !bookDate || bookLoading ? 'var(--text-muted)' : '#fff',
+                  fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '15px',
+                  cursor: !bookDate || bookLoading ? 'not-allowed' : 'pointer',
+                }}>
+                  {bookLoading ? 'Sending…' : 'Send Booking Request'}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
 

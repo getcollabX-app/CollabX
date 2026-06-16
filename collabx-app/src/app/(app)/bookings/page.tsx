@@ -4,8 +4,9 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { startCheckout } from '@/lib/checkout'
 
-type BookingStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'disputed'
+type BookingStatus = 'pending' | 'awaiting_payment' | 'countered' | 'declined' | 'confirmed' | 'completed' | 'cancelled' | 'disputed'
 
 type Booking = {
   id: string
@@ -13,12 +14,19 @@ type Booking = {
   creator_id: string
   content_type: string | null
   shoot_date: string
+  time_of_day: string | null
   total_amount: number
   escrow_held: number | null
   status: BookingStatus
+  payment_status: string | null
   notes: string | null
   booker_confirmed: boolean | null
   creator_confirmed: boolean | null
+  booker_phone: string | null
+  booker_city: string | null
+  counter_offer_date: string | null
+  counter_offer_time: string | null
+  counter_offer_fee: number | null
   created_at: string
 }
 
@@ -32,11 +40,14 @@ type Profile = {
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
 const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
-  pending:   { color: '#f59e0b',       bg: 'rgba(245,158,11,0.1)' },
-  confirmed: { color: 'var(--teal)',   bg: 'rgba(13,148,136,0.1)' },
-  completed: { color: 'var(--text-muted)', bg: 'var(--border)' },
-  cancelled: { color: 'var(--text-muted)', bg: 'var(--border)' },
-  disputed:  { color: '#ef4444',       bg: 'rgba(239,68,68,0.1)' },
+  pending:          { color: '#f59e0b',           bg: 'rgba(245,158,11,0.1)' },
+  awaiting_payment: { color: '#8b5cf6',           bg: 'rgba(139,92,246,0.1)' },
+  countered:        { color: '#f59e0b',           bg: 'rgba(245,158,11,0.08)' },
+  confirmed:        { color: 'var(--teal)',       bg: 'rgba(13,148,136,0.1)' },
+  completed:        { color: 'var(--text-muted)', bg: 'var(--border)' },
+  cancelled:        { color: 'var(--text-muted)', bg: 'var(--border)' },
+  declined:         { color: 'var(--text-muted)', bg: 'var(--border)' },
+  disputed:         { color: '#ef4444',           bg: 'rgba(239,68,68,0.1)' },
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -47,7 +58,7 @@ function StatusBadge({ status }: { status: string }) {
       background: s.bg, color: s.color, fontFamily: 'Space Grotesk, sans-serif',
       flexShrink: 0,
     }}>
-      {status.charAt(0).toUpperCase() + status.slice(1)}
+      {status.replace('_', ' ').charAt(0).toUpperCase() + status.replace('_', ' ').slice(1)}
     </span>
   )
 }
@@ -64,21 +75,26 @@ function FanView({
   bookings,
   profiles,
   paymentStatus,
+  userId,
+  refetch,
 }: {
   bookings: Booking[]
   profiles: Record<string, Profile>
   paymentStatus: string | null
+  userId: string
+  refetch: () => void
 }) {
   const router = useRouter()
   const [tab, setTab] = useState<FanTab>('upcoming')
+  const [acting, setActing] = useState<string | null>(null)
   const [clearedAt, setClearedAt] = useState<number | null>(() => {
     if (typeof window === 'undefined') return null
     const v = localStorage.getItem('bookings_cleared_at')
     return v ? Number(v) : null
   })
 
-  const upcoming = bookings.filter(b => ['pending', 'confirmed'].includes(b.status))
-  const allPast   = bookings.filter(b => ['completed', 'cancelled', 'disputed'].includes(b.status))
+  const upcoming = bookings.filter(b => ['pending', 'awaiting_payment', 'countered', 'confirmed'].includes(b.status))
+  const allPast   = bookings.filter(b => ['completed', 'cancelled', 'declined', 'disputed'].includes(b.status))
   const past = clearedAt
     ? allPast.filter(b => new Date(b.created_at).getTime() > clearedAt)
     : allPast
@@ -109,7 +125,7 @@ function FanView({
 
         {paymentStatus === 'success' && (
           <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>
-            ✓ Payment successful — your booking request has been sent to the creator.
+            ✓ Payment successful — your booking has been confirmed.
           </div>
         )}
         {paymentStatus === 'cancelled' && (
@@ -169,6 +185,7 @@ function FanView({
             {current.map(b => {
               const creator = profiles[b.creator_id]
               const fee = Math.round(b.total_amount * 0.08)
+              const isActing = acting === b.id
               return (
                 <div key={b.id} style={{
                   background: 'var(--card)', border: '1px solid var(--border)',
@@ -188,6 +205,7 @@ function FanView({
                       </div>
                       <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
                         {b.content_type ?? 'Session'} · {formatDate(b.shoot_date)}
+                        {b.time_of_day ? ` · ${b.time_of_day}` : ''}
                       </p>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -199,9 +217,102 @@ function FanView({
                       </div>
                     </div>
                   </div>
+
                   {b.notes && (
                     <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', borderLeft: '2px solid var(--border)' }}>
                       {b.notes}
+                    </div>
+                  )}
+
+                  {/* Pay Now — creator approved, awaiting payment */}
+                  {b.status === 'awaiting_payment' && (
+                    <button
+                      disabled={isActing}
+                      onClick={async () => {
+                        setActing(b.id)
+                        try {
+                          await startCheckout({
+                            type: 'booking',
+                            referenceId: b.id,
+                            amountCents: Math.round((b.total_amount * 1.08) * 100),
+                            description: `Booking with ${creator?.display_name ?? 'creator'}`,
+                            returnPath: '/bookings',
+                            userId,
+                          })
+                        } catch {
+                          setActing(null)
+                        }
+                      }}
+                      style={{
+                        width: '100%', marginTop: '12px', padding: '10px',
+                        borderRadius: '10px', border: 'none',
+                        background: 'var(--teal)', color: '#fff',
+                        fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                        fontSize: '13px', cursor: 'pointer',
+                        opacity: isActing ? 0.5 : 1,
+                      }}
+                    >
+                      {isActing ? 'Redirecting…' : `Pay Now · $${Math.round(b.total_amount * 1.08)} →`}
+                    </button>
+                  )}
+
+                  {/* Counter offer — accept or decline */}
+                  {b.status === 'countered' && (
+                    <div style={{ marginTop: '12px', padding: '10px 12px', background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px' }}>
+                      <p style={{ fontSize: '11px', fontWeight: 500, color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 6px' }}>
+                        Creator proposed new terms
+                      </p>
+                      <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', flexWrap: 'wrap', marginBottom: '10px' }}>
+                        {b.counter_offer_date && <span>📅 {formatDate(b.counter_offer_date)}</span>}
+                        {b.counter_offer_time && <span>🕐 {b.counter_offer_time}</span>}
+                        {b.counter_offer_fee != null && <span>💰 ${b.counter_offer_fee}</span>}
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          disabled={isActing}
+                          onClick={async () => {
+                            setActing(b.id)
+                            const { error } = await supabase.from('bookings').update({ status: 'declined' }).eq('id', b.id)
+                            if (!error) refetch()
+                            setActing(null)
+                          }}
+                          style={{
+                            flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                            border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)',
+                            color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                            fontSize: '12px', opacity: isActing ? 0.5 : 1,
+                          }}
+                        >
+                          Decline
+                        </button>
+                        <button
+                          disabled={isActing}
+                          onClick={async () => {
+                            setActing(b.id)
+                            try {
+                              const fee = b.counter_offer_fee ?? b.total_amount
+                              await startCheckout({
+                                type: 'booking',
+                                referenceId: b.id,
+                                amountCents: Math.round(fee * 1.08 * 100),
+                                description: `Booking with ${creator?.display_name ?? 'creator'}`,
+                                returnPath: '/bookings',
+                                userId,
+                              })
+                            } catch {
+                              setActing(null)
+                            }
+                          }}
+                          style={{
+                            flex: 2, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                            border: 'none', background: 'var(--teal)', color: '#fff',
+                            fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                            fontSize: '12px', opacity: isActing ? 0.5 : 1,
+                          }}
+                        >
+                          {isActing ? 'Redirecting…' : 'Accept & Pay →'}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -237,6 +348,11 @@ function CreatorView({
   const [tab, setTab] = useState<CreatorTabKey>('roster')
   const [acting, setActing] = useState<string | null>(null)
   const [actingError, setActingError] = useState<string | null>(null)
+  const [rejectPopupId, setRejectPopupId] = useState<string | null>(null)
+  const [counterFormId, setCounterFormId] = useState<string | null>(null)
+  const [counterDate, setCounterDate] = useState('')
+  const [counterTime, setCounterTime] = useState('')
+  const [counterFee, setCounterFee] = useState('')
 
   const mine = bookings.filter(b => b.creator_id === userId)
 
@@ -269,31 +385,49 @@ function CreatorView({
     }
   }
 
-  const acceptBooking = (b: Booking) => runAction(b.id, async () => {
+  const approveBooking = (b: Booking) => runAction(b.id, async () => {
     const { error } = await supabase.from('bookings').update({
-      status: 'confirmed',
-      released_amount: Math.round(b.total_amount * 0.2),
+      status: 'awaiting_payment',
     }).eq('id', b.id)
     if (error) throw error
     fetch('/api/notify/booking', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'confirmed', fanId: b.booker_id }),
+      body: JSON.stringify({ type: 'awaiting_payment', fanId: b.booker_id }),
     }).catch(() => {})
   })
 
   const declineBooking = (b: Booking) => {
-    if (!window.confirm('Decline this booking? The booker will be notified.')) return
-    runAction(b.id, async () => {
-      const { error } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
-      if (error) throw error
-      fetch('/api/notify/booking', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'declined', fanId: b.booker_id }),
-      }).catch(() => {})
-    })
+    setRejectPopupId(b.id)
   }
+
+  const confirmDecline = (b: Booking) => runAction(b.id, async () => {
+    const { error } = await supabase.from('bookings').update({ status: 'declined' }).eq('id', b.id)
+    if (error) throw error
+    setRejectPopupId(null)
+    fetch('/api/notify/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'declined', fanId: b.booker_id }),
+    }).catch(() => {})
+  })
+
+  const counterBooking = (b: Booking) => runAction(b.id, async () => {
+    const { error } = await supabase.from('bookings').update({
+      status: 'countered',
+      counter_offer_date: counterDate || null,
+      counter_offer_time: counterTime || null,
+      counter_offer_fee: counterFee ? parseFloat(counterFee) : null,
+    }).eq('id', b.id)
+    if (error) throw error
+    setCounterFormId(null)
+    setCounterDate(''); setCounterTime(''); setCounterFee('')
+    fetch('/api/notify/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'countered', fanId: b.booker_id }),
+    }).catch(() => {})
+  })
 
   const confirmShoot = (b: Booking) => runAction(b.id, async () => {
     const { data, error } = await supabase
@@ -430,7 +564,13 @@ function CreatorView({
                           </div>
                           <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
                             {b.content_type ?? 'Session'} · {formatDate(b.shoot_date)}
+                            {b.time_of_day ? ` · ${b.time_of_day}` : ''}
                           </p>
+                          {(b.booker_city || b.booker_phone) && (
+                            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '2px 0 0' }}>
+                              {[b.booker_city, b.booker_phone].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -445,26 +585,127 @@ function CreatorView({
                       </div>
                     </div>
 
-                    {/* Pending actions */}
-                    {b.status === 'pending' && (
-                      <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                        <button onClick={() => declineBooking(b)} disabled={isActing} style={{
-                          flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer',
-                          border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)',
-                          color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
-                          fontSize: '13px', opacity: isActing ? 0.5 : 1,
-                        }}>
-                          Decline
-                        </button>
-                        <button onClick={() => acceptBooking(b)} disabled={isActing} style={{
-                          flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer',
-                          border: 'none', background: 'var(--teal)', color: '#fff',
-                          fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
-                          fontSize: '13px', opacity: isActing ? 0.5 : 1,
-                        }}>
-                          {isActing ? 'Confirming…' : '✓ Confirm'}
-                        </button>
+                    {b.notes && (
+                      <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', borderLeft: '2px solid var(--border)' }}>
+                        {b.notes}
                       </div>
+                    )}
+
+                    {/* Pending actions: Approve / Decline → popup → counter or confirm-decline */}
+                    {b.status === 'pending' && (
+                      <>
+                        {rejectPopupId === b.id ? (
+                          <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px' }}>
+                            <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 10px' }}>
+                              Propose different terms instead?
+                            </p>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                              <button
+                                onClick={() => { setRejectPopupId(null); setCounterFormId(b.id) }}
+                                style={{
+                                  flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                                  border: '1px solid var(--border)', background: 'var(--card)',
+                                  color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                                  fontSize: '12px',
+                                }}
+                              >
+                                Yes, counter
+                              </button>
+                              <button
+                                onClick={() => confirmDecline(b)}
+                                disabled={isActing}
+                                style={{
+                                  flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                                  border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)',
+                                  color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                                  fontSize: '12px', opacity: isActing ? 0.5 : 1,
+                                }}
+                              >
+                                {isActing ? 'Declining…' : 'No, decline'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : counterFormId === b.id ? (
+                          <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(139,92,246,0.05)', border: '1px solid rgba(139,92,246,0.15)', borderRadius: '10px' }}>
+                            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 10px' }}>
+                              Propose new terms
+                            </p>
+                            <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                              <input
+                                type="date"
+                                value={counterDate}
+                                onChange={e => setCounterDate(e.target.value)}
+                                style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px' }}
+                              />
+                              <input
+                                type="text"
+                                value={counterTime}
+                                onChange={e => setCounterTime(e.target.value)}
+                                placeholder="Time (e.g. 3pm)"
+                                style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px' }}
+                              />
+                            </div>
+                            <input
+                              type="number"
+                              value={counterFee}
+                              onChange={e => setCounterFee(e.target.value)}
+                              placeholder="Proposed fee (optional)"
+                              style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px', boxSizing: 'border-box' }}
+                            />
+                            <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                              <button
+                                onClick={() => { setCounterFormId(null); setCounterDate(''); setCounterTime(''); setCounterFee('') }}
+                                style={{
+                                  flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                                  border: '1px solid var(--border)', background: 'transparent',
+                                  color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px',
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                onClick={() => counterBooking(b)}
+                                disabled={isActing || (!counterDate && !counterTime && !counterFee)}
+                                style={{
+                                  flex: 2, padding: '8px', borderRadius: '8px', cursor: 'pointer',
+                                  border: 'none', background: 'var(--cx-purple)', color: '#fff',
+                                  fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                                  fontSize: '12px',
+                                  opacity: (isActing || (!counterDate && !counterTime && !counterFee)) ? 0.5 : 1,
+                                }}
+                              >
+                                {isActing ? 'Sending…' : 'Send Counter →'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                            <button onClick={() => declineBooking(b)} disabled={isActing} style={{
+                              flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer',
+                              border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)',
+                              color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                              fontSize: '13px', opacity: isActing ? 0.5 : 1,
+                            }}>
+                              Decline
+                            </button>
+                            <button onClick={() => approveBooking(b)} disabled={isActing} style={{
+                              flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer',
+                              border: 'none', background: 'var(--teal)', color: '#fff',
+                              fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                              fontSize: '13px', opacity: isActing ? 0.5 : 1,
+                            }}>
+                              {isActing ? 'Approving…' : '✓ Approve'}
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {/* Awaiting payment — waiting on booker */}
+                    {b.status === 'awaiting_payment' && (
+                      <p style={{ margin: '10px 0 0', fontSize: '11px', color: '#8b5cf6', fontFamily: 'Space Grotesk, sans-serif' }}>
+                        ⏳ Awaiting payment from booker
+                      </p>
                     )}
 
                     {/* Shoot complete button */}
@@ -482,12 +723,6 @@ function CreatorView({
                       <p style={{ margin: '10px 0 0', fontSize: '11px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif' }}>
                         ⏳ Waiting for booker to confirm
                       </p>
-                    )}
-
-                    {b.notes && (
-                      <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', borderLeft: '2px solid var(--border)' }}>
-                        {b.notes}
-                      </div>
                     )}
                   </div>
                 )
@@ -545,7 +780,22 @@ function BookingsContent() {
 
     if (bErr) { setFetchError(true); setFetching(false); return }
 
-    const allBookings = (bData ?? []) as Booking[]
+    let allBookings = (bData ?? []) as Booking[]
+
+    // Auto-promote: awaiting_payment + paid → confirmed
+    const toPromote = allBookings.filter(
+      b => b.status === 'awaiting_payment' && b.payment_status === 'paid'
+    )
+    if (toPromote.length > 0) {
+      await supabase
+        .from('bookings')
+        .update({ status: 'confirmed' })
+        .in('id', toPromote.map(b => b.id))
+      allBookings = allBookings.map(b =>
+        toPromote.some(p => p.id === b.id) ? { ...b, status: 'confirmed' as BookingStatus } : b
+      )
+    }
+
     setBookings(allBookings)
 
     // Batch-fetch all counterpart profiles to avoid N+1
@@ -613,6 +863,8 @@ function BookingsContent() {
       bookings={bookings.filter(b => b.booker_id === user?.id)}
       profiles={profiles}
       paymentStatus={paymentStatus}
+      userId={user!.id}
+      refetch={fetchAll}
     />
   )
 }

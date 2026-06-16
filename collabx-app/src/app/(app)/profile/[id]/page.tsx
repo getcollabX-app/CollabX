@@ -18,11 +18,16 @@ function CreatorProfilePage() {
   const [loadingProfile, setLoadingProfile] = useState(true)
   const [bidAmount, setBidAmount] = useState('')
   const [shootDate, setShootDate] = useState('')
+  const [shootTime, setShootTime] = useState('')
+  const [bookCity, setBookCity] = useState('')
+  const [bookPhone, setBookPhone] = useState('')
+  const [bookRateId, setBookRateId] = useState('')
   const [contentType, setContentType] = useState('Solo')
   const [notes, setNotes] = useState('')
   const [fetchError, setFetchError] = useState(false)
   const [bookingLoading, setBookingLoading] = useState(false)
   const [bookingError, setBookingError] = useState('')
+  const [bookingSuccess, setBookingSuccess] = useState(false)
   const [activeTab, setActiveTab] = useState<'public' | 'vault'>('public')
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [subLoading, setSubLoading] = useState(false)
@@ -91,8 +96,11 @@ function CreatorProfilePage() {
     if (!user) { router.push(`/signin?redirect=/profile/${id}`); return }
     if (!creator) return
     if (!shootDate) { setBookingError('Please select a shoot date'); return }
-    const total = parseInt(bidAmount, 10)
-    if (!total || total <= 0) { setBookingError('Please enter a valid amount'); return }
+
+    const selectedRate = bookRateId && creator.rates
+      ? (creator.rates as Array<{ amount: number; label: string }>).find(r => r.label === bookRateId) ?? null
+      : null
+    const total = selectedRate?.amount ?? (parseInt(bidAmount, 10) || creator.base_rate || 350)
 
     setBookingLoading(true)
     setBookingError('')
@@ -106,6 +114,7 @@ function CreatorProfilePage() {
       booker_id: user.id,
       creator_id: creator.id,
       shoot_date: shootDate,
+      time_of_day: shootTime || null,
       content_type: contentType,
       notes: notes || null,
       total_amount: total,
@@ -113,31 +122,27 @@ function CreatorProfilePage() {
       released_amount: 0,
       bid_amount: total,
       status: 'pending',
+      booker_phone: bookPhone || null,
+      booker_city: bookCity || null,
+      selected_rate_id: bookRateId || null,
     }).select().single()
 
+    clearTimeout(timeout)
+
     if (bookingErr || !booking) {
-      clearTimeout(timeout)
       setBookingError(bookingErr?.message ?? 'Failed to create booking')
       setBookingLoading(false)
       return
     }
 
-    try {
-      await startCheckout({
-        type: 'booking',
-        referenceId: booking.id,
-        amountCents: total * 100,
-        description: `${contentType} with ${creator.display_name ?? 'creator'}`,
-        returnPath: '/bookings',
-        userId: user.id,
-      })
-      clearTimeout(timeout)
-    } catch (e) {
-      clearTimeout(timeout)
-      console.error('Booking checkout error:', e)
-      setBookingError('Failed to redirect to payment. Please try again.')
-      setBookingLoading(false)
-    }
+    fetch('/api/notify/booking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'created', creatorId: creator.id }),
+    }).catch(() => {})
+
+    setBookingSuccess(true)
+    setBookingLoading(false)
   }
 
   const handleSubscribe = async () => {
@@ -500,60 +505,72 @@ function CreatorProfilePage() {
                     Sign In
                   </button>
                 </div>
+              ) : bookingSuccess ? (
+                <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                  <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'rgba(34,197,94,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+                    <span style={{ fontSize: '20px' }}>✓</span>
+                  </div>
+                  <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '17px', color: 'var(--text)', marginBottom: '6px' }}>Request sent!</p>
+                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5, marginBottom: '18px' }}>
+                    {creator.display_name ?? 'The creator'} will review your request and respond shortly.
+                  </p>
+                  <button onClick={() => setBookingSuccess(false)} style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    Edit request
+                  </button>
+                </div>
               ) : (
               <>
-              <div style={{
-                fontFamily: 'Georgia, serif', fontSize: '24px', fontWeight: 400,
-                fontStyle: 'italic', color: 'var(--text)', marginBottom: '2px',
-              }}>
-                {creator.base_rate != null ? `$${creator.base_rate}` : 'Contact for rate'}
-              </div>
-              {creator.base_rate != null && (
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  per session · negotiable
+              {/* Rate / package selector */}
+              {(creator.base_rate != null || (creator.rates && creator.rates.length > 0)) && (
+                <div style={{ marginBottom: '14px' }}>
+                  <label style={labelStyle}>Rate / Package</label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {creator.base_rate != null && (
+                      <button onClick={() => setBookRateId('')} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', borderRadius: '9px', border: `1px solid ${!bookRateId ? 'var(--teal)' : 'var(--border)'}`, background: !bookRateId ? 'rgba(13,148,136,0.06)' : 'var(--card)', cursor: 'pointer', width: '100%' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Session</span>
+                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${creator.base_rate}</span>
+                      </button>
+                    )}
+                    {(creator.rates as Array<{ amount: number; label: string }> | null)?.map((rate, i) => (
+                      <button key={i} onClick={() => setBookRateId(rate.label)} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', borderRadius: '9px', border: `1px solid ${bookRateId === rate.label ? 'var(--teal)' : 'var(--border)'}`, background: bookRateId === rate.label ? 'rgba(13,148,136,0.06)' : 'var(--card)', cursor: 'pointer', width: '100%' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{rate.label}</span>
+                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${rate.amount.toLocaleString()}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5, margin: '0 0 16px' }}>
-                Payment held securely until shoot is confirmed
-              </p>
-
               {bookingError && (
-                <div style={{
-                  background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)',
-                  borderRadius: '8px', padding: '9px 12px', marginBottom: '12px',
-                  fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif',
-                }}>
+                <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '12px', fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
                   {bookingError}
                 </div>
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
-                <div>
-                  <label style={labelStyle}>Your Offer ($)</label>
-                  <input
-                    type="number"
-                    value={bidAmount}
-                    onChange={e => setBidAmount(e.target.value)}
-                    style={inputStyle}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={labelStyle}>Shoot Date *</label>
+                    <input type="date" value={shootDate} onChange={e => setShootDate(e.target.value)} style={inputStyle} />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Time</label>
+                    <input type="time" value={shootTime} onChange={e => setShootTime(e.target.value)} style={inputStyle} />
+                  </div>
                 </div>
-                <div>
-                  <label style={labelStyle}>Shoot Date</label>
-                  <input
-                    type="date"
-                    value={shootDate}
-                    onChange={e => setShootDate(e.target.value)}
-                    style={inputStyle}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={labelStyle}>City</label>
+                    <input type="text" value={bookCity} onChange={e => setBookCity(e.target.value)} placeholder="City" style={inputStyle} />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Phone</label>
+                    <input type="tel" value={bookPhone} onChange={e => setBookPhone(e.target.value)} placeholder="+1 555 0100" style={inputStyle} />
+                  </div>
                 </div>
                 <div>
                   <label style={labelStyle}>Content Type</label>
-                  <select
-                    value={contentType}
-                    onChange={e => setContentType(e.target.value)}
-                    style={{ ...inputStyle, appearance: 'none' as const }}
-                  >
+                  <select value={contentType} onChange={e => setContentType(e.target.value)} style={{ ...inputStyle, appearance: 'none' as const }}>
                     {['Solo','Couples','GG','GB','Group','BDSM & Dom','Roleplay','Fetish & Kink','Outdoor','Lifestyle & GFE','Studio/Pro','Custom'].map(c => (
                       <option key={c}>{c}</option>
                     ))}
@@ -561,40 +578,26 @@ function CreatorProfilePage() {
                 </div>
                 <div>
                   <label style={labelStyle}>Notes</label>
-                  <textarea
-                    value={notes}
-                    onChange={e => setNotes(e.target.value)}
-                    rows={2}
-                    placeholder="Tell the creator what you have in mind…"
-                    style={{ ...inputStyle, resize: 'none' as const }}
-                  />
+                  <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Tell the creator what you have in mind…" style={{ ...inputStyle, resize: 'none' as const }} />
                 </div>
               </div>
 
               <button
                 onClick={handleBooking}
-                disabled={bookingLoading}
+                disabled={bookingLoading || !shootDate}
                 style={{
                   width: '100%', padding: '14px', borderRadius: '12px', border: 'none',
-                  background: 'var(--teal)', color: '#fff',
+                  background: bookingLoading || !shootDate ? 'var(--border)' : 'var(--teal)',
+                  color: bookingLoading || !shootDate ? 'var(--text-muted)' : '#fff',
                   fontSize: '14px', fontWeight: 500,
-                  cursor: bookingLoading ? 'not-allowed' : 'pointer',
-                  opacity: bookingLoading ? 0.6 : 1, marginBottom: '8px',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  cursor: bookingLoading || !shootDate ? 'not-allowed' : 'pointer',
+                  marginBottom: '8px', fontFamily: 'Space Grotesk, sans-serif',
                 }}
               >
-                {bookingLoading ? 'Redirecting to payment…' : 'Book Now'}
+                {bookingLoading ? 'Sending…' : 'Send Booking Request'}
               </button>
 
-              <button
-                onClick={handleMessage}
-                style={{
-                  width: '100%', padding: '14px', borderRadius: '12px',
-                  border: '1px solid var(--border)', background: 'var(--card)',
-                  color: 'var(--text)', fontSize: '13px', fontWeight: 500, cursor: 'pointer',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                }}
-              >
+              <button onClick={handleMessage} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '13px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
                 Send Message
               </button>
               </>
