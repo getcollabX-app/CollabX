@@ -76,10 +76,11 @@ export default function SideNav() {
   if (!user) return null
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+  const isStudioOrBrand = profile?.user_type === 'studio' || profile?.user_type === 'brand'
 
   const navItems: NavItem[] = [
     { href: '/discover',  label: 'Discover',  icon: <CompassIcon size={20} /> },
-    { href: '/studio',    label: 'Studio',    icon: <BuildingIcon /> },
+    ...(isStudioOrBrand ? [{ href: '/studio', label: 'Studio', icon: <BuildingIcon /> }] : []),
     { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
     { href: '/roster',    label: 'Roster',    icon: <UsersIcon /> },
     { href: '/profile',   label: 'Me',        icon: <UserIcon /> },

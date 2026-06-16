@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { AuthLoadingScreen } from '@/context/AuthContext'
+import { AuthLoadingScreen, useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
 const FILTERS = ['All', 'Available now', 'Solo', 'Couples', 'Editorial', 'Lifestyle', 'Travel']
@@ -22,10 +22,17 @@ type StudioCreator = {
 
 export default function StudioPage() {
   const router = useRouter()
+  const { profile, loading } = useAuth()
   const [creators, setCreators] = useState<StudioCreator[]>([])
   const [fetching, setFetching] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
+
+  useEffect(() => {
+    if (!loading && profile?.user_type !== 'studio' && profile?.user_type !== 'brand') {
+      router.replace('/discover')
+    }
+  }, [loading, profile])
 
   const doFetch = async () => {
     setFetching(true)
