@@ -774,7 +774,7 @@ export default function DiscoverPage() {
 
   return (
     <div style={{
-      height: user ? 'calc(100vh - 60px)' : '100vh',
+      height: '100%',
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
@@ -901,6 +901,7 @@ export default function DiscoverPage() {
           <div style={{
             position: 'absolute', inset: 0,
             overflowY: isRevealed ? 'auto' : 'hidden',
+            overflowX: 'hidden',
             WebkitOverflowScrolling: 'touch' as any,
           }}>
             {current && (

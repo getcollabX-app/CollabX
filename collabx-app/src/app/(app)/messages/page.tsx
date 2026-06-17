@@ -325,8 +325,8 @@ function MessagesPage() {
   }
 
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      <div style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
+    <div className="page-root" style={{ minHeight: '100%', background: 'var(--bg)' }}>
+      <div style={{ height: 'calc(100dvh - var(--bottom-nav-h))', display: 'flex', flexDirection: 'column' }}>
         <div
           className="msg-grid"
           style={{
