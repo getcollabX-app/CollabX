@@ -341,12 +341,14 @@ export default function CreatorSetupPage() {
   const [error, setError]       = useState('')
 
   // step 1 — identity
-  const [displayName, setDisplayName] = useState('')
-  const [bio, setBio]                 = useState('')
-  const [location, setLocation]       = useState('')
-  const [city, setCity]               = useState('')
-  const [avatarUrl, setAvatarUrl]     = useState('')
-  const [categories, setCategories]   = useState<string[]>([])
+  const [displayName,   setDisplayName]   = useState('')
+  const [bio,           setBio]           = useState('')
+  const [location,      setLocation]      = useState('')
+  const [city,          setCity]          = useState('')
+  const [avatarUrl,     setAvatarUrl]     = useState('')
+  const [categories,    setCategories]    = useState<string[]>([])
+  const [phone,         setPhone]         = useState('')
+  const [contactPref,   setContactPref]   = useState<'inapp' | 'phone'>('inapp')
 
   // step 2 — cards
   const [cardUrls, setCardUrls] = useState<string[]>(Array(6).fill(''))
@@ -401,6 +403,8 @@ export default function CreatorSetupPage() {
         setLocation(pd.location ?? '')
         setCity(pd.city ?? '')
         setAvatarUrl(pd.avatar_url ?? '')
+        if ((pd as any).phone) setPhone((pd as any).phone as string)
+        if ((pd as any).contact_preference) setContactPref((pd as any).contact_preference as 'inapp' | 'phone')
         if (Array.isArray(pd.discovery_card_urls) && pd.discovery_card_urls.length) {
           const arr = [...pd.discovery_card_urls as string[]]
           while (arr.length < 6) arr.push('')
@@ -452,7 +456,7 @@ export default function CreatorSetupPage() {
 
   const canNext = (): boolean => {
     if (saving) return false
-    if (step === 1) return !!displayName.trim()
+    if (step === 1) return !!displayName.trim() && !!phone.trim()
     if (step === 5) return !!baseRate && parseFloat(baseRate) > 0
     return true
   }
@@ -481,6 +485,8 @@ export default function CreatorSetupPage() {
       location: location || null,
       city: city || null,
       avatar_url: avatarUrl || null,
+      phone: phone.trim() || null,
+      contact_preference: contactPref,
     }).eq('id', user.id)
     if (e) { console.error('saveIdentity:', e); return e.message }
     return null
@@ -707,6 +713,44 @@ export default function CreatorSetupPage() {
                     <input type="text" value={city} onChange={e => setCity(e.target.value)}
                       placeholder="e.g. LA" style={inputStyle} />
                   </div>
+                </div>
+                <div>
+                  <label style={labelStyle}>Phone Number *</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    placeholder="e.g. +1 (310) 555-0100"
+                    style={inputStyle}
+                  />
+                  <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    Used for booking coordination. Not shown publicly.
+                  </p>
+                </div>
+                <div>
+                  <label style={labelStyle}>Bookers contact you via</label>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                    {[
+                      { value: 'inapp', label: 'In-app messages (recommended)' },
+                      { value: 'phone', label: 'Phone' },
+                    ].map(opt => {
+                      const active = contactPref === opt.value
+                      return (
+                        <button key={opt.value} type="button" onClick={() => setContactPref(opt.value as 'inapp' | 'phone')} style={{
+                          padding: '7px 14px', borderRadius: '20px', fontSize: '12px', cursor: 'pointer', transition: 'all .15s',
+                          border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`,
+                          background: active ? 'rgba(13,148,136,0.1)' : 'transparent',
+                          color: active ? 'var(--teal)' : 'var(--text-muted)',
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}>{opt.label}</button>
+                      )
+                    })}
+                  </div>
+                  {contactPref === 'phone' && (
+                    <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px', lineHeight: 1.5, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '8px', padding: '8px 10px' }}>
+                      Phone contact is coming soon. In-app messaging will be used in the meantime.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label style={labelStyle}>Content Categories</label>
