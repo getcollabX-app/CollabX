@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { getTier, getTierColor, getTierTextColor, getNextTier, getNextTierThreshold } from '@/lib/tiers'
+import { MediaViewer, ViewerItem, isVideoUrl } from '@/components/MediaViewer'
 
 // ─── Upload helpers ────────────────────────────────────────────────────────────
 
@@ -25,10 +26,6 @@ function validateFileMedia(file: File): string | null {
   if (!isVideo && file.size > 10 * 1024 * 1024) return 'Max 10MB per image'
   if (!ALLOWED_TYPES.includes(file.type) && !ALLOWED_VIDEO_TYPES.includes(file.type)) return 'JPG, PNG, GIF, WebP, MP4, MOV or WebM only'
   return null
-}
-
-function isVideoUrl(url: string): boolean {
-  return /\.(mp4|mov|webm)(\?|$)/i.test(url)
 }
 
 async function uploadWithRetry(bucket: string, path: string, file: File, retries = 3): Promise<string> {
@@ -184,6 +181,12 @@ export default function MyProfilePage() {
   const [deleteConfirmText,  setDeleteConfirmText]  = useState('')
   const [deleteLoading,      setDeleteLoading]      = useState(false)
   const [deleteError,        setDeleteError]        = useState('')
+
+  const [mediaViewer, setMediaViewer] = useState<{
+    items: ViewerItem[]
+    initialIndex: number
+    section: 'preview' | 'vault'
+  } | null>(null)
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -389,6 +392,7 @@ export default function MyProfilePage() {
     multiRef: React.RefObject<HTMLInputElement | null>,
     accept: string,
     aspectRatio: string,
+    onOpenViewer?: (items: ViewerItem[], index: number) => void,
   ) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
       {urls.map((url, i) => {
@@ -402,8 +406,16 @@ export default function MyProfilePage() {
                 if (st === 'uploading') return
                 if (st === 'error') { slotRefs.current[i]?.click(); return }
                 if (urlsRef.current[i]) {
-                  if (!window.confirm('Replace this content?')) return
-                  slotRefs.current[i]?.click()
+                  if (onOpenViewer) {
+                    const filledItems = urls
+                      .map((u, idx) => u ? { url: u, slotIndex: idx } : null)
+                      .filter(Boolean) as ViewerItem[]
+                    const viewerIdx = filledItems.findIndex(item => item.slotIndex === i)
+                    if (viewerIdx !== -1) onOpenViewer(filledItems, viewerIdx)
+                  } else {
+                    if (!window.confirm('Replace this content?')) return
+                    slotRefs.current[i]?.click()
+                  }
                 } else {
                   multiRef.current?.click()
                 }
@@ -451,6 +463,25 @@ export default function MyProfilePage() {
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                   <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
                 </svg>
+              )}
+              {onOpenViewer && url && st === 'done' && (
+                <button
+                  onPointerDown={e => e.stopPropagation()}
+                  onClick={e => { e.stopPropagation(); slotRefs.current[i]?.click() }}
+                  style={{
+                    position: 'absolute', bottom: '4px', right: '4px', zIndex: 2,
+                    width: '22px', height: '22px', borderRadius: '50%',
+                    background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)',
+                    border: 'none', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    padding: 0,
+                  }}
+                >
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                  </svg>
+                </button>
               )}
             </div>
             {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
@@ -578,7 +609,7 @@ export default function MyProfilePage() {
                 style={{ display: 'none' }}
                 onChange={e => { if (e.target.files?.length) handleMultiFiles('preview', e.target.files, previewUrlsRef, previewStatus); e.target.value = '' }}
               />
-              {renderSlots('preview', previewUrls, previewStatus, previewErr, previewUrlsRef, previewSlotRefs, previewMultiRef, MEDIA_ACCEPT, '1')}
+              {renderSlots('preview', previewUrls, previewStatus, previewErr, previewUrlsRef, previewSlotRefs, previewMultiRef, MEDIA_ACCEPT, '1', (items, index) => setMediaViewer({ items, initialIndex: index, section: 'preview' }))}
             </div>
 
             {/* ── Content / Vault ── */}
@@ -621,7 +652,7 @@ export default function MyProfilePage() {
                 style={{ display: 'none' }}
                 onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }}
               />
-              {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1')}
+              {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', (items, index) => setMediaViewer({ items, initialIndex: index, section: 'vault' }))}
             </div>
 
           </div>
@@ -742,6 +773,18 @@ export default function MyProfilePage() {
 
       </div>
 
+      {mediaViewer && (
+        <MediaViewer
+          items={mediaViewer.items}
+          initialIndex={mediaViewer.initialIndex}
+          onClose={() => setMediaViewer(null)}
+          onReplace={slotIndex => {
+            const refs = mediaViewer.section === 'preview' ? previewSlotRefs : vaultSlotRefs
+            refs.current[slotIndex]?.click()
+            setMediaViewer(null)
+          }}
+        />
+      )}
       {showDeleteModal && <DeleteModal showDeleteModal={showDeleteModal} deleteConfirmText={deleteConfirmText} setDeleteConfirmText={setDeleteConfirmText} deleteLoading={deleteLoading} setDeleteLoading={setDeleteLoading} deleteError={deleteError} setDeleteError={setDeleteError} onClose={() => setShowDeleteModal(false)} onDeleted={() => router.push('/')} />}
     </div>
   )

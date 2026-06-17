@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { startCheckout } from '@/lib/checkout'
+import { MediaViewer, ViewerItem, isVideoUrl } from '@/components/MediaViewer'
 
 function CreatorProfilePage() {
   const { user, loading } = useAuth()
@@ -31,6 +32,7 @@ function CreatorProfilePage() {
   const [activeTab, setActiveTab] = useState<'public' | 'vault'>('public')
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [subLoading, setSubLoading] = useState(false)
+  const [viewer, setViewer] = useState<{ items: ViewerItem[]; initialIndex: number } | null>(null)
 
   useEffect(() => {
     if (id) fetchCreator()
@@ -222,6 +224,13 @@ function CreatorProfilePage() {
 
   const isVerified = creator.user_type === 'verified_creator'
 
+  const previewItems: ViewerItem[] = Array.isArray(creator.preview_content_urls)
+    ? (creator.preview_content_urls as string[]).filter(Boolean).map((url: string) => ({ url }))
+    : []
+  const vaultItems: ViewerItem[] = Array.isArray(creator.exclusive_content_urls)
+    ? (creator.exclusive_content_urls as string[]).filter(Boolean).map((url: string) => ({ url }))
+    : []
+
   const inputStyle: React.CSSProperties = {
     width: '100%', padding: '9px 12px', borderRadius: '9px',
     background: 'var(--bg)', border: '1px solid var(--border)',
@@ -406,12 +415,19 @@ function CreatorProfilePage() {
                 <div style={{ padding: '16px' }}>
                   {activeTab === 'public' && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <div key={i} style={{
-                          aspectRatio: '1', borderRadius: '8px',
-                          background: 'var(--bg)', border: '1px solid var(--border)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
+                      {previewItems.length > 0 ? previewItems.map((item, i) => {
+                        const isVid = isVideoUrl(item.url)
+                        return (
+                          <div key={i} onClick={() => setViewer({ items: previewItems, initialIndex: i })} style={{ aspectRatio: '1', borderRadius: '8px', overflow: 'hidden', cursor: 'pointer', position: 'relative', background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                            {isVid ? (
+                              <video src={item.url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} preload="metadata" muted playsInline />
+                            ) : (
+                              <img src={item.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            )}
+                          </div>
+                        )
+                      }) : Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} style={{ aspectRatio: '1', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ opacity: 0.2, color: 'var(--text)' as string }}>
                             <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="m21 15-5-5L5 21"/>
                           </svg>
@@ -423,11 +439,19 @@ function CreatorProfilePage() {
                   {activeTab === 'vault' && (
                     isSubscribed ? (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '6px' }}>
-                        {Array.from({ length: 6 }).map((_, i) => (
-                          <div key={i} style={{
-                            aspectRatio: '1', borderRadius: '8px',
-                            background: 'var(--bg)', border: '1px solid var(--border)',
-                          }} />
+                        {vaultItems.length > 0 ? vaultItems.map((item, i) => {
+                          const isVid = isVideoUrl(item.url)
+                          return (
+                            <div key={i} onClick={() => setViewer({ items: vaultItems, initialIndex: i })} style={{ aspectRatio: '1', borderRadius: '8px', overflow: 'hidden', cursor: 'pointer', position: 'relative', background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                              {isVid ? (
+                                <video src={item.url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} preload="metadata" muted playsInline />
+                              ) : (
+                                <img src={item.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              )}
+                            </div>
+                          )
+                        }) : Array.from({ length: 6 }).map((_, i) => (
+                          <div key={i} style={{ aspectRatio: '1', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)' }} />
                         ))}
                       </div>
                     ) : (
@@ -606,6 +630,7 @@ function CreatorProfilePage() {
           </div>
         </div>
       </div>
+    {viewer && <MediaViewer items={viewer.items} initialIndex={viewer.initialIndex} onClose={() => setViewer(null)} />}
     </div>
   )
 }
