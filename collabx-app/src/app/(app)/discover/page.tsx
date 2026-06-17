@@ -20,7 +20,7 @@
  *   FOR ALL USING (auth.uid() = fan_id);
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -38,6 +38,7 @@ type CreatorProfile = {
   subscription_price: number | null
   available_now: boolean | null
   cx_verified: boolean | null
+  preview_content_urls: string[] | null
 }
 
 type Creator = {
@@ -68,12 +69,14 @@ function Toast({ message }: { message: string }) {
 }
 
 // ─── Photo layer (card background) ───────────────────────────────────────────
-function PhotoLayer({ creator }: { creator: Creator }) {
+function PhotoLayer({ creator, photoUrl }: { creator: Creator; photoUrl?: string | null }) {
   const p = creator.profiles
-  if (p.avatar_url) {
+  // photoUrl is passed for carousel; undefined falls back to avatar_url
+  const url = photoUrl !== undefined ? photoUrl : p.avatar_url
+  if (url) {
     return (
       <img
-        src={p.avatar_url}
+        src={url}
         alt=""
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         draggable={false}
@@ -475,6 +478,11 @@ export default function DiscoverPage() {
   const [isRevealed, setIsRevealed] = useState(false)
   const [signupModal, setSignupModal] = useState<string | null>(null) // creator display_name
 
+  // Per-card image carousel
+  const [photoIndex, setPhotoIndex] = useState(0)
+  const photoIndexRef = useRef(0)
+  const cardRectRef = useRef<DOMRect | null>(null)
+
   // Card stack gesture state
   const [dragStartX, setDragStartX] = useState(0)
   const [dragStartY, setDragStartY] = useState(0)
@@ -491,11 +499,12 @@ export default function DiscoverPage() {
    * RETURNS TABLE (
    *   listing_id uuid, profile_id uuid, categories text[], roster_price numeric,
    *   roster_perks text, display_name text, bio text, city text, base_rate numeric,
-   *   avatar_url text, rates jsonb, available_now boolean, is_boosted boolean
+   *   avatar_url text, rates jsonb, available_now boolean, is_boosted boolean,
+   *   preview_content_urls jsonb
    * ) LANGUAGE sql STABLE AS $$
    *   SELECT cl.id, cl.profile_id, cl.categories, cl.roster_price, cl.roster_perks,
    *          p.display_name, p.bio, p.city, p.base_rate, p.avatar_url, p.rates,
-   *          p.available_now, cl.is_boosted
+   *          p.available_now, cl.is_boosted, p.preview_content_urls
    *   FROM creator_listings cl
    *   JOIN profiles p ON p.id = cl.profile_id
    *   WHERE cl.visible = true
@@ -531,6 +540,7 @@ export default function DiscoverPage() {
           subscription_price: null,
           available_now: row.available_now,
           cx_verified: null,
+          preview_content_urls: Array.isArray(row.preview_content_urls) ? row.preview_content_urls : null,
         },
       })) as Creator[]
       setCreators(mapped)
@@ -558,6 +568,12 @@ export default function DiscoverPage() {
       if (data) setRosterIds(new Set(data.map((r: any) => r.creator_id)))
     })
   }, [user])
+
+  // Reset photo carousel whenever a new card becomes the top
+  useEffect(() => {
+    setPhotoIndex(0)
+    photoIndexRef.current = 0
+  }, [currentIndex])
 
   useEffect(() => {
     const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
@@ -646,6 +662,7 @@ export default function DiscoverPage() {
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (isExiting || !creators[currentIndex]) return
+    cardRectRef.current = e.currentTarget.getBoundingClientRect()
     setIsDragging(true)
     setDragStartX(e.clientX)
     setDragStartY(e.clientY)
@@ -668,18 +685,43 @@ export default function DiscoverPage() {
       if (currentDragY > 60) setIsRevealed(false)
       setCurrentDragX(0)
       setCurrentDragY(0)
-    } else {
-      if (currentDragY < -80 && Math.abs(currentDragY) > Math.abs(currentDragX)) {
-        setIsRevealed(true)
-        setCurrentDragX(0)
-        setCurrentDragY(0)
-      } else if (Math.abs(currentDragX) > 100) {
-        if (currentDragX > 0) commitSwipe('right')
-        else commitSwipe('left')
-      } else {
-        setCurrentDragX(0)
-        setCurrentDragY(0)
+      return
+    }
+
+    const totalMove = Math.sqrt(currentDragX * currentDragX + currentDragY * currentDragY)
+    if (totalMove < 10) {
+      // Tap — cycle images on left/right third; middle third does nothing
+      const images = creators[currentIndex]?.profiles.preview_content_urls
+      const count = images?.length ?? 0
+      if (count > 1 && cardRectRef.current) {
+        const third = cardRectRef.current.width / 3
+        const relX = dragStartX - cardRectRef.current.left
+        if (relX < third) {
+          const next = Math.max(0, photoIndexRef.current - 1)
+          photoIndexRef.current = next
+          setPhotoIndex(next)
+        } else if (relX > third * 2) {
+          // Stop at last image — don't advance to next card on final photo tap
+          const next = Math.min(count - 1, photoIndexRef.current + 1)
+          photoIndexRef.current = next
+          setPhotoIndex(next)
+        }
       }
+      setCurrentDragX(0)
+      setCurrentDragY(0)
+      return
+    }
+
+    if (currentDragY < -80 && Math.abs(currentDragY) > Math.abs(currentDragX)) {
+      setIsRevealed(true)
+      setCurrentDragX(0)
+      setCurrentDragY(0)
+    } else if (Math.abs(currentDragX) > 100) {
+      if (currentDragX > 0) commitSwipe('right')
+      else commitSwipe('left')
+    } else {
+      setCurrentDragX(0)
+      setCurrentDragY(0)
     }
   }
 
@@ -993,6 +1035,11 @@ export default function DiscoverPage() {
             if (isRevealed && offset !== 0) return null
             const isTop = offset === 0
 
+            // Carousel image url — only active on the top card when ≥2 images exist
+            const topImages = isTop ? (c.profiles.preview_content_urls ?? []) : []
+            const carouselActive = topImages.length > 1
+            const cardPhotoUrl = carouselActive ? topImages[photoIndex] : undefined
+
             return (
               <div
                 key={c.id}
@@ -1017,7 +1064,7 @@ export default function DiscoverPage() {
                   boxShadow: '0 -4px 32px rgba(0,0,0,0.14)',
                 }}
               >
-                <PhotoLayer creator={c} />
+                <PhotoLayer creator={c} photoUrl={cardPhotoUrl} />
 
                 {/* Gradient overlay — all cards */}
                 <div style={{
@@ -1041,16 +1088,28 @@ export default function DiscoverPage() {
                 {/* Top-card-only overlays */}
                 {isTop && (
                   <>
-                    {/* Progress bar */}
-                    <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '2px' }}>
-                      {creators.map((_, i) => (
-                        <div key={i} style={{
-                          flex: 1, height: '2.5px', borderRadius: '1.5px',
-                          background: i <= currentIndex ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.2)',
-                          transition: 'background 0.3s',
-                        }} />
-                      ))}
-                    </div>
+                    {/* Progress bar — image carousel segments when ≥2 images, deck progress otherwise */}
+                    {carouselActive ? (
+                      <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '3px' }}>
+                        {topImages.map((_, i) => (
+                          <div key={i} style={{
+                            flex: 1, height: '2.5px', borderRadius: '1.5px',
+                            background: i === photoIndex ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.28)',
+                            transition: 'background 0.2s',
+                          }} />
+                        ))}
+                      </div>
+                    ) : (
+                      <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '2px' }}>
+                        {creators.map((_, i) => (
+                          <div key={i} style={{
+                            flex: 1, height: '2.5px', borderRadius: '1.5px',
+                            background: i <= currentIndex ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.2)',
+                            transition: 'background 0.3s',
+                          }} />
+                        ))}
+                      </div>
+                    )}
 
                     {/* Availability dot */}
                     {c.profiles.available_now && (
