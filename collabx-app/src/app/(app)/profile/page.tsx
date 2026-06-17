@@ -6,16 +6,29 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { getTier, getTierColor, getTierTextColor, getNextTier, getNextTierThreshold } from '@/lib/tiers'
 
-// ─── Upload helpers (mirrored from creator/setup) ──────────────────────────────
+// ─── Upload helpers ────────────────────────────────────────────────────────────
 
 type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm']
 
 function validateFile(file: File): string | null {
   if (file.size > 10 * 1024 * 1024) return 'Max 10MB per image'
   if (!ALLOWED_TYPES.includes(file.type)) return 'JPG, PNG, GIF or WebP only'
   return null
+}
+
+function validateFileMedia(file: File): string | null {
+  const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type)
+  if (isVideo && file.size > 100 * 1024 * 1024) return 'Max 100MB per video'
+  if (!isVideo && file.size > 10 * 1024 * 1024) return 'Max 10MB per image'
+  if (!ALLOWED_TYPES.includes(file.type) && !ALLOWED_VIDEO_TYPES.includes(file.type)) return 'JPG, PNG, GIF, WebP, MP4, MOV or WebM only'
+  return null
+}
+
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|mov|webm)(\?|$)/i.test(url)
 }
 
 async function uploadWithRetry(bucket: string, path: string, file: File, retries = 3): Promise<string> {
@@ -131,13 +144,32 @@ export default function MyProfilePage() {
   const [rosterCount,   setRosterCount]    = useState(0)
   const [statsLoading,  setStatsLoading]   = useState(true)
 
-  // Content tab
-  const contentUrlsRef = useRef<string[]>(Array(6).fill(''))
-  const [contentUrls,   setContentUrls]  = useState<string[]>(Array(6).fill(''))
-  const [slotStatus,    setSlotStatus]   = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
-  const [slotErr,       setSlotErr]      = useState<string[]>(Array(6).fill(''))
-  const slotInputRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
-  const multiInputRef = useRef<HTMLInputElement>(null)
+  // ── Discovery Cards section ──────────────────────────────────────────────────
+  const cardUrlsRef    = useRef<string[]>(Array(6).fill(''))
+  const [cardUrls,     setCardUrls]     = useState<string[]>(Array(6).fill(''))
+  const [cardStatus,   setCardStatus]   = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
+  const [cardErr,      setCardErr]      = useState<string[]>(Array(6).fill(''))
+  const cardSlotRefs   = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const cardMultiRef   = useRef<HTMLInputElement>(null)
+
+  // ── Preview Content section ──────────────────────────────────────────────────
+  const previewUrlsRef  = useRef<string[]>(Array(6).fill(''))
+  const [previewUrls,   setPreviewUrls]   = useState<string[]>(Array(6).fill(''))
+  const [previewStatus, setPreviewStatus] = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
+  const [previewErr,    setPreviewErr]    = useState<string[]>(Array(6).fill(''))
+  const previewSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const previewMultiRef = useRef<HTMLInputElement>(null)
+
+  // ── Vault / Exclusive section ────────────────────────────────────────────────
+  const vaultUrlsRef   = useRef<string[]>(Array(6).fill(''))
+  const [vaultUrls,    setVaultUrls]    = useState<string[]>(Array(6).fill(''))
+  const [vaultStatus,  setVaultStatus]  = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
+  const [vaultErr,     setVaultErr]     = useState<string[]>(Array(6).fill(''))
+  const vaultSlotRefs  = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const vaultMultiRef  = useRef<HTMLInputElement>(null)
+  const [unlockPrice,  setUnlockPrice]  = useState('9.99')
+  const [savingPrice,  setSavingPrice]  = useState(false)
+  const [priceSaved,   setPriceSaved]   = useState(false)
 
   // Bookings dashboard
   const [available,           setAvailable]           = useState(false)
@@ -208,57 +240,87 @@ export default function MyProfilePage() {
 
   const loadContentUrls = async () => {
     if (!user) return
-    const { data } = await supabase.from('profiles').select('preview_content_urls').eq('id', user.id).single()
-    if (data && Array.isArray((data as any).preview_content_urls)) {
-      const arr = [...(data as any).preview_content_urls as string[]]
+    const { data } = await supabase.from('profiles')
+      .select('discovery_card_urls, preview_content_urls, exclusive_content_urls, content_unlock_price')
+      .eq('id', user.id).single()
+    if (!data) return
+
+    const hydrate = (
+      raw: unknown,
+      ref: React.MutableRefObject<string[]>,
+      setUrls: React.Dispatch<React.SetStateAction<string[]>>,
+      setStatus: React.Dispatch<React.SetStateAction<SlotStatus[]>>,
+    ) => {
+      if (!Array.isArray(raw)) return
+      const arr = [...raw as string[]]
       while (arr.length < 6) arr.push('')
-      contentUrlsRef.current = arr
-      setContentUrls(arr)
-      setSlotStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+      ref.current = arr
+      setUrls(arr)
+      setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+    }
+
+    hydrate((data as any).discovery_card_urls,  cardUrlsRef,    setCardUrls,    setCardStatus)
+    hydrate((data as any).preview_content_urls, previewUrlsRef, setPreviewUrls, setPreviewStatus)
+    hydrate((data as any).exclusive_content_urls, vaultUrlsRef, setVaultUrls,   setVaultStatus)
+
+    if ((data as any).content_unlock_price) {
+      setUnlockPrice(String((data as any).content_unlock_price))
     }
   }
 
-  const uploadToSlot = async (index: number, file: File) => {
-    const validErr = validateFile(file)
+  // Parametrized upload — called for each of the 3 sections
+  const uploadToSlot = async (
+    section: 'cards' | 'preview' | 'vault',
+    index: number,
+    file: File,
+  ) => {
+    const meta = {
+      cards:   { ref: cardUrlsRef,    setUrls: setCardUrls,    setStatus: setCardStatus,    setErr: setCardErr,    validate: validateFile,      pathPfx: 'cards',   col: 'discovery_card_urls' },
+      preview: { ref: previewUrlsRef, setUrls: setPreviewUrls, setStatus: setPreviewStatus, setErr: setPreviewErr, validate: validateFileMedia,  pathPfx: 'preview', col: 'preview_content_urls' },
+      vault:   { ref: vaultUrlsRef,   setUrls: setVaultUrls,   setStatus: setVaultStatus,   setErr: setVaultErr,   validate: validateFileMedia,  pathPfx: 'vault',   col: 'exclusive_content_urls' },
+    }[section]
+
+    const validErr = meta.validate(file)
     if (validErr) {
-      setSlotErr(e => { const n = [...e]; n[index] = validErr; return n })
+      meta.setErr(e => { const n = [...e]; n[index] = validErr; return n })
       return
     }
-    setSlotStatus(s => { const n = [...s]; n[index] = 'uploading'; return n })
-    setSlotErr(e => { const n = [...e]; n[index] = ''; return n })
+    meta.setStatus(s => { const n = [...s]; n[index] = 'uploading'; return n })
+    meta.setErr(e => { const n = [...e]; n[index] = ''; return n })
     try {
-      const path = `${user!.id}/content/${Date.now()}-${file.name}`
+      const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${file.name}`
       const url = await uploadWithTimeout('content', path, file)
-      contentUrlsRef.current = [...contentUrlsRef.current]
-      contentUrlsRef.current[index] = url
-      setContentUrls([...contentUrlsRef.current])
-      supabase.from('profiles')
-        .update({ preview_content_urls: contentUrlsRef.current.filter(Boolean) })
-        .eq('id', user!.id)
-        .then()
-      setSlotStatus(s => { const n = [...s]; n[index] = 'done'; return n })
+      meta.ref.current = [...meta.ref.current]
+      meta.ref.current[index] = url
+      meta.setUrls([...meta.ref.current])
+      supabase.from('profiles').update({ [meta.col]: meta.ref.current.filter(Boolean) }).eq('id', user!.id).then()
+      meta.setStatus(s => { const n = [...s]; n[index] = 'done'; return n })
     } catch (e: any) {
-      setSlotErr(prev => { const n = [...prev]; n[index] = (e as Error).message ?? 'Upload failed'; return n })
-      setSlotStatus(s => { const n = [...s]; n[index] = 'error'; return n })
+      meta.setErr(prev => { const n = [...prev]; n[index] = (e as Error).message ?? 'Upload failed'; return n })
+      meta.setStatus(s => { const n = [...s]; n[index] = 'error'; return n })
     }
   }
 
-  const handleMultiFiles = (files: FileList) => {
-    const emptyIndices = contentUrlsRef.current
-      .map((url, i) => (!url && slotStatus[i] !== 'uploading') ? i : -1)
+  const handleMultiFiles = (
+    section: 'cards' | 'preview' | 'vault',
+    files: FileList,
+    urlsRef: React.MutableRefObject<string[]>,
+    status: SlotStatus[],
+  ) => {
+    const emptyIndices = urlsRef.current
+      .map((url, i) => (!url && status[i] !== 'uploading') ? i : -1)
       .filter(i => i >= 0)
-    Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(emptyIndices[i], file))
+    Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
   }
 
-  const handleSlotClick = (index: number) => {
-    if (slotStatus[index] === 'uploading') return
-    if (slotStatus[index] === 'error') { slotInputRefs.current[index]?.click(); return }
-    if (contentUrlsRef.current[index]) {
-      if (!window.confirm('Replace this content?')) return
-      slotInputRefs.current[index]?.click()
-    } else {
-      multiInputRef.current?.click()
-    }
+  const saveUnlockPrice = async () => {
+    if (!user || savingPrice) return
+    const parsed = parseFloat(unlockPrice)
+    if (isNaN(parsed) || parsed <= 0) return
+    setSavingPrice(true)
+    const { error } = await supabase.from('profiles').update({ content_unlock_price: parsed }).eq('id', user.id)
+    setSavingPrice(false)
+    if (!error) { setPriceSaved(true); setTimeout(() => setPriceSaved(false), 2000) }
   }
 
   const toggleAcceptBookings = async () => {
@@ -316,7 +378,89 @@ export default function MyProfilePage() {
     ? Math.min(100, Math.min(monthBookings * 3, 60) + Math.min(rosterCount, 20))
     : 0
 
-  // ── Non-creator: original single-page view (unchanged) ────────────────────────
+  // ── Slot grid renderer ────────────────────────────────────────────────────────
+  const renderSlots = (
+    section: 'cards' | 'preview' | 'vault',
+    urls: string[],
+    statuses: SlotStatus[],
+    errors: string[],
+    urlsRef: React.MutableRefObject<string[]>,
+    slotRefs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    multiRef: React.RefObject<HTMLInputElement | null>,
+    accept: string,
+    aspectRatio: string,
+  ) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+      {urls.map((url, i) => {
+        const st = statuses[i]
+        const err = errors[i]
+        const video = url ? isVideoUrl(url) : false
+        return (
+          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div
+              onClick={() => {
+                if (st === 'uploading') return
+                if (st === 'error') { slotRefs.current[i]?.click(); return }
+                if (urlsRef.current[i]) {
+                  if (!window.confirm('Replace this content?')) return
+                  slotRefs.current[i]?.click()
+                } else {
+                  multiRef.current?.click()
+                }
+              }}
+              style={{
+                aspectRatio, borderRadius: '10px', overflow: 'hidden',
+                background: st === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
+                border: `1px ${st === 'error' ? 'solid' : url || st === 'done' ? 'solid' : 'dashed'} ${st === 'error' ? 'var(--red)' : 'var(--border)'}`,
+                cursor: st === 'uploading' ? 'wait' : 'pointer',
+                position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <input
+                ref={el => { slotRefs.current[i] = el }}
+                type="file"
+                accept={accept}
+                style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.[0]) uploadToSlot(section, i, e.target.files[0]); e.target.value = '' }}
+              />
+              {url && st !== 'uploading' && st !== 'error' && !video && (
+                <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+              )}
+              {url && st !== 'uploading' && st !== 'error' && video && (
+                <video
+                  src={url}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                  preload="metadata"
+                  muted
+                  playsInline
+                />
+              )}
+              {st === 'uploading' && (
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
+                  <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
+                  <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
+                </svg>
+              )}
+              {st === 'error' && (
+                <div style={{ textAlign: 'center', padding: '6px' }}>
+                  <div style={{ fontSize: '18px', color: 'var(--red)', marginBottom: '2px' }}>↺</div>
+                  <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to retry</div>
+                </div>
+              )}
+              {!url && st === 'idle' && (
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
+                </svg>
+              )}
+            </div>
+            {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
+          </div>
+        )
+      })}
+    </div>
+  )
+
+  // ── Non-creator view ──────────────────────────────────────────────────────────
   if (!isCreator) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
@@ -352,7 +496,7 @@ export default function MyProfilePage() {
     )
   }
 
-  // ── Creator: tabbed layout ─────────────────────────────────────────────────────
+  // ── Creator tabbed layout ─────────────────────────────────────────────────────
 
   const TABS: { key: CreatorTab; label: string }[] = [
     { key: 'content',  label: 'Content' },
@@ -360,7 +504,7 @@ export default function MyProfilePage() {
     { key: 'info',     label: 'Personal Info' },
   ]
 
-  const emptySlotCount = contentUrls.filter(u => !u).length
+  const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
@@ -397,72 +541,89 @@ export default function MyProfilePage() {
 
         {/* ── Content Tab ── */}
         {activeTab === 'content' && (
-          <div style={{ paddingTop: '16px' }}>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '14px', lineHeight: 1.55 }}>
-              Preview content is visible to everyone on your profile.
-              {emptySlotCount > 0 ? ` Tap any empty slot to add up to ${emptySlotCount} photo${emptySlotCount !== 1 ? 's' : ''} at once.` : ' Tap a photo to replace it.'}
-            </p>
+          <div style={{ paddingTop: '20px' }}>
 
-            {/* Hidden multi-file picker for batch adds */}
-            <input
-              ref={multiInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              style={{ display: 'none' }}
-              onChange={e => { if (e.target.files?.length) handleMultiFiles(e.target.files); e.target.value = '' }}
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-              {contentUrls.map((url, i) => {
-                const status = slotStatus[i]
-                const err = slotErr[i]
-                return (
-                  <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div
-                      onClick={() => handleSlotClick(i)}
-                      style={{
-                        aspectRatio: '1', borderRadius: '10px', overflow: 'hidden',
-                        background: status === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
-                        border: `1px ${status === 'error' ? 'solid' : url || status === 'done' ? 'solid' : 'dashed'} ${status === 'error' ? 'var(--red)' : 'var(--border)'}`,
-                        cursor: status === 'uploading' ? 'wait' : 'pointer',
-                        position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      }}
-                    >
-                      {/* Per-slot single-file input for replacements and error retries */}
-                      <input
-                        ref={el => { slotInputRefs.current[i] = el }}
-                        type="file"
-                        accept="image/*"
-                        style={{ display: 'none' }}
-                        onChange={e => { if (e.target.files?.[0]) uploadToSlot(i, e.target.files[0]); e.target.value = '' }}
-                      />
-                      {url && status !== 'uploading' && status !== 'error' && (
-                        <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                      )}
-                      {status === 'uploading' && (
-                        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
-                          <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
-                          <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
-                        </svg>
-                      )}
-                      {status === 'error' && (
-                        <div style={{ textAlign: 'center', padding: '6px' }}>
-                          <div style={{ fontSize: '18px', color: 'var(--red)', marginBottom: '2px' }}>↺</div>
-                          <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to retry</div>
-                        </div>
-                      )}
-                      {!url && status === 'idle' && (
-                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                          <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
-                        </svg>
-                      )}
-                    </div>
-                    {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
-                  </div>
-                )
-              })}
+            {/* ── Discovery Cards ── */}
+            <div style={{ marginBottom: '28px' }}>
+              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>
+                Discovery Cards
+              </p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
+                These photos appear on the Discover swipe deck. Use photos or short GIFs under 2 seconds. Portrait ratio recommended.
+              </p>
+              <input
+                ref={cardMultiRef}
+                type="file"
+                accept="image/*"
+                multiple
+                style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.length) handleMultiFiles('cards', e.target.files, cardUrlsRef, cardStatus); e.target.value = '' }}
+              />
+              {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4')}
             </div>
+
+            {/* ── Preview Content ── */}
+            <div style={{ marginBottom: '28px' }}>
+              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>
+                Preview Content
+              </p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
+                Visible to everyone on your profile. Images up to 10MB, videos up to 100MB.
+              </p>
+              <input
+                ref={previewMultiRef}
+                type="file"
+                accept={MEDIA_ACCEPT}
+                multiple
+                style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.length) handleMultiFiles('preview', e.target.files, previewUrlsRef, previewStatus); e.target.value = '' }}
+              />
+              {renderSlots('preview', previewUrls, previewStatus, previewErr, previewUrlsRef, previewSlotRefs, previewMultiRef, MEDIA_ACCEPT, '1')}
+            </div>
+
+            {/* ── Content / Vault ── */}
+            <div style={{ marginBottom: '16px' }}>
+              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>
+                Content / Vault
+              </p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
+                Fans pay once to unlock. Images up to 10MB, videos up to 100MB.
+              </p>
+
+              {/* Unlock price */}
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
+                <div style={{ position: 'relative', flex: 1, maxWidth: '160px' }}>
+                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', pointerEvents: 'none' }}>$</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={unlockPrice}
+                    onChange={e => setUnlockPrice(e.target.value)}
+                    onBlur={saveUnlockPrice}
+                    style={{ width: '100%', padding: '10px 12px 10px 24px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }}
+                  />
+                </div>
+                <button
+                  onClick={saveUnlockPrice}
+                  disabled={savingPrice}
+                  style={{ padding: '10px 16px', borderRadius: '10px', border: 'none', background: priceSaved ? 'rgba(34,197,94,0.12)' : 'var(--teal)', color: priceSaved ? 'var(--green)' : '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: savingPrice ? 'not-allowed' : 'pointer', opacity: savingPrice ? 0.6 : 1, transition: 'background .2s, color .2s' }}
+                >
+                  {priceSaved ? 'Saved' : 'Set Price'}
+                </button>
+              </div>
+
+              <input
+                ref={vaultMultiRef}
+                type="file"
+                accept={MEDIA_ACCEPT}
+                multiple
+                style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }}
+              />
+              {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1')}
+            </div>
+
           </div>
         )}
 
@@ -550,7 +711,6 @@ export default function MyProfilePage() {
         {/* ── Personal Info Tab ── */}
         {activeTab === 'info' && (
           <div style={{ paddingTop: '16px' }}>
-            {/* Tier / account details */}
             <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <span style={{ display: 'inline-block', background: getTierColor(tier), color: getTierTextColor(tier), fontSize: '10px', fontWeight: 500, padding: '3px 10px', borderRadius: '99px', letterSpacing: '0.08em', flexShrink: 0 }}>
                 {tier.toUpperCase()}
@@ -568,7 +728,6 @@ export default function MyProfilePage() {
               </div>
             </div>
 
-            {/* Settings */}
             <div style={{ borderTop: '1px solid var(--border)' }}>
               <DarkToggle />
               <div style={{ padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
@@ -583,13 +742,12 @@ export default function MyProfilePage() {
 
       </div>
 
-      {/* Delete modal */}
       {showDeleteModal && <DeleteModal showDeleteModal={showDeleteModal} deleteConfirmText={deleteConfirmText} setDeleteConfirmText={setDeleteConfirmText} deleteLoading={deleteLoading} setDeleteLoading={setDeleteLoading} deleteError={deleteError} setDeleteError={setDeleteError} onClose={() => setShowDeleteModal(false)} onDeleted={() => router.push('/')} />}
     </div>
   )
 }
 
-// ─── Delete modal (extracted to avoid duplication) ────────────────────────────
+// ─── Delete modal ─────────────────────────────────────────────────────────────
 
 function DeleteModal({ showDeleteModal, deleteConfirmText, setDeleteConfirmText, deleteLoading, setDeleteLoading, deleteError, setDeleteError, onClose, onDeleted }: {
   showDeleteModal: boolean

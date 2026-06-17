@@ -38,7 +38,7 @@ type CreatorProfile = {
   subscription_price: number | null
   available_now: boolean | null
   cx_verified: boolean | null
-  preview_content_urls: string[] | null
+  discovery_card_urls: string[] | null
 }
 
 type Creator = {
@@ -500,11 +500,11 @@ export default function DiscoverPage() {
    *   listing_id uuid, profile_id uuid, categories text[], roster_price numeric,
    *   roster_perks text, display_name text, bio text, city text, base_rate numeric,
    *   avatar_url text, rates jsonb, available_now boolean, is_boosted boolean,
-   *   preview_content_urls jsonb
+   *   discovery_card_urls jsonb
    * ) LANGUAGE sql STABLE AS $$
    *   SELECT cl.id, cl.profile_id, cl.categories, cl.roster_price, cl.roster_perks,
    *          p.display_name, p.bio, p.city, p.base_rate, p.avatar_url, p.rates,
-   *          p.available_now, cl.is_boosted, p.preview_content_urls
+   *          p.available_now, cl.is_boosted, p.discovery_card_urls
    *   FROM creator_listings cl
    *   JOIN profiles p ON p.id = cl.profile_id
    *   WHERE cl.visible = true
@@ -540,7 +540,7 @@ export default function DiscoverPage() {
           subscription_price: null,
           available_now: row.available_now,
           cx_verified: null,
-          preview_content_urls: Array.isArray(row.preview_content_urls) ? row.preview_content_urls : null,
+          discovery_card_urls: Array.isArray(row.discovery_card_urls) ? row.discovery_card_urls : null,
         },
       })) as Creator[]
       setCreators(mapped)
@@ -691,7 +691,7 @@ export default function DiscoverPage() {
     const totalMove = Math.sqrt(currentDragX * currentDragX + currentDragY * currentDragY)
     if (totalMove < 10) {
       // Tap — cycle images on left/right third; middle third does nothing
-      const images = creators[currentIndex]?.profiles.preview_content_urls
+      const images = creators[currentIndex]?.profiles.discovery_card_urls
       const count = images?.length ?? 0
       if (count > 1 && cardRectRef.current) {
         const third = cardRectRef.current.width / 3
@@ -1037,7 +1037,7 @@ export default function DiscoverPage() {
             const isTop = offset === 0
 
             // Carousel image url — only active on the top card when ≥2 images exist
-            const topImages = isTop ? (c.profiles.preview_content_urls ?? []) : []
+            const topImages = isTop ? (c.profiles.discovery_card_urls ?? []) : []
             const carouselActive = topImages.length > 1
             const cardPhotoUrl = carouselActive ? topImages[photoIndex] : undefined
 
