@@ -1,7 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 
 const CompassIcon = ({ size = 22 }: { size?: number }) => (
@@ -52,55 +53,134 @@ const NAV_ITEMS = [
   { href: '/profile',  label: 'Me',       icon: <UserIcon /> },
 ]
 
+// Protected hrefs require auth — tapping them while logged out shows a login prompt
+const PROTECTED = new Set(['/bookings', '/roster', '/profile'])
+
+// Paths where the nav should not appear at all (auth flows, setup wizard, payment)
+const HIDDEN_PREFIXES = ['/signin', '/signup', '/creator/setup', '/studio/signup', '/payment']
+
 export default function BottomNav() {
   const { user } = useAuth()
   const pathname = usePathname()
+  const router = useRouter()
+  const [showPrompt, setShowPrompt] = useState(false)
 
-  if (!user) return null
+  const isHidden = HIDDEN_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'))
+  if (isHidden) return null
 
   return (
-    <nav
-      className="bottom-nav"
-      style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
-        height: '60px',
-        background: 'var(--bg)',
-        borderTop: '1px solid var(--border)',
-        display: 'flex', alignItems: 'stretch',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-      }}
-    >
-      {NAV_ITEMS.map(({ href, label, icon }) => {
-        const active = pathname === href || (href !== '/' && pathname.startsWith(href) && href.length > 1)
-        return (
-          <Link
-            key={href}
-            href={href}
-            style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '3px',
-              color: active ? 'var(--teal)' : 'var(--text)',
-              opacity: active ? 1 : 0.45,
-              transition: 'color .15s, opacity .15s',
-              textDecoration: 'none',
-            }}
-          >
-            {icon}
+    <>
+      {/* Login prompt — slides up above the nav bar */}
+      {!user && showPrompt && (
+        <>
+          {/* Transparent backdrop to dismiss */}
+          <div
+            onClick={() => setShowPrompt(false)}
+            style={{ position: 'fixed', inset: 0, zIndex: 99 }}
+          />
+          <div style={{
+            position: 'fixed',
+            bottom: 'calc(60px + env(safe-area-inset-bottom) + 8px)',
+            left: '16px', right: '16px',
+            zIndex: 101,
+            background: 'var(--card)',
+            borderRadius: '16px',
+            border: '1px solid var(--border)',
+            padding: '14px 18px',
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+            boxShadow: '0 -4px 32px rgba(0,0,0,0.18)',
+          }}>
             <span style={{
-              fontSize: '10px',
-              fontWeight: active ? 500 : 400,
+              fontSize: '13px', color: 'var(--text)',
               fontFamily: 'Space Grotesk, sans-serif',
-              letterSpacing: '0.2px',
             }}>
-              {label}
+              Sign in to access this
             </span>
-          </Link>
-        )
-      })}
-    </nav>
+            <button
+              onClick={() => { setShowPrompt(false); router.push('/signin') }}
+              style={{
+                padding: '8px 18px', borderRadius: '10px', border: 'none',
+                background: 'var(--teal)', color: '#fff',
+                fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+                fontSize: '13px', cursor: 'pointer', flexShrink: 0,
+              }}
+            >
+              Sign In
+            </button>
+          </div>
+        </>
+      )}
+
+      <nav
+        className="bottom-nav"
+        style={{
+          position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
+          height: '60px',
+          background: 'var(--bg)',
+          borderTop: '1px solid var(--border)',
+          display: 'flex', alignItems: 'stretch',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+        }}
+      >
+        {NAV_ITEMS.map(({ href, label, icon }) => {
+          const active = pathname === href || (href !== '/' && pathname.startsWith(href) && href.length > 1)
+          const isProtected = PROTECTED.has(href)
+
+          // Logged-out user tapping a protected tab: show the login prompt
+          if (!user && isProtected) {
+            return (
+              <button
+                key={href}
+                onClick={() => setShowPrompt(true)}
+                style={{
+                  flex: 1,
+                  display: 'flex', flexDirection: 'column',
+                  alignItems: 'center', justifyContent: 'center',
+                  gap: '3px',
+                  color: 'var(--text)', opacity: 0.45,
+                  background: 'none', border: 'none', cursor: 'pointer',
+                  padding: 0,
+                }}
+              >
+                {icon}
+                <span style={{
+                  fontSize: '10px', fontWeight: 400,
+                  fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.2px',
+                }}>
+                  {label}
+                </span>
+              </button>
+            )
+          }
+
+          return (
+            <Link
+              key={href}
+              href={href}
+              style={{
+                flex: 1,
+                display: 'flex', flexDirection: 'column',
+                alignItems: 'center', justifyContent: 'center',
+                gap: '3px',
+                color: active ? 'var(--teal)' : 'var(--text)',
+                opacity: active ? 1 : 0.45,
+                transition: 'color .15s, opacity .15s',
+                textDecoration: 'none',
+              }}
+            >
+              {icon}
+              <span style={{
+                fontSize: '10px',
+                fontWeight: active ? 500 : 400,
+                fontFamily: 'Space Grotesk, sans-serif',
+                letterSpacing: '0.2px',
+              }}>
+                {label}
+              </span>
+            </Link>
+          )
+        })}
+      </nav>
+    </>
   )
 }
