@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { getTier, getTierColor, getTierTextColor, getNextTier, getNextTierThreshold } from '@/lib/tiers'
-import { startCheckout } from '@/lib/checkout'
 
 // ─── Upload helpers (mirrored from creator/setup) ──────────────────────────────
 
@@ -41,20 +40,6 @@ async function uploadWithTimeout(bucket: string, path: string, file: File): Prom
   ])
 }
 
-// ─── Boost constants ───────────────────────────────────────────────────────────
-
-const BOOST_PACKAGES = [
-  { label: '5 credits',  price: '$25',  amountCents: 2500,  quantity: 5 },
-  { label: '12 credits', price: '$50',  amountCents: 5000,  quantity: 12 },
-  { label: '30 credits', price: '$100', amountCents: 10000, quantity: 30 },
-] as const
-
-const BOOST_DURATIONS = [
-  { hours: 1,  cost: 1 },
-  { hours: 3,  cost: 2 },
-  { hours: 24, cost: 5 },
-]
-
 // ─── DarkToggle ────────────────────────────────────────────────────────────────
 
 function DarkToggle() {
@@ -74,23 +59,6 @@ function DarkToggle() {
       </div>
       <button onClick={toggle} style={{ width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', position: 'relative', flexShrink: 0, background: dark ? 'var(--teal)' : 'var(--border)', transition: 'background .2s' }}>
         <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '3px', transition: 'left .2s', left: dark ? '23px' : '3px' }} />
-      </button>
-    </div>
-  )
-}
-
-// ─── CreditsSection ────────────────────────────────────────────────────────────
-
-function CreditsSection({ balance }: { balance: number }) {
-  const router = useRouter()
-  return (
-    <div style={{ marginBottom: '28px' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0' }}>
-        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '52px', color: 'var(--teal)', lineHeight: 1 }}>{balance}</span>
-        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '4px', textTransform: 'uppercase', letterSpacing: '0.8px' }}>credits</span>
-      </div>
-      <button onClick={() => router.push('/credits')} style={{ width: '100%', padding: '13px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>
-        Buy Credits
       </button>
     </div>
   )
@@ -174,14 +142,6 @@ export default function MyProfilePage() {
   // Bookings dashboard
   const [available,           setAvailable]           = useState(false)
   const [availableNow,        setAvailableNow]        = useState(false)
-  const [boostCredits,        setBoostCredits]        = useState(0)
-  const [isBoosted,           setIsBoosted]           = useState(false)
-  const [boostExpiresAt,      setBoostExpiresAt]      = useState<string | null>(null)
-  const [boosting,            setBoosting]            = useState(false)
-  const [buyingCredits,       setBuyingCredits]       = useState(false)
-  const [selectedDuration,    setSelectedDuration]    = useState<{ hours: number; cost: number } | null>(null)
-  const [boostSuccess,        setBoostSuccess]        = useState<string | null>(null)
-  const [boostError,          setBoostError]          = useState<string | null>(null)
   const [savingAcceptBookings,setSavingAcceptBookings] = useState(false)
   const [savingAvailNow,      setSavingAvailNow]      = useState(false)
   const [bookingSuccess,      setBookingSuccess]      = useState<string | null>(null)
@@ -239,18 +199,11 @@ export default function MyProfilePage() {
   const fetchAvailability = async () => {
     if (!user) return
     const [{ data: ld }, { data: pd }] = await Promise.all([
-      supabase.from('creator_listings').select('accept_bookings, is_boosted, boost_expires_at').eq('profile_id', user.id).single(),
-      supabase.from('profiles').select('boost_credits, available_now').eq('id', user.id).single(),
+      supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).single(),
+      supabase.from('profiles').select('available_now').eq('id', user.id).single(),
     ])
-    if (ld) {
-      setAvailable(ld.accept_bookings ?? false)
-      setIsBoosted(ld.is_boosted ?? false)
-      setBoostExpiresAt(ld.boost_expires_at ?? null)
-    }
-    if (pd) {
-      setBoostCredits((pd as any).boost_credits ?? 0)
-      setAvailableNow((pd as any).available_now ?? false)
-    }
+    if (ld) setAvailable(ld.accept_bookings ?? false)
+    if (pd) setAvailableNow((pd as any).available_now ?? false)
   }
 
   const loadContentUrls = async () => {
@@ -332,33 +285,6 @@ export default function MyProfilePage() {
     setSavingAvailNow(false)
   }
 
-  const activateBoost = async () => {
-    if (!selectedDuration || !user || boosting || boostCredits < selectedDuration.cost) return
-    setBoosting(true); setBoostError(null); setBoostSuccess(null)
-    const timeout = setTimeout(() => { setBoosting(false); setBoostError('Request timed out. Please try again.') }, 8000)
-    try {
-      const { error: e1 } = await supabase.from('profiles').update({ boost_credits: boostCredits - selectedDuration.cost }).eq('id', user.id)
-      if (e1) throw e1
-      const expiresAt = new Date(Date.now() + selectedDuration.hours * 3600000).toISOString()
-      const { error: e2 } = await supabase.from('creator_listings').update({ is_boosted: true, boost_expires_at: expiresAt }).eq('profile_id', user.id)
-      if (e2) throw e2
-      clearTimeout(timeout)
-      setIsBoosted(true); setBoostExpiresAt(expiresAt)
-      setBoostCredits(c => c - selectedDuration.cost)
-      setBoostSuccess('Boost activated! You will appear at the top of Discover.')
-    } catch {
-      clearTimeout(timeout); setBoostError('Something went wrong. Please try again.')
-    } finally { setBoosting(false) }
-  }
-
-  const handleBuyCredits = async (amountCents: number, quantity: number, label: string) => {
-    if (!user || buyingCredits) return
-    setBuyingCredits(true)
-    try {
-      await startCheckout({ type: 'boost_credits', referenceId: user.id, amountCents, quantity, description: `CollabX Boost - ${label}`, returnPath: '/profile', userId: user.id })
-    } catch { setBuyingCredits(false) }
-  }
-
   const handleSignOut = async () => {
     await supabase.auth.signOut()
     if (typeof window !== 'undefined') {
@@ -379,7 +305,6 @@ export default function MyProfilePage() {
     </div>
   )
 
-  const credits = (profile as any).boost_credits ?? 0
   const memberSince = profile.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : '—'
@@ -388,15 +313,8 @@ export default function MyProfilePage() {
   const nextTier = getNextTier(spend)
   const nextTierThreshold = getNextTierThreshold(spend)
   const visibilityScore = !statsLoading
-    ? Math.min(100, Math.min(monthBookings * 3, 60) + (credits > 0 ? 20 : 0) + Math.min(rosterCount, 20))
+    ? Math.min(100, Math.min(monthBookings * 3, 60) + Math.min(rosterCount, 20))
     : 0
-  const boostActive = isBoosted && !!boostExpiresAt && new Date(boostExpiresAt) > new Date()
-  const boostTimeLeft = boostExpiresAt ? (() => {
-    const ms = new Date(boostExpiresAt).getTime() - Date.now()
-    if (ms <= 0) return null
-    const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000)
-    return h > 0 ? `${h}h ${m}m` : `${m}m`
-  })() : null
 
   // ── Non-creator: original single-page view (unchanged) ────────────────────────
   if (!isCreator) {
@@ -419,7 +337,6 @@ export default function MyProfilePage() {
               )}
             </div>
           </div>
-          <CreditsSection balance={credits} />
           <div style={{ borderTop: '1px solid var(--border)' }}>
             <DarkToggle />
             <div style={{ padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
@@ -627,62 +544,6 @@ export default function MyProfilePage() {
               </div>
             </div>
 
-            {/* Boost */}
-            <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Boost Your Profile
-              </p>
-              {boostActive ? (
-                <div style={{ background: 'rgba(13,148,136,0.1)', borderRadius: '10px', padding: '12px', marginBottom: '12px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif' }}>Boost active</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px', fontFamily: 'Space Grotesk, sans-serif' }}>Expires in {boostTimeLeft}</div>
-                </div>
-              ) : (
-                <>
-                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px' }}>
-                    {boostCredits} boost credit{boostCredits !== 1 ? 's' : ''} available
-                  </p>
-                  {boostCredits > 0 && (
-                    <>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '12px' }}>
-                        {BOOST_DURATIONS.map(d => {
-                          const isSelected = selectedDuration?.hours === d.hours
-                          const canAfford = boostCredits >= d.cost
-                          return (
-                            <div key={d.hours} onClick={() => canAfford && setSelectedDuration(d)} style={{ background: isSelected ? 'rgba(13,148,136,0.1)' : 'var(--bg)', border: `1px solid ${isSelected ? 'var(--teal)' : 'var(--border)'}`, borderRadius: '10px', padding: '10px', textAlign: 'center', cursor: canAfford ? 'pointer' : 'not-allowed', opacity: canAfford ? 1 : 0.4, transition: 'border-color .15s, background .15s' }}>
-                              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', fontWeight: 300, color: 'var(--text)' }}>{d.hours}</div>
-                              <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>{d.hours === 1 ? 'hour' : 'hours'}</div>
-                              <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>{d.cost} {d.cost === 1 ? 'credit' : 'credits'}</div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                      {boostSuccess && <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '8px', padding: '8px 12px', marginBottom: '10px', fontSize: '12px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>{boostSuccess}</div>}
-                      {boostError && <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '8px', padding: '8px 12px', marginBottom: '10px', fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{boostError}</div>}
-                      <button onClick={activateBoost} disabled={!selectedDuration || boosting} style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: selectedDuration && !boosting ? 'var(--teal)' : 'var(--border)', color: selectedDuration && !boosting ? '#fff' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px', cursor: selectedDuration && !boosting ? 'pointer' : 'not-allowed', marginBottom: '12px' }}>
-                        {boosting ? 'Activating…' : 'Activate Boost'}
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-              <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '12px' }}>
-                Boosts place you at the top of Discover for the selected duration.
-              </p>
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-                <div style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '8px' }}>Buy more credits</div>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {BOOST_PACKAGES.map(({ label, price, amountCents, quantity }) => (
-                    <button key={label} onClick={() => handleBuyCredits(amountCents, quantity, label)} disabled={buyingCredits} style={{ padding: '7px 14px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', cursor: buyingCredits ? 'not-allowed' : 'pointer', opacity: buyingCredits ? 0.5 : 1, fontFamily: 'Space Grotesk, sans-serif' }}>
-                      <div style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text)', marginBottom: '1px' }}>{label}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{price}</div>
-                    </button>
-                  ))}
-                </div>
-                {buyingCredits && <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px', fontFamily: 'Space Grotesk, sans-serif' }}>Redirecting to payment…</p>}
-              </div>
-            </div>
-
           </div>
         )}
 
@@ -706,9 +567,6 @@ export default function MyProfilePage() {
                 )}
               </div>
             </div>
-
-            {/* Credits */}
-            <CreditsSection balance={credits} />
 
             {/* Settings */}
             <div style={{ borderTop: '1px solid var(--border)' }}>
