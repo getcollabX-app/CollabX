@@ -30,7 +30,12 @@ const BOOKING_OPTIONS: { value: BookingAudience; label: string; sub: string }[] 
   { value: 'none',    label: 'No Bookings',           sub: 'Not accepting bookings right now' },
 ]
 
-const RATE_TYPES = ['/hour', '/day', '/session', '/custom']
+const RATE_TYPES = ['/hour', '/day', '/session']
+
+const ADDITIONAL_PLATFORMS = [
+  'Fansly', 'Chaturbate', 'ManyVids', 'AVN Stars', 'FanCentro',
+  'Clips4Sale', 'NaughtyAmerica', 'Pornhub (Model)', 'Adult Work', 'CamSoda', 'Other',
+]
 
 const CONFETTI_ITEMS = Array.from({ length: 24 }, (_, i) => ({
   id: i,
@@ -372,6 +377,60 @@ function VideoPreviewPanel({ objUrl, onUse, onCancel }: { objUrl: string; onUse:
   )
 }
 
+// ── RateEntry helpers ─────────────────────────────────────────────────────────
+
+type RateEntry = { type: string; amount: string }
+
+function RateEntryRow({ entry, usedTypes, onChange, onRemove }: {
+  entry: RateEntry
+  usedTypes: string[]
+  onChange: (e: RateEntry) => void
+  onRemove: () => void
+}) {
+  const available = RATE_TYPES.filter(t => t === entry.type || !usedTypes.includes(t))
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px' }}>
+      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', flex: 1 }}>
+        {available.map(rt => (
+          <button key={rt} type="button" onClick={() => onChange({ ...entry, type: rt })} style={{ padding: '5px 12px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${entry.type === rt ? 'var(--teal)' : 'var(--border)'}`, background: entry.type === rt ? 'rgba(192,132,252,0.12)' : 'transparent', color: entry.type === rt ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{rt}</button>
+        ))}
+      </div>
+      <div style={{ position: 'relative', width: '88px', flexShrink: 0 }}>
+        <span style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', pointerEvents: 'none' }}>$</span>
+        <input type="number" inputMode="decimal" value={entry.amount} onChange={e => onChange({ ...entry, amount: e.target.value })} placeholder="350" min="0" style={{ width: '100%', padding: '8px 8px 8px 22px', borderRadius: '8px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px', outline: 'none', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' }} />
+      </div>
+      <button type="button" onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '18px', cursor: 'pointer', padding: '0 2px', lineHeight: 1, flexShrink: 0 }}>×</button>
+    </div>
+  )
+}
+
+function RateEntriesList({ rates, onChange, label }: {
+  rates: RateEntry[]
+  onChange: (r: RateEntry[]) => void
+  label: string
+}) {
+  const usedTypes = rates.map(r => r.type).filter(Boolean)
+  return (
+    <div>
+      <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+        {rates.map((entry, i) => (
+          <RateEntryRow
+            key={i}
+            entry={entry}
+            usedTypes={usedTypes.filter((_, j) => j !== i)}
+            onChange={updated => onChange(rates.map((r, j) => j === i ? updated : r))}
+            onRemove={() => onChange(rates.filter((_, j) => j !== i))}
+          />
+        ))}
+      </div>
+      {rates.length < 3 && (
+        <button type="button" onClick={() => onChange([...rates, { type: '', amount: '' }])} style={{ padding: '7px 16px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>+ Add rate</button>
+      )}
+    </div>
+  )
+}
+
 // ── main component ────────────────────────────────────────────────────────────
 
 export default function SetupPage() {
@@ -449,11 +508,10 @@ export default function SetupPage() {
   // Screen 14 — rates
   const [studioRateType, setStudioRateType] = useState<'discuss' | 'fixed'>('discuss')
   const [studioRate, setStudioRate] = useState('')
-  const [fanRate, setFanRate] = useState('')
-  const [creatorRate, setCreatorRate] = useState('')
-  const [rateType, setRateType] = useState('/hour')
+  const [fanRates, setFanRates] = useState<RateEntry[]>([])
+  const [creatorRates, setCreatorRates] = useState<RateEntry[]>([])
   const [applyRateToAll, setApplyRateToAll] = useState(false)
-  const [unifiedRate, setUnifiedRate] = useState('')
+  const [unifiedRates, setUnifiedRates] = useState<RateEntry[]>([])
   const [ratesRosterOnly, setRatesRosterOnly] = useState(false)
 
   // Screen 15 — verification
@@ -468,8 +526,9 @@ export default function SetupPage() {
   const [cameraError, setCameraError] = useState('')
   const [xHandle, setXHandle] = useState('')
   const [onlyfansHandle, setOnlyfansHandle] = useState('')
-  const [fanslyHandle, setFanslyHandle] = useState('')
-  const [chaturbateHandle, setChaturbateHandle] = useState('')
+  const [additionalHandles, setAdditionalHandles] = useState<{platform: string; isOther: boolean; siteName: string; handle: string}[]>([])
+  const [dropdownOpen, setDropdownOpen] = useState<number | null>(null)
+  const [dropdownSearch, setDropdownSearch] = useState('')
   const [verificationSubmitting, setVerificationSubmitting] = useState(false)
 
   // ── camera lifecycle ────────────────────────────────────────────────────────
@@ -561,11 +620,14 @@ export default function SetupPage() {
         if (Array.isArray(ld.categories) && ld.categories.length) setCategories(ld.categories as string[])
         if (ld.booking_audience) setBookingAudience(ld.booking_audience as BookingAudience)
         if (ld.studio_rate_type) setStudioRateType(ld.studio_rate_type as 'discuss' | 'fixed')
-        if (ld.fan_rate) setFanRate(String(ld.fan_rate))
-        if (ld.creator_rate) setCreatorRate(String(ld.creator_rate))
-        if (ld.rate_type) setRateType(ld.rate_type)
-        if (ld.apply_rate_to_all != null) setApplyRateToAll(ld.apply_rate_to_all as boolean)
+        if ((ld as any).apply_rate_to_all != null) setApplyRateToAll((ld as any).apply_rate_to_all as boolean)
         if ((ld as any).rates_roster_only != null) setRatesRosterOnly((ld as any).rates_roster_only)
+        if ((ld as any).apply_rate_to_all) {
+          if (Array.isArray((ld as any).fan_rates)) setUnifiedRates((ld as any).fan_rates)
+        } else {
+          if (Array.isArray((ld as any).fan_rates)) setFanRates((ld as any).fan_rates)
+          if (Array.isArray((ld as any).creator_rates)) setCreatorRates((ld as any).creator_rates)
+        }
       }
 
       // Resume waterfall
@@ -581,7 +643,7 @@ export default function SetupPage() {
       if (pd?.preview_content_urls && Array.isArray(pd.preview_content_urls) && (pd.preview_content_urls as string[]).filter(Boolean).length > 0) start = 11
       if (pd?.exclusive_content_urls && Array.isArray(pd.exclusive_content_urls) && (pd.exclusive_content_urls as string[]).filter(Boolean).length > 0) start = 12
       if (ld?.booking_audience) start = 13
-      if (ld?.fan_rate || ld?.creator_rate || ld?.studio_rate_type === 'fixed') start = 14
+      if ((ld as any)?.fan_rates?.length > 0 || (ld as any)?.creator_rates?.length > 0 || ld?.studio_rate_type === 'fixed') start = 14
       if ((pd as any)?.verification_selfie_url) start = 15
 
       const saved = (pd as any)?.setup_step
@@ -674,14 +736,14 @@ export default function SetupPage() {
       studio_rate_type: studioRateType,
       apply_rate_to_all: applyRateToAll,
       rates_roster_only: ratesRosterOnly,
-      rate_type: rateType,
     }
     if (applyRateToAll) {
-      const r = parseFloat(unifiedRate) || null
-      payload.fan_rate = r; payload.creator_rate = r
+      const valid = unifiedRates.filter(r => r.type && r.amount)
+      payload.fan_rates = valid
+      payload.creator_rates = valid
     } else {
-      if (bookingAudience === 'all' || bookingAudience === 'fans') payload.fan_rate = parseFloat(fanRate) || null
-      if (bookingAudience === 'all' || bookingAudience === 'creators') payload.creator_rate = parseFloat(creatorRate) || null
+      if (bookingAudience === 'all' || bookingAudience === 'fans') payload.fan_rates = fanRates.filter(r => r.type && r.amount)
+      if (bookingAudience === 'all' || bookingAudience === 'creators') payload.creator_rates = creatorRates.filter(r => r.type && r.amount)
       if (bookingAudience === 'all' || bookingAudience === 'studios') payload.studio_rate_type = studioRateType
       if (studioRateType === 'fixed') payload.studio_rate = parseFloat(studioRate) || null
     }
@@ -887,13 +949,18 @@ export default function SetupPage() {
     if (!selfieUploaded) return
     setVerificationSubmitting(true)
     try {
+      const cleanHandles = additionalHandles
+        .filter(h => h.platform && h.handle.trim())
+        .map(h => h.isOther
+          ? { platform: 'Other', site_name: h.siteName.trim(), handle: h.handle.trim() }
+          : { platform: h.platform, handle: h.handle.trim() }
+        )
       await supabase.from('verifications').insert({
         profile_id: user!.id,
         selfie_url: selfieUrl,
         x_handle: xHandle.trim() || null,
         onlyfans_handle: onlyfansHandle.trim() || null,
-        fansly_handle: fanslyHandle.trim() || null,
-        chaturbate_handle: chaturbateHandle.trim() || null,
+        additional_handles: cleanHandles.length > 0 ? cleanHandles : null,
       } as any)
       await supabase.from('profiles').update({ verification_status: 'pending' } as any).eq('id', user!.id)
       stopCamera()
@@ -1293,17 +1360,10 @@ export default function SetupPage() {
 
                 {applyRateToAll ? (
                   <div style={{ marginBottom: '20px' }}>
-                    <label style={labelStyle}>Rate (all audiences)</label>
-                    <div style={{ position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', zIndex: 1 }}>$</span>
-                      <input type="number" inputMode="decimal" value={unifiedRate} onChange={e => setUnifiedRate(e.target.value)} placeholder="350" min="0" style={{ ...inputStyle, paddingLeft: '26px' }} />
-                    </div>
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-                      {RATE_TYPES.map(rt => <button key={rt} type="button" onClick={() => setRateType(rt)} style={{ padding: '6px 14px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${rateType === rt ? 'var(--teal)' : 'var(--border)'}`, background: rateType === rt ? 'rgba(192,132,252,0.12)' : 'transparent', color: rateType === rt ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{rt}</button>)}
-                    </div>
+                    <RateEntriesList rates={unifiedRates} onChange={r => setUnifiedRates(r)} label="All audiences" />
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginBottom: '20px' }}>
                     {/* Studios */}
                     {(bookingAudience === 'all' || bookingAudience === 'studios') && (
                       <div>
@@ -1323,35 +1383,17 @@ export default function SetupPage() {
                     )}
                     {/* Fans */}
                     {(bookingAudience === 'all' || bookingAudience === 'fans') && (
-                      <div>
-                        <label style={labelStyle}>Fans</label>
-                        <div style={{ position: 'relative', marginBottom: '10px' }}>
-                          <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', zIndex: 1 }}>$</span>
-                          <input type="number" inputMode="decimal" value={fanRate} onChange={e => setFanRate(e.target.value)} placeholder="350" min="0" style={{ ...inputStyle, paddingLeft: '26px' }} />
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                          {RATE_TYPES.map(rt => <button key={rt} type="button" onClick={() => setRateType(rt)} style={{ padding: '6px 14px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${rateType === rt ? 'var(--teal)' : 'var(--border)'}`, background: rateType === rt ? 'rgba(192,132,252,0.12)' : 'transparent', color: rateType === rt ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{rt}</button>)}
-                        </div>
-                      </div>
+                      <RateEntriesList rates={fanRates} onChange={r => setFanRates(r)} label="Fans" />
                     )}
-                    {/* Creators */}
+                    {/* Other Creators */}
                     {(bookingAudience === 'all' || bookingAudience === 'creators') && (
-                      <div>
-                        <label style={labelStyle}>Other Creators</label>
-                        <div style={{ position: 'relative', marginBottom: '10px' }}>
-                          <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', zIndex: 1 }}>$</span>
-                          <input type="number" inputMode="decimal" value={creatorRate} onChange={e => setCreatorRate(e.target.value)} placeholder="350" min="0" style={{ ...inputStyle, paddingLeft: '26px' }} />
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                          {RATE_TYPES.map(rt => <button key={rt} type="button" onClick={() => setRateType(rt)} style={{ padding: '6px 14px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${rateType === rt ? 'var(--teal)' : 'var(--border)'}`, background: rateType === rt ? 'rgba(192,132,252,0.12)' : 'transparent', color: rateType === rt ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{rt}</button>)}
-                        </div>
-                      </div>
+                      <RateEntriesList rates={creatorRates} onChange={r => setCreatorRates(r)} label="Other Creators" />
                     )}
                   </div>
                 )}
 
                 {/* Roster only toggle */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px', marginTop: '8px' }}>
                   <div>
                     <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Only show rates to my Roster</div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Roster members are fans who added you on Discover</div>
@@ -1415,8 +1457,58 @@ export default function SetupPage() {
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '4px' }}>Optional — add your social handles to help us verify you faster.</p>
                   <div><label style={labelStyle}>X / Twitter username</label><input type="text" value={xHandle} onChange={e => setXHandle(e.target.value)} placeholder="@handle" style={inputStyle} /></div>
                   <div><label style={labelStyle}>OnlyFans username</label><input type="text" value={onlyfansHandle} onChange={e => setOnlyfansHandle(e.target.value)} placeholder="username" style={inputStyle} /></div>
-                  <div><label style={labelStyle}>Fansly username</label><input type="text" value={fanslyHandle} onChange={e => setFanslyHandle(e.target.value)} placeholder="username" style={inputStyle} /></div>
-                  <div><label style={labelStyle}>Chaturbate username</label><input type="text" value={chaturbateHandle} onChange={e => setChaturbateHandle(e.target.value)} placeholder="username" style={inputStyle} /></div>
+
+                  {additionalHandles.map((h, i) => (
+                    <div key={i} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: h.platform ? '12px' : 0 }}>
+                        <div style={{ position: 'relative', flex: 1 }}>
+                          <input
+                            type="text"
+                            value={dropdownOpen === i ? dropdownSearch : (h.platform || '')}
+                            placeholder="Select platform"
+                            onChange={e => { if (dropdownOpen === i) setDropdownSearch(e.target.value) }}
+                            onFocus={() => { setDropdownOpen(i); setDropdownSearch('') }}
+                            onBlur={() => setTimeout(() => { setDropdownOpen(null); setDropdownSearch('') }, 160)}
+                            readOnly={dropdownOpen !== i}
+                            style={{ ...inputStyle, fontSize: '13px', paddingRight: '28px', cursor: 'pointer' }}
+                          />
+                          <span style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', fontSize: '10px' }}>▾</span>
+                          {dropdownOpen === i && (
+                            <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', zIndex: 200, maxHeight: '200px', overflowY: 'auto' }}>
+                              {ADDITIONAL_PLATFORMS.filter(p => p.toLowerCase().includes(dropdownSearch.toLowerCase())).map(p => (
+                                <button key={p} type="button" onMouseDown={() => {
+                                  const isOther = p === 'Other'
+                                  setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, platform: p, isOther } : item))
+                                  setDropdownOpen(null); setDropdownSearch('')
+                                }} style={{ display: 'block', width: '100%', padding: '10px 14px', background: 'none', border: 'none', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Space Grotesk, sans-serif' }}>
+                                  {p}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <button type="button" onClick={() => { setAdditionalHandles(prev => prev.filter((_, j) => j !== i)); if (dropdownOpen === i) setDropdownOpen(null) }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer', padding: '0 2px', lineHeight: 1, flexShrink: 0 }}>×</button>
+                      </div>
+                      {h.platform && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {h.isOther && (
+                            <div>
+                              <label style={labelStyle}>Site name</label>
+                              <input type="text" value={h.siteName} onChange={e => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, siteName: e.target.value } : item))} placeholder="e.g. MyFanSite" style={{ ...inputStyle, fontSize: '13px' }} />
+                            </div>
+                          )}
+                          <div>
+                            <label style={labelStyle}>{h.isOther ? 'Your handle / URL' : `${h.platform} username`}</label>
+                            <input type="text" value={h.handle} onChange={e => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, handle: e.target.value } : item))} placeholder="username" style={{ ...inputStyle, fontSize: '13px' }} />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  {additionalHandles.length < 4 && (
+                    <button type="button" onClick={() => setAdditionalHandles(prev => [...prev, { platform: '', isOther: false, siteName: '', handle: '' }])} style={{ padding: '11px 16px', borderRadius: '10px', border: '1px dashed var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'left' }}>+ Add another platform</button>
+                  )}
                 </div>
 
                 <button onClick={submitVerification} disabled={!selfieUploaded || verificationSubmitting} style={primaryBtn(!selfieUploaded || verificationSubmitting)}>

@@ -8,7 +8,7 @@ import { startCheckout } from '@/lib/checkout'
 import { MediaViewer, ViewerItem, isVideoUrl } from '@/components/MediaViewer'
 
 function CreatorProfilePage() {
-  const { user, loading } = useAuth()
+  const { user, profile: viewerProfile, loading } = useAuth()
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -33,6 +33,7 @@ function CreatorProfilePage() {
   const [isSubscribed, setIsSubscribed] = useState(false)
   const [subLoading, setSubLoading] = useState(false)
   const [viewer, setViewer] = useState<{ items: ViewerItem[]; initialIndex: number } | null>(null)
+  const [inRoster, setInRoster] = useState<boolean | null>(null)
 
   useEffect(() => {
     if (id) fetchCreator()
@@ -48,6 +49,12 @@ function CreatorProfilePage() {
   useEffect(() => {
     if (user && id) checkSubscription()
   }, [user, id])
+
+  useEffect(() => {
+    if (!user || !id || !listing) return
+    if (!(listing as any).rates_roster_only) { setInRoster(true); return }
+    checkRoster()
+  }, [user, id, listing])
 
   useEffect(() => {
     const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
@@ -92,6 +99,18 @@ function CreatorProfilePage() {
       .eq('active', true)
       .maybeSingle()
     if (sub) setIsSubscribed(true)
+  }
+
+  const checkRoster = async () => {
+    if (!user) return
+    const { data } = await supabase
+      .from('roster')
+      .select('id')
+      .eq('fan_id', user.id)
+      .eq('creator_id', id)
+      .in('status', ['trial', 'subscribed'])
+      .maybeSingle()
+    setInRoster(!!data)
   }
 
   const handleBooking = async () => {
@@ -244,6 +263,54 @@ function CreatorProfilePage() {
     textTransform: 'uppercase', letterSpacing: '0.1em',
     fontFamily: 'Space Grotesk, sans-serif',
   }
+
+  const rateDisplay = (() => {
+    if (!user || !listing) return null
+    const viewerType = (viewerProfile as any)?.user_type ?? 'user'
+    if ((listing as any).rates_roster_only && inRoster === false) {
+      return (
+        <div style={{ marginBottom: '14px', padding: '10px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center' }}>
+          Add to Roster to see rates
+        </div>
+      )
+    }
+    if ((listing as any).rates_roster_only && inRoster !== true) return null
+    const fanRatesData: {type: string; amount: string}[] = Array.isArray((listing as any).fan_rates) ? (listing as any).fan_rates : []
+    const creatorRatesData: {type: string; amount: string}[] = Array.isArray((listing as any).creator_rates) ? (listing as any).creator_rates : []
+    if (viewerType === 'studio' || viewerType === 'brand') {
+      if ((listing as any).studio_rate_type === 'discuss' || !(listing as any).studio_rate) {
+        return (
+          <div style={{ marginBottom: '14px', padding: '10px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center' }}>
+            Rates by discussion
+          </div>
+        )
+      }
+      return (
+        <div style={{ marginBottom: '14px' }}>
+          <label style={labelStyle}>Studio Rate</label>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', borderRadius: '9px', border: '1px solid var(--border)', background: 'var(--bg)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <span style={{ color: 'var(--text-muted)' }}>Per session</span>
+            <span style={{ color: 'var(--text)', fontWeight: 500 }}>${(listing as any).studio_rate}</span>
+          </div>
+        </div>
+      )
+    }
+    const rates = (viewerType === 'creator' || viewerType === 'verified_creator') ? creatorRatesData : fanRatesData
+    if (rates.length === 0) return null
+    return (
+      <div style={{ marginBottom: '14px' }}>
+        <label style={labelStyle}>Rates</label>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          {rates.map((rate, i) => (
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', borderRadius: '9px', border: '1px solid var(--border)', background: 'var(--bg)' }}>
+              <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{rate.type}</span>
+              <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${Number(rate.amount).toLocaleString()}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  })()
 
   return (
     <div className="page-root" style={{ background: 'var(--bg)' }}>
@@ -544,26 +611,7 @@ function CreatorProfilePage() {
                 </div>
               ) : (
               <>
-              {/* Rate / package selector */}
-              {(creator.base_rate != null || (creator.rates && creator.rates.length > 0)) && (
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={labelStyle}>Rate / Package</label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {creator.base_rate != null && (
-                      <button onClick={() => setBookRateId('')} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', borderRadius: '9px', border: `1px solid ${!bookRateId ? 'var(--teal)' : 'var(--border)'}`, background: !bookRateId ? 'rgba(13,148,136,0.06)' : 'var(--card)', cursor: 'pointer', width: '100%' }}>
-                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Session</span>
-                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${creator.base_rate}</span>
-                      </button>
-                    )}
-                    {(creator.rates as Array<{ amount: number; label: string }> | null)?.map((rate, i) => (
-                      <button key={i} onClick={() => setBookRateId(rate.label)} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 12px', borderRadius: '9px', border: `1px solid ${bookRateId === rate.label ? 'var(--teal)' : 'var(--border)'}`, background: bookRateId === rate.label ? 'rgba(13,148,136,0.06)' : 'var(--card)', cursor: 'pointer', width: '100%' }}>
-                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{rate.label}</span>
-                        <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${rate.amount.toLocaleString()}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {rateDisplay}
 
               {bookingError && (
                 <div style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '12px', fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
