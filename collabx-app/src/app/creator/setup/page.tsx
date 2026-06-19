@@ -1,91 +1,42 @@
 'use client'
 
-/*
- * SQL — run in Supabase Dashboard → SQL Editor before deploying:
- *
- * ALTER TABLE profiles ADD COLUMN IF NOT EXISTS preview_content_urls jsonb DEFAULT '[]';
- * ALTER TABLE profiles ADD COLUMN IF NOT EXISTS exclusive_content_urls jsonb DEFAULT '[]';
- * ALTER TABLE profiles ADD COLUMN IF NOT EXISTS content_unlock_price numeric(10,2) DEFAULT 9.99;
- * ALTER TABLE profiles ADD COLUMN IF NOT EXISTS profile_completion integer DEFAULT 0;
- * ALTER TABLE profiles ADD COLUMN IF NOT EXISTS discovery_card_urls jsonb DEFAULT '[]';
- * ALTER TABLE creator_listings ADD COLUMN IF NOT EXISTS roster_price numeric(10,2);
- * ALTER TABLE creator_listings ADD COLUMN IF NOT EXISTS roster_perks text;
- * ALTER TABLE creator_listings ADD COLUMN IF NOT EXISTS who_can_book text[];
- */
-
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import RateBuilder, { Rate } from '@/components/RateBuilder'
-import ImageUpload from '@/components/ImageUpload'
-import { QRCodeSVG } from 'qrcode.react'
 
-// ── constants ────────────────────────────────────────────────────────────────
+// ── types ─────────────────────────────────────────────────────────────────────
 
-const STEP_PROGRESS = [0, 15, 30, 50, 65, 80, 100]
-const STEP_COPY = [
-  '',
-  "Let's build your identity",
-  'Make a great first impression',
-  'Show off your best work',
-  "Tell bookers what you're open to",
-  'Almost there — set your prices',
-  'Last step',
+type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
+
+// ── constants ─────────────────────────────────────────────────────────────────
+
+const TOTAL_SCREENS = 16
+
+const CATEGORIES = [
+  'Solo', 'Couples', 'Duo Shoots', 'Threesomes', 'Group', 'Editorial',
+  'Lifestyle', 'Fitness/Gym', 'Swimwear', 'Lingerie', 'Boudoir', 'Nude/Tasteful',
+  'Explicit/Adult', 'Fetish', 'BDSM', 'Bondage', 'Dominance', 'Submission',
+  'Roleplay', 'Cosplay', 'POV Content', 'Girl-on-Girl', 'Guy-on-Guy',
+  'Interracial', 'Outdoor/Public', 'Travel', 'Brand Deals', 'Studio Work', 'Custom/Request',
 ]
-const CATEGORIES = ['Solo', 'Couples', 'Editorial', 'Lifestyle', 'Brand Deals', 'Duo Shoots', 'Travel', 'Adult', 'Custom']
-const WHO_OPTIONS = ['Anyone', 'Roster members only', 'Studios', 'Verified profiles only']
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-
-function sanitizeBio(text: string): string {
-  return text
-    .replace(/@\w+/g, '')
-    .replace(/https?:\/\/\S+/gi, '')
-    .replace(/\b\d[\d\s\-().]{7,}\d\b/g, '')
-    .replace(/\b(instagram|onlyfans|twitter|snapchat|tiktok|patreon|fanvault|fansly|linktree|telegram|whatsapp)\b/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-}
-
-async function getGifDurationMs(file: File): Promise<number> {
-  const buf = await file.arrayBuffer()
-  const b = new Uint8Array(buf)
-  let i = 6
-  const packed = b[10]
-  if ((packed >> 7) & 1) i += 3 * (2 ** ((packed & 0x7) + 1))
-  let total = 0
-  while (i < b.length) {
-    if (b[i] === 0x3B) break
-    if (b[i] === 0x21 && b[i + 1] === 0xF9) {
-      total += (b[i + 4] | (b[i + 5] << 8)) * 10
-      i += 8; continue
-    }
-    if (b[i] === 0x21) {
-      i += 2
-      while (b[i]) i += b[i] + 1
-      i++; continue
-    }
-    if (b[i] === 0x2C) {
-      i += 10
-      const lp = b[i - 1]
-      if ((lp >> 7) & 1) i += 3 * (2 ** ((lp & 0x7) + 1))
-      i++
-      while (b[i]) i += b[i] + 1
-      i++; continue
-    }
-    i++
-  }
-  return total
-}
-
-// ── upload helpers ────────────────────────────────────────────────────────────
+// ── helpers ───────────────────────────────────────────────────────────────────
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm']
 
 function validateFile(file: File): string | null {
   if (file.size > 10 * 1024 * 1024) return 'Max 10MB per image'
   if (!ALLOWED_TYPES.includes(file.type)) return 'JPG, PNG, GIF or WebP only'
+  return null
+}
+
+function validateFileMedia(file: File): string | null {
+  const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type)
+  if (isVideo && file.size > 500 * 1024 * 1024) return 'Max 500MB per video'
+  if (!isVideo && file.size > 10 * 1024 * 1024) return 'Max 10MB per image'
+  if (!ALLOWED_TYPES.includes(file.type) && !ALLOWED_VIDEO_TYPES.includes(file.type)) return 'JPG, PNG, GIF, WebP, MP4, MOV or WebM only'
   return null
 }
 
@@ -98,59 +49,94 @@ async function uploadWithRetry(bucket: string, path: string, file: File, retries
       const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
       return urlData.publicUrl
     }
-    if (attempt < retries) {
-      await new Promise(r => setTimeout(r, 1000 * attempt))
-    } else {
-      throw new Error(error?.message ?? 'Upload failed')
-    }
+    if (attempt < retries) await new Promise(r => setTimeout(r, 1000 * attempt))
+    else throw new Error(error?.message ?? 'Upload failed')
   }
   throw new Error('Upload failed after retries')
 }
 
-async function uploadWithTimeout(bucket: string, path: string, file: File): Promise<string> {
-  const timeoutPromise = new Promise<string>((_, reject) =>
-    setTimeout(() => reject(new Error('Upload timed out')), 30000)
-  )
-  return Promise.race([uploadWithRetry(bucket, path, file), timeoutPromise])
+async function uploadWithTimeout(bucket: string, path: string, file: File, timeoutMs = 30000): Promise<string> {
+  return Promise.race([
+    uploadWithRetry(bucket, path, file),
+    new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Upload timed out')), timeoutMs)),
+  ])
 }
 
-type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
+function sanitizeBio(text: string): string {
+  return text
+    .replace(/@\w+/g, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\b\d[\d\s\-().]{7,}\d\b/g, '')
+    .replace(/\b(instagram|onlyfans|twitter|snapchat|tiktok|patreon|fanvault|fansly|linktree|telegram|whatsapp|chaturbate)\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
 
-// ── shared styles ─────────────────────────────────────────────────────────────
+function countWords(text: string): number {
+  return text.trim() === '' ? 0 : text.trim().split(/\s+/).length
+}
+
+// ── styles ────────────────────────────────────────────────────────────────────
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '10px 13px', borderRadius: '9px',
+  width: '100%', padding: '12px 14px', borderRadius: '10px',
   background: 'var(--card)', border: '1px solid var(--border)',
-  fontSize: '13px', outline: 'none', color: 'var(--text)',
+  fontSize: '15px', outline: 'none', color: 'var(--text)',
   fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box',
+  transition: 'border-color .15s',
 }
+
 const labelStyle: React.CSSProperties = {
   display: 'block', fontSize: '10px', fontWeight: 500,
-  color: 'var(--text-muted)', marginBottom: '5px',
+  color: 'var(--text-muted)', marginBottom: '6px',
   textTransform: 'uppercase', letterSpacing: '0.8px',
   fontFamily: 'Space Grotesk, sans-serif',
 }
-const sectionTitle: React.CSSProperties = {
+
+const headingStyle: React.CSSProperties = {
   fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
-  fontSize: '22px', color: 'var(--text)', marginBottom: '6px',
-}
-const sectionSub: React.CSSProperties = {
-  fontSize: '12px', color: 'var(--text-muted)', marginBottom: '22px',
-  fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55,
+  fontSize: '26px', color: 'var(--text)', marginBottom: '10px', lineHeight: 1.25,
 }
 
-// ── sub-components ────────────────────────────────────────────────────────────
+const subStyle: React.CSSProperties = {
+  fontSize: '14px', color: 'var(--text-muted)',
+  fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '28px',
+}
+
+// ── ProgressBar ───────────────────────────────────────────────────────────────
+
+function ProgressBar({ step }: { step: number }) {
+  return (
+    <div style={{
+      position: 'fixed', top: 0, left: 0, right: 0, zIndex: 600,
+      display: 'flex', gap: '3px', padding: '0',
+    }}>
+      {Array.from({ length: TOTAL_SCREENS }, (_, i) => (
+        <div
+          key={i}
+          style={{
+            flex: 1, height: '4px',
+            background: (i < step - 1 || step === TOTAL_SCREENS) ? 'var(--teal)' : 'var(--border)',
+            transition: 'background 0.4s ease',
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
+// ── Toggle ────────────────────────────────────────────────────────────────────
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <button type="button" onClick={onToggle} style={{
-      width: '40px', height: '22px', borderRadius: '11px', padding: 0,
+      width: '42px', height: '24px', borderRadius: '12px', padding: 0,
       border: 'none', cursor: 'pointer', flexShrink: 0,
       background: on ? 'var(--teal)' : 'var(--border)',
       transition: 'background .2s', position: 'relative',
     }}>
       <div style={{
-        width: '16px', height: '16px', borderRadius: '50%', background: '#fff',
+        width: '18px', height: '18px', borderRadius: '50%', background: '#fff',
         position: 'absolute', top: '3px', transition: 'left .2s',
         left: on ? '21px' : '3px',
       }} />
@@ -158,970 +144,992 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   )
 }
 
-function Spinner() {
+// ── InlineCrop ────────────────────────────────────────────────────────────────
+
+function InlineCrop({ file, onConfirm, onCancel }: {
+  file: File
+  onConfirm: (blob: Blob) => void
+  onCancel: () => void
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+  const [objectUrl, setObjectUrl] = useState('')
+  const [offsetX, setOffsetX] = useState(0)
+  const [offsetY, setOffsetY] = useState(0)
+  const [userScale, setUserScale] = useState(1)
+  const [fitScale, setFitScale] = useState(1)
+  const [ready, setReady] = useState(false)
+  const dragStart = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
+  const pinchStart = useRef<{ dist: number; scale: number } | null>(null)
+
+  const CONTAINER = 160
+  const OUTPUT = 400
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    setObjectUrl(url)
+    const img = new Image()
+    img.onload = () => {
+      imgRef.current = img
+      const fs = Math.max(CONTAINER / img.naturalWidth, CONTAINER / img.naturalHeight)
+      setFitScale(fs)
+      setUserScale(1)
+      setOffsetX(0)
+      setOffsetY(0)
+      setReady(true)
+    }
+    img.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  const clampOffset = useCallback((ox: number, oy: number, us: number, fs: number) => {
+    if (!imgRef.current) return { ox, oy }
+    const total = fs * us
+    const hw = (imgRef.current.naturalWidth * total - CONTAINER) / 2
+    const hh = (imgRef.current.naturalHeight * total - CONTAINER) / 2
+    return {
+      ox: Math.max(-hw, Math.min(hw, ox)),
+      oy: Math.max(-hh, Math.min(hh, oy)),
+    }
+  }, [])
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragStart.current = { x: e.clientX, y: e.clientY, ox: offsetX, oy: offsetY }
+  }
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragStart.current) return
+    const dx = e.clientX - dragStart.current.x
+    const dy = e.clientY - dragStart.current.y
+    const { ox, oy } = clampOffset(dragStart.current.ox + dx, dragStart.current.oy + dy, userScale, fitScale)
+    setOffsetX(ox)
+    setOffsetY(oy)
+  }
+  const onPointerUp = () => { dragStart.current = null }
+
+  const getTouchDist = (e: React.TouchEvent) => {
+    const [a, b] = [e.touches[0], e.touches[1]]
+    return Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY)
+  }
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      pinchStart.current = { dist: getTouchDist(e), scale: userScale }
+    }
+  }
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinchStart.current) {
+      e.preventDefault()
+      const newScale = Math.max(0.5, Math.min(4, pinchStart.current.scale * (getTouchDist(e) / pinchStart.current.dist)))
+      const { ox, oy } = clampOffset(offsetX, offsetY, newScale, fitScale)
+      setUserScale(newScale)
+      setOffsetX(ox)
+      setOffsetY(oy)
+    }
+  }
+
+  const handleConfirm = () => {
+    const img = imgRef.current
+    if (!img || !canvasRef.current) return
+    const canvas = canvasRef.current
+    canvas.width = OUTPUT
+    canvas.height = OUTPUT
+    const ctx = canvas.getContext('2d')!
+    ctx.beginPath()
+    ctx.arc(OUTPUT / 2, OUTPUT / 2, OUTPUT / 2, 0, Math.PI * 2)
+    ctx.clip()
+    const total = fitScale * userScale
+    const ratio = OUTPUT / CONTAINER
+    const cx = (CONTAINER / 2 + offsetX) * ratio
+    const cy = (CONTAINER / 2 + offsetY) * ratio
+    const dw = img.naturalWidth * total * ratio
+    const dh = img.naturalHeight * total * ratio
+    ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh)
+    canvas.toBlob(b => { if (b) onConfirm(b) }, 'image/jpeg', 0.92)
+  }
+
+  if (!ready) return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '240px' }}>
+      <SpinnerIcon />
+    </div>
+  )
+
   return (
-    <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px' }}>
-      <div style={{ position: 'relative', width: '120px', height: '120px' }}>
-        <div style={{ width: '120px', height: '120px', borderRadius: '28px', overflow: 'hidden', background: '#040404', position: 'relative', boxShadow: '0 0 48px rgba(168,85,247,0.2)' }}>
-          <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'foxGlow 3s ease-in-out infinite' }} />
-          <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-            <div style={{ position: 'absolute', top: '-20%', bottom: '-20%', width: '55%', background: 'linear-gradient(90deg, transparent 0%, rgba(168,85,247,0.22) 50%, transparent 100%)', animation: 'foxSweep 3s ease-in-out infinite' }} />
-          </div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
+      <div
+        style={{
+          width: `${CONTAINER}px`, height: `${CONTAINER}px`,
+          borderRadius: '50%', overflow: 'hidden',
+          border: '2px solid var(--teal)', cursor: 'grab', flexShrink: 0,
+          position: 'relative', touchAction: 'none',
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={onPointerUp}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+      >
+        {objectUrl && (
+          <img
+            src={objectUrl}
+            alt=""
+            draggable={false}
+            style={{
+              position: 'absolute',
+              width: `${(imgRef.current?.naturalWidth ?? 0) * fitScale * userScale}px`,
+              height: `${(imgRef.current?.naturalHeight ?? 0) * fitScale * userScale}px`,
+              left: `${CONTAINER / 2 - (imgRef.current?.naturalWidth ?? 0) * fitScale * userScale / 2 + offsetX}px`,
+              top: `${CONTAINER / 2 - (imgRef.current?.naturalHeight ?? 0) * fitScale * userScale / 2 + offsetY}px`,
+              userSelect: 'none', pointerEvents: 'none',
+            }}
+          />
+        )}
+      </div>
+      <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center' }}>
+        Drag to reposition · Pinch to zoom
+      </p>
+      <canvas ref={canvasRef} style={{ display: 'none' }} />
+      <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
+        <button type="button" onClick={onCancel} style={{
+          flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)',
+          background: 'transparent', color: 'var(--text-muted)', fontSize: '14px',
+          cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+        }}>Cancel</button>
+        <button type="button" onClick={handleConfirm} style={{
+          flex: 2, padding: '12px', borderRadius: '10px', border: 'none',
+          background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500,
+          cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+        }}>Use this photo</button>
+      </div>
+    </div>
+  )
+}
+
+// ── SpinnerIcon ───────────────────────────────────────────────────────────────
+
+function SpinnerIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
+      <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2" />
+      <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// ── AgeConfirmModal ───────────────────────────────────────────────────────────
+
+function AgeConfirmModal({ age, onConfirm, onCancel }: { age: number; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 800, background: 'rgba(0,0,0,0.6)',
+      backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: '20px',
+    }}>
+      <div style={{
+        background: 'var(--card)', borderRadius: '16px', padding: '28px 24px',
+        width: '100%', maxWidth: '340px', border: '1px solid var(--border)',
+      }}>
+        <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>
+          You&apos;re {age}
+        </h3>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
+          Make sure this is correct — you can&apos;t change your birthday later.
+        </p>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button onClick={onCancel} style={{
+            flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)',
+            background: 'transparent', color: 'var(--text-muted)', fontSize: '14px',
+            cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+          }}>Cancel</button>
+          <button onClick={onConfirm} style={{
+            flex: 2, padding: '12px', borderRadius: '10px', border: 'none',
+            background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500,
+            cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+          }}>Confirm</button>
         </div>
-        <div style={{ position: 'absolute', left: '63%', top: '30%', width: '12px', height: '12px', marginLeft: '-6px', marginTop: '-6px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(200,130,255,0.85) 40%, transparent 100%)', animation: 'foxEyeSpark 3s ease-in-out infinite', zIndex: 10 }} />
       </div>
-      <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text-muted)' }}>
-        Collab<span style={{ color: 'var(--teal)' }}>X</span>
-      </span>
     </div>
   )
-}
-
-function CardSlot({ url, onUpload, uid }: { url: string; onUpload: (u: string) => void; uid: string }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [status, setStatus] = useState<SlotStatus>('idle')
-  const [err, setErr] = useState('')
-  const lastFileRef = useRef<File | null>(null)
-
-  const attemptUpload = async (file: File) => {
-    const validErr = validateFile(file)
-    if (validErr) { setErr(validErr); return }
-    if (file.type === 'image/gif') {
-      const ms = await getGifDurationMs(file)
-      if (ms > 2000) { setErr('GIF must be under 2 seconds'); return }
-    }
-    lastFileRef.current = file
-    setStatus('uploading')
-    setErr('')
-    try {
-      const path = `${uid}/cards/${Date.now()}-${file.name}`
-      const publicUrl = await uploadWithTimeout('content', path, file)
-      onUpload(publicUrl)
-      setStatus('done')
-    } catch (e: any) {
-      setErr(e.message ?? 'Upload failed')
-      setStatus('error')
-    }
-  }
-
-  const retry = () => { if (lastFileRef.current) attemptUpload(lastFileRef.current) }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <div
-        onClick={() => status === 'error' ? retry() : status !== 'uploading' ? inputRef.current?.click() : undefined}
-        style={{
-          aspectRatio: '3/4', borderRadius: '10px', overflow: 'hidden',
-          background: status === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
-          border: `1px ${status === 'error' ? 'solid' : url || status === 'done' ? 'solid' : 'dashed'} ${status === 'error' ? 'var(--red)' : 'var(--border)'}`,
-          cursor: status === 'uploading' ? 'wait' : 'pointer',
-          position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >
-        <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
-          onChange={e => { if (e.target.files?.[0]) attemptUpload(e.target.files[0]); e.target.value = '' }} />
-        {url && status !== 'uploading' && status !== 'error' && (
-          <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-        )}
-        {status === 'uploading' && (
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
-            <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
-            <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
-        )}
-        {status === 'error' && (
-          <div style={{ textAlign: 'center', padding: '8px' }}>
-            <div style={{ fontSize: '20px', color: 'var(--red)', marginBottom: '4px' }}>↺</div>
-            <div style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.3 }}>
-              Failed — tap to retry
-            </div>
-          </div>
-        )}
-        {!url && status === 'idle' && (
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
-          </svg>
-        )}
-      </div>
-      {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
-    </div>
-  )
-}
-
-function ContentSlot({ url, onUpload, uid, path }: { url: string; onUpload: (u: string) => void; uid: string; path: string }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [status, setStatus] = useState<SlotStatus>('idle')
-  const [err, setErr] = useState('')
-  const lastFileRef = useRef<File | null>(null)
-
-  const attemptUpload = async (file: File) => {
-    const validErr = validateFile(file)
-    if (validErr) { setErr(validErr); return }
-    lastFileRef.current = file
-    setStatus('uploading')
-    setErr('')
-    try {
-      const sp = `${uid}/${path}/${Date.now()}-${file.name}`
-      const publicUrl = await uploadWithTimeout('content', sp, file)
-      onUpload(publicUrl)
-      setStatus('done')
-    } catch (e: any) {
-      setErr(e.message ?? 'Upload failed')
-      setStatus('error')
-    }
-  }
-
-  const retry = () => { if (lastFileRef.current) attemptUpload(lastFileRef.current) }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-      <div
-        onClick={() => status === 'error' ? retry() : status !== 'uploading' ? inputRef.current?.click() : undefined}
-        style={{
-          aspectRatio: '1', borderRadius: '10px', overflow: 'hidden',
-          background: status === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
-          border: `1px ${status === 'error' ? 'solid' : url || status === 'done' ? 'solid' : 'dashed'} ${status === 'error' ? 'var(--red)' : 'var(--border)'}`,
-          cursor: status === 'uploading' ? 'wait' : 'pointer',
-          position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >
-        <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }}
-          onChange={e => { if (e.target.files?.[0]) attemptUpload(e.target.files[0]); e.target.value = '' }} />
-        {url && status !== 'uploading' && status !== 'error' && (
-          <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-        )}
-        {status === 'uploading' && (
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
-            <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
-            <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
-        )}
-        {status === 'error' && (
-          <div style={{ textAlign: 'center', padding: '6px' }}>
-            <div style={{ fontSize: '18px', color: 'var(--red)', marginBottom: '2px' }}>↺</div>
-            <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.3 }}>
-              Failed
-            </div>
-          </div>
-        )}
-        {!url && status === 'idle' && (
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
-          </svg>
-        )}
-      </div>
-      {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
-    </div>
-  )
-}
-
-// ── PWA device detection ──────────────────────────────────────────────────────
-
-type DeviceKind = 'ios-safari' | 'ios-chrome' | 'android-chrome' | 'desktop'
-
-function detectDevice(): DeviceKind {
-  if (typeof navigator === 'undefined') return 'desktop'
-  const ua = navigator.userAgent
-  const isIOS = /iphone|ipad|ipod/i.test(ua)
-  if (isIOS && /CriOS/i.test(ua)) return 'ios-chrome'
-  if (isIOS) return 'ios-safari'
-  if (/android/i.test(ua) && /chrome/i.test(ua)) return 'android-chrome'
-  return 'desktop'
 }
 
 // ── main component ────────────────────────────────────────────────────────────
 
-export default function CreatorSetupPage() {
-  const { user, loading } = useAuth()
+export default function SetupPage() {
+  const { user, loading: authLoading } = useAuth()
   const router = useRouter()
 
-  const [step, setStep]         = useState(0)
-  const [checking, setChecking] = useState(true)
-  const [saving, setSaving]     = useState(false)
-  const [error, setError]       = useState('')
+  const [initializing, setInitializing] = useState(true)
+  const [step, setStep] = useState(1)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
-  // step 1 — identity
-  const [displayName,   setDisplayName]   = useState('')
-  const [bio,           setBio]           = useState('')
-  const [location,      setLocation]      = useState('')
-  const [city,          setCity]          = useState('')
-  const [avatarUrl,     setAvatarUrl]     = useState('')
-  const [categories,    setCategories]    = useState<string[]>([])
-  const [phone,         setPhone]         = useState('')
-  const [contactPref,   setContactPref]   = useState<'inapp' | 'phone'>('inapp')
+  // Screen 2 — photo
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [cropFile, setCropFile] = useState<File | null>(null)
+  const [photoStatus, setPhotoStatus] = useState<SlotStatus>('idle')
+  const photoInputRef = useRef<HTMLInputElement>(null)
 
-  // step 2 — cards
-  const [cardUrls, setCardUrls] = useState<string[]>(Array(6).fill(''))
+  // Screen 3 — name
+  const [displayName, setDisplayName] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
 
-  // step 3 — content
-  const [previewUrls, setPreviewUrls]     = useState<string[]>(Array(6).fill(''))
-  const [exclusiveUrls, setExclusiveUrls] = useState<string[]>(Array(6).fill(''))
-  const [unlockPrice, setUnlockPrice]     = useState('9.99')
+  // Screen 4 — birthday
+  const [dobMonth, setDobMonth] = useState('')
+  const [dobDay, setDobDay] = useState('')
+  const [dobYear, setDobYear] = useState('')
+  const [dobConfirmed, setDobConfirmed] = useState(false)
+  const [showAgeModal, setShowAgeModal] = useState(false)
+  const [calculatedAge, setCalculatedAge] = useState(0)
+  const [cardShowAge, setCardShowAge] = useState(true)
 
-  // step 4 — bookings
-  const [acceptBookings, setAcceptBookings] = useState(true)
-  const [whoCanBook, setWhoCanBook]         = useState<string[]>(['Anyone'])
-  const [availableNow, setAvailableNow]     = useState(false)
+  // Screen 5 — phone
+  const [phone, setPhone] = useState('')
 
-  // step 5 — rates
-  const [baseRate, setBaseRate]       = useState('')
-  const [rates, setRates]             = useState<Rate[]>([])
-  const [rosterPrice, setRosterPrice] = useState('')
-  const [rosterPerks, setRosterPerks] = useState('')
+  // Screen 6 — bio
+  const [bio, setBio] = useState('')
+  const [cardShowBio, setCardShowBio] = useState(true)
 
-  // step 6 — PWA
-  const [device, setDevice] = useState<DeviceKind>('desktop')
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
-  const [installed, setInstalled] = useState(false)
-  const [iosSheetOpen, setIosSheetOpen] = useState(false)
+  // Screen 7 — location
+  const [city, setCity] = useState('')
+  const [stateRegion, setStateRegion] = useState('')
+
+  // Screen 8 — categories
+  const [categories, setCategories] = useState<string[]>([])
+
+  // ── init ────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    if (loading) return
+    if (authLoading) return
     if (!user) { router.push('/signin'); return }
     loadAndResume()
-  }, [user, loading])
+  }, [user, authLoading])
 
   useEffect(() => {
-    setDevice(detectDevice())
-    const onPrompt = (e: Event) => { e.preventDefault(); setDeferredPrompt(e) }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    if (window.matchMedia('(display-mode: standalone)').matches) setInstalled(true)
-    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
-  }, [])
+    if (step === 3 && nameInputRef.current) {
+      setTimeout(() => nameInputRef.current?.focus(), 80)
+    }
+  }, [step])
 
   const loadAndResume = async () => {
     if (!user) return
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user.id).single(),
-        supabase.from('creator_listings').select('*').eq('profile_id', user.id).single(),
+        supabase.from('creator_listings').select('*').eq('profile_id', user.id).maybeSingle(),
       ])
+
+      // If already setup-complete, go to discover
       if (ld?.setup_complete) { router.push('/discover'); return }
+
+      // Pre-fill state
       if (pd) {
-        setDisplayName(pd.display_name ?? '')
-        setBio(pd.bio ?? '')
-        setLocation(pd.location ?? '')
-        setCity(pd.city ?? '')
-        setAvatarUrl(pd.avatar_url ?? '')
-        if ((pd as any).phone) setPhone((pd as any).phone as string)
-        if ((pd as any).contact_preference) setContactPref((pd as any).contact_preference as 'inapp' | 'phone')
-        if (Array.isArray(pd.discovery_card_urls) && pd.discovery_card_urls.length) {
-          const arr = [...pd.discovery_card_urls as string[]]
-          while (arr.length < 6) arr.push('')
-          setCardUrls(arr)
+        if (pd.avatar_url) setAvatarUrl(pd.avatar_url)
+        if (pd.display_name) setDisplayName(pd.display_name)
+        if ((pd as any).date_of_birth) {
+          const [y, m, d] = ((pd as any).date_of_birth as string).split('-')
+          setDobYear(y); setDobMonth(m); setDobDay(d); setDobConfirmed(true)
         }
-        if (Array.isArray(pd.preview_content_urls) && pd.preview_content_urls.length) {
-          const arr = [...pd.preview_content_urls as string[]]
-          while (arr.length < 6) arr.push('')
-          setPreviewUrls(arr)
-        }
-        if (Array.isArray(pd.exclusive_content_urls) && pd.exclusive_content_urls.length) {
-          const arr = [...pd.exclusive_content_urls as string[]]
-          while (arr.length < 6) arr.push('')
-          setExclusiveUrls(arr)
-        }
-        if (pd.content_unlock_price) setUnlockPrice(String(pd.content_unlock_price))
-        if (pd.available_now != null) setAvailableNow(pd.available_now as boolean)
-        if (pd.base_rate) setBaseRate(String(pd.base_rate))
-        if (pd.rates) setRates(pd.rates as Rate[])
+        if ((pd as any).card_show_age != null) setCardShowAge((pd as any).card_show_age)
+        if ((pd as any).phone) setPhone((pd as any).phone)
+        if (pd.bio) setBio(pd.bio)
+        if ((pd as any).card_show_bio != null) setCardShowBio((pd as any).card_show_bio)
+        if (pd.city) setCity(pd.city)
+        if ((pd as any).state) setStateRegion((pd as any).state)
       }
-      if (ld) {
-        if (Array.isArray(ld.categories) && ld.categories.length) setCategories(ld.categories as string[])
-        if (ld.accept_bookings != null) setAcceptBookings(ld.accept_bookings as boolean)
-        if (Array.isArray(ld.who_can_book) && ld.who_can_book.length) setWhoCanBook(ld.who_can_book as string[])
-        if (ld.roster_price) setRosterPrice(String(ld.roster_price))
-        if (ld.roster_perks) setRosterPerks(ld.roster_perks as string)
+      if (ld && Array.isArray(ld.categories) && ld.categories.length) {
+        setCategories(ld.categories as string[])
       }
-      // Determine resume step
-      let s = 0
-      if (!pd?.display_name) s = 0
-      else if (!pd.bio && !pd.location) s = 1
-      else if (!(Array.isArray(pd.discovery_card_urls) && pd.discovery_card_urls.length)) s = 2
-      else if (!(Array.isArray(pd.preview_content_urls) && pd.preview_content_urls.length) && !(Array.isArray(pd.exclusive_content_urls) && pd.exclusive_content_urls.length)) s = 3
-      else if (ld?.accept_bookings === null || ld?.accept_bookings === undefined) s = 4
-      else if (ld?.accept_bookings === true && !pd?.base_rate) s = 5
-      else s = 6
-      setStep(s)
-    } catch { /* first visit — stay at step 0 */ }
-    setChecking(false)
+
+      // Resume waterfall
+      let startStep = 1
+      if (pd?.avatar_url) startStep = 3
+      if (pd?.display_name) startStep = 4
+      if ((pd as any)?.date_of_birth) startStep = 5
+      if ((pd as any)?.phone) startStep = 6
+      if (pd?.bio && (pd.bio as string).length > 0) startStep = 7
+      if (pd?.city) startStep = 8
+      if (ld && Array.isArray(ld.categories) && ld.categories.length > 0) startStep = 9
+
+      // Use saved step if further along
+      const savedStep = (pd as any)?.setup_step
+      if (savedStep && savedStep > startStep) startStep = savedStep
+      if (startStep > TOTAL_SCREENS) startStep = TOTAL_SCREENS
+
+      setStep(startStep)
+    } catch {
+      // first visit — stay at step 1
+    }
+    setInitializing(false)
   }
 
-  const toggleCategory = (cat: string) =>
-    setCategories(p => p.includes(cat) ? p.filter(c => c !== cat) : [...p, cat])
+  // ── save helpers ────────────────────────────────────────────────────────────
 
-  const toggleWho = (opt: string) =>
-    setWhoCanBook(p => p.includes(opt) ? p.filter(o => o !== opt) : [...p, opt])
-
-  // ── step navigation ────────────────────────────────────────────────────────
-
-  const canNext = (): boolean => {
-    if (saving) return false
-    if (step === 1) return !!displayName.trim() && !!phone.trim()
-    if (step === 5) return !!baseRate && parseFloat(baseRate) > 0
-    return true
-  }
-
-  const nextStep = () => {
-    const n = step + 1
-    // skip rates if bookings off
-    if (n === 5 && !acceptBookings) setStep(6)
-    else setStep(n)
-  }
-
-  const prevStep = () => {
-    const n = step - 1
-    // skip rates going back if bookings off
-    if (n === 5 && !acceptBookings) setStep(4)
-    else setStep(n)
-  }
-
-  // ── per-step saves ────────────────────────────────────────────────────────
-
-  const saveIdentity = async (): Promise<string | null> => {
-    if (!user) return 'Not signed in'
-    const { error: e } = await supabase.from('profiles').update({
-      display_name: displayName.trim() || null,
-      bio: bio || null,
-      location: location || null,
-      city: city || null,
-      avatar_url: avatarUrl || null,
-      phone: phone.trim() || null,
-      contact_preference: contactPref,
-    }).eq('id', user.id)
-    if (e) { console.error('saveIdentity:', e); return e.message }
-    return null
-  }
-
-  const saveCards = async (): Promise<string | null> => {
-    if (!user) return 'Not signed in'
-    const { error: e } = await supabase.from('profiles').update({
-      discovery_card_urls: cardUrls.filter(Boolean),
-    }).eq('id', user.id)
-    if (e) { console.error('saveCards:', e); return e.message }
-    return null
-  }
-
-  const saveContent = async (): Promise<string | null> => {
-    if (!user) return 'Not signed in'
-    const { error: e } = await supabase.from('profiles').update({
-      preview_content_urls: previewUrls.filter(Boolean),
-      exclusive_content_urls: exclusiveUrls.filter(Boolean),
-      content_unlock_price: parseFloat(unlockPrice) || 9.99,
-    }).eq('id', user.id)
-    if (e) { console.error('saveContent:', e); return e.message }
-    return null
-  }
-
-  const saveBookings = async (): Promise<string | null> => {
-    if (!user) return 'Not signed in'
-    const [pRes, lRes] = await Promise.all([
-      supabase.from('profiles').update({ available_now: availableNow }).eq('id', user.id),
-      supabase.from('creator_listings').upsert({
-        profile_id: user.id,
-        categories,
-        accept_bookings: acceptBookings,
-        who_can_book: whoCanBook,
-        visible: false,
-        setup_complete: false,
-      }, { onConflict: 'profile_id' }),
-    ])
-    const e = pRes.error ?? lRes.error
-    if (e) { console.error('saveBookings:', e); return e.message }
-    return null
-  }
-
-  const saveRates = async (): Promise<string | null> => {
-    if (!user) return 'Not signed in'
-    const [pRes, lRes] = await Promise.all([
-      supabase.from('profiles').update({
-        base_rate: parseFloat(baseRate) || null,
-        rates: rates.length > 0 ? rates : null,
-      }).eq('id', user.id),
-      supabase.from('creator_listings').upsert({
-        profile_id: user.id,
-        roster_price: rosterPrice ? parseFloat(rosterPrice) : null,
-        roster_perks: rosterPerks || null,
-      }, { onConflict: 'profile_id' }),
-    ])
-    const e = pRes.error ?? lRes.error
-    if (e) { console.error('saveRates:', e); return e.message }
-    return null
-  }
-
-  const handleNext = async () => {
+  const advanceTo = async (nextStep: number, saveOp?: () => Promise<string | null>) => {
     setSaving(true)
     setError('')
-    let err: string | null = null
-    if (step === 1) err = await saveIdentity()
-    else if (step === 2) err = await saveCards()
-    else if (step === 3) err = await saveContent()
-    else if (step === 4) err = await saveBookings()
-    else if (step === 5) err = await saveRates()
-    if (!err) nextStep()
-    else setError(err)
+    if (saveOp) {
+      const err = await saveOp()
+      if (err) { setError(err); setSaving(false); return }
+    }
+    // Always save setup_step
+    await supabase.from('profiles').update({ setup_step: nextStep } as any).eq('id', user!.id)
+    setStep(nextStep)
     setSaving(false)
+    window.scrollTo(0, 0)
   }
 
-  const goLive = async () => {
-    if (!user) return
-    setSaving(true)
-    setError('')
+  const savePhoto = async (): Promise<string | null> => {
+    // avatarUrl already set by the crop+upload flow; just return null
+    return null
+  }
+
+  const saveName = async (): Promise<string | null> => {
+    const { error: e } = await supabase.from('profiles').update({ display_name: displayName.trim() }).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const saveDob = async (): Promise<string | null> => {
+    const dobStr = `${dobYear}-${dobMonth.padStart(2, '0')}-${dobDay.padStart(2, '0')}`
+    const { error: e } = await supabase.from('profiles').update({
+      date_of_birth: dobStr,
+      card_show_age: cardShowAge,
+    } as any).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const savePhone = async (): Promise<string | null> => {
+    const { error: e } = await supabase.from('profiles').update({ phone: phone.trim() || null } as any).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const saveBio = async (): Promise<string | null> => {
+    const cleaned = sanitizeBio(bio)
+    setBio(cleaned)
+    const { error: e } = await supabase.from('profiles').update({ bio: cleaned, card_show_bio: cardShowBio } as any).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const saveLocation = async (): Promise<string | null> => {
+    const loc = [city.trim(), stateRegion.trim()].filter(Boolean).join(', ')
+    const { error: e } = await supabase.from('profiles').update({
+      city: city.trim() || null,
+      location: loc || null,
+    } as any).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const saveCategories = async (): Promise<string | null> => {
     const { error: e } = await supabase.from('creator_listings').upsert({
-      profile_id: user.id,
-      visible: true,
-      accept_bookings: acceptBookings,
-      setup_complete: true,
+      profile_id: user!.id,
+      categories,
+      visible: false,
+      setup_complete: false,
     }, { onConflict: 'profile_id' })
-    await supabase.from('profiles').update({ profile_completion: 100 }).eq('id', user.id)
-    if (e) { setError(e.message); setSaving(false); return }
-    setSaving(false)
-    router.push('/discover')
+    return e?.message ?? null
   }
 
-  const finishLater = async () => {
+  // ── birthday logic ──────────────────────────────────────────────────────────
+
+  const computeAge = (y: string, m: string, d: string): number | null => {
+    const yr = parseInt(y, 10), mo = parseInt(m, 10) - 1, dy = parseInt(d, 10)
+    if (isNaN(yr) || isNaN(mo) || isNaN(dy)) return null
+    if (mo < 0 || mo > 11 || dy < 1 || dy > 31 || yr < 1900) return null
+    const dob = new Date(yr, mo, dy)
+    if (isNaN(dob.getTime())) return null
+    const today = new Date()
+    let age = today.getFullYear() - yr
+    if (today.getMonth() < mo || (today.getMonth() === mo && today.getDate() < dy)) age--
+    return age
+  }
+
+  const handleDobNext = () => {
+    const age = computeAge(dobYear, dobMonth, dobDay)
+    if (age === null) { setError('Please enter a valid date.'); return }
+    if (age < 18) { setError('You must be 18 or older to use CollabX.'); return }
+    setError('')
+    setCalculatedAge(age)
+    setShowAgeModal(true)
+  }
+
+  const confirmDob = () => {
+    setShowAgeModal(false)
+    setDobConfirmed(true)
+    advanceTo(5, saveDob)
+  }
+
+  const dobValid = () => {
+    const age = computeAge(dobYear, dobMonth, dobDay)
+    return age !== null && age >= 18
+  }
+
+  // ── photo upload (after crop) ───────────────────────────────────────────────
+
+  const uploadCroppedBlob = async (blob: Blob) => {
     if (!user) return
-    setSaving(true)
-    if (step >= 1) await saveIdentity()
-    if (step >= 2) await saveCards()
-    if (step >= 3) await saveContent()
-    if (step >= 4) await saveBookings()
-    if (step >= 5) await saveRates()
-    setSaving(false)
-    router.push('/discover')
-  }
-
-  const handleInstall = async () => {
-    if (device === 'ios-safari' || device === 'ios-chrome') {
-      setIosSheetOpen(true)
-      return
-    }
-    if (deferredPrompt) {
-      deferredPrompt.prompt()
-      const { outcome } = await deferredPrompt.userChoice
-      if (outcome === 'accepted') setInstalled(true)
-      setDeferredPrompt(null)
+    setCropFile(null)
+    setPhotoStatus('uploading')
+    try {
+      const path = `${user.id}/avatar_${Date.now()}.jpg`
+      const file = new File([blob], 'avatar.jpg', { type: 'image/jpeg' })
+      const url = await uploadWithTimeout('avatars', path, file, 60000)
+      await supabase.from('profiles').update({ avatar_url: url }).eq('id', user.id)
+      setAvatarUrl(url)
+      setPhotoStatus('done')
+    } catch (e: any) {
+      setPhotoStatus('error')
+      setError(e.message ?? 'Upload failed')
     }
   }
 
-  if (loading || checking) return <Spinner />
+  const handlePhotoFile = (file: File) => {
+    const err = validateFile(file)
+    if (err) { setError(err); return }
+    setError('')
+    setCropFile(file)
+  }
 
-  const progress = STEP_PROGRESS[step] ?? 0
-  const showBar = step > 0
+  // ── back ────────────────────────────────────────────────────────────────────
+
+  const goBack = () => {
+    setError('')
+    setStep(s => Math.max(1, s - 1))
+    window.scrollTo(0, 0)
+  }
+
+  // ── render guard ────────────────────────────────────────────────────────────
+
+  if (authLoading || initializing) return <AuthLoadingScreen />
+
+  const showBack = step > 1
+  const wordCount = countWords(bio)
+  const wordsLeft = 150 - wordCount
 
   return (
-    <div style={{ background: 'var(--bg)' }}>
+    <>
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes foxGlow { 0%,100%{opacity:1;} 50%{opacity:0.85;} }
+        @keyframes foxSweep { 0%{left:-60%;} 100%{left:110%;} }
+      `}</style>
 
-      {/* ── Fixed progress bar ────────────────────────────────────── */}
-      {showBar && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 200,
-          background: 'var(--bg)', borderBottom: '1px solid var(--border)',
-          padding: '10px 20px 0',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
-            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>
-              Collab<span style={{ color: 'var(--teal)' }}>X</span>
-            </span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-              {STEP_COPY[step]}
-            </span>
-          </div>
-          <div style={{ height: '4px', background: 'var(--border)', borderRadius: '2px', overflow: 'hidden', marginBottom: '-1px' }}>
-            <div style={{
-              height: '100%', background: 'var(--teal)', borderRadius: '2px',
-              width: `${progress}%`, transition: 'width 0.6s ease',
-            }} />
-          </div>
-        </div>
-      )}
-
-      {/* ── Scrollable content ────────────────────────────────────── */}
+      {/* Full-screen wizard container — breaks out of main-content constraint */}
       <div style={{
-        paddingTop: showBar ? '56px' : 0,
-        paddingBottom: step > 0 && step < 6 ? '96px' : 0,
-        minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
+        position: 'fixed', inset: 0, zIndex: 500,
+        background: 'var(--bg)', overflowY: 'auto', overflowX: 'hidden',
       }}>
-        <div style={{ width: '100%', maxWidth: '520px', padding: '24px 20px' }}>
+        {/* Progress bar */}
+        {step > 1 && <ProgressBar step={step} />}
 
-          {error && (
-            <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '9px', padding: '10px 14px', marginBottom: '20px', fontSize: '13px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
-              {error}
-            </div>
-          )}
-
-          {/* ── Step 0: Welcome ── */}
-          {step === 0 && (
-            <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '40px 0' }}>
-              <div style={{ width: '80px', height: '80px', borderRadius: '20px', overflow: 'hidden', background: '#040404', marginBottom: '28px', boxShadow: '0 0 40px rgba(168,85,247,0.18)' }}>
-                <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'foxGlow 3s ease-in-out infinite' }} />
-              </div>
-              <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '32px', color: 'var(--text)', marginBottom: '12px', lineHeight: 1.25 }}>
-                Set up your<br />creator profile
-              </h1>
-              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65, maxWidth: '320px', marginBottom: '40px' }}>
-                It takes about 3 minutes. You can always come back and edit everything later.
-              </p>
+        {/* Top chrome: back + skip */}
+        {step > 1 && (
+          <div style={{
+            position: 'fixed', top: '4px', left: 0, right: 0, zIndex: 610,
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '10px 16px',
+            pointerEvents: 'none',
+          }}>
+            {showBack ? (
               <button
-                onClick={() => setStep(1)}
-                style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '99px', padding: '14px 40px', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                onClick={goBack}
+                style={{
+                  background: 'none', border: 'none', cursor: 'pointer', padding: '8px',
+                  color: 'var(--text-muted)', fontSize: '20px', lineHeight: 1,
+                  pointerEvents: 'all',
+                }}
+                aria-label="Back"
               >
-                Let&apos;s go →
+                ‹
               </button>
-              <button
-                onClick={() => router.push('/discover')}
-                style={{ marginTop: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px' }}
-              >
-                Skip for now
-              </button>
-            </div>
-          )}
+            ) : <div />}
+            {/* Skip slot — individual screens inject via portal or we handle inline */}
+            <div id="skip-slot" style={{ pointerEvents: 'all' }} />
+          </div>
+        )}
 
-          {/* ── Step 1: Identity ── */}
-          {step === 1 && (
-            <div>
-              <h2 style={sectionTitle}>Your identity</h2>
-              <p style={sectionSub}>This is how you appear to fans and bookers.</p>
+        {/* Page content */}
+        <div style={{
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
+          minHeight: '100%', padding: step > 1 ? '70px 0 100px' : '0',
+        }}>
+          <div style={{ width: '100%', maxWidth: '480px', padding: '0 22px' }}>
 
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
-                <ImageUpload shape="circle" size="lg" onUpload={setAvatarUrl} currentUrl={avatarUrl} label="Profile photo" />
+            {/* Error banner */}
+            {error && (
+              <div style={{
+                background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)',
+                borderRadius: '10px', padding: '10px 14px', marginBottom: '20px',
+                fontSize: '13px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif',
+              }}>
+                {error}
               </div>
+            )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div>
-                  <label style={labelStyle}>Display Name *</label>
-                  <input type="text" value={displayName} onChange={e => setDisplayName(e.target.value)}
-                    placeholder="How you appear on CollabX" style={inputStyle} />
+            {/* ── Screen 1: Welcome ───────────────────────────────────────── */}
+            {step === 1 && (
+              <div style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center',
+                justifyContent: 'center', textAlign: 'center',
+                minHeight: '100dvh', padding: '40px 0',
+              }}>
+                <div style={{
+                  width: '80px', height: '80px', borderRadius: '20px', overflow: 'hidden',
+                  background: '#040404', marginBottom: '32px',
+                  boxShadow: '0 0 40px rgba(168,85,247,0.2)',
+                }}>
+                  <img
+                    src="/fox-logo.png" alt=""
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'foxGlow 3s ease-in-out infinite' }}
+                  />
                 </div>
-                <div>
-                  <label style={labelStyle}>Bio</label>
-                  <textarea value={bio} onChange={e => setBio(e.target.value)}
-                    onBlur={e => setBio(sanitizeBio(e.target.value))}
-                    rows={4} placeholder="Tell bookers about yourself, your style, and what you offer…"
-                    style={{ ...inputStyle, resize: 'vertical' }} />
-                  <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                    Social handles and links are removed automatically
+                <h1 style={{
+                  fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
+                  fontSize: '30px', color: 'var(--text)', marginBottom: '14px', lineHeight: 1.25,
+                }}>
+                  Let&apos;s build your profile
+                </h1>
+                <p style={{
+                  fontSize: '15px', color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65,
+                  maxWidth: '300px', marginBottom: '44px',
+                }}>
+                  CollabX connects you with bookers, studios and fans. This takes about 5 minutes.
+                </p>
+                <button
+                  onClick={() => { setError(''); setStep(2); window.scrollTo(0, 0) }}
+                  style={{
+                    background: 'var(--teal)', color: '#fff', border: 'none',
+                    borderRadius: '99px', padding: '15px 48px', fontSize: '16px', fontWeight: 500,
+                    cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                    width: '100%', maxWidth: '280px',
+                  }}
+                >
+                  Get Started →
+                </button>
+              </div>
+            )}
+
+            {/* ── Screen 2: Profile Photo ─────────────────────────────────── */}
+            {step === 2 && (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
+                  <div>
+                    <h2 style={headingStyle}>Add your best photo</h2>
+                    <p style={{ ...subStyle, marginBottom: 0 }}>Your profile photo is the first thing bookers see.</p>
+                  </div>
+                  <button
+                    onClick={() => advanceTo(3)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0, marginLeft: '12px' }}
+                  >
+                    Skip
+                  </button>
+                </div>
+
+                {cropFile ? (
+                  <InlineCrop
+                    file={cropFile}
+                    onConfirm={uploadCroppedBlob}
+                    onCancel={() => setCropFile(null)}
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' }}>
+                    <div
+                      onClick={() => photoStatus !== 'uploading' && photoInputRef.current?.click()}
+                      style={{
+                        width: '160px', height: '160px', borderRadius: '50%',
+                        border: `2px ${avatarUrl ? 'solid' : 'dashed'} ${photoStatus === 'error' ? 'var(--red)' : 'var(--teal)'}`,
+                        overflow: 'hidden', cursor: photoStatus === 'uploading' ? 'wait' : 'pointer',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: 'var(--card)', position: 'relative', flexShrink: 0,
+                      }}
+                    >
+                      {avatarUrl && photoStatus !== 'uploading' ? (
+                        <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : photoStatus === 'uploading' ? (
+                        <SpinnerIcon size={28} />
+                      ) : photoStatus === 'done' ? (
+                        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                          <circle cx="16" cy="16" r="15" stroke="var(--teal)" strokeWidth="1.5" />
+                          <path d="M10 16l4 4 8-8" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : (
+                        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                          <path d="M14 6v16M6 14h16" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+                        </svg>
+                      )}
+                      {avatarUrl && photoStatus === 'done' && (
+                        <div style={{
+                          position: 'absolute', bottom: 0, left: 0, right: 0,
+                          background: 'rgba(0,0,0,0.5)', padding: '6px 0',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                          <span style={{ fontSize: '11px', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to change</span>
+                        </div>
+                      )}
+                    </div>
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={e => { if (e.target.files?.[0]) handlePhotoFile(e.target.files[0]); e.target.value = '' }}
+                    />
+                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center' }}>
+                      JPG, PNG or WebP · Max 10MB
+                    </p>
+                  </div>
+                )}
+
+                {!cropFile && (
+                  <button
+                    onClick={() => advanceTo(3, savePhoto)}
+                    disabled={saving || photoStatus === 'uploading'}
+                    style={{
+                      width: '100%', padding: '15px', borderRadius: '12px',
+                      border: avatarUrl ? 'none' : '1px solid var(--border)',
+                      background: avatarUrl ? 'var(--teal)' : 'var(--card)',
+                      color: avatarUrl ? '#fff' : 'var(--text-muted)',
+                      fontSize: '15px', fontWeight: 500, cursor: saving || photoStatus === 'uploading' ? 'not-allowed' : 'pointer',
+                      fontFamily: 'Space Grotesk, sans-serif', marginTop: '28px',
+                      opacity: saving || photoStatus === 'uploading' ? 0.6 : 1,
+                    }}
+                  >
+                    {saving ? 'Saving…' : avatarUrl ? 'Next →' : 'Skip for now →'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* ── Screen 3: Your Name ─────────────────────────────────────── */}
+            {step === 3 && (
+              <div>
+                <h2 style={headingStyle}>What should bookers call you?</h2>
+                <p style={subStyle}>This is your public display name on CollabX.</p>
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && displayName.trim().length >= 2) advanceTo(4, saveName) }}
+                  placeholder="Your name or alias"
+                  style={{ ...inputStyle, fontSize: '18px', padding: '14px 16px' }}
+                  autoComplete="off"
+                />
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px' }}>
+                  This is how you appear on your profile card and in search.
+                </p>
+                <button
+                  onClick={() => advanceTo(4, saveName)}
+                  disabled={displayName.trim().length < 2 || saving}
+                  style={{
+                    width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
+                    cursor: displayName.trim().length < 2 || saving ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif', marginTop: '28px',
+                    opacity: displayName.trim().length < 2 || saving ? 0.45 : 1,
+                    transition: 'opacity .15s',
+                  }}
+                >
+                  {saving ? 'Saving…' : 'Next →'}
+                </button>
+              </div>
+            )}
+
+            {/* ── Screen 4: Birthday ──────────────────────────────────────── */}
+            {step === 4 && (
+              <div>
+                <h2 style={headingStyle}>When&apos;s your birthday?</h2>
+                <p style={subStyle}>You must be 18+ to create a profile. This isn&apos;t shown publicly unless you choose.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr', gap: '10px', marginBottom: '20px' }}>
+                  <div>
+                    <label style={labelStyle}>Month</label>
+                    <input
+                      type="number" inputMode="numeric" value={dobMonth}
+                      onChange={e => { setDobMonth(e.target.value); setDobConfirmed(false); setError('') }}
+                      placeholder="MM" min="1" max="12"
+                      style={{ ...inputStyle, textAlign: 'center' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Day</label>
+                    <input
+                      type="number" inputMode="numeric" value={dobDay}
+                      onChange={e => { setDobDay(e.target.value); setDobConfirmed(false); setError('') }}
+                      placeholder="DD" min="1" max="31"
+                      style={{ ...inputStyle, textAlign: 'center' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>Year</label>
+                    <input
+                      type="number" inputMode="numeric" value={dobYear}
+                      onChange={e => { setDobYear(e.target.value); setDobConfirmed(false); setError('') }}
+                      placeholder="YYYY" min="1900" max={new Date().getFullYear()}
+                      style={{ ...inputStyle, textAlign: 'center' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '14px 16px', background: 'var(--card)',
+                  border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px',
+                }}>
+                  <div>
+                    <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my age on my profile</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div>
+                  </div>
+                  <Toggle on={cardShowAge} onToggle={() => setCardShowAge(p => !p)} />
+                </div>
+
+                <button
+                  onClick={handleDobNext}
+                  disabled={!dobValid() || saving}
+                  style={{
+                    width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
+                    cursor: !dobValid() || saving ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    opacity: !dobValid() || saving ? 0.45 : 1, transition: 'opacity .15s',
+                  }}
+                >
+                  {saving ? 'Saving…' : 'Next →'}
+                </button>
+
+                {showAgeModal && (
+                  <AgeConfirmModal
+                    age={calculatedAge}
+                    onConfirm={confirmDob}
+                    onCancel={() => setShowAgeModal(false)}
+                  />
+                )}
+              </div>
+            )}
+
+            {/* ── Screen 5: Phone ─────────────────────────────────────────── */}
+            {step === 5 && (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '28px' }}>
+                  <div>
+                    <h2 style={{ ...headingStyle, marginBottom: '0' }}>What&apos;s your number?</h2>
+                  </div>
+                  <button
+                    onClick={() => advanceTo(6)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0, marginLeft: '12px', paddingTop: '6px' }}
+                  >
+                    Skip
+                  </button>
+                </div>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={e => setPhone(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') advanceTo(6, savePhone) }}
+                  placeholder="+1 (310) 555-0100"
+                  style={{ ...inputStyle, fontSize: '18px', padding: '14px 16px' }}
+                  autoFocus
+                />
+                <button
+                  onClick={() => advanceTo(6, savePhone)}
+                  disabled={saving}
+                  style={{
+                    width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif', marginTop: '28px',
+                    opacity: saving ? 0.6 : 1,
+                  }}
+                >
+                  {saving ? 'Saving…' : 'Next →'}
+                </button>
+              </div>
+            )}
+
+            {/* ── Screen 6: Bio ───────────────────────────────────────────── */}
+            {step === 6 && (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <h2 style={{ ...headingStyle, marginBottom: 0 }}>Describe yourself</h2>
+                  <button
+                    onClick={() => advanceTo(7)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0, marginLeft: '12px', paddingTop: '6px' }}
+                  >
+                    Skip
+                  </button>
+                </div>
+                <p style={{ ...subStyle }}>Tell bookers about your style, what you offer, and what makes you unique.</p>
+                <textarea
+                  value={bio}
+                  onChange={e => {
+                    const val = e.target.value
+                    if (countWords(val) <= 150) setBio(val)
+                  }}
+                  onBlur={e => setBio(sanitizeBio(e.target.value))}
+                  placeholder="I'm a model based in LA specializing in editorial and lifestyle shoots…"
+                  rows={6}
+                  style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.6 }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', marginBottom: '20px' }}>
+                  <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    Handles and links are removed automatically
+                  </p>
+                  <p style={{ fontSize: '10px', color: wordsLeft < 20 ? 'var(--red)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    {wordsLeft} words left
                   </p>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+
+                <div style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  padding: '14px 16px', background: 'var(--card)',
+                  border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px',
+                }}>
                   <div>
-                    <label style={labelStyle}>Location</label>
-                    <input type="text" value={location} onChange={e => setLocation(e.target.value)}
-                      placeholder="e.g. Los Angeles, CA" style={inputStyle} />
+                    <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show bio preview on my profile</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div>
                   </div>
+                  <Toggle on={cardShowBio} onToggle={() => setCardShowBio(p => !p)} />
+                </div>
+
+                <button
+                  onClick={() => advanceTo(7, saveBio)}
+                  disabled={saving}
+                  style={{
+                    width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    opacity: saving ? 0.6 : 1,
+                  }}
+                >
+                  {saving ? 'Saving…' : 'Next →'}
+                </button>
+              </div>
+            )}
+
+            {/* ── Screen 7: Location ──────────────────────────────────────── */}
+            {step === 7 && (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <h2 style={{ ...headingStyle, marginBottom: 0 }}>Where are you based?</h2>
+                  <button
+                    onClick={() => advanceTo(8)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0, marginLeft: '12px', paddingTop: '6px' }}
+                  >
+                    Skip
+                  </button>
+                </div>
+                <p style={{ ...subStyle }}>Helps bookers and studios find you locally.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '12px', marginBottom: '28px' }}>
                   <div>
                     <label style={labelStyle}>City</label>
-                    <input type="text" value={city} onChange={e => setCity(e.target.value)}
-                      placeholder="e.g. LA" style={inputStyle} />
+                    <input
+                      type="text" value={city}
+                      onChange={e => setCity(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') advanceTo(8, saveLocation) }}
+                      placeholder="Los Angeles"
+                      style={inputStyle}
+                      autoFocus
+                    />
+                  </div>
+                  <div>
+                    <label style={labelStyle}>State / Region</label>
+                    <input
+                      type="text" value={stateRegion}
+                      onChange={e => setStateRegion(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') advanceTo(8, saveLocation) }}
+                      placeholder="CA"
+                      style={inputStyle}
+                    />
                   </div>
                 </div>
-                <div>
-                  <label style={labelStyle}>Phone Number *</label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={e => setPhone(e.target.value)}
-                    placeholder="e.g. +1 (310) 555-0100"
-                    style={inputStyle}
-                  />
-                  <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                    Used for booking coordination. Not shown publicly.
-                  </p>
-                </div>
-                <div>
-                  <label style={labelStyle}>Bookers contact you via</label>
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                    {[
-                      { value: 'inapp', label: 'In-app messages (recommended)' },
-                      { value: 'phone', label: 'Phone' },
-                    ].map(opt => {
-                      const active = contactPref === opt.value
-                      return (
-                        <button key={opt.value} type="button" onClick={() => setContactPref(opt.value as 'inapp' | 'phone')} style={{
-                          padding: '7px 14px', borderRadius: '20px', fontSize: '12px', cursor: 'pointer', transition: 'all .15s',
-                          border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`,
-                          background: active ? 'rgba(13,148,136,0.1)' : 'transparent',
-                          color: active ? 'var(--teal)' : 'var(--text-muted)',
-                          fontFamily: 'Space Grotesk, sans-serif',
-                        }}>{opt.label}</button>
-                      )
-                    })}
-                  </div>
-                  {contactPref === 'phone' && (
-                    <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px', lineHeight: 1.5, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '8px', padding: '8px 10px' }}>
-                      Phone contact is coming soon. In-app messaging will be used in the meantime.
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label style={labelStyle}>Content Categories</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
-                    {CATEGORIES.map(cat => {
-                      const active = categories.includes(cat)
-                      return (
-                        <button key={cat} type="button" onClick={() => toggleCategory(cat)} style={{
-                          padding: '5px 13px', borderRadius: '20px', fontSize: '11px', cursor: 'pointer', transition: 'all .15s',
-                          border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`,
-                          background: active ? 'rgba(13,148,136,0.1)' : 'transparent',
-                          color: active ? 'var(--teal)' : 'var(--text-muted)',
-                          fontFamily: 'Space Grotesk, sans-serif',
-                        }}>{cat}</button>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Step 2: Discovery Cards ── */}
-          {step === 2 && (
-            <div>
-              <h2 style={sectionTitle}>Discovery cards</h2>
-              <p style={sectionSub}>These 6 images are what fans swipe through on the discover feed. Use photos or short GIFs (under 2 seconds). Portrait ratio recommended.</p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-                {cardUrls.map((url, i) => (
-                  <CardSlot key={i} url={url} uid={user!.id}
-                    onUpload={u => setCardUrls(p => { const n = [...p]; n[i] = u; return n })} />
-                ))}
-              </div>
-              <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                <button onClick={() => setStep(step + 1)} style={{
-                  background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px',
-                  cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-                  textDecoration: 'underline', textUnderlineOffset: '3px',
-                }}>
-                  Skip this step →
+                <button
+                  onClick={() => advanceTo(8, saveLocation)}
+                  disabled={saving}
+                  style={{
+                    width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
+                    cursor: saving ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    opacity: saving ? 0.6 : 1,
+                  }}
+                >
+                  {saving ? 'Saving…' : 'Next →'}
                 </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ── Step 3: Content ── */}
-          {step === 3 && (
-            <div>
-              <h2 style={sectionTitle}>Content</h2>
-              <p style={sectionSub}>Preview content is visible to everyone. Exclusive content is unlocked by fans for a one-time fee.</p>
-
-              <div style={{ marginBottom: '28px' }}>
-                <label style={{ ...labelStyle, marginBottom: '4px' }}>Preview Content</label>
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>Visible to everyone — 6 slots</p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                  {previewUrls.map((url, i) => (
-                    <ContentSlot key={i} url={url} uid={user!.id} path="preview"
-                      onUpload={u => setPreviewUrls(p => { const n = [...p]; n[i] = u; return n })} />
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ marginBottom: '24px' }}>
-                <label style={{ ...labelStyle, marginBottom: '4px' }}>Exclusive Content (Vault)</label>
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>Fans pay once to unlock — 6 slots</p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                  {exclusiveUrls.map((url, i) => (
-                    <ContentSlot key={i} url={url} uid={user!.id} path="exclusive"
-                      onUpload={u => setExclusiveUrls(p => { const n = [...p]; n[i] = u; return n })} />
-                  ))}
-                </div>
-              </div>
-
+            {/* ── Screen 8: Categories ────────────────────────────────────── */}
+            {step === 8 && (
               <div>
-                <label style={labelStyle}>Vault Unlock Price</label>
-                <div style={{ position: 'relative' }}>
-                  <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', zIndex: 1 }}>$</span>
-                  <input type="number" inputMode="decimal" value={unlockPrice}
-                    onChange={e => setUnlockPrice(e.target.value)} placeholder="9.99" min="0"
-                    className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    style={{ ...inputStyle, paddingLeft: '24px' }} />
+                <h2 style={headingStyle}>What are you open to?</h2>
+                <p style={subStyle}>Select everything that applies. You can change this later.</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '32px' }}>
+                  {CATEGORIES.map(cat => {
+                    const active = categories.includes(cat)
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategories(p => p.includes(cat) ? p.filter(c => c !== cat) : [...p, cat])}
+                        style={{
+                          padding: '8px 16px', borderRadius: '99px', fontSize: '13px',
+                          cursor: 'pointer', transition: 'all .15s',
+                          border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`,
+                          background: active ? 'rgba(192,132,252,0.12)' : 'transparent',
+                          color: active ? 'var(--teal)' : 'var(--text-muted)',
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}
+                      >
+                        {cat}
+                      </button>
+                    )
+                  })}
                 </div>
-                <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>One-time price fans pay to unlock your vault</p>
-              </div>
-              <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                <button onClick={() => setStep(step + 1)} style={{
-                  background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px',
-                  cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-                  textDecoration: 'underline', textUnderlineOffset: '3px',
-                }}>
-                  Skip this step →
+                <button
+                  onClick={() => advanceTo(9, saveCategories)}
+                  disabled={categories.length === 0 || saving}
+                  style={{
+                    width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
+                    cursor: categories.length === 0 || saving ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    opacity: categories.length === 0 || saving ? 0.45 : 1, transition: 'opacity .15s',
+                  }}
+                >
+                  {saving ? 'Saving…' : `Next → ${categories.length > 0 ? `(${categories.length} selected)` : ''}`}
                 </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ── Step 4: What Are You Open To ── */}
-          {step === 4 && (
-            <div>
-              <h2 style={sectionTitle}>What are you open to?</h2>
-              <p style={sectionSub}>Control who can send you booking requests.</p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ padding: '16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, marginBottom: '3px' }}>Accept bookings</div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Fans can send you booking requests</div>
-                    </div>
-                    <Toggle on={acceptBookings} onToggle={() => setAcceptBookings(p => !p)} />
-                  </div>
-                </div>
-
-                {acceptBookings && (
-                  <div>
-                    <label style={labelStyle}>Who can book me</label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
-                      {WHO_OPTIONS.map(opt => {
-                        const active = whoCanBook.includes(opt)
-                        return (
-                          <button key={opt} type="button" onClick={() => toggleWho(opt)} style={{
-                            padding: '7px 15px', borderRadius: '20px', fontSize: '12px', cursor: 'pointer', transition: 'all .15s',
-                            border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`,
-                            background: active ? 'rgba(13,148,136,0.1)' : 'transparent',
-                            color: active ? 'var(--teal)' : 'var(--text-muted)',
-                            fontFamily: 'Space Grotesk, sans-serif',
-                          }}>{opt}</button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <div style={{ padding: '16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, marginBottom: '3px' }}>Available now</div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Show a green dot on your profile</div>
-                    </div>
-                    <Toggle on={availableNow} onToggle={() => setAvailableNow(p => !p)} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Step 5: Rates ── */}
-          {step === 5 && (
-            <div>
-              <h2 style={sectionTitle}>Set your rates</h2>
-              <p style={sectionSub}>Your base rate is shown on your profile. Add more rates for different shoot types.</p>
-
-              <div style={{ marginBottom: '20px' }}>
-                <label style={labelStyle}>Base Rate ($/session) *</label>
-                <div style={{ position: 'relative' }}>
-                  <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', zIndex: 1 }}>$</span>
-                  <input type="number" inputMode="numeric" value={baseRate}
-                    onChange={e => setBaseRate(e.target.value)} placeholder="350" min="0"
-                    className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    style={{ ...inputStyle, paddingLeft: '24px' }} />
-                </div>
-              </div>
-
-              <div style={{ marginBottom: '24px' }}>
-                <label style={labelStyle}>Additional Rates</label>
-                <RateBuilder rates={rates} onChange={setRates} />
-              </div>
-
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '20px' }}>
-                <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '16px', color: 'var(--text)', marginBottom: '6px' }}>Roster</h3>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>Fans join your roster for exclusive access and priority messaging.</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div>
-                    <label style={labelStyle}>Monthly Price (leave blank for free)</label>
-                    <div style={{ position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', zIndex: 1 }}>$</span>
-                      <input type="number" inputMode="decimal" value={rosterPrice}
-                        onChange={e => setRosterPrice(e.target.value)} placeholder="9.99" min="0"
-                        className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        style={{ ...inputStyle, paddingLeft: '24px' }} />
-                    </div>
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Roster Perks (one per line)</label>
-                    <textarea value={rosterPerks} onChange={e => setRosterPerks(e.target.value)}
-                      rows={3} placeholder={'Exclusive content\nPriority messaging\nBehind-the-scenes'}
-                      style={{ ...inputStyle, resize: 'vertical' }} />
-                  </div>
-                </div>
-              </div>
-              <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>CollabX takes 8% on all bookings.</p>
-            </div>
-          )}
-
-          {/* ── Step 6: Get the App + Go Live ── */}
-          {step === 6 && (
-            <div>
-              <h2 style={sectionTitle}>Get the app</h2>
-              <p style={sectionSub}>Add CollabX to your home screen for the best experience — instant notifications, faster load times, full-screen mode.</p>
-
-              {/* Device-aware install guide */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '20px', marginBottom: '28px' }}>
-                {installed ? (
-                  <div style={{ textAlign: 'center', padding: '12px 0' }}>
-                    <div style={{ fontSize: '28px', marginBottom: '8px' }}>✓</div>
-                    <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>CollabX is installed on your device</p>
-                  </div>
-                ) : device === 'ios-safari' ? (
-                  <div>
-                    <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }}>Add to Home Screen on iPhone</p>
-                    {[
-                      { n: 1, title: 'Tap the Share button', sub: 'at the bottom of Safari' },
-                      { n: 2, title: 'Tap "Add to Home Screen"', sub: 'scroll down in the share menu' },
-                      { n: 3, title: 'Tap "Add"', sub: 'CollabX appears on your home screen' },
-                    ].map(s => (
-                      <div key={s.n} style={{ display: 'flex', gap: '12px', marginBottom: '14px' }}>
-                        <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'var(--teal)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 500, flexShrink: 0, fontFamily: 'Space Grotesk, sans-serif' }}>{s.n}</div>
-                        <div>
-                          <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{s.title}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{s.sub}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : device === 'ios-chrome' ? (
-                  <div>
-                    <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px' }}>Open in Safari to install</p>
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55 }}>
-                      Chrome on iPhone doesn&apos;t support home screen installation. Copy the URL and paste it in Safari, then use Share → Add to Home Screen.
-                    </p>
-                  </div>
-                ) : device === 'android-chrome' ? (
-                  <div>
-                    {deferredPrompt ? (
-                      <div style={{ textAlign: 'center' }}>
-                        <p style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }}>Install CollabX on your Android device for the best experience.</p>
-                        <button onClick={handleInstall} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 28px', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
-                          Install App
-                        </button>
-                      </div>
-                    ) : (
-                      <div>
-                        <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }}>Add to Home Screen on Android</p>
-                        {[
-                          { n: 1, title: 'Tap the menu (⋮)', sub: 'top right of Chrome' },
-                          { n: 2, title: 'Tap "Add to Home screen"', sub: 'or "Install app"' },
-                          { n: 3, title: 'Tap "Add"', sub: 'CollabX appears on your home screen' },
-                        ].map(s => (
-                          <div key={s.n} style={{ display: 'flex', gap: '12px', marginBottom: '14px' }}>
-                            <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: 'var(--teal)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 500, flexShrink: 0, fontFamily: 'Space Grotesk, sans-serif' }}>{s.n}</div>
-                            <div>
-                              <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{s.title}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{s.sub}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  /* desktop */
-                  <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
-                    <div style={{ flexShrink: 0, background: '#fff', padding: '10px', borderRadius: '10px' }}>
-                      <QRCodeSVG value="https://collabxapp.com/creator/setup" size={100} />
-                    </div>
-                    <div>
-                      <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '6px' }}>Scan to install on your phone</p>
-                      <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55 }}>
-                        Scan this QR code with your phone&apos;s camera to open CollabX in your mobile browser, then install it to your home screen.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Go Live */}
-              <div style={{ textAlign: 'center' }}>
-                <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', marginBottom: '8px' }}>Ready to go live?</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px', lineHeight: 1.55 }}>
-                  Your profile will go live so fans can discover and book you.
+            {/* ── Screens 9-16: placeholder ───────────────────────────────── */}
+            {step >= 9 && step <= 16 && (
+              <div style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center',
+                justifyContent: 'center', minHeight: '60vh', textAlign: 'center', gap: '12px',
+              }}>
+                <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)' }}>
+                  Screen {step}
                 </p>
-                <button onClick={goLive} disabled={saving} style={{
-                  width: '100%', padding: '14px', borderRadius: '12px', border: 'none',
-                  background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
-                  cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
-                  fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px',
-                }}>
-                  {saving ? 'Going live…' : 'Go Live →'}
-                </button>
-                <button onClick={finishLater} disabled={saving} style={{
-                  width: '100%', padding: '13px', borderRadius: '12px',
-                  border: '1px solid var(--border)', background: 'transparent',
-                  color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                }}>
-                  Finish later
-                </button>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  Coming soon
+                </p>
+                {step < 16 && (
+                  <button
+                    onClick={() => setStep(s => s + 1)}
+                    style={{
+                      marginTop: '20px', padding: '12px 28px', borderRadius: '99px', border: 'none',
+                      background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500,
+                      cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    Next →
+                  </button>
+                )}
               </div>
-            </div>
-          )}
+            )}
+
+          </div>
         </div>
       </div>
-
-      {/* ── Fixed bottom nav (steps 1–5) ─────────────────────────── */}
-      {step > 0 && step < 6 && (
-        <div style={{
-          position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 200,
-          background: 'var(--bg)', borderTop: '1px solid var(--border)',
-          padding: '12px 20px',
-          paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
-        }}>
-          <button onClick={prevStep} style={{
-            background: 'none', border: 'none', color: 'var(--text-muted)',
-            fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
-            padding: '10px 0',
-          }}>
-            ← Back
-          </button>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-            <button onClick={() => finishLater()} style={{
-              background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '11px',
-              cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px',
-            }}>
-              Finish later
-            </button>
-          </div>
-          <button
-            onClick={handleNext}
-            disabled={!canNext()}
-            style={{
-              background: 'var(--teal)', color: '#fff', border: 'none',
-              borderRadius: '99px', padding: '11px 28px', fontSize: '14px', fontWeight: 500,
-              cursor: canNext() ? 'pointer' : 'not-allowed',
-              opacity: canNext() ? 1 : 0.45,
-              fontFamily: 'Space Grotesk, sans-serif', transition: 'opacity .15s',
-              minWidth: '100px',
-            }}
-          >
-            {saving ? 'Saving…' : 'Next →'}
-          </button>
-        </div>
-      )}
-
-      {/* iOS step-by-step sheet (triggered from step 6 on ios-safari) */}
-      {iosSheetOpen && (
-        <div onClick={() => setIosSheetOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 500, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'flex-end' }}>
-          <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '24px 24px 40px', animation: 'slideUp 0.3s ease' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Add to Home Screen</span>
-              <button onClick={() => setIosSheetOpen(false)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>
-            </div>
-            {[
-              { n: 1, title: 'Tap the Share button', sub: 'at the bottom of Safari' },
-              { n: 2, title: 'Tap "Add to Home Screen"', sub: 'scroll down in the share menu' },
-              { n: 3, title: 'Tap "Add"', sub: 'CollabX appears on your home screen' },
-            ].map(s => (
-              <div key={s.n} style={{ display: 'flex', gap: '14px', marginBottom: '20px' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--teal)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 500, flexShrink: 0, fontFamily: 'Space Grotesk, sans-serif' }}>{s.n}</div>
-                <div>
-                  <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, marginBottom: '4px' }}>{s.title}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{s.sub}</div>
-                </div>
-              </div>
-            ))}
-            <button onClick={() => setIosSheetOpen(false)} style={{ width: '100%', padding: '13px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>
-              Got it
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   )
 }
