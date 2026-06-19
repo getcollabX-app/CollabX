@@ -188,7 +188,7 @@ function CreatorProfilePage() {
   if (loading || loadingProfile) return <AuthLoadingScreen />
 
   if (fetchError) return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+    <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
       <button onClick={() => { setFetchError(false); fetchCreator() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
@@ -197,7 +197,7 @@ function CreatorProfilePage() {
   )
 
   if (!creator) return (
-    <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="page-root" style={{ background: 'var(--bg)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
         <div style={{ textAlign: 'center' }}>
           <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
@@ -246,7 +246,7 @@ function CreatorProfilePage() {
   }
 
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="page-root" style={{ background: 'var(--bg)' }}>
       <style>{`
         @media (max-width: 640px) {
           .profile-body-grid { grid-template-columns: 1fr !important; }

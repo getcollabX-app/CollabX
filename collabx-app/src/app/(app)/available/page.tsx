@@ -52,7 +52,7 @@ export default function AvailableNowPage() {
   if (loading) return <AuthLoadingScreen />
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
+    <div style={{ background: '#0A0908', paddingBottom: '80px' }}>
       <div style={{ maxWidth: '680px', margin: '0 auto', padding: '28px 20px' }}>
 
         {/* Header */}

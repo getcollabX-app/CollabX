@@ -14,7 +14,6 @@ export default function HomePage() {
 
   return (
     <div style={{
-      minHeight: '100vh',
       background: '#F5F0E8',
       display: 'flex',
       alignItems: 'center',

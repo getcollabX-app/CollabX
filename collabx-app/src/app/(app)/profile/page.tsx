@@ -361,7 +361,7 @@ export default function MyProfilePage() {
   if (loading || !user) return <AuthLoadingScreen />
 
   if (!profile) return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+    <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
       <div style={{ textAlign: 'center' }}>
         <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
         <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', display: 'block', width: '100%' }}>Retry</button>
@@ -494,7 +494,7 @@ export default function MyProfilePage() {
   // ── Non-creator view ──────────────────────────────────────────────────────────
   if (!isCreator) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
+      <div style={{ background: 'var(--bg)' }}>
         <div style={{ maxWidth: '480px', margin: '0 auto', padding: '24px 16px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '28px' }}>
             <AvatarUpload userId={user.id} avatarUrl={avatarUrl} displayName={profile.display_name} onUpload={url => { setAvatarUrl(url); refreshProfile() }} />
@@ -538,7 +538,7 @@ export default function MyProfilePage() {
   const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
+    <div style={{ background: 'var(--bg)' }}>
       <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px 0' }}>
 
         {/* Identity header */}

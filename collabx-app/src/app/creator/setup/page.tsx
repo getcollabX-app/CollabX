@@ -160,7 +160,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 
 function Spinner() {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px' }}>
+    <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px' }}>
       <div style={{ position: 'relative', width: '120px', height: '120px' }}>
         <div style={{ width: '120px', height: '120px', borderRadius: '28px', overflow: 'hidden', background: '#040404', position: 'relative', boxShadow: '0 0 48px rgba(168,85,247,0.2)' }}>
           <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'foxGlow 3s ease-in-out infinite' }} />
@@ -609,7 +609,7 @@ export default function CreatorSetupPage() {
   const showBar = step > 0
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div style={{ background: 'var(--bg)' }}>
 
       {/* ── Fixed progress bar ────────────────────────────────────── */}
       {showBar && (

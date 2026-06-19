@@ -212,7 +212,7 @@ function DashboardContent() {
   }
 
   if (loading || !profile) return (
-    <div style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
+    <div style={{ background: '#0A0908', paddingBottom: '80px' }}>
       <div style={{ maxWidth: '960px', margin: '0 auto', padding: '28px 20px' }}>
         <div className="skeleton" style={{ height: '32px', width: '200px', marginBottom: '8px', borderRadius: '8px' }} />
         <div className="skeleton" style={{ height: '14px', width: '120px', marginBottom: '28px', borderRadius: '6px' }} />
@@ -225,7 +225,7 @@ function DashboardContent() {
   )
 
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908' }}>
+    <div className="page-root" style={{ background: '#0A0908' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '28px 20px' }}>
 

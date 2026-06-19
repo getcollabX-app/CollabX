@@ -88,7 +88,7 @@ export default function StudioPage() {
   if (fetching) return <AuthLoadingScreen />
 
   if (fetchError) return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
+    <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
@@ -97,7 +97,7 @@ export default function StudioPage() {
   )
 
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="page-root" style={{ background: 'var(--bg)' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px' }}>
 

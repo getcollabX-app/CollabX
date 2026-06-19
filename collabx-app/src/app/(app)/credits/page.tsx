@@ -62,10 +62,7 @@ export default function CreditsPage() {
   }
 
   return (
-    <div style={{
-      minHeight: '100vh', background: 'var(--bg)',
-      paddingBottom: 'calc(72px + env(safe-area-inset-bottom))',
-    }}>
+    <div style={{ background: 'var(--bg)' }}>
       <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px' }}>
 
         {/* Header */}

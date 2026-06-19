@@ -122,7 +122,7 @@ export default function BrowsePage() {
   }
 
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="page-root" style={{ background: 'var(--bg)' }}>
       <div style={{ paddingBottom: '80px' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px' }}>
 
