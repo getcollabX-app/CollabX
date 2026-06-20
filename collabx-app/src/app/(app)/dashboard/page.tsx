@@ -306,7 +306,7 @@ function DashboardContent() {
           <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
             {[
               { label: 'Discover', href: '/discover' },
-              { label: 'Messages', href: '/messages' },
+              { label: 'Chat', href: '/chat' },
               { label: 'Bookings', href: '/bookings' },
               { label: 'My Profile', href: '/profile' },
             ].map(({ label, href }) => (

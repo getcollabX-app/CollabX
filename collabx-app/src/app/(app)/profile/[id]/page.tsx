@@ -193,7 +193,7 @@ function CreatorProfilePage() {
       .or(`and(participant_1.eq.${user.id},participant_2.eq.${creator.id}),and(participant_1.eq.${creator.id},participant_2.eq.${user.id})`)
       .maybeSingle()
 
-    if (existing) { router.push(`/messages?conv=${existing.id}`); return }
+    if (existing) { router.push(`/chat?conv=${existing.id}`); return }
 
     const { data: newConv, error } = await supabase
       .from('conversations')
@@ -201,7 +201,7 @@ function CreatorProfilePage() {
       .select().single()
 
     if (error) { console.error(error); return }
-    router.push(`/messages?conv=${newConv.id}`)
+    router.push(`/chat?conv=${newConv.id}`)
   }
 
   if (loading || loadingProfile) return <AuthLoadingScreen />

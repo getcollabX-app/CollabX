@@ -48,7 +48,7 @@ export default function Navbar() {
           {[
             { href: '/discover', label: 'Discover' },
             { href: '/live', label: 'Live' },
-            { href: '/messages', label: 'Messages' },
+            { href: '/chat', label: 'Chat' },
             { href: '/bookings', label: 'Bookings' },
             { href: '/dashboard', label: 'Dashboard' },
           ].map(({ href, label }) => (

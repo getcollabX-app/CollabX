@@ -248,7 +248,7 @@ function RosterPageInner() {
   }, [user])
 
   const navigateToConv = (entry: RosterEntry) => {
-    router.push(`/messages?creator=${entry.creator_id}`)
+    router.push(`/chat?creator=${entry.creator_id}`)
   }
 
   useEffect(() => {

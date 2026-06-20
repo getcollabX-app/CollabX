@@ -38,7 +38,7 @@ export default function AvailableNowPage() {
       .maybeSingle()
 
     if (existing) {
-      router.push(`/messages?conv=${existing.id}`)
+      router.push(`/chat?conv=${existing.id}`)
       return
     }
     const { data: newConv } = await supabase
@@ -46,7 +46,7 @@ export default function AvailableNowPage() {
       .insert({ participant_1: user.id, participant_2: creatorId, is_ghost: false })
       .select()
       .single()
-    if (newConv) router.push(`/messages?conv=${newConv.id}`)
+    if (newConv) router.push(`/chat?conv=${newConv.id}`)
   }
 
   if (loading) return <AuthLoadingScreen />
