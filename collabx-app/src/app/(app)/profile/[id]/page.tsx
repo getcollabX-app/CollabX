@@ -25,11 +25,13 @@ interface CreatorProfile {
   available_now: boolean | null
 }
 
+type RateEntry = { type: string; amount: string }
+
 interface CreatorListing {
   accept_bookings: boolean | null
   booking_audience: string | null
-  fan_rates: string | null
-  creator_rates: string | null
+  fan_rates: unknown  // jsonb array of {type, amount} objects
+  creator_rates: unknown  // jsonb array of {type, amount} objects
   studio_rate_type: string | null
   studio_rate: string | null
   rates_roster_only: boolean | null
@@ -327,16 +329,31 @@ function PublicProfilePage() {
 
   const viewerType = (viewerProfile as any)?.user_type as string | undefined
 
+  const parseRates = (raw: unknown): RateEntry[] | null => {
+    if (!raw) return null
+    if (Array.isArray(raw)) return raw as RateEntry[]
+    if (typeof raw === 'string') {
+      try { const p = JSON.parse(raw); return Array.isArray(p) ? p as RateEntry[] : null } catch { return null }
+    }
+    return null
+  }
+
+  const formatRates = (rates: RateEntry[] | null): string | null => {
+    if (!rates || rates.length === 0) return null
+    const parts = rates.filter(r => r.type && r.amount).map(r => `$${r.amount}${r.type}`)
+    return parts.length > 0 ? parts.join(' · ') : null
+  }
+
   const getRateDisplay = (): string | null => {
     if (!listing || !user) return null
     if (listing.rates_roster_only && !inRoster && !isOwnProfile) return null
-    if (!viewerType || viewerType === 'user') return listing.fan_rates ?? null
-    if (viewerType === 'creator' || viewerType === 'verified_creator') return listing.creator_rates ?? null
+    if (!viewerType || viewerType === 'user') return formatRates(parseRates(listing.fan_rates))
+    if (viewerType === 'creator' || viewerType === 'verified_creator') return formatRates(parseRates(listing.creator_rates))
     if (viewerType === 'studio' || viewerType === 'brand') {
       if (listing.studio_rate_type === 'discuss') return 'Reach out to discuss rates'
       return listing.studio_rate ?? null
     }
-    return listing.fan_rates ?? null
+    return formatRates(parseRates(listing.fan_rates))
   }
 
   const rateDisplay = getRateDisplay()

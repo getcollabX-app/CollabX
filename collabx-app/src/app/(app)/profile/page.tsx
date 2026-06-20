@@ -743,10 +743,6 @@ export default function MyProfilePage() {
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>View Profile</span>
             </button>
-            <button onClick={() => { setShowAvatarSheet(false); avatarFileRef.current?.click() }}
-              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{avatarUploading ? 'Uploading…' : 'Change Photo'}</span>
-            </button>
             <button onClick={() => { setShowAvatarSheet(false); showToastMsg('Stories coming soon') }}
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
               <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Add to Story</span>

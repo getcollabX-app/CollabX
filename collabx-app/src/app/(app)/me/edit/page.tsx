@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -70,6 +70,9 @@ export default function EditInfoPage() {
   const [cardShowAge, setCardShowAge] = useState(true)
   const [cardShowBio, setCardShowBio] = useState(true)
   const [cardShowHeight, setCardShowHeight] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const avatarFileRef = useRef<HTMLInputElement | null>(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState('')
   const [fetching, setFetching] = useState(true)
@@ -87,7 +90,7 @@ export default function EditInfoPage() {
     if (!user) return
     setFetching(true)
     const [{ data: pd }, { data: ld }] = await Promise.all([
-      supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height').eq('id', user.id).single(),
+      supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(),
       supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(),
     ])
     if (pd) {
@@ -105,6 +108,7 @@ export default function EditInfoPage() {
       if ((pd as any).card_show_age != null) setCardShowAge((pd as any).card_show_age)
       if ((pd as any).card_show_bio != null) setCardShowBio((pd as any).card_show_bio)
       if ((pd as any).card_show_height != null) setCardShowHeight((pd as any).card_show_height)
+      setAvatarUrl((pd as any).avatar_url ?? null)
     }
     if (ld && Array.isArray(ld.categories)) setCategories(ld.categories as string[])
     setFetching(false)
@@ -113,6 +117,28 @@ export default function EditInfoPage() {
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(''), 2000)
+  }
+
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file || !user) return
+    setAvatarUploading(true)
+    try {
+      const ext = file.name.split('.').pop() ?? 'jpg'
+      const path = `${user.id}/avatar.${ext}`
+      const { error: upErr } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
+      if (upErr) throw upErr
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`
+      await supabase.from('profiles').update({ avatar_url: publicUrl } as any).eq('id', user.id)
+      setAvatarUrl(publicUrl)
+      showToast('Photo updated')
+    } catch (err: any) {
+      console.error('avatar upload error:', err)
+      showToast('Upload failed')
+    } finally {
+      setAvatarUploading(false)
+    }
   }
 
   const handleSave = async () => {
@@ -167,6 +193,32 @@ export default function EditInfoPage() {
       </div>
 
       <div style={{ maxWidth: '480px', margin: '0 auto', padding: '80px 16px 100px' }}>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '24px', paddingTop: '8px' }}>
+          <div
+            onClick={() => avatarFileRef.current?.click()}
+            style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '50%', cursor: 'pointer', overflow: 'visible', flexShrink: 0 }}
+          >
+            <div style={{ width: '80px', height: '80px', borderRadius: '50%', overflow: 'hidden', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {avatarUrl
+                ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+              }
+              {avatarUploading && (
+                <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 0.8s linear infinite' }} />
+                </div>
+              )}
+            </div>
+            <div style={{ position: 'absolute', bottom: 0, right: 0, width: '22px', height: '22px', borderRadius: '50%', background: 'var(--teal)', border: '2px solid var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M5 1v8M1 5h8" stroke="#fff" strokeWidth="1.5" strokeLinecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <input ref={avatarFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarFile} />
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px' }}>Tap to change photo</span>
+        </div>
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px', marginBottom: '12px' }}>
           <p style={sectionHead}>Basic Info</p>

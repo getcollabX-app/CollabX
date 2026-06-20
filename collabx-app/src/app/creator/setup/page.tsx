@@ -32,6 +32,12 @@ const BOOKING_OPTIONS: { value: BookingAudience; label: string; sub: string }[] 
 
 const RATE_TYPES = ['/hour', '/day', '/session']
 
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_ITEMS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
+const DAY_ITEMS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
+const _CY = new Date().getFullYear()
+const YEAR_ITEMS = Array.from({ length: _CY - 18 - 1924 + 1 }, (_, i) => String(_CY - 18 - i))
+
 const ADDITIONAL_PLATFORMS = [
   'Fansly', 'Chaturbate', 'ManyVids', 'AVN Stars', 'FanCentro',
   'Clips4Sale', 'NaughtyAmerica', 'Pornhub (Model)', 'Adult Work', 'CamSoda', 'Other',
@@ -312,20 +318,95 @@ function AgeConfirmModal({ age, onConfirm, onCancel }: { age: number; onConfirm:
   )
 }
 
+// ── DrumPicker ────────────────────────────────────────────────────────────────
+
+function DrumPicker({ items, labels, value, onChange }: {
+  items: string[]
+  labels?: string[]
+  value: string
+  onChange: (val: string) => void
+}) {
+  const ITEM_H = 36
+  const selIdx = Math.max(0, items.indexOf(value))
+  const [dragging, setDragging] = useState(false)
+  const [rawOffset, setRawOffset] = useState(0)
+  const startYRef = useRef(0)
+  const startIdxRef = useRef(0)
+
+  const clampIdx = (n: number) => Math.max(0, Math.min(items.length - 1, n))
+
+  const onStart = (y: number) => {
+    startYRef.current = y
+    startIdxRef.current = selIdx
+    setRawOffset(0)
+    setDragging(true)
+  }
+  const onMove = (y: number) => {
+    if (!dragging) return
+    setRawOffset(y - startYRef.current)
+  }
+  const onEnd = (y: number) => {
+    if (!dragging) return
+    setDragging(false)
+    const steps = -Math.round((y - startYRef.current) / ITEM_H)
+    onChange(items[clampIdx(startIdxRef.current + steps)])
+    setRawOffset(0)
+  }
+
+  const ty = (2 - selIdx) * ITEM_H + rawOffset
+  const liveIdx = selIdx - rawOffset / ITEM_H
+
+  return (
+    <div
+      style={{ height: `${ITEM_H * 5}px`, overflow: 'hidden', position: 'relative', userSelect: 'none', touchAction: 'none', cursor: 'grab' }}
+      onTouchStart={e => onStart(e.touches[0].clientY)}
+      onTouchMove={e => { e.preventDefault(); onMove(e.touches[0].clientY) }}
+      onTouchEnd={e => onEnd(e.changedTouches[0].clientY)}
+      onMouseDown={e => { e.preventDefault(); onStart(e.clientY) }}
+      onMouseMove={e => { if (dragging) onMove(e.clientY) }}
+      onMouseUp={e => onEnd(e.clientY)}
+      onMouseLeave={e => { if (dragging) onEnd(e.clientY) }}
+    >
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: `${ITEM_H * 2}px`, background: 'linear-gradient(to bottom, var(--bg), transparent)', zIndex: 2, pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${ITEM_H * 2}px`, background: 'linear-gradient(to top, var(--bg), transparent)', zIndex: 2, pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', top: `${ITEM_H * 2}px`, left: 0, right: 0, height: `${ITEM_H}px`, borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', zIndex: 1, pointerEvents: 'none' }} />
+      <div style={{ transform: `translateY(${ty}px)`, transition: dragging ? 'none' : 'transform 0.2s ease' }}>
+        {items.map((item, i) => {
+          const dist = Math.abs(i - liveIdx)
+          let fSize = 13, op = 0.3, col = 'var(--text-muted)'
+          if (dist < 0.5) { fSize = 20; op = 1; col = 'var(--text)' }
+          else if (dist < 1.5) { fSize = 16; op = 0.6 }
+          return (
+            <div key={item} style={{ height: `${ITEM_H}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fSize, color: col, opacity: op, fontFamily: 'Space Grotesk, sans-serif', transition: dragging ? 'none' : 'font-size 0.15s, opacity 0.15s' }}>
+              {labels ? labels[i] : item}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 // ── MediaSlot — per-slot component for screen 9 ──────────────────────────────
 
 function MediaSlot({
-  url, status, error, gifWarn, accept, onFile, onRetry, aspect,
+  url, status, error, gifWarn, accept, onFile, onRetry, aspect, onClick: onClickProp, onInputRef,
 }: {
   url: string; status: SlotStatus; error: string; gifWarn?: boolean
   accept: string; onFile: (f: File) => void; onRetry: () => void; aspect?: string
+  onClick?: () => void; onInputRef?: (el: HTMLInputElement | null) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const isVideo = url && (url.includes('.mp4') || url.includes('.mov') || url.includes('.webm') || url.includes('video'))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
       <div
-        onClick={() => status === 'error' ? onRetry() : status !== 'uploading' ? inputRef.current?.click() : undefined}
+        onClick={() => {
+          if (status === 'error') { onRetry(); return }
+          if (status === 'uploading') return
+          if (onClickProp) { onClickProp(); return }
+          inputRef.current?.click()
+        }}
         style={{
           aspectRatio: aspect ?? '3/4', borderRadius: '10px', overflow: 'hidden',
           background: status === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
@@ -334,7 +415,7 @@ function MediaSlot({
           position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}
       >
-        <input ref={inputRef} type="file" accept={accept} style={{ display: 'none' }}
+        <input ref={el => { (inputRef as React.MutableRefObject<HTMLInputElement | null>).current = el; if (onInputRef) onInputRef(el) }} type="file" accept={accept} style={{ display: 'none' }}
           onChange={e => { if (e.target.files?.[0]) onFile(e.target.files[0]); e.target.value = '' }} />
         {url && status !== 'uploading' && status !== 'error' && !isVideo && (
           <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -467,6 +548,8 @@ export default function SetupPage() {
   const [cardErrors, setCardErrors] = useState<string[]>(Array(6).fill(''))
   const [cardGifWarn, setCardGifWarn] = useState<boolean[]>(Array(6).fill(false))
   const cardRetryFiles = useRef<(File | null)[]>(Array(6).fill(null))
+  const cardMultiRef = useRef<HTMLInputElement | null>(null)
+  const cardSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
 
   // Screen 10 — height
   const [heightFeet, setHeightFeet] = useState('')
@@ -964,9 +1047,18 @@ export default function SetupPage() {
                 <h2 style={headingStyle}>When&apos;s your birthday?</h2>
                 <p style={subStyle}>You must be 18+ to create a profile. This isn&apos;t shown publicly unless you choose.</p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr', gap: '10px', marginBottom: '20px' }}>
-                  <div><label style={labelStyle}>Month</label><input type="number" inputMode="numeric" value={dobMonth} onChange={e => { setDobMonth(e.target.value); setDobConfirmed(false); setError('') }} placeholder="MM" min="1" max="12" style={{ ...inputStyle, textAlign: 'center' }} /></div>
-                  <div><label style={labelStyle}>Day</label><input type="number" inputMode="numeric" value={dobDay} onChange={e => { setDobDay(e.target.value); setDobConfirmed(false); setError('') }} placeholder="DD" min="1" max="31" style={{ ...inputStyle, textAlign: 'center' }} /></div>
-                  <div><label style={labelStyle}>Year</label><input type="number" inputMode="numeric" value={dobYear} onChange={e => { setDobYear(e.target.value); setDobConfirmed(false); setError('') }} placeholder="YYYY" min="1900" max={new Date().getFullYear()} style={{ ...inputStyle, textAlign: 'center' }} /></div>
+                  <div>
+                    <label style={{ ...labelStyle, textAlign: 'center', display: 'block' }}>Month</label>
+                    <DrumPicker items={MONTH_ITEMS} labels={MONTH_LABELS} value={dobMonth} onChange={v => { setDobMonth(v); setDobConfirmed(false); setError('') }} />
+                  </div>
+                  <div>
+                    <label style={{ ...labelStyle, textAlign: 'center', display: 'block' }}>Day</label>
+                    <DrumPicker items={DAY_ITEMS} value={dobDay} onChange={v => { setDobDay(v); setDobConfirmed(false); setError('') }} />
+                  </div>
+                  <div>
+                    <label style={{ ...labelStyle, textAlign: 'center', display: 'block' }}>Year</label>
+                    <DrumPicker items={YEAR_ITEMS} value={dobYear} onChange={v => { setDobYear(v); setDobConfirmed(false); setError('') }} />
+                  </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px' }}>
                   <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my age on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
@@ -1050,6 +1142,23 @@ export default function SetupPage() {
                   <div><h2 style={{ ...headingStyle, marginBottom: '6px' }}>Add your swipe photos</h2><p style={{ ...subStyle, marginBottom: 0 }}>These appear on the Discover deck. Photos and short GIFs only.</p></div>
                   <button onClick={() => advanceTo(10)} style={skipBtnStyle}>Skip</button>
                 </div>
+                <input
+                  ref={cardMultiRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    if (!e.target.files?.length) return
+                    const emptySlots = cardUrls
+                      .map((url, i) => (!url && cardStatuses[i] !== 'uploading') ? i : -1)
+                      .filter(i => i >= 0)
+                    Array.from(e.target.files!).slice(0, emptySlots.length).forEach((file, j) => {
+                      uploadCardFile(emptySlots[j], file)
+                    })
+                    e.target.value = ''
+                  }}
+                />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginTop: '24px', marginBottom: '28px' }}>
                   {cardUrls.map((url, i) => (
                     <MediaSlot
@@ -1057,6 +1166,16 @@ export default function SetupPage() {
                       accept="image/*" aspect="3/4"
                       onFile={f => uploadCardFile(i, f)}
                       onRetry={() => { if (cardRetryFiles.current[i]) uploadCardFile(i, cardRetryFiles.current[i]!) }}
+                      onInputRef={el => { cardSlotRefs.current[i] = el }}
+                      onClick={() => {
+                        if (cardStatuses[i] === 'uploading') return
+                        if (cardUrls[i]) {
+                          if (!window.confirm('Replace this photo?')) return
+                          cardSlotRefs.current[i]?.click()
+                        } else {
+                          cardMultiRef.current?.click()
+                        }
+                      }}
                     />
                   ))}
                 </div>

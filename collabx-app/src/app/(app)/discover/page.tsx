@@ -549,14 +549,29 @@ export default function DiscoverPage() {
     }
 
     // Fallback to basic query if RPC unavailable
-    const { data, error } = await supabase
+    const { data: fallbackData, error: fallbackErr } = await supabase
       .from('creator_listings')
-      .select('*, profiles(*)')
+      .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, created_at, profiles(*)')
       .eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
-    if (error) { setFetchError(true); setFetching(false); return }
-    setCreators(data as unknown as Creator[])
+    if (fallbackErr) {
+      console.error('[Discover] fallback query error:', fallbackErr)
+      setFetchError(true)
+      setFetching(false)
+      return
+    }
+    console.log('[Discover] fallback returned', fallbackData?.length, 'rows (visible=true)')
+    if (!fallbackData || fallbackData.length === 0) {
+      // Diagnostic: check if any listings exist at all
+      const { data: anyData, error: anyErr } = await supabase
+        .from('creator_listings')
+        .select('id, profile_id, visible')
+        .limit(10)
+      console.log('[Discover] diagnostic (no visible filter):', anyData?.length, 'rows, error:', anyErr)
+      if (anyData) console.log('[Discover] sample rows:', JSON.stringify(anyData.slice(0, 3)))
+    }
+    setCreators(fallbackData as unknown as Creator[])
     setFetching(false)
   }
 

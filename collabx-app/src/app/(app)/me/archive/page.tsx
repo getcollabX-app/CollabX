@@ -19,6 +19,7 @@ export default function ArchivePage() {
   const [stories, setStories] = useState<Story[]>([])
   const [selected, setSelected] = useState<Story | null>(null)
   const [fetching, setFetching] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!loading && !user) router.push('/discover')
@@ -32,14 +33,32 @@ export default function ArchivePage() {
   const fetchArchive = async () => {
     if (!user) return
     setFetching(true)
-    const now = new Date().toISOString()
-    const { data } = await supabase
-      .from('stories')
-      .select('id, media_url, expires_at, is_archived, created_at')
-      .eq('creator_id', user.id)
-      .or(`expires_at.lte.${now},is_archived.eq.true`)
-      .order('created_at', { ascending: false })
-    setStories(data ?? [])
+    setFetchError(null)
+    const timeout = setTimeout(() => {
+      setFetching(false)
+      setFetchError('Request timed out — check your connection')
+    }, 10000)
+    try {
+      const now = new Date().toISOString()
+      const { data, error } = await supabase
+        .from('stories')
+        .select('id, media_url, expires_at, is_archived, created_at')
+        .eq('creator_id', user.id)
+        .or(`expires_at.lte.${now},is_archived.eq.true`)
+        .order('created_at', { ascending: false })
+      clearTimeout(timeout)
+      if (error) {
+        console.error('[Archive] fetch error:', error)
+        setFetchError(error.message)
+        setFetching(false)
+        return
+      }
+      setStories(data ?? [])
+    } catch (e: any) {
+      clearTimeout(timeout)
+      console.error('[Archive] unexpected error:', e)
+      setFetchError(e?.message ?? 'Unexpected error')
+    }
     setFetching(false)
   }
 
@@ -64,6 +83,12 @@ export default function ArchivePage() {
         {fetching ? (
           <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '60px' }}>
             <div style={{ width: '24px', height: '24px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.8s linear infinite' }} />
+          </div>
+        ) : fetchError ? (
+          <div style={{ textAlign: 'center', padding: '60px 24px' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Couldn&apos;t load archive</p>
+            <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px', wordBreak: 'break-word' }}>{fetchError}</p>
+            <button onClick={fetchArchive} style={{ padding: '10px 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
           </div>
         ) : stories.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 24px' }}>
