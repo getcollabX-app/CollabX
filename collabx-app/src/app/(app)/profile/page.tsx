@@ -4,8 +4,6 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { getTier, getTierColor, getTierTextColor, getNextTier, getNextTierThreshold } from '@/lib/tiers'
-import { MediaViewer, ViewerItem, isVideoUrl } from '@/components/MediaViewer'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -32,9 +30,7 @@ function validateFileMedia(file: File): string | null {
 
 async function uploadWithRetry(bucket: string, path: string, file: File, retries = 3): Promise<string> {
   for (let attempt = 1; attempt <= retries; attempt++) {
-    const { data, error } = await supabase.storage
-      .from(bucket)
-      .upload(path, file, { upsert: true, contentType: file.type })
+    const { data, error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true, contentType: file.type })
     if (!error && data) {
       const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
       return urlData.publicUrl
@@ -64,11 +60,8 @@ function DarkToggle() {
     localStorage.setItem('cx-dark', next ? '1' : '0')
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
-      <div>
-        <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Dark Mode</div>
-        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '1px' }}>Adjust appearance</div>
-      </div>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0' }}>
+      <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Dark Mode</span>
       <button onClick={toggle} style={{ width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', position: 'relative', flexShrink: 0, background: dark ? 'var(--teal)' : 'var(--border)', transition: 'background .2s' }}>
         <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '3px', transition: 'left .2s', left: dark ? '23px' : '3px' }} />
       </button>
@@ -76,750 +69,28 @@ function DarkToggle() {
   )
 }
 
-// ─── AvatarUpload ──────────────────────────────────────────────────────────────
+// ─── BottomSheet ───────────────────────────────────────────────────────────────
 
-function AvatarUpload({ userId, avatarUrl, displayName, onUpload }: {
-  userId: string; avatarUrl: string | null; displayName: string | null; onUpload: (url: string) => void
-}) {
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-  const [hover, setHover] = useState(false)
-
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setUploading(true)
-    try {
-      const ext = file.name.split('.').pop() ?? 'jpg'
-      const path = `${userId}/avatar.${ext}`
-      const { error: upErr } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
-      if (upErr) throw upErr
-      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
-      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`
-      await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', userId)
-      onUpload(publicUrl)
-    } catch (e: any) { console.error('avatar upload error:', e) }
-    finally { setUploading(false) }
-  }
-
+function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
-    <div style={{ position: 'relative', width: '72px', height: '72px', flexShrink: 0 }}>
-      <div
-        onClick={() => !uploading && fileRef.current?.click()}
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-        style={{ width: '72px', height: '72px', borderRadius: '50%', background: 'var(--card)', border: '2px solid var(--border)', overflow: 'hidden', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}
-      >
-        {avatarUrl ? (
-          <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        ) : (
-          <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text-muted)' }}>
-            {displayName?.[0]?.toUpperCase() ?? '?'}
-          </span>
-        )}
-        <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: hover || uploading ? 1 : 0, transition: 'opacity .15s' }}>
-          <span style={{ fontSize: '11px', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>{uploading ? '…' : 'Edit'}</span>
-        </div>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} />
+      <div style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '12px auto 8px' }} />
+        {children}
       </div>
-      <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />
     </div>
   )
 }
 
-// ─── Main page ─────────────────────────────────────────────────────────────────
+// ─── DeleteModal ─────────────────────────────────────────────────────────────
 
-type CreatorTab = 'content' | 'bookings' | 'info'
-
-export default function MyProfilePage() {
-  const { user, profile, loading, refreshProfile, signOut } = useAuth()
-  const router = useRouter()
-
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<CreatorTab>('content')
-
-  // Creator stats
-  const [monthEarnings, setMonthEarnings] = useState(0)
-  const [monthBookings, setMonthBookings]  = useState(0)
-  const [rosterCount,   setRosterCount]    = useState(0)
-  const [statsLoading,  setStatsLoading]   = useState(true)
-
-  // ── Discovery Cards section ──────────────────────────────────────────────────
-  const cardUrlsRef    = useRef<string[]>(Array(6).fill(''))
-  const [cardUrls,     setCardUrls]     = useState<string[]>(Array(6).fill(''))
-  const [cardStatus,   setCardStatus]   = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
-  const [cardErr,      setCardErr]      = useState<string[]>(Array(6).fill(''))
-  const cardSlotRefs   = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
-  const cardMultiRef   = useRef<HTMLInputElement>(null)
-
-  // ── Preview Content section ──────────────────────────────────────────────────
-  const previewUrlsRef  = useRef<string[]>(Array(6).fill(''))
-  const [previewUrls,   setPreviewUrls]   = useState<string[]>(Array(6).fill(''))
-  const [previewStatus, setPreviewStatus] = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
-  const [previewErr,    setPreviewErr]    = useState<string[]>(Array(6).fill(''))
-  const previewSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
-  const previewMultiRef = useRef<HTMLInputElement>(null)
-
-  // ── Vault / Exclusive section ────────────────────────────────────────────────
-  const vaultUrlsRef   = useRef<string[]>(Array(6).fill(''))
-  const [vaultUrls,    setVaultUrls]    = useState<string[]>(Array(6).fill(''))
-  const [vaultStatus,  setVaultStatus]  = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
-  const [vaultErr,     setVaultErr]     = useState<string[]>(Array(6).fill(''))
-  const vaultSlotRefs  = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
-  const vaultMultiRef  = useRef<HTMLInputElement>(null)
-  const [unlockPrice,  setUnlockPrice]  = useState('9.99')
-  const [savingPrice,  setSavingPrice]  = useState(false)
-  const [priceSaved,   setPriceSaved]   = useState(false)
-
-  // Bookings dashboard
-  const [available,           setAvailable]           = useState(false)
-  const [availableNow,        setAvailableNow]        = useState(false)
-  const [savingAcceptBookings,setSavingAcceptBookings] = useState(false)
-  const [savingAvailNow,      setSavingAvailNow]      = useState(false)
-  const [bookingSuccess,      setBookingSuccess]      = useState<string | null>(null)
-  const [showWithdrawInfo,    setShowWithdrawInfo]    = useState(false)
-
-  // Delete modal
-  const [showDeleteModal,    setShowDeleteModal]    = useState(false)
-  const [deleteConfirmText,  setDeleteConfirmText]  = useState('')
-  const [deleteLoading,      setDeleteLoading]      = useState(false)
-  const [deleteError,        setDeleteError]        = useState('')
-
-  const [mediaViewer, setMediaViewer] = useState<{
-    items: ViewerItem[]
-    initialIndex: number
-    section: 'preview' | 'vault'
-  } | null>(null)
-
-  const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
-
-  useEffect(() => {
-    if (!loading && !user) router.push('/signin')
-  }, [user, loading])
-
-  useEffect(() => {
-    const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [router])
-
-  useEffect(() => {
-    if (profile) setAvatarUrl(profile.avatar_url ?? null)
-  }, [profile])
-
-  useEffect(() => {
-    if (user && !loading) {
-      if (isCreator) {
-        fetchCreatorStats()
-        fetchAvailability()
-        loadContentUrls()
-      } else {
-        setStatsLoading(false)
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, loading, isCreator])
-
-  const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading')
-
-  useEffect(() => {
-    window.__collabxUploading = isUploading
-  }, [isUploading])
-
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      if (window.__collabxUploading) { e.preventDefault(); e.returnValue = '' }
-    }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [])
-
-  const fetchCreatorStats = async () => {
-    if (!user) return
-    const startOfMonth = new Date()
-    startOfMonth.setDate(1); startOfMonth.setHours(0, 0, 0, 0)
-    const [{ data: bookings }, { count: rCount }] = await Promise.all([
-      supabase.from('bookings').select('total_amount').eq('creator_id', user.id).eq('status', 'completed').gte('created_at', startOfMonth.toISOString()),
-      supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']),
-    ])
-    setMonthEarnings(bookings?.reduce((s: number, b: any) => s + (b.total_amount ?? 0), 0) ?? 0)
-    setMonthBookings(bookings?.length ?? 0)
-    setRosterCount(rCount ?? 0)
-    setStatsLoading(false)
-  }
-
-  const fetchAvailability = async () => {
-    if (!user) return
-    const [{ data: ld }, { data: pd }] = await Promise.all([
-      supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).single(),
-      supabase.from('profiles').select('available_now').eq('id', user.id).single(),
-    ])
-    if (ld) setAvailable(ld.accept_bookings ?? false)
-    if (pd) setAvailableNow((pd as any).available_now ?? false)
-  }
-
-  const loadContentUrls = async () => {
-    if (!user) return
-    const { data } = await supabase.from('profiles')
-      .select('discovery_card_urls, preview_content_urls, exclusive_content_urls, content_unlock_price')
-      .eq('id', user.id).single()
-    if (!data) return
-
-    const hydrate = (
-      raw: unknown,
-      ref: React.MutableRefObject<string[]>,
-      setUrls: React.Dispatch<React.SetStateAction<string[]>>,
-      setStatus: React.Dispatch<React.SetStateAction<SlotStatus[]>>,
-    ) => {
-      if (!Array.isArray(raw)) return
-      const arr = [...raw as string[]]
-      while (arr.length < 6) arr.push('')
-      ref.current = arr
-      setUrls(arr)
-      setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
-    }
-
-    hydrate((data as any).discovery_card_urls,  cardUrlsRef,    setCardUrls,    setCardStatus)
-    hydrate((data as any).preview_content_urls, previewUrlsRef, setPreviewUrls, setPreviewStatus)
-    hydrate((data as any).exclusive_content_urls, vaultUrlsRef, setVaultUrls,   setVaultStatus)
-
-    if ((data as any).content_unlock_price) {
-      setUnlockPrice(String((data as any).content_unlock_price))
-    }
-  }
-
-  // Parametrized upload — called for each of the 3 sections
-  const uploadToSlot = async (
-    section: 'cards' | 'preview' | 'vault',
-    index: number,
-    file: File,
-  ) => {
-    const meta = {
-      cards:   { ref: cardUrlsRef,    setUrls: setCardUrls,    setStatus: setCardStatus,    setErr: setCardErr,    validate: validateFile,      pathPfx: 'cards',   col: 'discovery_card_urls' },
-      preview: { ref: previewUrlsRef, setUrls: setPreviewUrls, setStatus: setPreviewStatus, setErr: setPreviewErr, validate: validateFileMedia,  pathPfx: 'preview', col: 'preview_content_urls' },
-      vault:   { ref: vaultUrlsRef,   setUrls: setVaultUrls,   setStatus: setVaultStatus,   setErr: setVaultErr,   validate: validateFileMedia,  pathPfx: 'vault',   col: 'exclusive_content_urls' },
-    }[section]
-
-    const validErr = meta.validate(file)
-    if (validErr) {
-      meta.setErr(e => { const n = [...e]; n[index] = validErr; return n })
-      return
-    }
-    meta.setStatus(s => { const n = [...s]; n[index] = 'uploading'; return n })
-    meta.setErr(e => { const n = [...e]; n[index] = ''; return n })
-    try {
-      const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${file.name}`
-      const url = await uploadWithTimeout('content', path, file)
-      meta.ref.current = [...meta.ref.current]
-      meta.ref.current[index] = url
-      meta.setUrls([...meta.ref.current])
-      supabase.from('profiles').update({ [meta.col]: meta.ref.current.filter(Boolean) }).eq('id', user!.id).then()
-      meta.setStatus(s => { const n = [...s]; n[index] = 'done'; return n })
-    } catch (e: any) {
-      meta.setErr(prev => { const n = [...prev]; n[index] = (e as Error).message ?? 'Upload failed'; return n })
-      meta.setStatus(s => { const n = [...s]; n[index] = 'error'; return n })
-    }
-  }
-
-  const handleMultiFiles = (
-    section: 'cards' | 'preview' | 'vault',
-    files: FileList,
-    urlsRef: React.MutableRefObject<string[]>,
-    status: SlotStatus[],
-  ) => {
-    const emptyIndices = urlsRef.current
-      .map((url, i) => (!url && status[i] !== 'uploading') ? i : -1)
-      .filter(i => i >= 0)
-    Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
-  }
-
-  const saveUnlockPrice = async () => {
-    if (!user || savingPrice) return
-    const parsed = parseFloat(unlockPrice)
-    if (isNaN(parsed) || parsed <= 0) return
-    setSavingPrice(true)
-    const { error } = await supabase.from('profiles').update({ content_unlock_price: parsed }).eq('id', user.id)
-    setSavingPrice(false)
-    if (!error) { setPriceSaved(true); setTimeout(() => setPriceSaved(false), 2000) }
-  }
-
-  const toggleAcceptBookings = async () => {
-    if (!user || savingAcceptBookings) return
-    setSavingAcceptBookings(true)
-    const next = !available; setAvailable(next)
-    const timeout = setTimeout(() => { setSavingAcceptBookings(false); setAvailable(!next) }, 8000)
-    const { error } = await supabase.from('creator_listings').update({ accept_bookings: next }).eq('profile_id', user.id)
-    clearTimeout(timeout)
-    if (error) setAvailable(!next)
-    else { setBookingSuccess('Booking settings updated'); setTimeout(() => setBookingSuccess(null), 3000) }
-    setSavingAcceptBookings(false)
-  }
-
-  const toggleAvailableNow = async () => {
-    if (!user || savingAvailNow) return
-    setSavingAvailNow(true)
-    const next = !availableNow; setAvailableNow(next)
-    const timeout = setTimeout(() => { setSavingAvailNow(false); setAvailableNow(!next) }, 8000)
-    const { error } = await supabase.from('profiles').update({ available_now: next }).eq('id', user.id)
-    clearTimeout(timeout)
-    if (error) setAvailableNow(!next)
-    else { setBookingSuccess('Booking settings updated'); setTimeout(() => setBookingSuccess(null), 3000) }
-    setSavingAvailNow(false)
-  }
-
-  const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    if (typeof window !== 'undefined') {
-      Object.keys(localStorage).filter(k => k.startsWith('collabx')).forEach(k => localStorage.removeItem(k))
-    }
-    router.push('/')
-  }
-
-  if (loading || !user) return <AuthLoadingScreen />
-
-  if (!profile) return (
-    <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
-      <div style={{ textAlign: 'center' }}>
-        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
-        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', display: 'block', width: '100%' }}>Retry</button>
-        <button onClick={() => signOut()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
-      </div>
-    </div>
-  )
-
-  const memberSince = profile.created_at
-    ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    : '—'
-  const spend = (profile as any).lifetime_spend ?? 0
-  const tier = getTier(spend)
-  const nextTier = getNextTier(spend)
-  const nextTierThreshold = getNextTierThreshold(spend)
-  const visibilityScore = !statsLoading
-    ? Math.min(100, Math.min(monthBookings * 3, 60) + Math.min(rosterCount, 20))
-    : 0
-
-  // ── Slot grid renderer ────────────────────────────────────────────────────────
-  const renderSlots = (
-    section: 'cards' | 'preview' | 'vault',
-    urls: string[],
-    statuses: SlotStatus[],
-    errors: string[],
-    urlsRef: React.MutableRefObject<string[]>,
-    slotRefs: React.MutableRefObject<(HTMLInputElement | null)[]>,
-    multiRef: React.RefObject<HTMLInputElement | null>,
-    accept: string,
-    aspectRatio: string,
-    onOpenViewer?: (items: ViewerItem[], index: number) => void,
-  ) => (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-      {urls.map((url, i) => {
-        const st = statuses[i]
-        const err = errors[i]
-        const video = url ? isVideoUrl(url) : false
-        return (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div
-              onClick={() => {
-                if (st === 'uploading') return
-                if (st === 'error') { slotRefs.current[i]?.click(); return }
-                if (urlsRef.current[i]) {
-                  if (onOpenViewer) {
-                    const filledItems = urls
-                      .map((u, idx) => u ? { url: u, slotIndex: idx } : null)
-                      .filter(Boolean) as ViewerItem[]
-                    const viewerIdx = filledItems.findIndex(item => item.slotIndex === i)
-                    if (viewerIdx !== -1) onOpenViewer(filledItems, viewerIdx)
-                  } else {
-                    if (!window.confirm('Replace this content?')) return
-                    slotRefs.current[i]?.click()
-                  }
-                } else {
-                  multiRef.current?.click()
-                }
-              }}
-              style={{
-                aspectRatio, borderRadius: '10px', overflow: 'hidden',
-                background: st === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
-                border: `1px ${st === 'error' ? 'solid' : url || st === 'done' ? 'solid' : 'dashed'} ${st === 'error' ? 'var(--red)' : 'var(--border)'}`,
-                cursor: st === 'uploading' ? 'wait' : 'pointer',
-                position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}
-            >
-              <input
-                ref={el => { slotRefs.current[i] = el }}
-                type="file"
-                accept={accept}
-                style={{ display: 'none' }}
-                onChange={e => { if (e.target.files?.[0]) uploadToSlot(section, i, e.target.files[0]); e.target.value = '' }}
-              />
-              {url && st !== 'uploading' && st !== 'error' && !video && (
-                <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-              )}
-              {url && st !== 'uploading' && st !== 'error' && video && (
-                <video
-                  src={url}
-                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-                  preload="metadata"
-                  muted
-                  playsInline
-                />
-              )}
-              {st === 'uploading' && (
-                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
-                  <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
-                  <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
-                </svg>
-              )}
-              {st === 'error' && (
-                <div style={{ textAlign: 'center', padding: '6px' }}>
-                  <div style={{ fontSize: '18px', color: 'var(--red)', marginBottom: '2px' }}>↺</div>
-                  <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to retry</div>
-                </div>
-              )}
-              {!url && st === 'idle' && (
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                  <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
-                </svg>
-              )}
-              {onOpenViewer && url && st === 'done' && (
-                <button
-                  onPointerDown={e => e.stopPropagation()}
-                  onClick={e => { e.stopPropagation(); slotRefs.current[i]?.click() }}
-                  style={{
-                    position: 'absolute', bottom: '4px', right: '4px', zIndex: 2,
-                    width: '22px', height: '22px', borderRadius: '50%',
-                    background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)',
-                    border: 'none', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    padding: 0,
-                  }}
-                >
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                  </svg>
-                </button>
-              )}
-            </div>
-            {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
-          </div>
-        )
-      })}
-    </div>
-  )
-
-  // ── Non-creator view ──────────────────────────────────────────────────────────
-  if (!isCreator) {
-    return (
-      <div style={{ background: 'var(--bg)' }}>
-        <div style={{ maxWidth: '480px', margin: '0 auto', padding: '24px 16px 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '28px' }}>
-            <AvatarUpload userId={user.id} avatarUrl={avatarUrl} displayName={profile.display_name} onUpload={url => { setAvatarUrl(url); refreshProfile() }} />
-            <div>
-              <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 4px' }}>{profile.display_name ?? 'User'}</h1>
-              <span style={{ display: 'inline-block', background: getTierColor(tier), color: getTierTextColor(tier), fontSize: '10px', fontWeight: 500, padding: '3px 10px', borderRadius: '99px', letterSpacing: '0.08em', marginBottom: '4px' }}>{tier.toUpperCase()}</span>
-              <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>Member since {memberSince}</p>
-              {nextTier && nextTierThreshold && (
-                <>
-                  <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>${nextTierThreshold - spend} to {nextTier}</div>
-                  <div style={{ width: '160px', height: '3px', background: 'var(--border)', borderRadius: '2px', margin: '6px 0 0' }}>
-                    <div style={{ width: `${Math.min((spend / nextTierThreshold) * 100, 100)}%`, height: '100%', background: getTierColor(nextTier), borderRadius: '2px', transition: 'width 0.5s ease' }} />
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-          <div style={{ borderTop: '1px solid var(--border)' }}>
-            <DarkToggle />
-            <div style={{ padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
-              <button onClick={handleSignOut} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.05)', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>Sign Out</button>
-            </div>
-            <div style={{ padding: '14px 0' }}>
-              <button onClick={() => { setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>Delete Account</button>
-            </div>
-          </div>
-        </div>
-        {showDeleteModal && <DeleteModal showDeleteModal={showDeleteModal} deleteConfirmText={deleteConfirmText} setDeleteConfirmText={setDeleteConfirmText} deleteLoading={deleteLoading} setDeleteLoading={setDeleteLoading} deleteError={deleteError} setDeleteError={setDeleteError} onClose={() => setShowDeleteModal(false)} onDeleted={() => router.push('/')} />}
-      </div>
-    )
-  }
-
-  // ── Creator tabbed layout ─────────────────────────────────────────────────────
-
-  const TABS: { key: CreatorTab; label: string }[] = [
-    { key: 'content',  label: 'Content' },
-    { key: 'bookings', label: 'Bookings' },
-    { key: 'info',     label: 'Personal Info' },
-  ]
-
-  const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
-
-  return (
-    <div style={{ background: 'var(--bg)' }}>
-      <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px 0' }}>
-
-        {/* Identity header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '20px' }}>
-          <AvatarUpload userId={user.id} avatarUrl={avatarUrl} displayName={profile.display_name} onUpload={url => { setAvatarUrl(url); refreshProfile() }} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>
-              {profile.display_name ?? 'Creator'}
-            </h1>
-            <button onClick={() => router.push('/creator/profile')} style={{ fontSize: '11px', color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
-              Edit Profile
-            </button>
-          </div>
-        </div>
-
-        {/* Tab bar */}
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: '0' }}>
-          {TABS.map(({ key, label }) => (
-            <button key={key} onClick={() => setActiveTab(key)} style={{
-              flex: 1, padding: '9px 4px', background: 'none', border: 'none', cursor: 'pointer',
-              color: activeTab === key ? 'var(--teal)' : 'var(--text-muted)',
-              fontFamily: 'Space Grotesk, sans-serif', fontWeight: activeTab === key ? 500 : 400,
-              fontSize: '11px', whiteSpace: 'nowrap',
-              borderBottom: `2px solid ${activeTab === key ? 'var(--teal)' : 'transparent'}`,
-              marginBottom: '-1px', transition: 'color .15s, border-color .15s',
-            }}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* ── Content Tab ── */}
-        {activeTab === 'content' && (
-          <div style={{ paddingTop: '20px' }}>
-
-            {/* ── Discovery Cards ── */}
-            <div style={{ marginBottom: '28px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>
-                Discovery Cards
-              </p>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
-                These photos appear on the Discover swipe deck. Use photos or short GIFs under 2 seconds. Portrait ratio recommended.
-              </p>
-              <input
-                ref={cardMultiRef}
-                type="file"
-                accept="image/*"
-                multiple
-                style={{ display: 'none' }}
-                onChange={e => { if (e.target.files?.length) handleMultiFiles('cards', e.target.files, cardUrlsRef, cardStatus); e.target.value = '' }}
-              />
-              {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4')}
-            </div>
-
-            {/* ── Preview Content ── */}
-            <div style={{ marginBottom: '28px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>
-                Preview Content
-              </p>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
-                Visible to everyone on your profile. Images up to 10MB, videos up to 100MB.
-              </p>
-              <input
-                ref={previewMultiRef}
-                type="file"
-                accept={MEDIA_ACCEPT}
-                multiple
-                style={{ display: 'none' }}
-                onChange={e => { if (e.target.files?.length) handleMultiFiles('preview', e.target.files, previewUrlsRef, previewStatus); e.target.value = '' }}
-              />
-              {renderSlots('preview', previewUrls, previewStatus, previewErr, previewUrlsRef, previewSlotRefs, previewMultiRef, MEDIA_ACCEPT, '1', (items, index) => setMediaViewer({ items, initialIndex: index, section: 'preview' }))}
-            </div>
-
-            {/* ── Content / Vault ── */}
-            <div style={{ marginBottom: '16px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>
-                Content / Vault
-              </p>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.5 }}>
-                Fans pay once to unlock. Images up to 10MB, videos up to 100MB.
-              </p>
-
-              {/* Unlock price */}
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
-                <div style={{ position: 'relative', flex: 1, maxWidth: '160px' }}>
-                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', pointerEvents: 'none' }}>$</span>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    value={unlockPrice}
-                    onChange={e => setUnlockPrice(e.target.value)}
-                    onBlur={saveUnlockPrice}
-                    style={{ width: '100%', padding: '10px 12px 10px 24px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }}
-                  />
-                </div>
-                <button
-                  onClick={saveUnlockPrice}
-                  disabled={savingPrice}
-                  style={{ padding: '10px 16px', borderRadius: '10px', border: 'none', background: priceSaved ? 'rgba(34,197,94,0.12)' : 'var(--teal)', color: priceSaved ? 'var(--green)' : '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: savingPrice ? 'not-allowed' : 'pointer', opacity: savingPrice ? 0.6 : 1, transition: 'background .2s, color .2s' }}
-                >
-                  {priceSaved ? 'Saved' : 'Set Price'}
-                </button>
-              </div>
-
-              <input
-                ref={vaultMultiRef}
-                type="file"
-                accept={MEDIA_ACCEPT}
-                multiple
-                style={{ display: 'none' }}
-                onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }}
-              />
-              {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', (items, index) => setMediaViewer({ items, initialIndex: index, section: 'vault' }))}
-            </div>
-
-          </div>
-        )}
-
-        {/* ── Bookings Dashboard Tab ── */}
-        {activeTab === 'bookings' && (
-          <div style={{ paddingTop: '16px' }}>
-
-            {/* Earnings */}
-            {!statsLoading && (
-              <div style={{ background: 'linear-gradient(135deg, var(--teal), #2dd4bf, var(--teal))', padding: '1.5px', borderRadius: '17.5px', marginBottom: '12px' }}>
-                <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '20px', textAlign: 'center' }}>
-                  <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '42px', color: 'var(--teal)', lineHeight: 1, display: 'block' }}>
-                    ${monthEarnings.toLocaleString()}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginTop: '4px' }}>
-                    earned this month
-                  </span>
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', display: 'block', marginTop: '8px' }}>
-                    {monthBookings} booking{monthBookings !== 1 ? 's' : ''} · {rosterCount} roster member{rosterCount !== 1 ? 's' : ''}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Withdraw */}
-            {showWithdrawInfo ? (
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px', marginBottom: '12px' }}>
-                <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>Withdrawals</p>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, margin: '0 0 10px' }}>
-                  Payouts follow Stripe settlement and take 2 to 7 business days. There are no instant withdrawals. Manual processing is required. Withdrawals are not yet available.
-                </p>
-                <button onClick={() => setShowWithdrawInfo(false)} style={{ fontSize: '11px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0, textDecoration: 'underline', textUnderlineOffset: '3px' }}>
-                  Close
-                </button>
-              </div>
-            ) : (
-              <button onClick={() => setShowWithdrawInfo(true)} style={{ width: '100%', padding: '11px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', cursor: 'pointer', marginBottom: '12px' }}>
-                Withdraw
-              </button>
-            )}
-
-            {/* Visibility score */}
-            {!statsLoading && (
-              <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px', marginBottom: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px' }}>Visibility Score</span>
-                  <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif' }}>{visibilityScore}/100</span>
-                </div>
-                <div style={{ height: '6px', background: 'var(--border)', borderRadius: '3px', overflow: 'hidden', marginBottom: '8px' }}>
-                  <div style={{ height: '100%', borderRadius: '3px', background: 'var(--teal)', width: `${visibilityScore}%`, transition: 'width 0.7s cubic-bezier(0.34,1.56,0.64,1)' }} />
-                </div>
-                <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>More bookings through CollabX increases your visibility</p>
-              </div>
-            )}
-
-            {/* Booking settings */}
-            <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px', marginBottom: '12px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Booking Settings</p>
-              {bookingSuccess && (
-                <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '8px', padding: '8px 12px', marginBottom: '12px', fontSize: '12px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>{bookingSuccess}</div>
-              )}
-              <div onClick={toggleAcceptBookings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border)', cursor: savingAcceptBookings ? 'not-allowed' : 'pointer', opacity: savingAcceptBookings ? 0.6 : 1, userSelect: 'none' }}>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Accept bookings</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Allow fans to send booking requests</div>
-                </div>
-                <div style={{ width: '40px', height: '22px', borderRadius: '11px', background: available ? 'var(--teal)' : 'var(--border)', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
-                  <div style={{ position: 'absolute', top: '3px', left: available ? '21px' : '3px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
-                </div>
-              </div>
-              <div onClick={toggleAvailableNow} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', cursor: savingAvailNow ? 'not-allowed' : 'pointer', opacity: savingAvailNow ? 0.6 : 1, userSelect: 'none' }}>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Available now</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Show a green dot on your profile</div>
-                </div>
-                <div style={{ width: '40px', height: '22px', borderRadius: '11px', background: availableNow ? 'var(--teal)' : 'var(--border)', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
-                  <div style={{ position: 'absolute', top: '3px', left: availableNow ? '21px' : '3px', width: '16px', height: '16px', borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
-                </div>
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* ── Personal Info Tab ── */}
-        {activeTab === 'info' && (
-          <div style={{ paddingTop: '16px' }}>
-            <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <span style={{ display: 'inline-block', background: getTierColor(tier), color: getTierTextColor(tier), fontSize: '10px', fontWeight: 500, padding: '3px 10px', borderRadius: '99px', letterSpacing: '0.08em', flexShrink: 0 }}>
-                {tier.toUpperCase()}
-              </span>
-              <div>
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>Member since {memberSince}</p>
-                {nextTier && nextTierThreshold && (
-                  <div style={{ marginTop: '6px' }}>
-                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 4px' }}>${nextTierThreshold - spend} to {nextTier}</p>
-                    <div style={{ width: '140px', height: '3px', background: 'var(--border)', borderRadius: '2px' }}>
-                      <div style={{ width: `${Math.min((spend / nextTierThreshold) * 100, 100)}%`, height: '100%', background: getTierColor(nextTier), borderRadius: '2px', transition: 'width 0.5s ease' }} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div style={{ borderTop: '1px solid var(--border)' }}>
-              <DarkToggle />
-              <div style={{ padding: '14px 0', borderBottom: '1px solid var(--border)' }}>
-                <button onClick={handleSignOut} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.05)', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>Sign Out</button>
-              </div>
-              <div style={{ padding: '14px 0' }}>
-                <button onClick={() => { setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>Delete Account</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-      </div>
-
-      {mediaViewer && (
-        <MediaViewer
-          items={mediaViewer.items}
-          initialIndex={mediaViewer.initialIndex}
-          onClose={() => setMediaViewer(null)}
-          onReplace={slotIndex => {
-            const refs = mediaViewer.section === 'preview' ? previewSlotRefs : vaultSlotRefs
-            refs.current[slotIndex]?.click()
-            setMediaViewer(null)
-          }}
-        />
-      )}
-      {showDeleteModal && <DeleteModal showDeleteModal={showDeleteModal} deleteConfirmText={deleteConfirmText} setDeleteConfirmText={setDeleteConfirmText} deleteLoading={deleteLoading} setDeleteLoading={setDeleteLoading} deleteError={deleteError} setDeleteError={setDeleteError} onClose={() => setShowDeleteModal(false)} onDeleted={() => router.push('/')} />}
-    </div>
-  )
-}
-
-// ─── Delete modal ─────────────────────────────────────────────────────────────
-
-function DeleteModal({ showDeleteModal, deleteConfirmText, setDeleteConfirmText, deleteLoading, setDeleteLoading, deleteError, setDeleteError, onClose, onDeleted }: {
-  showDeleteModal: boolean
-  deleteConfirmText: string
-  setDeleteConfirmText: (v: string) => void
-  deleteLoading: boolean
-  setDeleteLoading: (v: boolean) => void
-  deleteError: string
-  setDeleteError: (v: string) => void
-  onClose: () => void
-  onDeleted: () => void
+function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, setDeleteLoading, deleteError, setDeleteError, onClose, onDeleted }: {
+  deleteConfirmText: string; setDeleteConfirmText: (v: string) => void
+  deleteLoading: boolean; setDeleteLoading: (v: boolean) => void
+  deleteError: string; setDeleteError: (v: string) => void
+  onClose: () => void; onDeleted: () => void
 }) {
-  if (!showDeleteModal) return null
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
       <div style={{ width: '100%', maxWidth: '400px', background: 'var(--card)', borderRadius: '16px', border: '1px solid rgba(239,68,68,0.2)', padding: '28px' }}>
@@ -848,6 +119,733 @@ function DeleteModal({ showDeleteModal, deleteConfirmText, setDeleteConfirmText,
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+// ─── Main page ─────────────────────────────────────────────────────────────────
+
+type ContentTab = 'grid' | 'reels' | 'tagged'
+
+export default function MyProfilePage() {
+  const { user, profile, loading, refreshProfile, signOut } = useAuth()
+  const router = useRouter()
+
+  const [avatarUrl,    setAvatarUrl]    = useState<string | null>(null)
+  const [bio,          setBio]          = useState<string | null>(null)
+  const [bioExpanded,  setBioExpanded]  = useState(false)
+  const [cxVerified,   setCxVerified]   = useState(false)
+  const [contentTab,   setContentTab]   = useState<ContentTab>('grid')
+  const avatarFileRef  = useRef<HTMLInputElement>(null)
+  const [avatarUploading, setAvatarUploading] = useState(false)
+
+  // Sheets & toast
+  const [showAvatarSheet,    setShowAvatarSheet]    = useState(false)
+  const [showMenuSheet,      setShowMenuSheet]      = useState(false)
+  const [showFansSheet,      setShowFansSheet]      = useState(false)
+  const [showFollowingSheet, setShowFollowingSheet] = useState(false)
+  const [showRosterSheet,    setShowRosterSheet]    = useState(false)
+  const [toast,              setToast]              = useState<string | null>(null)
+
+  // Stats
+  const [tokenBalance,  setTokenBalance]  = useState(0)
+  const [fansCount,     setFansCount]     = useState(0)
+  const [followingCount,setFollowingCount]= useState(0)
+  const [rosterCount,   setRosterCount]   = useState(0)
+  const [postsCount,    setPostsCount]    = useState(0)
+  const [reelsCount,    setReelsCount]    = useState(0)
+  const [rtagsCount,    setRtagsCount]    = useState(0)
+  const [hasStories,    setHasStories]    = useState(false)
+
+  // Sheet lists (lazy)
+  const [fansList,      setFansList]      = useState<any[]>([])
+  const [followingList, setFollowingList] = useState<any[]>([])
+  const [rosterList,    setRosterList]    = useState<any[]>([])
+
+  // ── Discovery Cards ──────────────────────────────────────────────────────────
+  const cardUrlsRef   = useRef<string[]>(Array(6).fill(''))
+  const [cardUrls,    setCardUrls]    = useState<string[]>(Array(6).fill(''))
+  const [cardStatus,  setCardStatus]  = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
+  const [cardErr,     setCardErr]     = useState<string[]>(Array(6).fill(''))
+  const cardSlotRefs  = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const cardMultiRef  = useRef<HTMLInputElement>(null)
+
+  // ── Preview Content ──────────────────────────────────────────────────────────
+  const previewUrlsRef  = useRef<string[]>(Array(6).fill(''))
+  const [previewUrls,   setPreviewUrls]   = useState<string[]>(Array(6).fill(''))
+  const [previewStatus, setPreviewStatus] = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
+  const [previewErr,    setPreviewErr]    = useState<string[]>(Array(6).fill(''))
+  const previewSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const previewMultiRef = useRef<HTMLInputElement>(null)
+
+  // ── Vault / Exclusive ────────────────────────────────────────────────────────
+  const vaultUrlsRef  = useRef<string[]>(Array(6).fill(''))
+  const [vaultUrls,   setVaultUrls]   = useState<string[]>(Array(6).fill(''))
+  const [vaultStatus, setVaultStatus] = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
+  const [vaultErr,    setVaultErr]    = useState<string[]>(Array(6).fill(''))
+  const vaultSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const vaultMultiRef = useRef<HTMLInputElement>(null)
+  const [unlockPrice, setUnlockPrice] = useState('9.99')
+  const [savingPrice, setSavingPrice] = useState(false)
+  const [priceSaved,  setPriceSaved]  = useState(false)
+
+
+  // Delete modal
+  const [showDeleteModal,   setShowDeleteModal]   = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [deleteLoading,     setDeleteLoading]     = useState(false)
+  const [deleteError,       setDeleteError]       = useState('')
+
+  const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+  const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading')
+  const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
+
+  useEffect(() => {
+    if (!loading && !user) router.push('/signin')
+  }, [user, loading])
+
+  useEffect(() => {
+    if (profile) {
+      setAvatarUrl(profile.avatar_url ?? null)
+      setBio((profile as any).bio ?? null)
+      setCxVerified((profile as any).cx_verified ?? false)
+    }
+  }, [profile])
+
+  useEffect(() => {
+    if (user && !loading && profile) fetchAllData()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, profile?.user_type, loading])
+
+  useEffect(() => { window.__collabxUploading = isUploading }, [isUploading])
+
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (window.__collabxUploading) { e.preventDefault(); e.returnValue = '' }
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [])
+
+  const showToastMsg = (msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 2500)
+  }
+
+  const fetchAllData = async () => {
+    if (!user || !profile) return
+    const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
+
+    if (creatorUser) {
+      const [tokensRes, followingRes, fansRes, reelsRes, storiesRes, rtagsRes, contentRes] = await Promise.all([
+        supabase.from('tokens').select('balance').eq('user_id', user.id).single(),
+        supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
+        supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id),
+        supabase.from('reels').select('id', { count: 'exact', head: true }).eq('creator_id', user.id),
+        supabase.from('stories').select('id').eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).limit(1),
+        supabase.from('reel_tags').select('reel_id', { count: 'exact', head: true }).eq('creator_id', user.id),
+        supabase.from('profiles').select('discovery_card_urls, preview_content_urls, exclusive_content_urls, content_unlock_price').eq('id', user.id).single(),
+      ])
+      setTokenBalance((tokensRes.data as any)?.balance ?? 0)
+      setFollowingCount((followingRes as any).count ?? 0)
+      setFansCount((fansRes as any).count ?? 0)
+      setReelsCount((reelsRes as any).count ?? 0)
+      setHasStories(!!((storiesRes.data as any[])?.length))
+      setRtagsCount((rtagsRes as any).count ?? 0)
+      if (contentRes.data) {
+        const d = contentRes.data as any
+        const hydrate = (
+          raw: unknown,
+          ref: React.MutableRefObject<string[]>,
+          setUrls: React.Dispatch<React.SetStateAction<string[]>>,
+          setStatus: React.Dispatch<React.SetStateAction<SlotStatus[]>>,
+        ) => {
+          if (!Array.isArray(raw)) return
+          const arr = [...(raw as string[])]
+          while (arr.length < 6) arr.push('')
+          ref.current = arr
+          setUrls(arr)
+          setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+        }
+        hydrate(d.discovery_card_urls,   cardUrlsRef,    setCardUrls,    setCardStatus)
+        hydrate(d.preview_content_urls,  previewUrlsRef, setPreviewUrls, setPreviewStatus)
+        hydrate(d.exclusive_content_urls,vaultUrlsRef,   setVaultUrls,   setVaultStatus)
+        setPostsCount(Array.isArray(d.exclusive_content_urls) ? (d.exclusive_content_urls as string[]).filter(Boolean).length : 0)
+        if (d.content_unlock_price) setUnlockPrice(String(d.content_unlock_price))
+      }
+    } else {
+      const [tokensRes, rosterRes] = await Promise.all([
+        supabase.from('tokens').select('balance').eq('user_id', user.id).single(),
+        supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
+      ])
+      setTokenBalance((tokensRes.data as any)?.balance ?? 0)
+      setRosterCount((rosterRes as any).count ?? 0)
+    }
+  }
+
+  const loadFansList = async () => {
+    if (!user) return
+    const { data } = await supabase.from('roster').select('fan_id, fan:profiles!fan_id(avatar_url, display_name)').eq('creator_id', user.id).limit(50)
+    setFansList(data ?? [])
+  }
+
+  const loadFollowingList = async () => {
+    if (!user) return
+    const { data } = await supabase.from('roster').select('creator_id, creator:profiles!creator_id(avatar_url, display_name)').eq('fan_id', user.id).limit(50)
+    setFollowingList(data ?? [])
+  }
+
+  const loadRosterList = async () => {
+    if (!user) return
+    const { data } = await supabase.from('roster').select('creator_id, creator:profiles!creator_id(avatar_url, display_name)').eq('fan_id', user.id).limit(50)
+    setRosterList(data ?? [])
+  }
+
+  const removeFromRoster = async (creatorId: string) => {
+    if (!user) return
+    await supabase.from('roster').delete().eq('fan_id', user.id).eq('creator_id', creatorId)
+    setRosterList(prev => prev.filter((r: any) => r.creator_id !== creatorId))
+    setRosterCount(prev => Math.max(0, prev - 1))
+  }
+
+  // ── Upload ────────────────────────────────────────────────────────────────────
+
+  const uploadToSlot = async (section: 'cards' | 'preview' | 'vault', index: number, file: File) => {
+    const meta = {
+      cards:   { ref: cardUrlsRef,    setUrls: setCardUrls,    setStatus: setCardStatus,    setErr: setCardErr,    validate: validateFile,     pathPfx: 'cards',   col: 'discovery_card_urls' },
+      preview: { ref: previewUrlsRef, setUrls: setPreviewUrls, setStatus: setPreviewStatus, setErr: setPreviewErr, validate: validateFileMedia, pathPfx: 'preview', col: 'preview_content_urls' },
+      vault:   { ref: vaultUrlsRef,   setUrls: setVaultUrls,   setStatus: setVaultStatus,   setErr: setVaultErr,   validate: validateFileMedia, pathPfx: 'vault',   col: 'exclusive_content_urls' },
+    }[section]
+    const validErr = meta.validate(file)
+    if (validErr) { meta.setErr(e => { const n = [...e]; n[index] = validErr; return n }); return }
+    meta.setStatus(s => { const n = [...s]; n[index] = 'uploading'; return n })
+    meta.setErr(e => { const n = [...e]; n[index] = ''; return n })
+    try {
+      const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${file.name}`
+      const url = await uploadWithTimeout('content', path, file)
+      meta.ref.current = [...meta.ref.current]
+      meta.ref.current[index] = url
+      meta.setUrls([...meta.ref.current])
+      supabase.from('profiles').update({ [meta.col]: meta.ref.current.filter(Boolean) }).eq('id', user!.id).then()
+      meta.setStatus(s => { const n = [...s]; n[index] = 'done'; return n })
+      if (section === 'vault') setPostsCount(meta.ref.current.filter(Boolean).length)
+    } catch (e: any) {
+      meta.setErr(prev => { const n = [...prev]; n[index] = (e as Error).message ?? 'Upload failed'; return n })
+      meta.setStatus(s => { const n = [...s]; n[index] = 'error'; return n })
+    }
+  }
+
+  const handleMultiFiles = (section: 'cards' | 'preview' | 'vault', files: FileList, urlsRef: React.MutableRefObject<string[]>, status: SlotStatus[]) => {
+    const emptyIndices = urlsRef.current.map((url, i) => (!url && status[i] !== 'uploading') ? i : -1).filter(i => i >= 0)
+    Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
+  }
+
+  const saveUnlockPrice = async () => {
+    if (!user || savingPrice) return
+    const parsed = parseFloat(unlockPrice)
+    if (isNaN(parsed) || parsed <= 0) return
+    setSavingPrice(true)
+    await supabase.from('profiles').update({ content_unlock_price: parsed }).eq('id', user.id)
+    setSavingPrice(false)
+    setPriceSaved(true); setTimeout(() => setPriceSaved(false), 2000)
+  }
+
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file || !user) return
+    setAvatarUploading(true)
+    try {
+      const ext = file.name.split('.').pop() ?? 'jpg'
+      const path = `${user.id}/avatar.${ext}`
+      const { error: upErr } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
+      if (upErr) throw upErr
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`
+      await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', user.id)
+      setAvatarUrl(publicUrl)
+      refreshProfile()
+    } catch (err: any) { console.error('avatar upload error:', err) }
+    finally { setAvatarUploading(false) }
+  }
+
+  // ── Slot grid renderer ────────────────────────────────────────────────────────
+
+  const renderSlots = (
+    section: 'cards' | 'preview' | 'vault',
+    urls: string[],
+    statuses: SlotStatus[],
+    errors: string[],
+    urlsRef: React.MutableRefObject<string[]>,
+    slotRefs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    multiRef: React.RefObject<HTMLInputElement | null>,
+    accept: string,
+    aspectRatio: string,
+    showPadlock = false,
+  ) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
+      {urls.map((url, i) => {
+        const st = statuses[i]
+        const err = errors[i]
+        return (
+          <div key={i}>
+            <div
+              onClick={() => {
+                if (st === 'uploading') return
+                if (st === 'error') { slotRefs.current[i]?.click(); return }
+                if (urlsRef.current[i]) {
+                  if (!window.confirm('Replace this content?')) return
+                  slotRefs.current[i]?.click()
+                } else {
+                  multiRef.current?.click()
+                }
+              }}
+              style={{
+                aspectRatio, overflow: 'hidden',
+                background: st === 'error' ? 'rgba(239,68,68,0.06)' : 'var(--bg)',
+                border: `1px ${st === 'error' ? 'solid' : url || st === 'done' ? 'solid' : 'dashed'} ${st === 'error' ? 'var(--red)' : 'var(--border)'}`,
+                cursor: st === 'uploading' ? 'wait' : 'pointer',
+                position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <input
+                ref={el => { slotRefs.current[i] = el }}
+                type="file" accept={accept} style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.[0]) uploadToSlot(section, i, e.target.files[0]); e.target.value = '' }}
+              />
+              {url && st !== 'uploading' && st !== 'error' && (
+                <img src={url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+              )}
+              {showPadlock && url && st === 'done' && (
+                <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.32)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                  </svg>
+                </div>
+              )}
+              {st === 'uploading' && (
+                <svg width="20" height="20" viewBox="0 0 22 22" fill="none" style={{ animation: 'spin 1s linear infinite' }}>
+                  <circle cx="11" cy="11" r="9" stroke="var(--border)" strokeWidth="2"/>
+                  <path d="M11 2a9 9 0 0 1 9 9" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
+                </svg>
+              )}
+              {st === 'error' && (
+                <div style={{ textAlign: 'center', padding: '6px' }}>
+                  <div style={{ fontSize: '18px', color: 'var(--red)' }}>↺</div>
+                  <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</div>
+                </div>
+              )}
+              {!url && st === 'idle' && (
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
+                </svg>
+              )}
+            </div>
+            {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
+          </div>
+        )
+      })}
+    </div>
+  )
+
+  // ── Guards ────────────────────────────────────────────────────────────────────
+
+  if (loading || !user) return <AuthLoadingScreen />
+
+  if (!profile) return (
+    <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div style={{ textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
+        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', display: 'block', width: '100%' }}>Retry</button>
+        <button onClick={() => signOut()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
+      </div>
+    </div>
+  )
+
+  // ── Top bar (shared) ──────────────────────────────────────────────────────────
+
+  const topBar = (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 10px', borderBottom: '1px solid var(--border)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <img src="/fox-logo.png" alt="" style={{ width: '24px', height: '24px', objectFit: 'contain' }} />
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '17px', color: 'var(--text)', letterSpacing: '-0.3px' }}>
+          Collab<span style={{ color: 'var(--teal)' }}>X</span>
+        </span>
+      </div>
+      <button onClick={() => setShowMenuSheet(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: 'var(--text)', display: 'flex', alignItems: 'center' }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  )
+
+  const toastEl = toast ? (
+    <div style={{ position: 'fixed', bottom: 'calc(80px + env(safe-area-inset-bottom) + 12px)', left: '50%', transform: 'translateX(-50%)', zIndex: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '10px 20px', fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}>
+      {toast}
+    </div>
+  ) : null
+
+  const deleteModalEl = showDeleteModal ? (
+    <DeleteModal
+      deleteConfirmText={deleteConfirmText} setDeleteConfirmText={setDeleteConfirmText}
+      deleteLoading={deleteLoading} setDeleteLoading={setDeleteLoading}
+      deleteError={deleteError} setDeleteError={setDeleteError}
+      onClose={() => setShowDeleteModal(false)} onDeleted={() => router.push('/')}
+    />
+  ) : null
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // FAN VIEW
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  if (!isCreator) {
+    return (
+      <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: '80px' }}>
+        {topBar}
+        <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px' }}>
+
+          <div onClick={() => router.push(`/profile/${user.id}`)} style={{ width: '80px', height: '80px', borderRadius: '50%', overflow: 'hidden', cursor: 'pointer', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+            {avatarUrl
+              ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '30px', color: 'var(--text-muted)' }}>{profile.display_name?.[0]?.toUpperCase() ?? '?'}</span>
+            }
+          </div>
+
+          <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: '0 0 6px' }}>{profile.display_name ?? 'User'}</h1>
+
+          {bio && (
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55, marginBottom: '16px' }}>
+              {bioExpanded || bio.length <= 80 ? bio : `${bio.slice(0, 80)}…`}
+              {!bioExpanded && bio.length > 80 && (
+                <button onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 0 0 4px' }}>more</button>
+              )}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '28px' }}>
+            <button onClick={() => { loadRosterList(); setShowRosterSheet(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'center' }}>
+              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{rosterCount}</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Roster</div>
+            </button>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>0</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Likes</div>
+            </div>
+          </div>
+        </div>
+
+        {showMenuSheet && (
+          <BottomSheet onClose={() => setShowMenuSheet(false)}>
+            <div style={{ padding: '8px 0 24px' }}>
+              <button onClick={() => { setShowMenuSheet(false); router.push('/credits') }}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Tokens</span>
+                <span style={{ fontSize: '14px', color: 'var(--teal)', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300 }}>{tokenBalance}</span>
+              </button>
+              <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
+              <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
+                style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Sign Out</span>
+              </button>
+              <button onClick={() => { setShowMenuSheet(false); setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
+                style={{ width: '100%', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+                <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Manage Account</span>
+              </button>
+            </div>
+          </BottomSheet>
+        )}
+
+        {showRosterSheet && (
+          <BottomSheet onClose={() => setShowRosterSheet(false)}>
+            <div style={{ padding: '8px 0 24px', maxHeight: '60vh', overflowY: 'auto' }}>
+              <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Your Roster</p>
+              {rosterList.length === 0
+                ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>No creators yet</p>
+                : rosterList.map((r: any) => {
+                  const c = r.creator
+                  return (
+                    <div key={r.creator_id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 20px', borderBottom: '1px solid var(--border)' }}>
+                      <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+                        {c?.avatar_url ? <img src={c.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Georgia, serif' }}>{c?.display_name?.[0] ?? '?'}</span>}
+                      </div>
+                      <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{c?.display_name ?? 'Creator'}</span>
+                      <button onClick={() => removeFromRoster(r.creator_id)} style={{ fontSize: '12px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '4px 8px' }}>Remove</button>
+                    </div>
+                  )
+                })
+              }
+            </div>
+          </BottomSheet>
+        )}
+
+        {toastEl}
+        {deleteModalEl}
+      </div>
+    )
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // CREATOR VIEW
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  return (
+    <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: '80px' }}>
+      {topBar}
+
+      <div style={{ maxWidth: '480px', margin: '0 auto' }}>
+
+        {/* Profile header */}
+        <div style={{ padding: '20px 16px 16px' }}>
+
+          {/* Avatar + stats row */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '24px', marginBottom: '14px' }}>
+
+            {/* Avatar with story ring */}
+            <div style={{ position: 'relative', flexShrink: 0 }}>
+              <div onClick={() => setShowAvatarSheet(true)} style={{ width: '80px', height: '80px', borderRadius: '50%', cursor: 'pointer', padding: '3px', background: hasStories ? 'linear-gradient(135deg, #a855f7, #ec4899)' : 'var(--border)' }}>
+                <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', background: 'var(--card)', border: '2px solid var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {avatarUrl
+                    ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: 'var(--text-muted)' }}>{profile.display_name?.[0]?.toUpperCase() ?? '?'}</span>
+                  }
+                </div>
+              </div>
+              <div onClick={() => setShowAvatarSheet(true)} style={{ position: 'absolute', bottom: 0, right: 0, width: '22px', height: '22px', borderRadius: '50%', background: 'var(--teal)', border: '2px solid var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: 2 }}>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                  <path d="M5 1v8M1 5h8" stroke="#fff" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+              </div>
+              <input ref={avatarFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarFile} />
+            </div>
+
+            {/* Stats */}
+            <div style={{ flex: 1, display: 'flex', justifyContent: 'space-around', paddingTop: '8px' }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{postsCount}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Posts</div>
+              </div>
+              <button onClick={() => { loadFansList(); setShowFansSheet(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'center' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{fansCount}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Fans</div>
+              </button>
+              <button onClick={() => { loadFollowingList(); setShowFollowingSheet(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'center' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{followingCount}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Following</div>
+              </button>
+            </div>
+          </div>
+
+          {/* Name + verified */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+            <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: 0 }}>{profile.display_name ?? 'Creator'}</h1>
+            {cxVerified && (
+              <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#8B0045', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
+                  <path d="M1 3.5L3.5 6L8 1" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+            )}
+          </div>
+
+          {/* Bio */}
+          {bio && (
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55, marginBottom: '14px' }}>
+              {bioExpanded || bio.length <= 100 ? bio : `${bio.slice(0, 100)}…`}
+              {!bioExpanded && bio.length > 100 && (
+                <button onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 0 0 4px' }}>more</button>
+              )}
+            </div>
+          )}
+
+          {/* Token ribbon */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--card)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
+              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)' }}>{tokenBalance}</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>tokens</span>
+            </div>
+            <button onClick={() => router.push('/credits')} style={{ fontSize: '12px', color: 'rgba(168,85,247,1)', fontFamily: 'Space Grotesk, sans-serif', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>Buy →</button>
+          </div>
+        </div>
+
+        {/* Content tabs */}
+        <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', borderTop: '1px solid var(--border)' }}>
+          {([
+            { key: 'grid' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/><rect x="14" y="3" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/><rect x="3" y="14" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/><rect x="14" y="14" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/></svg> },
+            { key: 'reels' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg> },
+            { key: 'tagged' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> },
+          ]).map(({ key, icon }) => (
+            <button key={key} onClick={() => setContentTab(key)}
+              style={{ flex: 1, padding: '10px 4px', background: 'none', border: 'none', cursor: 'pointer', color: contentTab === key ? 'var(--teal)' : 'var(--text-muted)', borderBottom: `2px solid ${contentTab === key ? 'var(--teal)' : 'transparent'}`, marginBottom: '-1px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'color .15s, border-color .15s' }}>
+              {icon}
+            </button>
+          ))}
+        </div>
+
+        {/* Grid tab */}
+        {contentTab === 'grid' && (
+          <div>
+            <input ref={vaultMultiRef} type="file" accept={MEDIA_ACCEPT} multiple style={{ display: 'none' }}
+              onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }} />
+            {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', true)}
+
+            <div style={{ padding: '16px 16px 0' }}>
+              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Vault Unlock Price</p>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div style={{ position: 'relative', flex: 1, maxWidth: '160px' }}>
+                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', pointerEvents: 'none' }}>$</span>
+                  <input type="number" min="1" step="0.01" value={unlockPrice} onChange={e => setUnlockPrice(e.target.value)} onBlur={saveUnlockPrice}
+                    style={{ width: '100%', padding: '10px 12px 10px 24px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
+                </div>
+                <button onClick={saveUnlockPrice} disabled={savingPrice}
+                  style={{ padding: '10px 16px', borderRadius: '10px', border: 'none', background: priceSaved ? 'rgba(34,197,94,0.12)' : 'var(--teal)', color: priceSaved ? 'var(--green)' : '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: savingPrice ? 'not-allowed' : 'pointer', opacity: savingPrice ? 0.6 : 1, transition: 'background .2s, color .2s' }}>
+                  {priceSaved ? 'Saved' : 'Set Price'}
+                </button>
+              </div>
+            </div>
+
+            <div style={{ padding: '20px 16px 0' }}>
+              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>Discovery Cards</p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', lineHeight: 1.5 }}>Photos shown on the Discover swipe deck.</p>
+              <input ref={cardMultiRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.length) handleMultiFiles('cards', e.target.files, cardUrlsRef, cardStatus); e.target.value = '' }} />
+              {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4')}
+            </div>
+
+            <div style={{ padding: '20px 16px 24px' }}>
+              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>Preview Content</p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', lineHeight: 1.5 }}>Visible to everyone on your profile.</p>
+              <input ref={previewMultiRef} type="file" accept={MEDIA_ACCEPT} multiple style={{ display: 'none' }}
+                onChange={e => { if (e.target.files?.length) handleMultiFiles('preview', e.target.files, previewUrlsRef, previewStatus); e.target.value = '' }} />
+              {renderSlots('preview', previewUrls, previewStatus, previewErr, previewUrlsRef, previewSlotRefs, previewMultiRef, MEDIA_ACCEPT, '1')}
+            </div>
+          </div>
+        )}
+
+        {/* Reels tab */}
+        {contentTab === 'reels' && (
+          <div style={{ padding: '48px 20px', textAlign: 'center' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
+              {reelsCount > 0 ? `${reelsCount} reel${reelsCount !== 1 ? 's' : ''}` : 'No reels yet'}
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              {reelsCount > 0 ? 'Reel playback coming soon.' : 'Upload reels to appear here.'}
+            </p>
+          </div>
+        )}
+
+        {/* Tagged tab */}
+        {contentTab === 'tagged' && (
+          <div style={{ padding: '48px 20px', textAlign: 'center' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
+              {rtagsCount > 0 ? `${rtagsCount} tag${rtagsCount !== 1 ? 's' : ''}` : 'No tags yet'}
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              {rtagsCount > 0 ? 'Tagged content coming soon.' : 'Content you are tagged in appears here.'}
+            </p>
+          </div>
+        )}
+
+      </div>
+
+      {/* Avatar sheet */}
+      {showAvatarSheet && (
+        <BottomSheet onClose={() => setShowAvatarSheet(false)}>
+          <div style={{ padding: '8px 0 24px' }}>
+            <button onClick={() => { setShowAvatarSheet(false); router.push(`/profile/${user.id}`) }}
+              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>View Profile</span>
+            </button>
+            <button onClick={() => { setShowAvatarSheet(false); avatarFileRef.current?.click() }}
+              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{avatarUploading ? 'Uploading…' : 'Change Photo'}</span>
+            </button>
+            <button onClick={() => { setShowAvatarSheet(false); showToastMsg('Stories coming soon') }}
+              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Add to Story</span>
+            </button>
+          </div>
+        </BottomSheet>
+      )}
+
+      {/* Creator ≡ menu sheet */}
+      {showMenuSheet && (
+        <BottomSheet onClose={() => setShowMenuSheet(false)}>
+          <div style={{ padding: '8px 0 24px' }}>
+            {([
+              { label: 'Earnings',           href: '/me/earnings' },
+              { label: 'Archive',            href: '/me/archive' },
+              { label: 'Edit Information',   href: '/me/edit' },
+              { label: 'Change Preferences', href: '/me/preferences' },
+            ] as { label: string; href: string }[]).map(({ label, href }) => (
+              <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
+                style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</span>
+              </button>
+            ))}
+            <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
+            <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
+              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Sign Out</span>
+            </button>
+            <button onClick={() => { setShowMenuSheet(false); setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
+              style={{ width: '100%', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+              <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Manage Account</span>
+            </button>
+          </div>
+        </BottomSheet>
+      )}
+
+      {/* Fans sheet */}
+      {showFansSheet && (
+        <BottomSheet onClose={() => setShowFansSheet(false)}>
+          <div style={{ padding: '8px 0 24px', maxHeight: '60vh', overflowY: 'auto' }}>
+            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Fans</p>
+            {fansList.length === 0
+              ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>No fans yet</p>
+              : fansList.map((r: any) => {
+                const f = r.fan
+                return (
+                  <div key={r.fan_id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 20px', borderBottom: '1px solid var(--border)' }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+                      {f?.avatar_url ? <img src={f.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Georgia, serif' }}>{f?.display_name?.[0] ?? '?'}</span>}
+                    </div>
+                    <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{f?.display_name ?? 'Fan'}</span>
+                  </div>
+                )
+              })
+            }
+          </div>
+        </BottomSheet>
+      )}
+
+      {/* Following sheet */}
+      {showFollowingSheet && (
+        <BottomSheet onClose={() => setShowFollowingSheet(false)}>
+          <div style={{ padding: '8px 0 24px', maxHeight: '60vh', overflowY: 'auto' }}>
+            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Following</p>
+            {followingList.length === 0
+              ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>Not following anyone</p>
+              : followingList.map((r: any) => {
+                const c = r.creator
+                return (
+                  <div key={r.creator_id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 20px', borderBottom: '1px solid var(--border)' }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+                      {c?.avatar_url ? <img src={c.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Georgia, serif' }}>{c?.display_name?.[0] ?? '?'}</span>}
+                    </div>
+                    <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{c?.display_name ?? 'Creator'}</span>
+                  </div>
+                )
+              })
+            }
+          </div>
+        </BottomSheet>
+      )}
+
+      {toastEl}
+      {deleteModalEl}
     </div>
   )
 }
