@@ -8,11 +8,27 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
+type StoryState = 'unviewed' | 'viewed' | 'none'
+
+interface RosterCreator {
+  creator_id: string
+  display_name: string | null
+  avatar_url: string | null
+  storyState: StoryState
+}
 
 function formatMsgTime(iso: string): string {
   const d = new Date(iso)
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
 }
+
+const STORY_ORDER: Record<StoryState, number> = { unviewed: 0, none: 1, viewed: 2 }
+const GHOST = '#9B6FE8'
+const INBOX_TABS: { key: CreatorInboxTab; label: string }[] = [
+  { key: 'booked', label: 'Booked' },
+  { key: 'subscribed', label: 'Subscribed' },
+  { key: 'general', label: 'General' },
+]
 
 function MessagesPage() {
   const { user, profile, loading } = useAuth()
@@ -36,7 +52,22 @@ function MessagesPage() {
   const [subscriberIds, setSubscriberIds] = useState<Set<string>>(new Set())
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
 
+  const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
+  const [loadingStories, setLoadingStories] = useState(true)
+  const [viewedInSession, setViewedInSession] = useState<Set<string>>(new Set())
+
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  const [toast, setToast] = useState<string | null>(null)
+
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+
+  const showToastMsg = (msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 2500)
+  }
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -49,7 +80,11 @@ function MessagesPage() {
   }, [router])
 
   useEffect(() => {
-    if (user) fetchConversations()
+    if (user) {
+      fetchConversations()
+      fetchRosterStories()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
   useEffect(() => {
@@ -59,7 +94,6 @@ function MessagesPage() {
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
-
     const channel = supabase
       .channel(`messages:${selectedConv.id}`)
       .on('postgres_changes', {
@@ -67,14 +101,95 @@ function MessagesPage() {
         filter: `conversation_id=eq.${selectedConv.id}`,
       }, payload => {
         setMessages(prev => {
-          if (prev.some(m => m.id === payload.new.id)) return prev
+          if (prev.some((m: any) => m.id === payload.new.id)) return prev
           return [...prev, payload.new]
         })
       })
       .subscribe()
-
     return () => { supabase.removeChannel(channel) }
   }, [selectedConv, ghostMode])
+
+  useEffect(() => {
+    if (searchOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 100)
+    } else {
+      setSearchQuery('')
+    }
+  }, [searchOpen])
+
+  const fetchRosterStories = async () => {
+    if (!user) return
+    setLoadingStories(true)
+    try {
+      const { data: rosterRaw } = await supabase
+        .from('roster')
+        .select('creator_id, creator:profiles!creator_id(id, display_name, avatar_url)')
+        .eq('fan_id', user.id)
+        .in('status', ['trial', 'subscribed'])
+
+      const rosterData = rosterRaw as any[] | null
+      if (!rosterData || rosterData.length === 0) {
+        setRosterCreators([])
+        setLoadingStories(false)
+        return
+      }
+
+      const creatorIds = rosterData.map((r: any) => r.creator_id)
+      const now = new Date().toISOString()
+
+      const { data: storiesRaw } = await supabase
+        .from('stories')
+        .select('id, creator_id')
+        .in('creator_id', creatorIds)
+        .gt('expires_at', now)
+        .eq('is_archived', false)
+
+      const storiesData = storiesRaw as { id: string; creator_id: string }[] | null
+      const storyIds = storiesData?.map(s => s.id) ?? []
+
+      let viewedStoryIds = new Set<string>()
+      if (storyIds.length > 0) {
+        const { data: viewsRaw } = await supabase
+          .from('story_views')
+          .select('story_id')
+          .eq('viewer_id', user.id)
+          .in('story_id', storyIds)
+        viewedStoryIds = new Set((viewsRaw as { story_id: string }[] | null)?.map(v => v.story_id) ?? [])
+      }
+
+      const creatorStoryIds: Record<string, string[]> = {}
+      for (const s of storiesData ?? []) {
+        if (!creatorStoryIds[s.creator_id]) creatorStoryIds[s.creator_id] = []
+        creatorStoryIds[s.creator_id].push(s.id)
+      }
+
+      const creators: RosterCreator[] = rosterData.map((r: any) => {
+        const cProf = r.creator as any
+        const myStoryIds: string[] = creatorStoryIds[r.creator_id] ?? []
+        let storyState: StoryState = 'none'
+        if (myStoryIds.length > 0) {
+          storyState = myStoryIds.every(id => viewedStoryIds.has(id)) ? 'viewed' : 'unviewed'
+        }
+        return {
+          creator_id: r.creator_id,
+          display_name: cProf?.display_name ?? null,
+          avatar_url: cProf?.avatar_url ?? null,
+          storyState,
+        }
+      })
+
+      creators.sort((a, b) => STORY_ORDER[a.storyState] - STORY_ORDER[b.storyState])
+      setRosterCreators(creators)
+    } catch (e) {
+      console.error('[Chat] fetchRosterStories error:', e)
+    }
+    setLoadingStories(false)
+  }
+
+  const getEffectiveState = (rc: RosterCreator): StoryState => {
+    if (rc.storyState === 'unviewed' && viewedInSession.has(rc.creator_id)) return 'viewed'
+    return rc.storyState
+  }
 
   const openConversation = (conv: any) => {
     setSelectedConv(conv)
@@ -84,18 +199,12 @@ function MessagesPage() {
 
   const findOrCreateConversation = async (creatorId: string, allConvs: any[]) => {
     if (!user) return
-    const existing = allConvs.find(c =>
-      c.participant_1 === creatorId || c.participant_2 === creatorId
-    )
-    if (existing) {
-      openConversation(existing)
-      return
-    }
+    const existing = allConvs.find(c => c.participant_1 === creatorId || c.participant_2 === creatorId)
+    if (existing) { openConversation(existing); return }
     const { data: newConv } = await supabase
       .from('conversations')
       .insert({ participant_1: user.id, participant_2: creatorId })
-      .select()
-      .single()
+      .select().single()
     if (newConv) {
       const { data: otherProfile } = await supabase
         .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
@@ -126,19 +235,14 @@ function MessagesPage() {
     setConversations(enriched)
     setLoadingConvs(false)
 
-    // ?conv=id — open specific conversation
     const convId = searchParams.get('conv')
     if (convId) {
       const match = enriched.find(c => c.id === convId)
       if (match) { openConversation(match); return }
     }
 
-    // ?creator=profileId — find or create conversation with that creator
     const creatorId = searchParams.get('creator')
-    if (creatorId) {
-      await findOrCreateConversation(creatorId, enriched)
-      return
-    }
+    if (creatorId) { await findOrCreateConversation(creatorId, enriched); return }
 
     if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
       const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
@@ -164,20 +268,19 @@ function MessagesPage() {
     return conversations.filter(c => !bookerIds.has(otherId(c)) && !subscriberIds.has(otherId(c)))
   }, [conversations, inboxTab, isCreator, bookerIds, subscriberIds])
 
-  // ─── Ghost Session ───────────────────────────────────────────────────────────
+  const displayConversations = useMemo(() => {
+    if (!searchQuery) return filteredConversations
+    const q = searchQuery.toLowerCase()
+    return filteredConversations.filter(c => c.otherProfile?.display_name?.toLowerCase().includes(q))
+  }, [filteredConversations, searchQuery])
+
   const startGhostSession = useCallback(() => {
     if (!selectedConv || !user) return
     setMessages([])
     setGhostMode(true)
-
-    const ch = supabase.channel(`ghost:${selectedConv.id}`, {
-      config: { broadcast: { self: false } },
-    })
+    const ch = supabase.channel(`ghost:${selectedConv.id}`, { config: { broadcast: { self: false } } })
     ch.on('broadcast', { event: 'ghost_message' }, ({ payload }) => {
-      setMessages(prev => [...prev, {
-        id: payload.id, sender_id: payload.sender_id,
-        content: payload.content, is_ghost: true, created_at: payload.created_at,
-      }])
+      setMessages(prev => [...prev, { id: payload.id, sender_id: payload.sender_id, content: payload.content, is_ghost: true, created_at: payload.created_at }])
     })
     ch.on('broadcast', { event: 'ghost_end' }, () => {
       setMessages([]); setGhostMode(false); setGhostChannel(null); ch.unsubscribe()
@@ -193,7 +296,6 @@ function MessagesPage() {
     setGhostChannel(null); setGhostMode(false); setMessages([])
   }, [ghostChannel])
 
-  // ─── Send ────────────────────────────────────────────────────────────────────
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedConv || !user) return
     const content = newMessage.trim()
@@ -207,10 +309,7 @@ function MessagesPage() {
       return
     }
 
-    const optimistic = {
-      id: `opt-${Date.now()}`, conversation_id: selectedConv.id,
-      sender_id: user.id, content, is_ghost: false, created_at: new Date().toISOString(),
-    }
+    const optimistic = { id: `opt-${Date.now()}`, conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false, created_at: new Date().toISOString() }
     setMessages(prev => [...prev, optimistic])
 
     if (wasEmpty) {
@@ -225,31 +324,22 @@ function MessagesPage() {
       conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
     }).select().single()
     if (data) {
-      setMessages(prev => prev.map(m => m.id === optimistic.id ? data : m))
-      const recipientId = selectedConv.participant_1 === user.id
-        ? selectedConv.participant_2
-        : selectedConv.participant_1
-      fetch('/api/notify/message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipientId }),
-      }).catch(() => {})
+      setMessages(prev => prev.map((m: any) => m.id === optimistic.id ? data : m))
+      const recipientId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
+      fetch('/api/notify/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientId }) }).catch(() => {})
     } else if (sendErr) {
-      setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...m, failed: true } : m))
+      setMessages(prev => prev.map((m: any) => m.id === optimistic.id ? { ...m, failed: true } : m))
     }
   }
 
   const retryMessage = async (msg: any) => {
     if (!selectedConv || !user) return
-    setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: false } : m))
+    setMessages(prev => prev.map((m: any) => m.id === msg.id ? { ...m, failed: false } : m))
     const { data, error: sendErr } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content: msg.content, is_ghost: false,
     }).select().single()
-    if (data) {
-      setMessages(prev => prev.map(m => m.id === msg.id ? data : m))
-    } else if (sendErr) {
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true } : m))
-    }
+    if (data) setMessages(prev => prev.map((m: any) => m.id === msg.id ? data : m))
+    else if (sendErr) setMessages(prev => prev.map((m: any) => m.id === msg.id ? { ...m, failed: true } : m))
   }
 
   const selectConversation = (conv: any) => {
@@ -270,473 +360,447 @@ function MessagesPage() {
 
   if (loading) return <AuthLoadingScreen />
 
-  if (fetchError) return (
-    <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
-      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={() => { setFetchError(false); fetchConversations() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
-      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to Discover</button>
-    </div>
-  )
-
-  const GHOST = '#9B6FE8'
-
-  const INBOX_TABS: { key: CreatorInboxTab; label: string }[] = [
-    { key: 'booked', label: 'Booked' },
-    { key: 'subscribed', label: 'Subscribed' },
-    { key: 'general', label: 'General' },
-  ]
-
-  // Full-page empty state
-  if (!loadingConvs && conversations.length === 0) {
-    return (
-      <div style={{
-        background: 'var(--bg)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <div style={{ textAlign: 'center', padding: '60px 24px' }}>
-          <p style={{
-            fontFamily: 'Georgia, serif', fontStyle: 'italic',
-            fontSize: '20px', color: 'var(--text)', marginBottom: '8px',
-          }}>
-            No messages yet
-          </p>
-          <p style={{
-            fontSize: '13px', color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px',
-          }}>
-            Add creators to your Roster to start chatting
-          </p>
-          <button
-            onClick={() => router.push('/discover')}
-            style={{
-              background: 'var(--teal)', color: '#fff',
-              border: 'none', borderRadius: '10px', padding: '12px 24px',
-              fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
-              fontWeight: 500, cursor: 'pointer',
-            }}
-          >
-            Discover Creators
-          </button>
-        </div>
-      </div>
-    )
-  }
+  const searchBarHeight = 53
+  const topBarH = 48
+  const storyRowH = 100
+  const fixedH = topBarH + storyRowH
+  const contentPaddingTop = searchOpen ? fixedH + searchBarHeight : fixedH
 
   return (
-    <div className="page-root" style={{ minHeight: '100%', background: 'var(--bg)' }}>
-      <div style={{ height: 'calc(100dvh - var(--bottom-nav-h))', display: 'flex', flexDirection: 'column' }}>
-        <div
-          className="msg-grid"
-          style={{
-            display: 'grid', gridTemplateColumns: '280px 1fr',
-            flex: 1, overflow: 'hidden', borderTop: '1px solid var(--border)',
-          }}
-        >
+    <div style={{ minHeight: '100%', background: 'var(--bg)', position: 'relative' }}>
 
-          {/* ── Sidebar ─────────────────────────────────────────────────────── */}
-          <div
-            className={mobileView === 'chat' ? 'msg-sidebar msg-sidebar-hidden' : 'msg-sidebar'}
-            style={{ borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--bg)' }}
-          >
-            <div style={{
-              padding: '14px 16px', borderBottom: '1px solid var(--border)',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            }}>
-              <h3 style={{
-                fontSize: '15px', fontWeight: 500, color: 'var(--text)',
-                fontFamily: 'Georgia, serif', fontStyle: 'italic', margin: 0,
-              }}>
-                Messages
-              </h3>
+      {/* Fixed top bar */}
+      <div style={{
+        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
+        height: `${topBarH}px`, background: 'var(--bg)', borderBottom: '1px solid var(--border)',
+        display: 'flex', alignItems: 'center', paddingLeft: '20px',
+      }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)' }}>
+          Chat
+        </span>
+      </div>
+
+      {/* Fixed story circles row */}
+      <div
+        className="story-row"
+        style={{
+          position: 'fixed', top: `${topBarH}px`, left: 0, right: 0, zIndex: 49,
+          height: `${storyRowH}px`, background: 'var(--bg)', borderBottom: '1px solid var(--border)',
+          display: 'flex', alignItems: 'center',
+          overflowX: 'auto', overflowY: 'hidden',
+          paddingLeft: '8px', paddingRight: '8px',
+        }}
+      >
+        {loadingStories ? (
+          [...Array(4)].map((_, i) => (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', padding: '0 8px', flexShrink: 0 }}>
+              <div className="skeleton" style={{ width: '70px', height: '70px', borderRadius: '50%' }} />
+              <div className="skeleton" style={{ width: '46px', height: '10px', borderRadius: '4px' }} />
             </div>
-
-            {/* Creator inbox tabs */}
-            {isCreator && (
-              <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-                {INBOX_TABS.map(({ key, label }) => (
-                  <button
-                    key={key}
-                    onClick={() => setInboxTab(key)}
-                    style={{
-                      flex: 1, padding: '9px 4px', border: 'none', cursor: 'pointer',
-                      background: 'transparent',
-                      color: inboxTab === key ? 'var(--text)' : 'var(--text-muted)',
-                      fontFamily: 'Space Grotesk, sans-serif',
-                      fontWeight: inboxTab === key ? 500 : 400,
-                      fontSize: '11px', letterSpacing: '0.3px',
-                      borderBottom: inboxTab === key ? '2px solid var(--teal)' : '2px solid transparent',
-                      transition: 'all 0.15s',
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div style={{ flex: 1, overflowY: 'auto' }}>
-              {loadingConvs ? (
-                <div style={{ padding: '12px' }}>
-                  {[...Array(4)].map((_, i) => (
-                    <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'center', padding: '10px 0' }}>
-                      <div className="skeleton" style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0 }} />
-                      <div style={{ flex: 1 }}>
-                        <div className="skeleton" style={{ height: '13px', width: '60%', marginBottom: '6px', borderRadius: '4px' }} />
-                        <div className="skeleton" style={{ height: '11px', width: '40%', borderRadius: '4px' }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : filteredConversations.length === 0 ? (
-                <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 4px' }}>
-                    {isCreator && inboxTab !== 'general' ? `No ${inboxTab} conversations` : 'No conversations yet'}
-                  </p>
-                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
-                    {isCreator ? 'Conversations appear here once fans message you' : 'Message a creator from their profile'}
-                  </p>
-                </div>
-              ) : (
-                filteredConversations.map(conv => {
-                  const other = conv.otherProfile
-                  const isActive = selectedConv?.id === conv.id
-                  const isBooked = isCreator && bookerIds.has(other?.id)
-                  const isSub = isCreator && subscriberIds.has(other?.id)
-                  const fanTier = isCreator ? getTier((other as any)?.lifetime_spend ?? 0) : 'Member'
-                  return (
-                    <div
-                      key={conv.id}
-                      onClick={() => selectConversation(conv)}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '11px',
-                        padding: '14px', cursor: 'pointer',
-                        borderBottom: '1px solid var(--border)',
-                        background: isActive ? 'rgba(13,148,136,0.07)' : 'transparent',
-                        borderLeft: isActive ? '3px solid var(--teal)' : '3px solid transparent',
-                        transition: 'background .1s',
-                      }}
-                    >
-                      <div style={{
-                        width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
-                        background: 'var(--card)', border: '1px solid var(--border)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '16px', fontWeight: 300,
-                        color: 'var(--text-muted)',
-                      }}>
-                        {other?.display_name?.[0]?.toUpperCase() ?? '?'}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{
-                            fontSize: '14px', fontWeight: 400, color: 'var(--text)',
-                            fontFamily: 'Georgia, serif', fontStyle: 'italic',
-                          }}>
-                            {other?.display_name ?? 'Unknown'}
-                          </span>
-                          {isBooked && (
-                            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                              BOOKED
-                            </span>
-                          )}
-                          {isSub && !isBooked && (
-                            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif' }}>
-                              SUB
-                            </span>
-                          )}
-                          {fanTier !== 'Member' && (
-                            <span style={{
-                              fontSize: '9px', fontWeight: 500,
-                              padding: '2px 7px', borderRadius: '99px',
-                              background: getTierColor(fanTier),
-                              color: getTierTextColor(fanTier),
-                              letterSpacing: '0.06em',
-                              fontFamily: 'Space Grotesk, sans-serif',
-                            }}>
-                              {fanTier.toUpperCase()}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                          Tap to open
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
+          ))
+        ) : rosterCreators.length === 0 ? (
+          <div style={{ paddingLeft: '8px', display: 'flex', alignItems: 'center' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Add creators to your roster to see stories
+            </span>
           </div>
-
-          {/* ── Chat pane ───────────────────────────────────────────────────── */}
-          <div
-            className={mobileView === 'list' ? 'msg-chat msg-chat-hidden' : 'msg-chat'}
-            style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', background: 'var(--bg)' }}
-          >
-            {!selectedConv ? (
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  Select a conversation
-                </p>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  or message a creator from their profile
-                </p>
-              </div>
-            ) : (
-              <>
-                {/* Chat header */}
-                <div
-                  onClick={() => router.push(`/profile/${selectedConv.otherProfile?.id}`)}
-                  style={{
-                    padding: '12px 16px 10px', borderBottom: '1px solid var(--border)',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                    flexShrink: 0, background: 'var(--card)', cursor: 'pointer', position: 'relative',
-                  }}
-                >
-                  {/* Back button */}
-                  <button
-                    className="msg-back-btn"
-                    onClick={e => { e.stopPropagation(); backToList() }}
-                    style={{
-                      position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)',
-                      background: 'none', border: 'none', cursor: 'pointer',
-                      color: 'var(--text-muted)', fontSize: '20px', lineHeight: 1, padding: 0,
-                    }}
-                  >
-                    ←
-                  </button>
-
-                  {/* Ghost button */}
-                  <div
-                    onClick={e => e.stopPropagation()}
-                    style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }}
-                  >
-                    {!ghostMode ? (
-                      <button
-                        onClick={startGhostSession}
-                        style={{
-                          padding: '5px 10px', borderRadius: '8px', cursor: 'pointer',
-                          border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)',
-                          color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500,
-                          fontFamily: 'Space Grotesk, sans-serif',
-                        }}
-                      >
-                        👻
-                      </button>
-                    ) : (
-                      <button
-                        onClick={endGhostSession}
-                        style={{
-                          padding: '5px 10px', borderRadius: '8px', cursor: 'pointer',
-                          border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)',
-                          color: 'var(--red)', fontSize: '11px', fontWeight: 500,
-                          fontFamily: 'Space Grotesk, sans-serif',
-                        }}
-                      >
-                        End
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Avatar */}
+        ) : (
+          rosterCreators.map(rc => {
+            const effectiveState = getEffectiveState(rc)
+            const hasStories = rc.storyState !== 'none'
+            const isViewed = effectiveState === 'viewed'
+            return (
+              <button
+                key={rc.creator_id}
+                onClick={() => {
+                  if (hasStories) {
+                    showToastMsg('Story viewer coming soon')
+                    setViewedInSession(prev => new Set([...prev, rc.creator_id]))
+                  } else {
+                    router.push(`/profile/${rc.creator_id}`)
+                  }
+                }}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px',
+                  background: 'none', border: 'none', cursor: 'pointer', padding: '0 8px',
+                  opacity: isViewed ? 0.45 : 1, flexShrink: 0,
+                }}
+              >
+                <div style={{
+                  width: '70px', height: '70px', borderRadius: '50%',
+                  padding: hasStories ? '3px' : '0',
+                  background: hasStories
+                    ? (isViewed ? '#9CA3AF' : 'linear-gradient(135deg, #9B5CF6, #C084FC)')
+                    : 'transparent',
+                  border: !hasStories ? '1px solid var(--border)' : 'none',
+                  boxSizing: 'border-box', flexShrink: 0,
+                }}>
                   <div style={{
-                    width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
-                    background: selectedConv.otherProfile?.avatar_url ? 'transparent' : 'var(--teal)',
-                    border: ghostMode ? '2px solid rgba(155,111,232,0.4)' : 'none',
-                    overflow: 'hidden',
+                    width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden',
+                    background: 'var(--card)',
+                    border: hasStories ? '2px solid var(--bg)' : 'none',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    boxSizing: 'border-box',
                   }}>
-                    {selectedConv.otherProfile?.avatar_url ? (
-                      <img
-                        src={selectedConv.otherProfile.avatar_url}
-                        alt=""
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
+                    {rc.avatar_url ? (
+                      <img src={rc.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     ) : (
-                      <span style={{
-                        fontFamily: 'Space Grotesk, sans-serif', fontSize: '16px',
-                        fontWeight: 500, color: '#fff',
-                      }}>
-                        {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
+                      <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', fontWeight: 300, color: 'var(--text-muted)' }}>
+                        {rc.display_name?.[0]?.toUpperCase() ?? '?'}
                       </span>
                     )}
                   </div>
-
-                  {/* Name */}
-                  <div style={{
-                    fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px',
-                    fontWeight: 500, color: 'var(--text)', marginTop: '4px',
-                  }}>
-                    {selectedConv.otherProfile?.display_name ?? 'Unknown'}
-                  </div>
-
-                  {ghostMode && (
-                    <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>
-                      GHOST SESSION ACTIVE
-                    </div>
-                  )}
                 </div>
-
-                {/* Ghost banner */}
-                {ghostMode && (
-                  <div style={{
-                    background: 'rgba(155,111,232,0.07)', borderBottom: '1px solid rgba(155,111,232,0.15)',
-                    padding: '8px 18px', fontSize: '11px', color: GHOST,
-                    display: 'flex', alignItems: 'center', gap: '6px',
-                    fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0,
-                  }}>
-                    👻 Messages are not saved. Both sides clear when session ends.
-                  </div>
-                )}
-
-                {/* First-message banner */}
-                {showFirstMsgBanner && (
-                  <div style={{
-                    margin: '8px 16px', padding: '8px 10px 8px 14px', flexShrink: 0,
-                    borderLeft: '3px solid var(--teal)',
-                    background: 'rgba(13,148,136,0.06)',
-                    borderRadius: '0 8px 8px 0',
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
-                  }}>
-                    <span style={{
-                      fontSize: '12px', color: 'var(--text-muted)',
-                      fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5,
-                    }}>
-                      Creators prioritize messages from subscribers and bookers
-                    </span>
-                    <button
-                      onClick={() => setShowFirstMsgBanner(false)}
-                      style={{
-                        background: 'none', border: 'none', color: 'var(--text-muted)',
-                        cursor: 'pointer', fontSize: '16px', padding: 0, lineHeight: 1, flexShrink: 0,
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-
-                {/* Messages */}
-                <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {messages.length === 0 && (
-                    <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
-                      {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
-                    </div>
-                  )}
-                  {showTyping && (
-                    <div style={{
-                      alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '5px',
-                      padding: '10px 14px', background: 'var(--card)',
-                      borderRadius: '14px 14px 14px 3px', border: '1px solid var(--border)',
-                    }}>
-                      <span className="typing-dot" />
-                      <span className="typing-dot" />
-                      <span className="typing-dot" />
-                    </div>
-                  )}
-                  {messages.map((msg, i) => {
-                    const isMine = msg.sender_id === user?.id
-                    const prevMsg = messages[i - 1]
-                    const differentSender = i > 0 && prevMsg?.sender_id !== msg.sender_id
-                    return (
-                      <div
-                        key={msg.id}
-                        style={{
-                          display: 'flex', flexDirection: 'column',
-                          alignItems: isMine ? 'flex-end' : 'flex-start',
-                          marginTop: differentSender ? '8px' : '0',
-                        }}
-                      >
-                        <div style={{
-                          maxWidth: '75%', padding: '10px 14px',
-                          fontSize: '14px', lineHeight: 1.55,
-                          background: msg.failed
-                            ? 'rgba(239,68,68,0.08)'
-                            : isMine
-                              ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)')
-                              : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                          color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
-                          borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                          border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                          fontFamily: 'Space Grotesk, sans-serif',
-                        }}>
-                          {msg.content}
-                        </div>
-                        {msg.failed ? (
-                          <button
-                            onClick={() => retryMessage(msg)}
-                            style={{
-                              marginTop: '3px', background: 'none', border: 'none',
-                              color: '#ef4444', fontSize: '10px', cursor: 'pointer',
-                              fontFamily: 'Space Grotesk, sans-serif', padding: 0,
-                            }}
-                          >
-                            Failed · Tap to retry
-                          </button>
-                        ) : msg.created_at ? (
-                          <span style={{
-                            fontSize: '10px', color: 'var(--text-muted)',
-                            fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px',
-                          }}>
-                            {formatMsgTime(msg.created_at)}
-                          </span>
-                        ) : null}
-                      </div>
-                    )
-                  })}
-                  <div ref={messagesEndRef} />
-                </div>
-
-                {/* Input */}
-                <div style={{
-                  padding: '10px 14px',
-                  paddingBottom: 'calc(10px + env(safe-area-inset-bottom))',
-                  borderTop: '1px solid var(--border)',
-                  background: 'var(--bg)', flexShrink: 0,
-                  display: 'flex', alignItems: 'center',
+                <span style={{
+                  fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
+                  maxWidth: '70px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
-                  <div style={{
-                    flex: 1, display: 'flex', alignItems: 'center',
-                    background: 'var(--card)',
-                    border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.3)' : 'var(--border)'}`,
-                    borderRadius: '99px',
-                    padding: '2px 2px 2px 16px',
-                  }}>
-                    <input
-                      type="text"
-                      value={newMessage}
-                      onChange={e => setNewMessage(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && sendMessage()}
-                      placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
-                      style={{
-                        flex: 1, background: 'none', border: 'none', outline: 'none',
-                        color: 'var(--text)', fontSize: '14px', padding: '8px 0',
-                        fontFamily: 'Space Grotesk, sans-serif',
-                      }}
-                    />
-                    <button
-                      onClick={sendMessage}
-                      style={{
-                        width: '36px', height: '36px', borderRadius: '50%', border: 'none',
-                        background: ghostMode ? GHOST : 'var(--teal)',
-                        color: '#fff', cursor: 'pointer', flexShrink: 0,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        transition: 'background .2s',
-                      }}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="12" y1="19" x2="12" y2="5"/>
-                        <polyline points="5 12 12 5 19 12"/>
-                      </svg>
-                    </button>
-                  </div>
+                  {rc.display_name ?? '?'}
+                </span>
+              </button>
+            )
+          })
+        )}
+      </div>
+
+      {/* Fixed search bar */}
+      {searchOpen && (
+        <div style={{
+          position: 'fixed', top: `${fixedH}px`, left: 0, right: 0, zIndex: 48,
+          background: 'var(--bg)', borderBottom: '1px solid var(--border)',
+          padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px',
+        }}>
+          <div style={{
+            flex: 1, display: 'flex', alignItems: 'center', gap: '8px',
+            background: 'var(--card)', border: '1px solid var(--border)',
+            borderRadius: '10px', padding: '8px 12px',
+          }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search conversations..."
+              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }}
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0, display: 'flex', alignItems: 'center' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M18 6L6 18M6 6l12 12"/>
+                </svg>
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setSearchOpen(false)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '4px', flexShrink: 0 }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {/* Scrollable content */}
+      <div style={{ paddingTop: `${contentPaddingTop}px`, paddingBottom: 'calc(var(--bottom-nav-h, 80px) + 20px)' }}>
+
+        {/* Creator inbox tabs */}
+        {isCreator && (
+          <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg)' }}>
+            {INBOX_TABS.map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setInboxTab(key)}
+                style={{
+                  flex: 1, padding: '9px 4px', border: 'none', cursor: 'pointer',
+                  background: 'transparent',
+                  color: inboxTab === key ? 'var(--text)' : 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontWeight: inboxTab === key ? 500 : 400,
+                  fontSize: '11px', letterSpacing: '0.3px',
+                  borderBottom: inboxTab === key ? '2px solid var(--teal)' : '2px solid transparent',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Conversations list */}
+        {fetchError ? (
+          <div style={{ textAlign: 'center', padding: '60px 24px' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
+            <button
+              onClick={() => { setFetchError(false); fetchConversations() }}
+              style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', display: 'block', margin: '0 auto 12px', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Retry
+            </button>
+            <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+              ← Back to Discover
+            </button>
+          </div>
+        ) : loadingConvs ? (
+          <div style={{ padding: '8px 0' }}>
+            {[...Array(5)].map((_, i) => (
+              <div key={i} style={{ display: 'flex', gap: '14px', alignItems: 'center', padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>
+                <div className="skeleton" style={{ width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0 }} />
+                <div style={{ flex: 1 }}>
+                  <div className="skeleton" style={{ height: '13px', width: '55%', marginBottom: '7px', borderRadius: '4px' }} />
+                  <div className="skeleton" style={{ height: '11px', width: '35%', borderRadius: '4px' }} />
                 </div>
+              </div>
+            ))}
+          </div>
+        ) : displayConversations.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '60px 24px' }}>
+            {searchQuery ? (
+              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)' }}>
+                No results for &ldquo;{searchQuery}&rdquo;
+              </p>
+            ) : conversations.length === 0 ? (
+              <>
+                <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>No messages yet</p>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px' }}>
+                  {isCreator ? 'Conversations appear here once fans message you' : 'Add creators to your Roster to start chatting'}
+                </p>
+                {!isCreator && (
+                  <button onClick={() => router.push('/discover')} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}>
+                    Discover Creators
+                  </button>
+                )}
               </>
+            ) : (
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {isCreator && inboxTab !== 'general' ? `No ${inboxTab} conversations` : 'No conversations in this tab'}
+              </p>
+            )}
+          </div>
+        ) : (
+          displayConversations.map(conv => {
+            const other = conv.otherProfile
+            const isBooked = isCreator && bookerIds.has(other?.id)
+            const isSub = isCreator && subscriberIds.has(other?.id)
+            const fanTier = isCreator ? getTier((other as any)?.lifetime_spend ?? 0) : 'Member'
+            return (
+              <div
+                key={conv.id}
+                onClick={() => selectConversation(conv)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '14px',
+                  padding: '14px 20px', cursor: 'pointer',
+                  borderBottom: '1px solid var(--border)', background: 'transparent',
+                  transition: 'background .1s',
+                }}
+              >
+                <div style={{
+                  width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
+                  background: other?.avatar_url ? 'transparent' : 'var(--card)',
+                  border: other?.avatar_url ? 'none' : '1px solid var(--border)',
+                  overflow: 'hidden',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', fontWeight: 300,
+                  color: 'var(--text-muted)',
+                }}>
+                  {other?.avatar_url ? (
+                    <img src={other.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    other?.display_name?.[0]?.toUpperCase() ?? '?'
+                  )}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '15px', fontWeight: 400, color: 'var(--text)', fontFamily: 'Georgia, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px' }}>
+                      {other?.display_name ?? 'Unknown'}
+                    </span>
+                    {isBooked && (
+                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>BOOKED</span>
+                    )}
+                    {isSub && !isBooked && (
+                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>SUB</span>
+                    )}
+                    {fanTier !== 'Member' && (
+                      <span style={{ fontSize: '9px', fontWeight: 500, padding: '2px 7px', borderRadius: '99px', background: getTierColor(fanTier), color: getTierTextColor(fanTier), letterSpacing: '0.06em', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>
+                        {fanTier.toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to open</div>
+                </div>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                  <polyline points="9 18 15 12 9 6"/>
+                </svg>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Floating search FAB */}
+      {!searchOpen && (
+        <button
+          onClick={() => setSearchOpen(true)}
+          style={{
+            position: 'fixed',
+            bottom: 'calc(80px + env(safe-area-inset-bottom))',
+            right: '20px',
+            width: '48px', height: '48px', borderRadius: '50%',
+            background: 'var(--card)', border: '1px solid var(--border)',
+            boxShadow: '0 2px 12px rgba(0,0,0,0.15)',
+            cursor: 'pointer', zIndex: 45,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+          </svg>
+        </button>
+      )}
+
+      {/* Chat pane overlay */}
+      {mobileView === 'chat' && selectedConv && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+          {/* Header */}
+          <div
+            onClick={() => router.push(`/profile/${selectedConv.otherProfile?.id}`)}
+            style={{
+              padding: '12px 16px 10px',
+              paddingTop: 'calc(12px + env(safe-area-inset-top))',
+              borderBottom: '1px solid var(--border)',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              flexShrink: 0, background: 'var(--card)', cursor: 'pointer', position: 'relative',
+            }}
+          >
+            <button
+              onClick={e => { e.stopPropagation(); backToList() }}
+              style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '20px', lineHeight: 1, padding: 0 }}
+            >
+              ←
+            </button>
+            <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }}>
+              {!ghostMode ? (
+                <button onClick={startGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)', color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}>👻</button>
+              ) : (
+                <button onClick={endGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--red)', fontSize: '11px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}>End</button>
+              )}
+            </div>
+            <div style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0, background: selectedConv.otherProfile?.avatar_url ? 'transparent' : 'var(--teal)', border: ghostMode ? '2px solid rgba(155,111,232,0.4)' : 'none', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {selectedConv.otherProfile?.avatar_url ? (
+                <img src={selectedConv.otherProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '16px', fontWeight: 500, color: '#fff' }}>
+                  {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
+                </span>
+              )}
+            </div>
+            <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', marginTop: '4px' }}>
+              {selectedConv.otherProfile?.display_name ?? 'Unknown'}
+            </div>
+            {ghostMode && (
+              <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>GHOST SESSION ACTIVE</div>
             )}
           </div>
 
+          {ghostMode && (
+            <div style={{ background: 'rgba(155,111,232,0.07)', borderBottom: '1px solid rgba(155,111,232,0.15)', padding: '8px 18px', fontSize: '11px', color: GHOST, display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>
+              👻 Messages are not saved. Both sides clear when session ends.
+            </div>
+          )}
+
+          {showFirstMsgBanner && (
+            <div style={{ margin: '8px 16px', padding: '8px 10px 8px 14px', flexShrink: 0, borderLeft: '3px solid var(--teal)', background: 'rgba(13,148,136,0.06)', borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5 }}>Creators prioritize messages from subscribers and bookers</span>
+              <button onClick={() => setShowFirstMsgBanner(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '16px', padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
+            </div>
+          )}
+
+          <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {messages.length === 0 && (
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
+              </div>
+            )}
+            {showTyping && (
+              <div style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '5px', padding: '10px 14px', background: 'var(--card)', borderRadius: '14px 14px 14px 3px', border: '1px solid var(--border)' }}>
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+              </div>
+            )}
+            {messages.map((msg: any, i: number) => {
+              const isMine = msg.sender_id === user?.id
+              const prevMsg = messages[i - 1]
+              const differentSender = i > 0 && (prevMsg as any)?.sender_id !== msg.sender_id
+              return (
+                <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
+                  <div style={{
+                    maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
+                    background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                    color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
+                    borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                    border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
+                    fontFamily: 'Space Grotesk, sans-serif',
+                  }}>
+                    {msg.content}
+                  </div>
+                  {msg.failed ? (
+                    <button onClick={() => retryMessage(msg)} style={{ marginTop: '3px', background: 'none', border: 'none', color: '#ef4444', fontSize: '10px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>Failed · Tap to retry</button>
+                  ) : msg.created_at ? (
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>
+                  ) : null}
+                </div>
+              )
+            })}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <div style={{ padding: '10px 14px', paddingBottom: 'calc(10px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)', background: 'var(--bg)', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--card)', border: `1px solid ${ghostMode ? 'rgba(155,111,232,0.3)' : 'var(--border)'}`, borderRadius: '99px', padding: '2px 2px 2px 16px' }}>
+              <input
+                type="text"
+                value={newMessage}
+                onChange={e => setNewMessage(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && sendMessage()}
+                placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
+                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Space Grotesk, sans-serif' }}
+              />
+              <button
+                onClick={sendMessage}
+                style={{ width: '36px', height: '36px', borderRadius: '50%', border: 'none', background: ghostMode ? GHOST : 'var(--teal)', color: '#fff', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s' }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div style={{
+          position: 'fixed', bottom: 'calc(90px + env(safe-area-inset-bottom))', left: '50%',
+          transform: 'translateX(-50%)',
+          background: 'rgba(30,30,30,0.92)', color: '#fff',
+          padding: '10px 18px', borderRadius: '20px',
+          fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
+          zIndex: 300, whiteSpace: 'nowrap', pointerEvents: 'none',
+        }}>
+          {toast}
+        </div>
+      )}
+
+      <style>{`
+        .story-row { scrollbar-width: none; }
+        .story-row::-webkit-scrollbar { display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+      `}</style>
     </div>
   )
 }
