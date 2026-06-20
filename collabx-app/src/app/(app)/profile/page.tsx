@@ -53,7 +53,7 @@ async function uploadWithTimeout(bucket: string, path: string, file: File): Prom
 // ─── DarkToggle ────────────────────────────────────────────────────────────────
 
 function DarkToggle() {
-  const [dark, setDark] = useState(false)
+  const [dark, setDark] = useState(true)
   useEffect(() => { setDark(document.documentElement.classList.contains('dark')) }, [])
   const toggle = () => {
     const next = !dark

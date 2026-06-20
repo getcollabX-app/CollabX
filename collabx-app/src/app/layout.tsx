@@ -27,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
         <link rel="manifest" href="/manifest.json" />
@@ -36,11 +36,11 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="CollabX" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        {/* Prevent dark-mode flash: apply stored preference before first paint */}
+        {/* Prevent flash: html is dark by default; remove only if user explicitly chose light */}
         <script dangerouslySetInnerHTML={{ __html: `
 try {
-  if (localStorage.getItem('cx-dark') === '1') {
-    document.documentElement.classList.add('dark');
+  if (localStorage.getItem('cx-dark') === '0') {
+    document.documentElement.classList.remove('dark');
   }
 } catch(e) {}
 ` }} />
