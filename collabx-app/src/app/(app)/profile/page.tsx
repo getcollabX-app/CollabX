@@ -41,11 +41,34 @@ async function uploadWithRetry(bucket: string, path: string, file: File, retries
   throw new Error('Upload failed after retries')
 }
 
-async function uploadWithTimeout(bucket: string, path: string, file: File, timeoutMs = 30000): Promise<string> {
+async function uploadWithTimeout(bucket: string, path: string, file: File, timeoutMs = 60000): Promise<string> {
   return Promise.race([
     uploadWithRetry(bucket, path, file),
     new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Upload timed out')), timeoutMs)),
   ])
+}
+
+async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Promise<File> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, maxWidthPx / Math.max(img.naturalWidth, img.naturalHeight))
+      const w = Math.round(img.naturalWidth * scale)
+      const h = Math.round(img.naturalHeight * scale)
+      const canvas = document.createElement('canvas')
+      canvas.width = w; canvas.height = h
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0, w, h)
+      canvas.toBlob(blob => {
+        if (!blob) { resolve(file); return }
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }))
+      }, 'image/jpeg', quality)
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file) }
+    img.src = url
+  })
 }
 
 // ─── DarkToggle ────────────────────────────────────────────────────────────────
@@ -321,10 +344,13 @@ export default function MyProfilePage() {
     meta.setStatus(s => { const n = [...s]; n[index] = 'uploading'; return n })
     meta.setErr(e => { const n = [...e]; n[index] = ''; return n })
     try {
-      const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${file.name}`
       const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type)
-      const timeoutMs = section === 'cards' ? 120000 : isVideo ? 300000 : 120000
-      const url = await uploadWithTimeout('content', path, file, timeoutMs)
+      const toUpload = (section === 'cards' && !isVideo && file.type !== 'image/gif')
+        ? await compressImage(file, 1200, 0.82)
+        : file
+      const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${toUpload.name}`
+      const timeoutMs = section === 'cards' ? 60000 : isVideo ? 300000 : 120000
+      const url = await uploadWithTimeout('content', path, toUpload, timeoutMs)
       meta.ref.current = [...meta.ref.current]
       meta.ref.current[index] = url
       meta.setUrls([...meta.ref.current])
@@ -357,9 +383,10 @@ export default function MyProfilePage() {
     if (!file || !user) return
     setAvatarUploading(true)
     try {
-      const ext = file.name.split('.').pop() ?? 'jpg'
+      const toUpload = file.type !== 'image/gif' ? await compressImage(file, 800, 0.85) : file
+      const ext = file.type === 'image/gif' ? 'gif' : 'jpg'
       const path = `${user.id}/avatar.${ext}`
-      const rawUrl = await uploadWithTimeout('avatars', path, file, 60000)
+      const rawUrl = await uploadWithTimeout('avatars', path, toUpload, 60000)
       const publicUrl = `${rawUrl}?t=${Date.now()}`
       await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', user.id)
       setAvatarUrl(publicUrl)

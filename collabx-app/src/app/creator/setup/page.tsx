@@ -81,17 +81,40 @@ async function uploadWithRetry(bucket: string, path: string, file: File, retries
       const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
       return urlData.publicUrl
     }
-    if (attempt < retries) await new Promise(r => setTimeout(r, 1000 * attempt))
+    if (attempt < retries) await new Promise(r => setTimeout(r, Math.pow(3, attempt - 1) * 1000))
     else throw new Error(error?.message ?? 'Upload failed')
   }
   throw new Error('Upload failed after retries')
 }
 
-async function uploadWithTimeout(bucket: string, path: string, file: File, timeoutMs = 30000): Promise<string> {
+async function uploadWithTimeout(bucket: string, path: string, file: File, timeoutMs = 60000): Promise<string> {
   return Promise.race([
     uploadWithRetry(bucket, path, file),
     new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Upload timed out')), timeoutMs)),
   ])
+}
+
+async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Promise<File> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, maxWidthPx / Math.max(img.naturalWidth, img.naturalHeight))
+      const w = Math.round(img.naturalWidth * scale)
+      const h = Math.round(img.naturalHeight * scale)
+      const canvas = document.createElement('canvas')
+      canvas.width = w; canvas.height = h
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0, w, h)
+      canvas.toBlob(blob => {
+        if (!blob) { resolve(file); return }
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }))
+      }, 'image/jpeg', quality)
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file) }
+    img.src = url
+  })
 }
 
 async function logUploadAttempt(userId: string, file: File) {
@@ -834,7 +857,8 @@ export default function SetupPage() {
     setCardErrors(p => { const n = [...p]; n[i] = ''; return n })
     setCardStatuses(p => { const n = [...p]; n[i] = 'uploading'; return n })
     try {
-      const url = await uploadWithTimeout('content', `${user!.id}/cards/${Date.now()}-${file.name}`, file, 120000)
+      const toUpload = !isGif ? await compressImage(file, 1200, 0.82) : file
+      const url = await uploadWithTimeout('content', `${user!.id}/cards/${Date.now()}-${toUpload.name}`, toUpload, 60000)
       setCardUrls(prev => {
         const next = [...prev]; next[i] = url
         supabase.from('profiles').update({ discovery_card_urls: next.filter(Boolean) } as any).eq('id', user!.id)
