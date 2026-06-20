@@ -12,7 +12,7 @@ type BookingAudience = 'all' | 'studios' | 'fans' | 'creators' | 'none' | ''
 
 // ── constants ─────────────────────────────────────────────────────────────────
 
-const TOTAL_SCREENS = 16
+const TOTAL_SCREENS = 14
 
 const CATEGORIES = [
   'Solo', 'Couples', 'Duo Shoots', 'Threesomes', 'Group', 'Editorial',
@@ -312,7 +312,7 @@ function AgeConfirmModal({ age, onConfirm, onCancel }: { age: number; onConfirm:
   )
 }
 
-// ── MediaSlot — per-slot component for screens 9/11/12 ───────────────────────
+// ── MediaSlot — per-slot component for screen 9 ──────────────────────────────
 
 function MediaSlot({
   url, status, error, gifWarn, accept, onFile, onRetry, aspect,
@@ -359,20 +359,6 @@ function MediaSlot({
       </div>
       {error && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{error}</span>}
       {gifWarn && !error && <span style={{ fontSize: '10px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif' }}>Keep GIFs under 2s</span>}
-    </div>
-  )
-}
-
-// ── VideoPreviewPanel ─────────────────────────────────────────────────────────
-
-function VideoPreviewPanel({ objUrl, onUse, onCancel }: { objUrl: string; onUse: () => void; onCancel: () => void }) {
-  return (
-    <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden', marginBottom: '20px' }}>
-      <video src={objUrl} controls autoPlay muted playsInline style={{ width: '100%', maxHeight: '320px', display: 'block', background: '#000' }} />
-      <div style={{ display: 'flex', gap: '10px', padding: '14px' }}>
-        <button onClick={onCancel} style={{ flex: 1, padding: '11px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Choose different</button>
-        <button onClick={onUse} style={{ flex: 2, padding: '11px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Use this video</button>
-      </div>
     </div>
   )
 }
@@ -487,22 +473,7 @@ export default function SetupPage() {
   const [heightInches, setHeightInches] = useState('')
   const [cardShowHeight, setCardShowHeight] = useState(false)
 
-  // Screen 11 — preview content
-  const [previewUrls, setPreviewUrls] = useState<string[]>(Array(5).fill(''))
-  const [previewStatuses, setPreviewStatuses] = useState<SlotStatus[]>(Array(5).fill('idle'))
-  const [previewErrors, setPreviewErrors] = useState<string[]>(Array(5).fill(''))
-  const previewRetryFiles = useRef<(File | null)[]>(Array(5).fill(null))
-  const [previewPending, setPreviewPending] = useState<{ file: File; slot: number; objUrl: string } | null>(null)
-
-  // Screen 12 — vault
-  const [vaultUrls, setVaultUrls] = useState<string[]>(Array(6).fill(''))
-  const [vaultStatuses, setVaultStatuses] = useState<SlotStatus[]>(Array(6).fill('idle'))
-  const [vaultErrors, setVaultErrors] = useState<string[]>(Array(6).fill(''))
-  const vaultRetryFiles = useRef<(File | null)[]>(Array(6).fill(null))
-  const [vaultPending, setVaultPending] = useState<{ file: File; slot: number; objUrl: string } | null>(null)
-  const [vaultPrice, setVaultPrice] = useState('')
-
-  // Screen 13 — booking
+  // Screen 11 — booking
   const [bookingAudience, setBookingAudience] = useState<BookingAudience>('')
 
   // Screen 14 — rates
@@ -554,8 +525,8 @@ export default function SetupPage() {
   }, [])
 
   useEffect(() => {
-    if (step === 15 && !capturedDataUrl) startCamera()
-    return () => { if (step === 15) stopCamera() }
+    if (step === 13 && !capturedDataUrl) startCamera()
+    return () => { if (step === 13) stopCamera() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
@@ -604,16 +575,6 @@ export default function SetupPage() {
           const arr = [...pd.discovery_card_urls as string[]]; while (arr.length < 6) arr.push('')
           setCardUrls(arr); setCardStatuses(arr.map(u => u ? 'done' : 'idle'))
         }
-        if (Array.isArray(pd.preview_content_urls) && pd.preview_content_urls.length) {
-          const arr = [...pd.preview_content_urls as string[]]; while (arr.length < 5) arr.push('')
-          setPreviewUrls(arr); setPreviewStatuses(arr.map(u => u ? 'done' : 'idle'))
-        }
-        if (Array.isArray(pd.exclusive_content_urls) && pd.exclusive_content_urls.length) {
-          const arr = [...pd.exclusive_content_urls as string[]]; while (arr.length < 6) arr.push('')
-          setVaultUrls(arr); setVaultStatuses(arr.map(u => u ? 'done' : 'idle'))
-          setVaultErrors(Array(arr.length).fill(''))
-        }
-        if ((pd as any).content_unlock_price) setVaultPrice(String((pd as any).content_unlock_price))
         if ((pd as any).verification_selfie_url) { setSelfieUrl((pd as any).verification_selfie_url); setSelfieUploaded(true); setSelfieStatus('done') }
       }
       if (ld) {
@@ -640,11 +601,9 @@ export default function SetupPage() {
       if (pd?.city) start = 8
       if (ld && Array.isArray(ld.categories) && ld.categories.length > 0) start = 9
       if (pd?.discovery_card_urls && Array.isArray(pd.discovery_card_urls) && (pd.discovery_card_urls as string[]).filter(Boolean).length > 0) start = 10
-      if (pd?.preview_content_urls && Array.isArray(pd.preview_content_urls) && (pd.preview_content_urls as string[]).filter(Boolean).length > 0) start = 11
-      if (pd?.exclusive_content_urls && Array.isArray(pd.exclusive_content_urls) && (pd.exclusive_content_urls as string[]).filter(Boolean).length > 0) start = 12
-      if (ld?.booking_audience) start = 13
-      if ((ld as any)?.fan_rates?.length > 0 || (ld as any)?.creator_rates?.length > 0 || ld?.studio_rate_type === 'fixed') start = 14
-      if ((pd as any)?.verification_selfie_url) start = 15
+      if (ld?.booking_audience) start = 11
+      if ((ld as any)?.fan_rates?.length > 0 || (ld as any)?.creator_rates?.length > 0 || ld?.studio_rate_type === 'fixed') start = 12
+      if ((pd as any)?.verification_selfie_url) start = 13
 
       const saved = (pd as any)?.setup_step
       if (saved && saved > start) start = saved
@@ -708,15 +667,6 @@ export default function SetupPage() {
     const cm = ft > 0 || inc > 0 ? Math.round(ft * 30.48 + inc * 2.54) : null
     const { error: e } = await supabase.from('profiles').update({ height_cm: cm, card_show_height: cardShowHeight } as any).eq('id', user!.id)
     return e?.message ?? null
-  }
-
-  const saveVaultPrice = async (): Promise<string | null> => {
-    const price = parseFloat(vaultPrice)
-    if (price > 0) {
-      const { error: e } = await supabase.from('profiles').update({ content_unlock_price: price } as any).eq('id', user!.id)
-      return e?.message ?? null
-    }
-    return null
   }
 
   const saveBookingAudience = async (): Promise<string | null> => {
@@ -814,102 +764,6 @@ export default function SetupPage() {
     }
   }
 
-  // ── preview/vault upload ────────────────────────────────────────────────────
-
-  const handlePreviewFile = (i: number, file: File) => {
-    const err = validateFileMedia(file)
-    if (err) {
-      if (ALLOWED_VIDEO_TYPES.includes(file.type) && file.size > 500 * 1024 * 1024) {
-        logUploadAttempt(user!.id, file)
-      }
-      setPreviewErrors(p => { const n = [...p]; n[i] = err; return n }); return
-    }
-    if (ALLOWED_VIDEO_TYPES.includes(file.type)) {
-      const objUrl = URL.createObjectURL(file)
-      setPreviewPending({ file, slot: i, objUrl }); return
-    }
-    uploadPreviewFile(i, file)
-  }
-
-  const uploadPreviewFile = async (i: number, file: File) => {
-    previewRetryFiles.current[i] = file
-    setPreviewErrors(p => { const n = [...p]; n[i] = ''; return n })
-    setPreviewStatuses(p => { const n = [...p]; n[i] = 'uploading'; return n })
-    try {
-      const url = await uploadWithTimeout('content', `${user!.id}/preview/${Date.now()}-${file.name}`, file, 300000)
-      setPreviewUrls(prev => {
-        const next = [...prev]; next[i] = url
-        supabase.from('profiles').update({ preview_content_urls: next.filter(Boolean) } as any).eq('id', user!.id)
-        return next
-      })
-      setPreviewStatuses(p => { const n = [...p]; n[i] = 'done'; return n })
-    } catch (e: any) {
-      setPreviewErrors(p => { const n = [...p]; n[i] = e.message ?? 'Upload failed'; return n })
-      setPreviewStatuses(p => { const n = [...p]; n[i] = 'error'; return n })
-    }
-  }
-
-  const confirmPreviewVideo = () => {
-    if (!previewPending) return
-    const { file, slot, objUrl } = previewPending
-    setPreviewPending(null)
-    URL.revokeObjectURL(objUrl)
-    uploadPreviewFile(slot, file)
-  }
-
-  const handleVaultFile = (i: number, file: File) => {
-    const err = validateFileMedia(file)
-    if (err) {
-      if (ALLOWED_VIDEO_TYPES.includes(file.type) && file.size > 500 * 1024 * 1024) {
-        logUploadAttempt(user!.id, file)
-      }
-      setVaultErrors(p => { const n = [...p]; n[i] = err; return n }); return
-    }
-    if (ALLOWED_VIDEO_TYPES.includes(file.type)) {
-      const objUrl = URL.createObjectURL(file)
-      setVaultPending({ file, slot: i, objUrl }); return
-    }
-    uploadVaultFile(i, file)
-  }
-
-  const uploadVaultFile = async (i: number, file: File) => {
-    if (vaultRetryFiles.current.length <= i) vaultRetryFiles.current.push(...Array(i - vaultRetryFiles.current.length + 1).fill(null))
-    vaultRetryFiles.current[i] = file
-    setVaultErrors(p => { const n = [...p]; n[i] = ''; return n })
-    setVaultStatuses(p => { const n = [...p]; n[i] = 'uploading'; return n })
-    try {
-      const url = await uploadWithTimeout('content', `${user!.id}/vault/${Date.now()}-${file.name}`, file, 300000)
-      setVaultUrls(prev => {
-        const next = [...prev]; next[i] = url
-        // grow if no empty slot left
-        if (!next.includes('')) { next.push('', '', ''); }
-        supabase.from('profiles').update({ exclusive_content_urls: next.filter(Boolean) } as any).eq('id', user!.id)
-        return next
-      })
-      setVaultStatuses(prev => {
-        const next = [...prev]; next[i] = 'done'
-        if (!vaultUrls.filter((_, idx) => idx !== i).includes('')) next.push('idle', 'idle', 'idle')
-        return next
-      })
-      setVaultErrors(prev => {
-        const next = [...prev]
-        if (!vaultUrls.filter((_, idx) => idx !== i).includes('')) next.push('', '', '')
-        return next
-      })
-    } catch (e: any) {
-      setVaultErrors(p => { const n = [...p]; n[i] = e.message ?? 'Upload failed'; return n })
-      setVaultStatuses(p => { const n = [...p]; n[i] = 'error'; return n })
-    }
-  }
-
-  const confirmVaultVideo = () => {
-    if (!vaultPending) return
-    const { file, slot, objUrl } = vaultPending
-    setVaultPending(null)
-    URL.revokeObjectURL(objUrl)
-    uploadVaultFile(slot, file)
-  }
-
   // ── camera / selfie ─────────────────────────────────────────────────────────
 
   const takePhoto = () => {
@@ -964,8 +818,8 @@ export default function SetupPage() {
       } as any)
       await supabase.from('profiles').update({ verification_status: 'pending' } as any).eq('id', user!.id)
       stopCamera()
-      await supabase.from('profiles').update({ setup_step: 16 } as any).eq('id', user!.id)
-      setStep(16); window.scrollTo(0, 0)
+      await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
+      setStep(14); window.scrollTo(0, 0)
     } catch (e: any) {
       setError(e.message ?? 'Failed to submit verification')
     }
@@ -978,7 +832,7 @@ export default function SetupPage() {
     setSaving(true); setError('')
     try {
       await supabase.from('creator_listings').upsert({ profile_id: user!.id, visible: true, setup_complete: true }, { onConflict: 'profile_id' })
-      await supabase.from('profiles').update({ setup_step: 16 } as any).eq('id', user!.id)
+      await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
       fetch('/api/notify/welcome', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: user!.email, displayName: profile?.display_name ?? displayName }),
@@ -993,9 +847,9 @@ export default function SetupPage() {
 
   const goBack = () => {
     setError('')
-    if (step === 15) stopCamera()
+    if (step === 13) stopCamera()
     let prev = step - 1
-    if (prev === 14 && bookingAudience === 'none') prev = 13
+    if (prev === 12 && bookingAudience === 'none') prev = 11
     setStep(Math.max(1, prev)); window.scrollTo(0, 0)
   }
 
@@ -1005,7 +859,6 @@ export default function SetupPage() {
 
   const wordCount = countWords(bio)
   const wordsLeft = 150 - wordCount
-  const vaultPriceValid = parseFloat(vaultPrice) >= 1
 
   return (
     <>
@@ -1024,8 +877,8 @@ export default function SetupPage() {
         `).join('')}
       `}</style>
 
-      {/* Confetti — screen 16 only */}
-      {step === 16 && (
+      {/* Confetti — screen 14 only */}
+      {step === 14 && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 490, pointerEvents: 'none', overflow: 'hidden' }}>
           {CONFETTI_ITEMS.map(c => (
             <div key={c.id} style={{
@@ -1237,76 +1090,8 @@ export default function SetupPage() {
               </div>
             )}
 
-            {/* ── Screen 11: Preview Content ── */}
+            {/* ── Screen 11: Booking Preferences ── */}
             {step === 11 && (
-              <div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <div><h2 style={{ ...headingStyle, marginBottom: '6px' }}>Add your preview content</h2><p style={{ ...subStyle, marginBottom: 0 }}>Visible to everyone on your profile. Images up to 10MB, videos up to 500MB.</p></div>
-                  <button onClick={() => advanceTo(12)} style={skipBtnStyle}>Skip</button>
-                </div>
-                {previewPending && (
-                  <VideoPreviewPanel
-                    objUrl={previewPending.objUrl}
-                    onUse={confirmPreviewVideo}
-                    onCancel={() => { URL.revokeObjectURL(previewPending.objUrl); setPreviewPending(null) }}
-                  />
-                )}
-                {!previewPending && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginTop: '24px', marginBottom: '28px' }}>
-                    {previewUrls.map((url, i) => (
-                      <MediaSlot
-                        key={i} url={url} status={previewStatuses[i]} error={previewErrors[i]}
-                        accept="image/*,video/mp4,video/quicktime,video/webm" aspect="1"
-                        onFile={f => handlePreviewFile(i, f)}
-                        onRetry={() => { if (previewRetryFiles.current[i]) uploadPreviewFile(i, previewRetryFiles.current[i]!) }}
-                      />
-                    ))}
-                  </div>
-                )}
-                {!previewPending && <button onClick={() => advanceTo(12)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>}
-              </div>
-            )}
-
-            {/* ── Screen 12: Vault ── */}
-            {step === 12 && (
-              <div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <div><h2 style={{ ...headingStyle, marginBottom: '6px' }}>Add your exclusive content</h2><p style={{ ...subStyle, marginBottom: 0 }}>Fans pay once to unlock. Images up to 10MB, videos up to 500MB.</p></div>
-                  <button onClick={() => advanceTo(13, saveVaultPrice)} style={skipBtnStyle}>Skip</button>
-                </div>
-                <div style={{ marginTop: '24px', marginBottom: '20px' }}>
-                  <label style={labelStyle}>Unlock Price</label>
-                  <div style={{ position: 'relative' }}>
-                    <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', zIndex: 1 }}>$</span>
-                    <input type="number" inputMode="decimal" value={vaultPrice} onChange={e => setVaultPrice(e.target.value)} placeholder="9.99" min="1" style={{ ...inputStyle, paddingLeft: '26px' }} />
-                  </div>
-                  {!vaultPriceValid && <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px' }}>Set a price to start uploading</p>}
-                </div>
-                {vaultPending && (
-                  <VideoPreviewPanel
-                    objUrl={vaultPending.objUrl}
-                    onUse={confirmVaultVideo}
-                    onCancel={() => { URL.revokeObjectURL(vaultPending.objUrl); setVaultPending(null) }}
-                  />
-                )}
-                {!vaultPending && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '28px', opacity: vaultPriceValid ? 1 : 0.4, pointerEvents: vaultPriceValid ? 'auto' : 'none' }}>
-                    {vaultUrls.map((url, i) => (
-                      <MediaSlot
-                        key={i} url={url} status={vaultStatuses[i]} error={vaultErrors[i] ?? ''}
-                        accept="image/*,video/mp4,video/quicktime,video/webm" aspect="1"
-                        onFile={f => handleVaultFile(i, f)}
-                        onRetry={() => { if (vaultRetryFiles.current[i]) uploadVaultFile(i, vaultRetryFiles.current[i]!) }}
-                      />
-                    ))}
-                  </div>
-                )}
-                {!vaultPending && <button onClick={() => advanceTo(13, saveVaultPrice)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>}
-              </div>
-            )}
-
-            {/* ── Screen 13: Booking Preferences ── */}
-            {step === 13 && (
               <div>
                 <h2 style={headingStyle}>Who can book you?</h2>
                 <p style={subStyle}>You can change this anytime from your profile.</p>
@@ -1331,7 +1116,7 @@ export default function SetupPage() {
                     setSaving(true); setError('')
                     const err = await saveBookingAudience()
                     if (err) { setError(err); setSaving(false); return }
-                    const next = bookingAudience === 'none' ? 15 : 14
+                    const next = bookingAudience === 'none' ? 13 : 12
                     await supabase.from('profiles').update({ setup_step: next } as any).eq('id', user!.id)
                     setStep(next); setSaving(false); window.scrollTo(0, 0)
                   }}
@@ -1343,12 +1128,12 @@ export default function SetupPage() {
               </div>
             )}
 
-            {/* ── Screen 14: Rates ── */}
-            {step === 14 && (
+            {/* ── Screen 12: Rates ── */}
+            {step === 12 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>Set your rates</h2>
-                  <button onClick={() => advanceTo(15)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(13)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <p style={subStyle}>Help bookers know what to expect.</p>
 
@@ -1400,12 +1185,12 @@ export default function SetupPage() {
                   </div>
                   <Toggle on={ratesRosterOnly} onToggle={() => setRatesRosterOnly(p => !p)} />
                 </div>
-                <button onClick={() => advanceTo(15, saveRates)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(13, saveRates)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 15: Verification ── */}
-            {step === 15 && (
+            {/* ── Screen 13: Verification ── */}
+            {step === 13 && (
               <div>
                 <h2 style={headingStyle}>Let people know it&apos;s really you</h2>
                 <p style={subStyle}>Get a gold checkmark on your profile.</p>
@@ -1514,14 +1299,14 @@ export default function SetupPage() {
                 <button onClick={submitVerification} disabled={!selfieUploaded || verificationSubmitting} style={primaryBtn(!selfieUploaded || verificationSubmitting)}>
                   {verificationSubmitting ? 'Submitting…' : 'Submit for Verification'}
                 </button>
-                <button onClick={() => { stopCamera(); advanceTo(16) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
+                <button onClick={() => { stopCamera(); advanceTo(14) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
                   Skip for now — you can verify later from your Me tab
                 </button>
               </div>
             )}
 
-            {/* ── Screen 16: Go Live ── */}
-            {step === 16 && (
+            {/* ── Screen 14: Go Live ── */}
+            {step === 14 && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: '20px', paddingBottom: '40px' }}>
                 <div style={{ width: '100px', height: '100px', borderRadius: '24px', overflow: 'hidden', background: '#040404', marginBottom: '32px', animation: 'logoGlow 2s ease-in-out infinite alternate' }}>
                   <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1532,8 +1317,11 @@ export default function SetupPage() {
                 <p style={{ fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65, marginBottom: '16px' }}>
                   Bookers can now discover and book you.
                 </p>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '40px' }}>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '16px' }}>
                   Head to your Me tab and turn on <strong style={{ color: 'var(--text)' }}>Available Now</strong> if you&apos;re open to immediate bookings. The green dot means you&apos;re active right now — that&apos;s different from being live.
+                </p>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '40px' }}>
+                  You can also upload preview content and exclusive content from the Content tab in your Me page.
                 </p>
                 <button onClick={goLive} disabled={saving} style={{ ...primaryBtn(saving), maxWidth: '320px' }}>
                   {saving ? 'Going live…' : 'Start Discovering →'}

@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase'
 import { getTier, getTierColor, getTierTextColor, getNextTier, getNextTierThreshold } from '@/lib/tiers'
 import { MediaViewer, ViewerItem, isVideoUrl } from '@/components/MediaViewer'
 
+declare global { interface Window { __collabxUploading?: boolean } }
+
 // ─── Upload helpers ────────────────────────────────────────────────────────────
 
 type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
@@ -216,6 +218,20 @@ export default function MyProfilePage() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, loading, isCreator])
+
+  const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading')
+
+  useEffect(() => {
+    window.__collabxUploading = isUploading
+  }, [isUploading])
+
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (window.__collabxUploading) { e.preventDefault(); e.returnValue = '' }
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [])
 
   const fetchCreatorStats = async () => {
     if (!user) return

@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
+
+declare global { interface Window { __collabxUploading?: boolean } }
 
 const CompassIcon = ({ size = 22 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24"
@@ -64,12 +65,29 @@ export default function BottomNav() {
   const pathname = usePathname()
   const router = useRouter()
   const [showPrompt, setShowPrompt] = useState(false)
+  const [showUploadWarning, setShowUploadWarning] = useState(false)
+
+  const navigate = (href: string) => {
+    if (window.__collabxUploading) { setShowUploadWarning(true); return }
+    router.push(href)
+  }
 
   const isHidden = HIDDEN_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'))
   if (isHidden) return null
 
   return (
     <>
+      {/* Upload warning modal */}
+      {showUploadWarning && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+          <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '320px', border: '1px solid var(--border)' }}>
+            <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Upload in progress</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>A file is still uploading. Please wait until it finishes before leaving this page.</p>
+            <button onClick={() => setShowUploadWarning(false)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>OK</button>
+          </div>
+        </div>
+      )}
+
       {/* Login prompt — slides up above the nav bar */}
       {!user && showPrompt && (
         <>
@@ -154,9 +172,9 @@ export default function BottomNav() {
           }
 
           return (
-            <Link
+            <button
               key={href}
-              href={href}
+              onClick={() => navigate(href)}
               style={{
                 flex: 1,
                 display: 'flex', flexDirection: 'column',
@@ -165,7 +183,7 @@ export default function BottomNav() {
                 color: active ? 'var(--teal)' : 'var(--text)',
                 opacity: active ? 1 : 0.45,
                 transition: 'color .15s, opacity .15s',
-                textDecoration: 'none',
+                background: 'none', border: 'none', cursor: 'pointer', padding: 0,
               }}
             >
               {icon}
@@ -177,7 +195,7 @@ export default function BottomNav() {
               }}>
                 {label}
               </span>
-            </Link>
+            </button>
           )
         })}
       </nav>
