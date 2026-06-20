@@ -35,16 +35,16 @@ async function uploadWithRetry(bucket: string, path: string, file: File, retries
       const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
       return urlData.publicUrl
     }
-    if (attempt < retries) await new Promise(r => setTimeout(r, 1000 * attempt))
+    if (attempt < retries) await new Promise(r => setTimeout(r, Math.pow(3, attempt - 1) * 1000))
     else throw new Error(error?.message ?? 'Upload failed')
   }
   throw new Error('Upload failed after retries')
 }
 
-async function uploadWithTimeout(bucket: string, path: string, file: File): Promise<string> {
+async function uploadWithTimeout(bucket: string, path: string, file: File, timeoutMs = 30000): Promise<string> {
   return Promise.race([
     uploadWithRetry(bucket, path, file),
-    new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Upload timed out')), 30000)),
+    new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Upload timed out')), timeoutMs)),
   ])
 }
 
@@ -322,7 +322,9 @@ export default function MyProfilePage() {
     meta.setErr(e => { const n = [...e]; n[index] = ''; return n })
     try {
       const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${file.name}`
-      const url = await uploadWithTimeout('content', path, file)
+      const isVideo = ALLOWED_VIDEO_TYPES.includes(file.type)
+      const timeoutMs = section === 'cards' ? 120000 : isVideo ? 300000 : 120000
+      const url = await uploadWithTimeout('content', path, file, timeoutMs)
       meta.ref.current = [...meta.ref.current]
       meta.ref.current[index] = url
       meta.setUrls([...meta.ref.current])
@@ -357,10 +359,8 @@ export default function MyProfilePage() {
     try {
       const ext = file.name.split('.').pop() ?? 'jpg'
       const path = `${user.id}/avatar.${ext}`
-      const { error: upErr } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
-      if (upErr) throw upErr
-      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(path)
-      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`
+      const rawUrl = await uploadWithTimeout('avatars', path, file, 60000)
+      const publicUrl = `${rawUrl}?t=${Date.now()}`
       await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', user.id)
       setAvatarUrl(publicUrl)
       refreshProfile()
