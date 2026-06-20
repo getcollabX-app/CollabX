@@ -29,8 +29,20 @@ const ChatIcon = () => (
 )
 
 const FeedIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+    <rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" opacity="0.9"/>
+    <rect x="13" y="3" width="8" height="8" rx="1.5" fill="currentColor" opacity="0.9"/>
+    <rect x="3" y="13" width="8" height="8" rx="1.5" fill="currentColor" opacity="0.9"/>
+    <rect x="13" y="13" width="8" height="8" rx="1.5" fill="currentColor" opacity="0.9"/>
+  </svg>
+)
+
+const CalendarIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <polygon points="5 3 19 12 5 21 5 3" fill="currentColor" stroke="none" opacity="0.9"/>
+    <rect x="3" y="4" width="18" height="18" rx="2"/>
+    <line x1="16" y1="2" x2="16" y2="6"/>
+    <line x1="8" y1="2" x2="8" y2="6"/>
+    <line x1="3" y1="10" x2="21" y2="10"/>
   </svg>
 )
 
@@ -42,14 +54,15 @@ const UserIcon = () => (
 )
 
 const NAV_ITEMS = [
-  { href: '/discover', label: 'Discover', icon: <CompassIcon /> },
-  { href: '/chat',     label: 'Chat',     icon: <ChatIcon /> },
-  { href: '/feed',     label: 'Feed',     icon: <FeedIcon /> },
-  { href: '/profile',  label: 'Me',       icon: <UserIcon /> },
+  { href: '/discover',  label: 'Discover',  icon: <CompassIcon /> },
+  { href: '/feed',      label: 'Feed',      icon: <FeedIcon /> },
+  { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
+  { href: '/chat',      label: 'Chat',      icon: <ChatIcon /> },
+  { href: '/profile',   label: 'Me',        icon: <UserIcon /> },
 ]
 
 // Protected hrefs require auth — tapping them while logged out shows a login prompt
-const PROTECTED = new Set(['/bookings', '/chat', '/feed', '/profile'])
+const PROTECTED = new Set(['/feed', '/bookings', '/chat', '/profile'])
 
 // Paths where the nav should not appear at all (auth flows, setup wizard, payment)
 const HIDDEN_PREFIXES = ['/signin', '/signup', '/creator/setup', '/studio/signup', '/payment']
