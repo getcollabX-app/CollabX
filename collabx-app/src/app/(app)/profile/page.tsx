@@ -691,7 +691,7 @@ export default function MyProfilePage() {
               onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }} />
             {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', true)}
 
-            <div style={{ padding: '16px 16px 0' }}>
+            <div style={{ padding: '16px 16px 24px' }}>
               <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Vault Unlock Price</p>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <div style={{ position: 'relative', flex: 1, maxWidth: '160px' }}>
@@ -706,21 +706,6 @@ export default function MyProfilePage() {
               </div>
             </div>
 
-            <div style={{ padding: '20px 16px 0' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>Discovery Cards</p>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', lineHeight: 1.5 }}>Photos shown on the Discover swipe deck.</p>
-              <input ref={cardMultiRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
-                onChange={e => { if (e.target.files?.length) handleMultiFiles('cards', e.target.files, cardUrlsRef, cardStatus); e.target.value = '' }} />
-              {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4')}
-            </div>
-
-            <div style={{ padding: '20px 16px 24px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 4px' }}>Preview Content</p>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', lineHeight: 1.5 }}>Visible to everyone on your profile.</p>
-              <input ref={previewMultiRef} type="file" accept={MEDIA_ACCEPT} multiple style={{ display: 'none' }}
-                onChange={e => { if (e.target.files?.length) handleMultiFiles('preview', e.target.files, previewUrlsRef, previewStatus); e.target.value = '' }} />
-              {renderSlots('preview', previewUrls, previewStatus, previewErr, previewUrlsRef, previewSlotRefs, previewMultiRef, MEDIA_ACCEPT, '1')}
-            </div>
           </div>
         )}
 
