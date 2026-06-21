@@ -543,15 +543,15 @@ export default function DiscoverPage() {
           discovery_card_urls: Array.isArray(row.discovery_card_urls) ? row.discovery_card_urls : null,
         },
       })) as Creator[]
-      setCreators(mapped)
+      setCreators(user ? mapped.filter(c => c.profile_id !== user.id) : mapped)
       setFetching(false)
       return
     }
 
-    // Fallback to basic query if RPC unavailable
+    // Fallback to basic query if RPC unavailable — explicit columns to avoid jsonb issues
     const { data: fallbackData, error: fallbackErr } = await supabase
       .from('creator_listings')
-      .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, created_at, profiles(*)')
+      .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified)')
       .eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
@@ -561,8 +561,9 @@ export default function DiscoverPage() {
       setFetching(false)
       return
     }
-    console.log('[Discover] fallback returned', fallbackData?.length, 'rows (visible=true)')
-    if (!fallbackData || fallbackData.length === 0) {
+    const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id)
+    console.log('[Discover] fallback returned', fallbackData?.length, 'rows (visible=true), after user-filter:', fallbackFiltered.length)
+    if (fallbackFiltered.length === 0) {
       // Diagnostic: check if any listings exist at all
       const { data: anyData, error: anyErr } = await supabase
         .from('creator_listings')
@@ -571,7 +572,7 @@ export default function DiscoverPage() {
       console.log('[Discover] diagnostic (no visible filter):', anyData?.length, 'rows, error:', anyErr)
       if (anyData) console.log('[Discover] sample rows:', JSON.stringify(anyData.slice(0, 3)))
     }
-    setCreators(fallbackData as unknown as Creator[])
+    setCreators(fallbackFiltered as unknown as Creator[])
     setFetching(false)
   }
 

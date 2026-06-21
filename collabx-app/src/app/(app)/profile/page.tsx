@@ -489,6 +489,21 @@ export default function MyProfilePage() {
     </div>
   )
 
+  // Diagnostic — check what user_type is actually resolving to
+  console.log('[Me] profile.user_type:', profile.user_type, '→ isCreator:', isCreator)
+
+  // If user_type is unset, don't silently default to fan view — prompt setup
+  if (!profile.user_type) return (
+    <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div style={{ textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Complete your setup</p>
+        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>Your account type isn&apos;t configured yet.</p>
+        <button onClick={() => router.push('/creator/setup')} style={{ padding: '12px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', display: 'block', width: '100%', fontWeight: 500 }}>Creator Setup</button>
+        <button onClick={async () => { await signOut() }} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
+      </div>
+    </div>
+  )
+
   // ── Top bar (shared) ──────────────────────────────────────────────────────────
 
   const topBar = (
@@ -587,7 +602,7 @@ export default function MyProfilePage() {
 
         {showRosterSheet && (
           <BottomSheet onClose={() => setShowRosterSheet(false)}>
-            <div style={{ padding: '8px 0 24px', maxHeight: '60vh', overflowY: 'auto' }}>
+            <div style={{ padding: '8px 0 0', maxHeight: 'calc(100dvh - 120px - env(safe-area-inset-bottom))', overflowY: 'auto', paddingBottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
               <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Your Roster</p>
               {rosterList.length === 0
                 ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>No creators yet</p>
@@ -687,13 +702,14 @@ export default function MyProfilePage() {
             </div>
           )}
 
-          {/* Token ribbon */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--card)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
-              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)' }}>{tokenBalance}</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>tokens</span>
-            </div>
-            <button onClick={() => router.push('/credits')} style={{ fontSize: '12px', color: 'rgba(168,85,247,1)', fontFamily: 'Space Grotesk, sans-serif', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 500 }}>Buy →</button>
+          {/* Token balance — subtle inline */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '14px' }}>
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+              <circle cx="6.5" cy="6.5" r="6.5" fill="#F59E0B"/>
+              <circle cx="6.5" cy="6.5" r="4.5" fill="#FCD34D" opacity="0.6"/>
+              <circle cx="4.5" cy="4.5" r="1.5" fill="#FDE68A" opacity="0.35"/>
+            </svg>
+            <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{tokenBalance}</span>
           </div>
         </div>
 
