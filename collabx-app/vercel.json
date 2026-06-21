@@ -3,6 +3,10 @@
     {
       "path": "/api/boosts/expire",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/stories/expire",
+      "schedule": "0 * * * *"
     }
   ]
 }

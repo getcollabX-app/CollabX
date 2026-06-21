@@ -5,6 +5,8 @@ import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import StoryViewer from '@/components/StoryViewer'
+import type { Story } from '@/components/StoryViewer'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -156,6 +158,8 @@ function PublicProfilePage() {
   const [listing, setListing] = useState<CreatorListing | null>(null)
   const [tokenEarned, setTokenEarned] = useState<number | null>(null)
   const [hasStories, setHasStories] = useState(false)
+  const [profileStories, setProfileStories] = useState<Story[]>([])
+  const [showProfileStories, setShowProfileStories] = useState(false)
   const [reels, setReels] = useState<Reel[]>([])
   const [taggedReels, setTaggedReels] = useState<TaggedReel[]>([])
   const [fansCount, setFansCount] = useState(0)
@@ -201,7 +205,7 @@ function PublicProfilePage() {
       supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_age, card_show_bio, card_show_height, date_of_birth, height_cm, content_unlock_price, exclusive_content_urls, available_now').eq('id', profileId).single(),
       supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(),
       supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(),
-      supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
+      (supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
       supabase.from('reels').select('id, video_url, thumbnail_url, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }),
       supabase.from('roster').select('*', { count: 'exact', head: true }).eq('creator_id', profileId).in('status', ['trial', 'subscribed']),
       supabase.from('roster').select('*', { count: 'exact', head: true }).eq('fan_id', profileId).in('status', ['trial', 'subscribed']),
@@ -220,7 +224,9 @@ function PublicProfilePage() {
     const tok = tokenRes.data as any
     if (tok) setTokenEarned((tok.total_earned ?? tok.balance) ?? null)
 
-    setHasStories((storiesRes.count ?? 0) > 0)
+    const stories = (storiesRes.data as Story[] | null) ?? []
+    setHasStories(stories.length > 0)
+    setProfileStories(stories)
     setReels((reelsRes.data as unknown as Reel[]) ?? [])
     setFansCount(fansRes.count ?? 0)
     setFollowingCount(followingRes.count ?? 0)
@@ -381,7 +387,10 @@ function PublicProfilePage() {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', padding: '8px 0 20px' }}>
 
           {/* Avatar with story ring */}
-          <div style={{ position: 'relative', flexShrink: 0 }}>
+          <div
+            style={{ position: 'relative', flexShrink: 0, cursor: hasStories ? 'pointer' : 'default' }}
+            onClick={() => hasStories && setShowProfileStories(true)}
+          >
             <div style={{ width: '80px', height: '80px', borderRadius: '50%', padding: '3px', background: hasStories ? 'linear-gradient(135deg, #a855f7, #ec4899)' : 'var(--border)' }}>
               <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', background: 'var(--card)', border: '2px solid var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {creator.avatar_url ? (
@@ -681,6 +690,16 @@ function PublicProfilePage() {
           viewerUserType={viewerType ?? 'user'}
           onClose={() => setShowBooking(false)}
           onSuccess={() => { setShowBooking(false); showToast('Booking request sent!') }}
+        />
+      )}
+
+      {showProfileStories && profileStories.length > 0 && creator && (
+        <StoryViewer
+          stories={profileStories}
+          creatorName={creator.display_name ?? 'Creator'}
+          creatorAvatar={creator.avatar_url}
+          onClose={() => setShowProfileStories(false)}
+          onAllViewed={() => setShowProfileStories(false)}
         />
       )}
 

@@ -1,9 +1,11 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import StoryViewer from '@/components/StoryViewer'
+import type { Story } from '@/components/StoryViewer'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -219,6 +221,21 @@ export default function MyProfilePage() {
   const [deleteLoading,     setDeleteLoading]     = useState(false)
   const [deleteError,       setDeleteError]       = useState('')
 
+  // Story upload panel
+  const [showStoryPanel,  setShowStoryPanel]  = useState(false)
+  const [storyTab,        setStoryTab]        = useState<'camera' | 'library'>('camera')
+  const [storyCapture,    setStoryCapture]    = useState<{ file: File; previewUrl: string } | null>(null)
+  const [storyCaption,    setStoryCaption]    = useState('')
+  const [storyUploading,  setStoryUploading]  = useState(false)
+  const [storyErr,        setStoryErr]        = useState('')
+  const cameraVideoRef   = useRef<HTMLVideoElement>(null)
+  const cameraStreamRef  = useRef<MediaStream | null>(null)
+  const storyFileRef     = useRef<HTMLInputElement>(null)
+
+  // My own active stories (for viewing my own story ring)
+  const [myStories, setMyStories] = useState<Story[]>([])
+  const [showMyStories, setShowMyStories] = useState(false)
+
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
   const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading')
   const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
@@ -253,6 +270,87 @@ export default function MyProfilePage() {
   const showToastMsg = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2500)
+  }
+
+  // ── Camera helpers ────────────────────────────────────────────────────────────
+
+  const stopCamera = () => {
+    cameraStreamRef.current?.getTracks().forEach(t => t.stop())
+    cameraStreamRef.current = null
+    if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null
+  }
+
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+      cameraStreamRef.current = stream
+      if (cameraVideoRef.current) cameraVideoRef.current.srcObject = stream
+    } catch {
+      // Camera denied or unavailable → fall back to library
+      setStoryTab('library')
+    }
+  }
+
+  const captureFromCamera = () => {
+    const video = cameraVideoRef.current
+    if (!video) return
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth || 640
+    canvas.height = video.videoHeight || 480
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(video, 0, 0)
+    canvas.toBlob(blob => {
+      if (!blob) return
+      const file = new File([blob], `story-${Date.now()}.jpg`, { type: 'image/jpeg' })
+      setStoryCapture({ file, previewUrl: URL.createObjectURL(blob) })
+      stopCamera()
+    }, 'image/jpeg', 0.88)
+  }
+
+  const handleStoryLibraryFile = (f: File) => {
+    const isVideo = f.type.startsWith('video/')
+    if (isVideo && f.size > 500 * 1024 * 1024) { setStoryErr('Video must be under 500 MB'); return }
+    if (!isVideo && f.size > 10 * 1024 * 1024)  { setStoryErr('Image must be under 10 MB');  return }
+    setStoryErr('')
+    setStoryCapture({ file: f, previewUrl: URL.createObjectURL(f) })
+  }
+
+  const shareStory = async () => {
+    if (!storyCapture || !user || storyUploading) return
+    setStoryUploading(true)
+    setStoryErr('')
+    try {
+      const { file } = storyCapture
+      const isVideo = file.type.startsWith('video/')
+      const safeName = file.name.replace(/[^a-z0-9._-]/gi, '_')
+      const path = `${user.id}/stories/${Date.now()}-${safeName}`
+      const url = await uploadWithTimeout('content', path, file, isVideo ? 300000 : 60000)
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      await supabase.from('stories').insert({
+        creator_id: user.id,
+        media_url: url,
+        media_type: isVideo ? 'video' : 'image',
+        caption: storyCaption.trim() || null,
+        expires_at: expiresAt,
+      } as any)
+      showToastMsg('Story shared!')
+      closeStoryPanel()
+      setHasStories(true)
+    } catch (e: any) {
+      setStoryErr(e?.message ?? 'Upload failed')
+    } finally {
+      setStoryUploading(false)
+    }
+  }
+
+  const closeStoryPanel = () => {
+    stopCamera()
+    setStoryCapture(null)
+    setStoryCaption('')
+    setStoryErr('')
+    setShowStoryPanel(false)
+    setStoryTab('camera')
   }
 
   const fetchAllData = async () => {
@@ -790,7 +888,7 @@ export default function MyProfilePage() {
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>View Profile</span>
             </button>
-            <button onClick={() => { setShowAvatarSheet(false); showToastMsg('Stories coming soon') }}
+            <button onClick={() => { setShowAvatarSheet(false); setShowStoryPanel(true); setStoryTab('camera') }}
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
               <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Add to Story</span>
             </button>
@@ -879,6 +977,252 @@ export default function MyProfilePage() {
 
       {toastEl}
       {deleteModalEl}
+
+      {/* ── Story Creator Panel ──────────────────────────────────────────── */}
+      {showStoryPanel && (
+        <StoryCreatorPanel
+          userId={user!.id}
+          tab={storyTab}
+          capture={storyCapture}
+          caption={storyCaption}
+          uploading={storyUploading}
+          err={storyErr}
+          cameraVideoRef={cameraVideoRef}
+          storyFileRef={storyFileRef}
+          onTabChange={t => {
+            if (t === 'library') stopCamera()
+            else if (!storyCapture) startCamera()
+            setStoryTab(t)
+          }}
+          onCameraReady={startCamera}
+          onCapture={captureFromCamera}
+          onRetake={() => { setStoryCapture(null); startCamera(); setStoryTab('camera') }}
+          onFileChange={handleStoryLibraryFile}
+          onCaptionChange={v => setStoryCaption(v)}
+          onShare={shareStory}
+          onClose={closeStoryPanel}
+        />
+      )}
+
+      {/* My own stories viewer */}
+      {showMyStories && myStories.length > 0 && profile && (
+        <StoryViewer
+          stories={myStories}
+          creatorName={profile.display_name ?? 'Me'}
+          creatorAvatar={avatarUrl}
+          onClose={() => setShowMyStories(false)}
+          onAllViewed={() => setShowMyStories(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── Story Creator Panel component ─────────────────────────────────────────────
+
+function StoryCreatorPanel({
+  tab, capture, caption, uploading, err,
+  cameraVideoRef, storyFileRef,
+  onTabChange, onCameraReady, onCapture, onRetake,
+  onFileChange, onCaptionChange, onShare, onClose,
+}: {
+  userId: string
+  tab: 'camera' | 'library'
+  capture: { file: File; previewUrl: string } | null
+  caption: string
+  uploading: boolean
+  err: string
+  cameraVideoRef: RefObject<HTMLVideoElement | null>
+  storyFileRef: RefObject<HTMLInputElement | null>
+  onTabChange: (t: 'camera' | 'library') => void
+  onCameraReady: () => void
+  onCapture: () => void
+  onRetake: () => void
+  onFileChange: (f: File) => void
+  onCaptionChange: (v: string) => void
+  onShare: () => void
+  onClose: () => void
+}) {
+  // Start camera when mounted on camera tab (no capture yet)
+  useEffect(() => {
+    if (tab === 'camera' && !capture) onCameraReady()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab])
+
+  const isVideo = capture ? capture.file.type.startsWith('video/') : false
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 800, background: '#000', display: 'flex', flexDirection: 'column' }}>
+
+      {/* Top bar */}
+      <div style={{
+        position: 'absolute', top: 0, left: 0, right: 0,
+        paddingTop: 'calc(env(safe-area-inset-top) + 12px)',
+        paddingBottom: '12px',
+        paddingLeft: '16px', paddingRight: '16px',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        zIndex: 10,
+      }}>
+        {/* Tabs */}
+        {!capture && (
+          <div style={{ display: 'flex', gap: '2px', background: 'rgba(255,255,255,0.12)', borderRadius: '10px', padding: '3px' }}>
+            {(['camera', 'library'] as const).map(t => (
+              <button
+                key={t}
+                onClick={() => onTabChange(t)}
+                style={{
+                  padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer',
+                  background: tab === t ? '#fff' : 'transparent',
+                  color: tab === t ? '#000' : 'rgba(255,255,255,0.7)',
+                  fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500,
+                  transition: 'background .15s, color .15s',
+                }}
+              >
+                {t === 'camera' ? 'Camera' : 'Library'}
+              </button>
+            ))}
+          </div>
+        )}
+        {capture && <div style={{ flex: 1 }} />}
+        <button
+          onClick={onClose}
+          style={{ background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: '36px', height: '36px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0 }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      {/* Preview / camera view */}
+      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+        {capture ? (
+          isVideo ? (
+            <video src={capture.previewUrl} autoPlay loop playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+          ) : (
+            <img src={capture.previewUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+          )
+        ) : tab === 'camera' ? (
+          <video
+            ref={cameraVideoRef}
+            autoPlay
+            muted
+            playsInline
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
+          />
+        ) : (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <button
+              onClick={() => storyFileRef.current?.click()}
+              style={{ padding: '13px 32px', borderRadius: '12px', border: '1.5px solid rgba(255,255,255,0.35)', background: 'transparent', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', fontWeight: 500, cursor: 'pointer' }}
+            >
+              Choose from Library
+            </button>
+            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              Image ≤ 10 MB · Video ≤ 500 MB
+            </span>
+          </div>
+        )}
+
+        {/* Caption overlay (when preview is showing) */}
+        {capture && (
+          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '16px', background: 'linear-gradient(transparent, rgba(0,0,0,0.6))' }}>
+            <input
+              type="text"
+              value={caption}
+              onChange={e => onCaptionChange(e.target.value.slice(0, 100))}
+              placeholder="Add a caption…"
+              maxLength={100}
+              style={{
+                width: '100%', padding: '10px 14px', borderRadius: '10px',
+                background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.2)',
+                color: '#fff', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif',
+                outline: 'none', boxSizing: 'border-box',
+              }}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Hidden file input */}
+      <input
+        ref={storyFileRef}
+        type="file"
+        accept="image/*,video/mp4,video/quicktime,video/webm"
+        style={{ display: 'none' }}
+        onChange={e => {
+          const f = e.target.files?.[0]
+          if (f) onFileChange(f)
+          e.target.value = ''
+        }}
+      />
+
+      {/* Bottom bar */}
+      <div style={{
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)',
+        paddingTop: '16px', paddingLeft: '24px', paddingRight: '24px',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '32px',
+        background: 'rgba(0,0,0,0.5)',
+      }}>
+        {capture ? (
+          <>
+            <button
+              onClick={onRetake}
+              disabled={uploading}
+              style={{ padding: '12px 24px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.3)', background: 'transparent', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', cursor: uploading ? 'not-allowed' : 'pointer', opacity: uploading ? 0.5 : 1 }}
+            >
+              Retake
+            </button>
+            <button
+              onClick={onShare}
+              disabled={uploading}
+              style={{
+                padding: '12px 28px', borderRadius: '12px', border: 'none',
+                background: uploading ? 'rgba(255,255,255,0.3)' : '#fff',
+                color: uploading ? 'rgba(0,0,0,0.4)' : '#000',
+                fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', fontWeight: 600,
+                cursor: uploading ? 'not-allowed' : 'pointer',
+                display: 'flex', alignItems: 'center', gap: '8px',
+              }}
+            >
+              {uploading && (
+                <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(0,0,0,0.2)', borderTopColor: '#000', animation: 'spin 0.75s linear infinite' }} />
+              )}
+              {uploading ? 'Sharing…' : 'Share Story'}
+            </button>
+          </>
+        ) : tab === 'camera' ? (
+          <button
+            onClick={onCapture}
+            style={{
+              width: '72px', height: '72px', borderRadius: '50%',
+              border: '4px solid #fff', background: 'rgba(255,255,255,0.2)',
+              cursor: 'pointer', flexShrink: 0, transition: 'transform .1s',
+            }}
+            onPointerDown={e => (e.currentTarget.style.transform = 'scale(0.93)')}
+            onPointerUp={e => (e.currentTarget.style.transform = 'scale(1)')}
+            aria-label="Capture photo"
+          />
+        ) : (
+          <button
+            onClick={() => storyFileRef.current?.click()}
+            style={{ padding: '13px 32px', borderRadius: '12px', border: 'none', background: '#fff', color: '#000', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Choose Photo / Video
+          </button>
+        )}
+      </div>
+
+      {err && (
+        <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 100px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '8px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', zIndex: 20 }}>
+          {err}
+        </div>
+      )}
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }

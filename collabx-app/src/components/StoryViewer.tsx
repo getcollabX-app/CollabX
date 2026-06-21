@@ -1,0 +1,471 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { useAuth } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabase'
+
+// ── Types ──────────────────────────────────────────────────────────────────────
+
+export type Story = {
+  id: string
+  media_url: string
+  media_type: 'image' | 'video'
+  caption: string | null
+  created_at: string
+  expires_at: string
+}
+
+interface StoryViewerProps {
+  stories: Story[]
+  creatorName: string
+  creatorAvatar: string | null
+  onClose: () => void
+  onAllViewed: () => void
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  return `${Math.floor(hrs / 24)}d ago`
+}
+
+const IMAGE_DURATION = 5000
+
+// ── Component ──────────────────────────────────────────────────────────────────
+
+export default function StoryViewer({
+  stories,
+  creatorName,
+  creatorAvatar,
+  onClose,
+  onAllViewed,
+}: StoryViewerProps) {
+  const { user } = useAuth()
+  const [currentIdx, setCurrentIdx] = useState(0)
+  const [progress, setProgress] = useState(0)
+  const [muted, setMuted] = useState(true)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null)
+  const suppressClickRef = useRef(false)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const currentStory = stories[currentIdx]
+
+  const clearTimer = () => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+  }
+
+  const advance = () => {
+    clearTimer()
+    if (currentIdx < stories.length - 1) {
+      setCurrentIdx(i => i + 1)
+      setProgress(0)
+    } else {
+      onAllViewed()
+      onClose()
+    }
+  }
+
+  const goBack = () => {
+    clearTimer()
+    if (currentIdx > 0) {
+      setCurrentIdx(i => i - 1)
+      setProgress(0)
+    } else {
+      onClose()
+    }
+  }
+
+  // Log view + start progress for images
+  useEffect(() => {
+    const story = stories[currentIdx]
+    if (!story) return
+
+    setProgress(0)
+
+    // Log view with ON CONFLICT DO NOTHING (ignoreDuplicates)
+    if (user) {
+      void (supabase as any)
+        .from('story_views')
+        .upsert(
+          { story_id: story.id, viewer_id: user.id },
+          { onConflict: 'story_id,viewer_id', ignoreDuplicates: true },
+        )
+        .then(() => {}, () => {})
+    }
+
+    if (story.media_type !== 'video') {
+      // Image: auto-advance after IMAGE_DURATION
+      const startTime = Date.now()
+      clearTimer()
+      intervalRef.current = setInterval(() => {
+        const elapsed = Date.now() - startTime
+        const pct = Math.min(100, (elapsed / IMAGE_DURATION) * 100)
+        setProgress(pct)
+        if (pct >= 100) {
+          advance()
+        }
+      }, 50)
+    }
+
+    return clearTimer
+  // advance is recreated each render; using currentIdx as the key dep is intentional
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentIdx])
+
+  // Touch: swipe-down → close, tap left/right → navigate
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    touchStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now() }
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartRef.current
+    if (!start) return
+    touchStartRef.current = null
+    const t = e.changedTouches[0]
+    const dx = t.clientX - start.x
+    const dy = t.clientY - start.y
+    const elapsed = Date.now() - start.time
+
+    // Swipe down to dismiss
+    if (dy > 80 && Math.abs(dy) > Math.abs(dx)) {
+      suppressClickRef.current = true
+      setTimeout(() => { suppressClickRef.current = false }, 400)
+      onClose()
+      return
+    }
+
+    // Tap (short duration, minimal movement)
+    if (elapsed < 350 && Math.abs(dx) < 30 && Math.abs(dy) < 30) {
+      suppressClickRef.current = true
+      setTimeout(() => { suppressClickRef.current = false }, 400)
+      if (start.x < window.innerWidth * 0.3) goBack()
+      else advance()
+    }
+  }
+
+  // Desktop click fallback
+  const handleContainerClick = (e: React.MouseEvent) => {
+    if (suppressClickRef.current) return
+    if (e.clientX < window.innerWidth * 0.3) goBack()
+    else advance()
+  }
+
+  if (!currentStory) return null
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 850,
+        background: '#000',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+      }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onClick={handleContainerClick}
+    >
+      {/* Progress bars */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          paddingTop: 'calc(env(safe-area-inset-top) + 8px)',
+          paddingLeft: '10px',
+          paddingRight: '10px',
+          display: 'flex',
+          gap: '3px',
+          zIndex: 10,
+          pointerEvents: 'none',
+        }}
+      >
+        {stories.map((_, i) => (
+          <div
+            key={i}
+            style={{
+              flex: 1,
+              height: '2px',
+              background: 'rgba(255,255,255,0.32)',
+              borderRadius: '1px',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: '100%',
+                background: '#fff',
+                borderRadius: '1px',
+                width:
+                  i < currentIdx
+                    ? '100%'
+                    : i === currentIdx
+                    ? `${progress}%`
+                    : '0%',
+              }}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Top bar: creator info + controls */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 'calc(env(safe-area-inset-top) + 20px)',
+          left: 0,
+          right: 0,
+          padding: '0 14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          zIndex: 10,
+          pointerEvents: 'none',
+        }}
+      >
+        {/* Creator info */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              overflow: 'hidden',
+              border: '2px solid rgba(255,255,255,0.5)',
+              flexShrink: 0,
+            }}
+          >
+            {creatorAvatar ? (
+              <img
+                src={creatorAvatar}
+                alt=""
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  background: 'rgba(255,255,255,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <span
+                  style={{
+                    color: '#fff',
+                    fontSize: '14px',
+                    fontFamily: 'Georgia, serif',
+                    fontStyle: 'italic',
+                  }}
+                >
+                  {creatorName[0]?.toUpperCase() ?? '?'}
+                </span>
+              </div>
+            )}
+          </div>
+          <div>
+            <div
+              style={{
+                color: '#fff',
+                fontSize: '13px',
+                fontWeight: 500,
+                fontFamily: 'Space Grotesk, sans-serif',
+                textShadow: '0 1px 3px rgba(0,0,0,0.5)',
+                lineHeight: 1.2,
+              }}
+            >
+              {creatorName}
+            </div>
+            <div
+              style={{
+                color: 'rgba(255,255,255,0.65)',
+                fontSize: '11px',
+                fontFamily: 'Space Grotesk, sans-serif',
+                lineHeight: 1.2,
+              }}
+            >
+              {timeAgo(currentStory.created_at)}
+            </div>
+          </div>
+        </div>
+
+        {/* Controls: mute (video only) + close */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            pointerEvents: 'auto',
+          }}
+        >
+          {currentStory.media_type === 'video' && (
+            <button
+              onClick={e => { e.stopPropagation(); setMuted(m => !m) }}
+              style={{
+                background: 'rgba(0,0,0,0.4)',
+                border: 'none',
+                borderRadius: '50%',
+                width: '32px',
+                height: '32px',
+                cursor: 'pointer',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              aria-label={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <line x1="23" y1="9" x2="17" y2="15" />
+                  <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+              ) : (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+                </svg>
+              )}
+            </button>
+          )}
+          <button
+            onClick={e => { e.stopPropagation(); onClose() }}
+            style={{
+              background: 'rgba(0,0,0,0.4)',
+              border: 'none',
+              borderRadius: '50%',
+              width: '32px',
+              height: '32px',
+              cursor: 'pointer',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+            aria-label="Close"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {/* Media */}
+      {currentStory.media_type === 'video' ? (
+        <video
+          key={currentStory.id}
+          ref={videoRef}
+          src={currentStory.media_url}
+          autoPlay
+          playsInline
+          muted={muted}
+          loop={false}
+          onTimeUpdate={e => {
+            const v = e.currentTarget
+            if (v.duration && !isNaN(v.duration) && v.duration > 0) {
+              setProgress((v.currentTime / v.duration) * 100)
+            }
+          }}
+          onEnded={() => advance()}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+          }}
+        />
+      ) : (
+        <img
+          key={currentStory.id}
+          src={currentStory.media_url}
+          alt=""
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
+      )}
+
+      {/* Caption */}
+      {currentStory.caption && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 'calc(env(safe-area-inset-bottom) + 36px)',
+            left: 0,
+            right: 0,
+            padding: '0 28px',
+            textAlign: 'center',
+            zIndex: 10,
+            pointerEvents: 'none',
+          }}
+        >
+          <p
+            style={{
+              color: '#fff',
+              fontSize: '14px',
+              fontFamily: 'Space Grotesk, sans-serif',
+              lineHeight: 1.5,
+              textShadow: '0 1px 5px rgba(0,0,0,0.7)',
+              margin: 0,
+              background: 'rgba(0,0,0,0.25)',
+              borderRadius: '8px',
+              padding: '6px 12px',
+              display: 'inline-block',
+            }}
+          >
+            {currentStory.caption}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

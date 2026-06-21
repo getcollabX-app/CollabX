@@ -6,6 +6,8 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
+import StoryViewer from '@/components/StoryViewer'
+import type { Story } from '@/components/StoryViewer'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 type StoryState = 'unviewed' | 'viewed' | 'none'
@@ -55,6 +57,8 @@ function MessagesPage() {
   const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
   const [loadingStories, setLoadingStories] = useState(true)
   const [viewedInSession, setViewedInSession] = useState<Set<string>>(new Set())
+  const [creatorStories, setCreatorStories] = useState<Record<string, Story[]>>({})
+  const [storyViewerData, setStoryViewerData] = useState<{ stories: Story[]; name: string; avatar: string | null; creatorId: string } | null>(null)
 
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -137,19 +141,20 @@ function MessagesPage() {
       const creatorIds = rosterData.map((r: any) => r.creator_id)
       const now = new Date().toISOString()
 
-      const { data: storiesRaw } = await supabase
+      const { data: storiesRaw } = await (supabase as any)
         .from('stories')
-        .select('id, creator_id')
+        .select('id, creator_id, media_url, media_type, caption, created_at, expires_at')
         .in('creator_id', creatorIds)
         .gt('expires_at', now)
         .eq('is_archived', false)
 
-      const storiesData = storiesRaw as { id: string; creator_id: string }[] | null
-      const storyIds = storiesData?.map(s => s.id) ?? []
+      type StoryRow = Story & { creator_id: string }
+      const storiesData = storiesRaw as StoryRow[] | null
+      const storyIds = storiesData?.map((s: StoryRow) => s.id) ?? []
 
       let viewedStoryIds = new Set<string>()
       if (storyIds.length > 0) {
-        const { data: viewsRaw } = await supabase
+        const { data: viewsRaw } = await (supabase as any)
           .from('story_views')
           .select('story_id')
           .eq('viewer_id', user.id)
@@ -157,15 +162,17 @@ function MessagesPage() {
         viewedStoryIds = new Set((viewsRaw as { story_id: string }[] | null)?.map(v => v.story_id) ?? [])
       }
 
-      const creatorStoryIds: Record<string, string[]> = {}
+      const creatorStoriesMap: Record<string, Story[]> = {}
       for (const s of storiesData ?? []) {
-        if (!creatorStoryIds[s.creator_id]) creatorStoryIds[s.creator_id] = []
-        creatorStoryIds[s.creator_id].push(s.id)
+        const { creator_id: cid, ...storyFields } = s
+        if (!creatorStoriesMap[cid]) creatorStoriesMap[cid] = []
+        creatorStoriesMap[cid].push(storyFields as Story)
       }
+      setCreatorStories(creatorStoriesMap)
 
       const creators: RosterCreator[] = rosterData.map((r: any) => {
         const cProf = r.creator as any
-        const myStoryIds: string[] = creatorStoryIds[r.creator_id] ?? []
+        const myStoryIds: string[] = (creatorStoriesMap[r.creator_id] ?? []).map((s: Story) => s.id)
         let storyState: StoryState = 'none'
         if (myStoryIds.length > 0) {
           storyState = myStoryIds.every(id => viewedStoryIds.has(id)) ? 'viewed' : 'unviewed'
@@ -414,8 +421,10 @@ function MessagesPage() {
                 key={rc.creator_id}
                 onClick={() => {
                   if (hasStories) {
-                    showToastMsg('Story viewer coming soon')
-                    setViewedInSession(prev => new Set([...prev, rc.creator_id]))
+                    const stories = creatorStories[rc.creator_id] ?? []
+                    if (stories.length > 0) {
+                      setStoryViewerData({ stories, name: rc.display_name ?? '?', avatar: rc.avatar_url, creatorId: rc.creator_id })
+                    }
                   } else {
                     router.push(`/profile/${rc.creator_id}`)
                   }
@@ -794,6 +803,19 @@ function MessagesPage() {
         }}>
           {toast}
         </div>
+      )}
+
+      {storyViewerData && (
+        <StoryViewer
+          stories={storyViewerData.stories}
+          creatorName={storyViewerData.name}
+          creatorAvatar={storyViewerData.avatar}
+          onClose={() => setStoryViewerData(null)}
+          onAllViewed={() => {
+            setViewedInSession(prev => new Set([...prev, storyViewerData.creatorId]))
+            setStoryViewerData(null)
+          }}
+        />
       )}
 
       <style>{`
