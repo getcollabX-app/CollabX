@@ -1,31 +1,1945 @@
 'use client'
 
-export default function FeedPage() {
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabase'
+import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+
+// ── Types ──────────────────────────────────────────────────────────────────────
+
+type FeedReel = {
+  id: string
+  creator_id: string
+  video_url: string | null
+  thumbnail_url: string | null
+  caption: string | null
+  token_count: number
+  created_at: string
+  display_name: string | null
+  avatar_url: string | null
+  cx_verified: boolean | null
+}
+
+type BookingListing = {
+  agencyRates: ReturnType<typeof normalizeRates>
+  fanRates: ReturnType<typeof normalizeRates>
+  creatorRates: ReturnType<typeof normalizeRates>
+  bookingAudience: string | null
+  availableNow: boolean
+}
+
+// ── Storage helpers ────────────────────────────────────────────────────────────
+
+async function uploadWithRetry(
+  bucket: string,
+  path: string,
+  file: File,
+  retries = 3,
+): Promise<string> {
+  let lastErr: unknown
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .upload(path, file, { upsert: true, contentType: file.type })
+    if (!error && data) {
+      const { data: u } = supabase.storage.from(bucket).getPublicUrl(data.path)
+      return u.publicUrl
+    }
+    lastErr = error
+    if (attempt < retries) {
+      await new Promise(r => setTimeout(r, Math.pow(3, attempt - 1) * 1000))
+    }
+  }
+  throw new Error((lastErr as any)?.message ?? 'Upload failed after retries')
+}
+
+async function uploadWithTimeout(
+  bucket: string,
+  path: string,
+  file: File,
+  timeoutMs = 300000,
+): Promise<string> {
+  return Promise.race([
+    uploadWithRetry(bucket, path, file),
+    new Promise<string>((_, reject) =>
+      setTimeout(() => reject(new Error('Upload timed out')), timeoutMs),
+    ),
+  ])
+}
+
+// ── Shared keyframe CSS ────────────────────────────────────────────────────────
+
+const GLOBAL_CSS = `
+@keyframes feedSpin { to { transform: rotate(360deg); } }
+@keyframes feedFloatCoin {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  80%  { opacity: 0.6; transform: translateY(-44px) scale(0.9); }
+  100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
+}
+@keyframes feedTapFade {
+  0%   { opacity: 1; transform: scale(1); }
+  50%  { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 0; transform: scale(0.85); }
+}
+`
+
+// ── Spinner ────────────────────────────────────────────────────────────────────
+
+function Spinner({ size = 22, color = '#fff' }: { size?: number; color?: string }) {
   return (
-    <div style={{
-      minHeight: '100dvh', background: 'var(--bg)',
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', justifyContent: 'center',
-      padding: '40px 24px', textAlign: 'center',
-    }}>
-      <img
-        src="/fox-logo.png"
-        alt=""
-        style={{ width: '60px', height: '60px', objectFit: 'contain', marginBottom: '28px' }}
-      />
-      <h1 style={{
-        fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
-        fontSize: '26px', color: 'var(--text)', marginBottom: '12px', lineHeight: 1.25,
-      }}>
-        Coming soon
-      </h1>
-      <p style={{
-        fontSize: '14px', color: 'var(--text-muted)',
-        fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6,
-        maxWidth: '260px',
-      }}>
-        The roster feed is on its way.
-      </p>
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        border: `2px solid ${color}30`,
+        borderTopColor: color,
+        animation: 'feedSpin 0.75s linear infinite',
+        flexShrink: 0,
+      }}
+    />
+  )
+}
+
+// ── Floating coin animation ────────────────────────────────────────────────────
+
+function FloatingCoin() {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        bottom: '110%',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        pointerEvents: 'none',
+        animation: 'feedFloatCoin 0.75s ease-out forwards',
+        zIndex: 10,
+      }}
+    >
+      <svg width="26" height="26" viewBox="0 0 26 26">
+        <circle cx="13" cy="13" r="12" fill="#F59E0B" />
+        <text
+          x="13"
+          y="18"
+          textAnchor="middle"
+          fontSize="12"
+          fill="#fff"
+          fontFamily="Space Grotesk, sans-serif"
+          fontWeight="700"
+        >
+          $
+        </text>
+      </svg>
     </div>
+  )
+}
+
+// ── Tap play/pause animation ───────────────────────────────────────────────────
+
+function TapAnim({ playing }: { playing: boolean }) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        animation: 'feedTapFade 0.45s ease forwards',
+        pointerEvents: 'none',
+        zIndex: 5,
+      }}
+    >
+      {playing ? (
+        <svg width="72" height="72" viewBox="0 0 24 24" fill="rgba(255,255,255,0.85)">
+          <polygon points="5 3 19 12 5 21 5 3" />
+        </svg>
+      ) : (
+        <svg width="72" height="72" viewBox="0 0 24 24" fill="rgba(255,255,255,0.85)">
+          <rect x="6" y="4" width="4" height="16" />
+          <rect x="14" y="4" width="4" height="16" />
+        </svg>
+      )}
+    </div>
+  )
+}
+
+// ── Token Purchase Popup ───────────────────────────────────────────────────────
+
+function TokenPopup({
+  onClose,
+  onToast,
+}: {
+  onClose: () => void
+  onToast: (msg: string) => void
+}) {
+  const [pkgs, setPkgs] = useState<
+    { id: string; token_amount: number; price_cents: number; label: string | null }[]
+  >([
+    { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
+    { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
+    { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
+  ])
+
+  useEffect(() => {
+    ;(supabase as any)
+      .from('token_packages')
+      .select('id, token_amount, price_cents, label')
+      .eq('active', true)
+      .limit(6)
+      .then(({ data }: any) => {
+        if (data && data.length > 0) setPkgs(data)
+      }, () => {})
+  }, [])
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 900,
+        background: 'rgba(0,0,0,0.72)',
+        backdropFilter: 'blur(5px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px',
+      }}
+      onClick={onClose}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '360px',
+          background: 'var(--card)',
+          borderRadius: '20px',
+          padding: '24px 20px',
+          border: '1px solid var(--border)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '8px',
+          }}
+        >
+          <span
+            style={{
+              fontFamily: 'Georgia, serif',
+              fontStyle: 'italic',
+              fontWeight: 300,
+              fontSize: '18px',
+              color: 'var(--text)',
+            }}
+          >
+            You&rsquo;re out of tokens
+          </span>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-muted)',
+              fontSize: '22px',
+              lineHeight: 1,
+              padding: 0,
+            }}
+          >
+            ×
+          </button>
+        </div>
+        <p
+          style={{
+            fontSize: '13px',
+            color: 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            marginBottom: '18px',
+            lineHeight: 1.5,
+          }}
+        >
+          Buy tokens to tip your favorite creators.
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {pkgs.map(pkg => (
+            <button
+              key={pkg.id}
+              onClick={() => { onToast('Token purchase coming soon'); onClose() }}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '12px 16px',
+                borderRadius: '12px',
+                border: '1px solid var(--border)',
+                background: 'var(--bg)',
+                cursor: 'pointer',
+                width: '100%',
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontSize: '14px',
+                  color: 'var(--text)',
+                }}
+              >
+                {pkg.label ?? `${pkg.token_amount} Tokens`}
+              </span>
+              <span
+                style={{
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontSize: '14px',
+                  color: 'var(--teal)',
+                  fontWeight: 500,
+                }}
+              >
+                ${(pkg.price_cents / 100).toFixed(2)}
+              </span>
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={onClose}
+          style={{
+            width: '100%',
+            marginTop: '14px',
+            padding: '12px',
+            borderRadius: '12px',
+            border: '1px solid var(--border)',
+            background: 'transparent',
+            color: 'var(--text-muted)',
+            fontSize: '14px',
+            cursor: 'pointer',
+            fontFamily: 'Space Grotesk, sans-serif',
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Message Panel ──────────────────────────────────────────────────────────────
+
+function MessagePanel({
+  reel,
+  userId,
+  onClose,
+  onToast,
+}: {
+  reel: FeedReel
+  userId: string
+  onClose: () => void
+  onToast: (msg: string) => void
+}) {
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    videoRef.current?.play().catch(() => {})
+    return () => videoRef.current?.pause()
+  }, [])
+
+  const handleSend = async () => {
+    if (!text.trim() || sending) return
+    setSending(true)
+    try {
+      const { data: existing } = await supabase
+        .from('conversations')
+        .select('id')
+        .or(
+          `and(participant_1.eq.${userId},participant_2.eq.${reel.creator_id}),` +
+            `and(participant_1.eq.${reel.creator_id},participant_2.eq.${userId})`,
+        )
+        .maybeSingle()
+
+      let convId: string
+      if (existing) {
+        convId = (existing as any).id
+      } else {
+        const { data: newConv, error } = await supabase
+          .from('conversations')
+          .insert({ participant_1: userId, participant_2: reel.creator_id, is_ghost: false } as any)
+          .select('id')
+          .single()
+        if (error || !newConv) throw new Error('Could not create conversation')
+        convId = (newConv as any).id
+      }
+
+      await supabase.from('messages').insert({
+        conversation_id: convId,
+        sender_id: userId,
+        content: text.trim(),
+        is_ghost: false,
+      } as any)
+
+      onToast('Message sent')
+      onClose()
+    } catch {
+      onToast('Failed to send — try again')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 500,
+        background: 'rgba(0,0,0,0.9)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      {/* Top 40%: video preview */}
+      <div style={{ height: '40dvh', position: 'relative', overflow: 'hidden', flexShrink: 0 }}>
+        {reel.video_url ? (
+          <video
+            ref={videoRef}
+            src={reel.video_url}
+            loop
+            playsInline
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+            }}
+          />
+        ) : reel.thumbnail_url ? (
+          <img
+            src={reel.thumbnail_url}
+            alt=""
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+            }}
+          />
+        ) : null}
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: '60%',
+            background: 'linear-gradient(to top, rgba(0,0,0,0.9), transparent)',
+            pointerEvents: 'none',
+          }}
+        />
+        <button
+          onClick={onClose}
+          style={{
+            position: 'absolute',
+            top: '16px',
+            right: '16px',
+            background: 'rgba(0,0,0,0.55)',
+            border: 'none',
+            borderRadius: '50%',
+            width: '36px',
+            height: '36px',
+            cursor: 'pointer',
+            color: '#fff',
+            fontSize: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            lineHeight: 1,
+          }}
+        >
+          ×
+        </button>
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '14px',
+            left: '14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          {reel.avatar_url && (
+            <img
+              src={reel.avatar_url}
+              alt=""
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '50%',
+                objectFit: 'cover',
+                border: '1.5px solid rgba(255,255,255,0.5)',
+              }}
+            />
+          )}
+          <span
+            style={{
+              color: '#fff',
+              fontSize: '13px',
+              fontFamily: 'Space Grotesk, sans-serif',
+              fontWeight: 500,
+              textShadow: '0 1px 3px rgba(0,0,0,0.6)',
+            }}
+          >
+            {reel.display_name ?? 'Creator'}
+          </span>
+        </div>
+      </div>
+
+      {/* Bottom 60%: input */}
+      <div
+        style={{
+          flex: 1,
+          background: 'var(--bg)',
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '20px 16px',
+          paddingBottom: 'calc(24px + env(safe-area-inset-bottom))',
+          gap: '12px',
+        }}
+      >
+        <p
+          style={{
+            fontSize: '13px',
+            color: 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            margin: 0,
+          }}
+        >
+          Message {reel.display_name ?? 'creator'}
+        </p>
+        <textarea
+          autoFocus
+          value={text}
+          onChange={e => setText(e.target.value)}
+          placeholder={`Write something to ${reel.display_name ?? 'creator'}…`}
+          rows={5}
+          style={{
+            flex: 1,
+            padding: '12px 14px',
+            borderRadius: '12px',
+            background: 'var(--card)',
+            border: '1px solid var(--border)',
+            color: 'var(--text)',
+            fontSize: '15px',
+            fontFamily: 'Space Grotesk, sans-serif',
+            resize: 'none',
+            width: '100%',
+            boxSizing: 'border-box',
+            outline: 'none',
+          }}
+        />
+        <button
+          onClick={handleSend}
+          disabled={!text.trim() || sending}
+          style={{
+            padding: '14px',
+            borderRadius: '12px',
+            border: 'none',
+            background: text.trim() && !sending ? 'var(--teal)' : 'var(--border)',
+            color: text.trim() && !sending ? '#fff' : 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontWeight: 500,
+            fontSize: '15px',
+            cursor: text.trim() && !sending ? 'pointer' : 'not-allowed',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+          }}
+        >
+          {sending && <Spinner size={16} color="#fff" />}
+          {sending ? 'Sending…' : 'Send'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Upload Panel ───────────────────────────────────────────────────────────────
+
+function UploadPanel({
+  userId,
+  onClose,
+  onRefresh,
+  onToast,
+}: {
+  userId: string
+  onClose: () => void
+  onRefresh: () => void
+  onToast: (msg: string) => void
+}) {
+  const [file, setFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [caption, setCaption] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [err, setErr] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (tickRef.current) clearInterval(tickRef.current)
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
+  const handleFile = (f: File) => {
+    if (f.size > 500 * 1024 * 1024) {
+      setErr('Video must be under 500 MB')
+      void supabase
+        .from('upload_attempts')
+        .insert({ user_id: userId, file_size_bytes: f.size, file_name: f.name } as any)
+        .then(() => {}, () => {})
+      return
+    }
+    setFile(f)
+    setPreviewUrl(URL.createObjectURL(f))
+    setErr('')
+  }
+
+  const handleUpload = async () => {
+    if (!file || uploading) return
+    setUploading(true)
+    setProgress(6)
+    tickRef.current = setInterval(() => setProgress(p => Math.min(p + 4, 88)), 900)
+
+    try {
+      const safeName = file.name.replace(/[^a-z0-9._-]/gi, '_')
+      const path = `${userId}/reels/${Date.now()}-${safeName}`
+      const url = await uploadWithTimeout('content', path, file)
+
+      if (tickRef.current) clearInterval(tickRef.current)
+      setProgress(95)
+
+      await supabase.from('reels').insert({
+        creator_id: userId,
+        video_url: url,
+        caption: caption.trim() || null,
+        token_count: 0,
+      } as any)
+
+      setProgress(100)
+      onToast('Reel published!')
+      onRefresh()
+      onClose()
+    } catch (e: any) {
+      if (tickRef.current) clearInterval(tickRef.current)
+      setErr(e?.message ?? 'Upload failed')
+      setProgress(0)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 600,
+        background: 'rgba(0,0,0,0.65)',
+        backdropFilter: 'blur(5px)',
+        display: 'flex',
+        alignItems: 'flex-end',
+        justifyContent: 'center',
+      }}
+      onClick={onClose}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '480px',
+          background: 'var(--bg)',
+          borderRadius: '20px 20px 0 0',
+          padding: '24px 16px',
+          paddingBottom: 'calc(28px + env(safe-area-inset-bottom))',
+          maxHeight: '92dvh',
+          overflowY: 'auto',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '20px',
+          }}
+        >
+          <span
+            style={{
+              fontFamily: 'Georgia, serif',
+              fontStyle: 'italic',
+              fontWeight: 300,
+              fontSize: '20px',
+              color: 'var(--text)',
+            }}
+          >
+            Share a Reel
+          </span>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: 'var(--text-muted)',
+              fontSize: '24px',
+              lineHeight: 1,
+              padding: 0,
+            }}
+          >
+            ×
+          </button>
+        </div>
+
+        {!file ? (
+          <button
+            onClick={() => inputRef.current?.click()}
+            style={{
+              width: '100%',
+              paddingTop: '56%',
+              position: 'relative',
+              borderRadius: '12px',
+              border: '2px dashed var(--border)',
+              background: 'var(--card)',
+              cursor: 'pointer',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+              }}
+            >
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="var(--text-muted)"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span
+                style={{
+                  fontSize: '14px',
+                  color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                }}
+              >
+                Tap to select video
+              </span>
+              <span
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  opacity: 0.6,
+                }}
+              >
+                MP4 · MOV · WebM · max 500 MB
+              </span>
+            </div>
+          </button>
+        ) : (
+          <video
+            src={previewUrl}
+            controls
+            playsInline
+            style={{
+              width: '100%',
+              maxHeight: '44dvh',
+              borderRadius: '12px',
+              objectFit: 'contain',
+              background: '#000',
+            }}
+          />
+        )}
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm"
+          style={{ display: 'none' }}
+          onChange={e => {
+            const f = e.target.files?.[0]
+            if (f) handleFile(f)
+            e.target.value = ''
+          }}
+        />
+
+        {file && (
+          <>
+            <div style={{ marginTop: '14px', position: 'relative' }}>
+              <textarea
+                value={caption}
+                onChange={e => setCaption(e.target.value.slice(0, 150))}
+                placeholder="Add a caption…"
+                rows={2}
+                style={{
+                  width: '100%',
+                  padding: '11px 14px',
+                  borderRadius: '10px',
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text)',
+                  fontSize: '14px',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  resize: 'none',
+                  boxSizing: 'border-box',
+                  outline: 'none',
+                }}
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: '8px',
+                  right: '10px',
+                  fontSize: '10px',
+                  color: 'var(--text-muted)',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  pointerEvents: 'none',
+                }}
+              >
+                {caption.length}/150
+              </span>
+            </div>
+
+            {uploading && (
+              <div style={{ marginTop: '12px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    marginBottom: '5px',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      color: 'var(--text-muted)',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    Uploading…
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      color: 'var(--teal)',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}
+                  >
+                    {progress}%
+                  </span>
+                </div>
+                <div
+                  style={{
+                    height: '4px',
+                    background: 'var(--border)',
+                    borderRadius: '2px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${progress}%`,
+                      background: 'var(--teal)',
+                      borderRadius: '2px',
+                      transition: 'width 0.5s ease',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {err && (
+              <p
+                style={{
+                  color: 'var(--red)',
+                  fontSize: '12px',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  marginTop: '8px',
+                }}
+              >
+                {err}
+              </p>
+            )}
+
+            <div style={{ marginTop: '14px', display: 'flex', gap: '8px' }}>
+              <button
+                onClick={() => { setFile(null); setPreviewUrl(''); setCaption(''); setErr('') }}
+                disabled={uploading}
+                style={{
+                  flex: 0,
+                  padding: '13px 18px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border)',
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  fontSize: '14px',
+                  cursor: uploading ? 'not-allowed' : 'pointer',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Change
+              </button>
+              <button
+                onClick={handleUpload}
+                disabled={uploading}
+                style={{
+                  flex: 1,
+                  padding: '13px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: uploading ? 'var(--border)' : 'var(--teal)',
+                  color: uploading ? 'var(--text-muted)' : '#fff',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontWeight: 500,
+                  fontSize: '15px',
+                  cursor: uploading ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                }}
+              >
+                {uploading && <Spinner size={16} color="#fff" />}
+                {uploading ? `${progress}%` : 'Share to Feed'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Main Feed Page ─────────────────────────────────────────────────────────────
+
+export default function FeedPage() {
+  const router = useRouter()
+  const { user, profile, loading: authLoading } = useAuth()
+  const isCreator =
+    profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+
+  // ── Feed data
+  const [reels, setReels] = useState<FeedReel[]>([])
+  const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
+  const [tokenBalance, setTokenBalance] = useState(0)
+  const [hasRoster, setHasRoster] = useState(false)
+  const [feedLoading, setFeedLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+
+  // ── Optimistic UI
+  const [sessionTips, setSessionTips] = useState<Record<string, number>>({})
+  const [tipAnim, setTipAnim] = useState<Record<string, number>>({})
+  const [tapAnim, setTapAnim] = useState<Record<string, { playing: boolean; key: number }>>({})
+  const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set())
+
+  // ── Panels
+  const [toast, setToast] = useState<string | null>(null)
+  const [messageReel, setMessageReel] = useState<FeedReel | null>(null)
+  const [showUpload, setShowUpload] = useState(false)
+  const [showTokenPopup, setShowTokenPopup] = useState(false)
+  const [bookingReel, setBookingReel] = useState<FeedReel | null>(null)
+  const [bookingListing, setBookingListing] = useState<BookingListing | null>(null)
+
+  // ── Refs for stable callbacks
+  const containerRef = useRef<HTMLDivElement>(null)
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([])
+  const rosterIdsRef = useRef<string[]>([])
+  const reelsLengthRef = useRef(0)
+  const hasMoreRef = useRef(true)
+  const isFetchingRef = useRef(false)
+  const pendingTipsRef = useRef<Record<string, number>>({})
+  const tipTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
+
+  // ── Toast helper
+  const showToast = useCallback((msg: string) => {
+    setToast(msg)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setToast(null), 2500)
+  }, [])
+
+  // ── Fetch reels page (offset = 0 means reset)
+  const fetchReels = useCallback(
+    async (creatorIds: string[], offset: number, reset: boolean) => {
+      if (!creatorIds.length) {
+        isFetchingRef.current = false
+        if (reset) setFeedLoading(false)
+        else setLoadingMore(false)
+        return
+      }
+      try {
+        const { data } = await supabase
+          .from('reels')
+          .select(
+            'id, creator_id, video_url, thumbnail_url, caption, token_count, created_at,' +
+              ' profiles!creator_id(display_name, avatar_url, cx_verified)',
+          )
+          .in('creator_id', creatorIds)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + 19)
+
+        const mapped: FeedReel[] = ((data ?? []) as any[]).map(r => ({
+          id: r.id,
+          creator_id: r.creator_id,
+          video_url: r.video_url ?? null,
+          thumbnail_url: r.thumbnail_url ?? null,
+          caption: r.caption ?? null,
+          token_count: r.token_count ?? 0,
+          created_at: r.created_at,
+          display_name: r.profiles?.display_name ?? null,
+          avatar_url: r.profiles?.avatar_url ?? null,
+          cx_verified: r.profiles?.cx_verified ?? null,
+        }))
+
+        hasMoreRef.current = mapped.length === 20
+        if (reset) setReels(mapped)
+        else setReels(prev => [...prev, ...mapped])
+      } finally {
+        isFetchingRef.current = false
+        if (reset) setFeedLoading(false)
+        else setLoadingMore(false)
+      }
+    },
+    [],
+  )
+
+  // ── Initial load: roster → reels + token balance + liked IDs
+  useEffect(() => {
+    if (authLoading || !user) return
+
+    const init = async () => {
+      setFeedLoading(true)
+      try {
+        const { data: rosterData } = await supabase
+          .from('roster')
+          .select('creator_id')
+          .eq('fan_id', user.id)
+          .in('status', ['trial', 'subscribed'])
+
+        const creatorIds: string[] = ((rosterData ?? []) as any[]).map(r => r.creator_id)
+        rosterIdsRef.current = creatorIds
+
+        if (!creatorIds.length) {
+          setHasRoster(false)
+          setFeedLoading(false)
+          return
+        }
+        setHasRoster(true)
+
+        isFetchingRef.current = true
+        const [, tokRes, likesRes] = await Promise.all([
+          fetchReels(creatorIds, 0, true),
+          supabase.from('tokens').select('balance').eq('user_id', user.id).maybeSingle(),
+          supabase
+            .from('likes')
+            .select('reference_id')
+            .eq('user_id', user.id)
+            .eq('reference_type', 'reel')
+            .limit(500),
+        ])
+
+        setTokenBalance((tokRes.data as any)?.balance ?? 0)
+        setLikedIds(new Set(((likesRes.data ?? []) as any[]).map((l: any) => l.reference_id)))
+      } catch {
+        setFeedLoading(false)
+      }
+    }
+
+    void init()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user?.id])
+
+  // ── IntersectionObserver: autoplay visible video
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          const video = entry.target as HTMLVideoElement
+          if (entry.isIntersecting) video.play().catch(() => {})
+          else video.pause()
+        })
+      },
+      { threshold: 0.7 },
+    )
+    videoRefs.current.forEach(v => { if (v) observer.observe(v) })
+    return () => observer.disconnect()
+  }, [reels])
+
+  // ── Scroll → load more (stable — uses only refs)
+  const handleScroll = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    const idx = Math.round(el.scrollTop / window.innerHeight)
+    if (
+      !isFetchingRef.current &&
+      hasMoreRef.current &&
+      idx >= reelsLengthRef.current - 2 &&
+      rosterIdsRef.current.length > 0
+    ) {
+      isFetchingRef.current = true
+      setLoadingMore(true)
+      void fetchReels(rosterIdsRef.current, reelsLengthRef.current, false)
+    }
+  }, [fetchReels])
+
+  // ── Like toggle
+  const handleLike = useCallback(
+    (reel: FeedReel) => {
+      if (!user) return
+      const isLiked = likedIds.has(reel.id)
+      setLikedIds(prev => {
+        const next = new Set(prev)
+        if (isLiked) next.delete(reel.id)
+        else next.add(reel.id)
+        return next
+      })
+      if (isLiked) {
+        void supabase
+          .from('likes')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('reference_id', reel.id)
+          .eq('reference_type', 'reel')
+          .then(() => {}, () => {})
+      } else {
+        void supabase
+          .from('likes')
+          .insert({ user_id: user.id, reference_id: reel.id, reference_type: 'reel' } as any)
+          .then(() => {}, () => {})
+      }
+    },
+    [user, likedIds],
+  )
+
+  // ── Tip: optimistic update + debounced batch commit
+  const handleTip = useCallback(
+    (reel: FeedReel) => {
+      if (!user) return
+      if (tokenBalance <= 0) { setShowTokenPopup(true); return }
+
+      setTokenBalance(b => Math.max(0, b - 1))
+      setSessionTips(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+      setTipAnim(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+
+      pendingTipsRef.current[reel.id] = (pendingTipsRef.current[reel.id] ?? 0) + 1
+      clearTimeout(tipTimerRef.current[reel.id])
+      tipTimerRef.current[reel.id] = setTimeout(async () => {
+        const amount = pendingTipsRef.current[reel.id] ?? 0
+        if (amount <= 0 || !user) return
+        pendingTipsRef.current[reel.id] = 0
+
+        try {
+          const [userTokRes, creatorTokRes] = await Promise.all([
+            supabase.from('tokens').select('balance').eq('user_id', user.id).maybeSingle(),
+            supabase
+              .from('tokens')
+              .select('balance, total_earned')
+              .eq('user_id', reel.creator_id)
+              .maybeSingle(),
+          ])
+          const userBal = Math.max(0, ((userTokRes.data as any)?.balance ?? 0) - amount)
+          const creatorBal = ((creatorTokRes.data as any)?.balance ?? 0) + amount
+          const creatorEarned = ((creatorTokRes.data as any)?.total_earned ?? 0) + amount
+
+          await Promise.all([
+            supabase
+              .from('tokens')
+              .upsert({ user_id: user.id, balance: userBal } as any, { onConflict: 'user_id' })
+              .then(() => {}, () => {}),
+            supabase
+              .from('tokens')
+              .upsert(
+                {
+                  user_id: reel.creator_id,
+                  balance: creatorBal,
+                  total_earned: creatorEarned,
+                } as any,
+                { onConflict: 'user_id' },
+              )
+              .then(() => {}, () => {}),
+            supabase
+              .from('token_transactions')
+              .insert({
+                from_user_id: user.id,
+                to_user_id: reel.creator_id,
+                amount,
+                type: 'tip',
+                reference_id: reel.id,
+                reference_type: 'reel',
+              } as any)
+              .then(() => {}, () => {}),
+          ])
+        } catch {
+          // silent
+        }
+      }, 500)
+    },
+    [user, tokenBalance],
+  )
+
+  // ── Video tap → play/pause toggle
+  const handleVideoTap = useCallback(
+    (reel: FeedReel, idx: number) => {
+      const video = videoRefs.current[idx]
+      if (!video) return
+      const wasPlaying = !video.paused
+      if (wasPlaying) video.pause()
+      else video.play().catch(() => {})
+
+      const newKey = (tapAnim[reel.id]?.key ?? 0) + 1
+      setTapAnim(prev => ({ ...prev, [reel.id]: { playing: !wasPlaying, key: newKey } }))
+      setTimeout(() => {
+        setTapAnim(prev => {
+          if (prev[reel.id]?.key !== newKey) return prev
+          const next = { ...prev }
+          delete next[reel.id]
+          return next
+        })
+      }, 500)
+    },
+    [tapAnim],
+  )
+
+  // ── Booking via fox icon
+  const handleBook = useCallback((reel: FeedReel) => {
+    setBookingReel(reel)
+    setBookingListing(null)
+    supabase
+      .from('creator_listings')
+      .select('agency_rates, fan_rates, creator_rates, booking_audience')
+      .eq('profile_id', reel.creator_id)
+      .maybeSingle()
+      .then(
+        ({ data }) => {
+          setBookingListing({
+            agencyRates: normalizeRates((data as any)?.agency_rates),
+            fanRates: normalizeRates((data as any)?.fan_rates),
+            creatorRates: normalizeRates((data as any)?.creator_rates),
+            bookingAudience: (data as any)?.booking_audience ?? null,
+            availableNow: false,
+          })
+        },
+        () => {
+          setBookingListing({
+            agencyRates: null,
+            fanRates: null,
+            creatorRates: null,
+            bookingAudience: null,
+            availableNow: false,
+          })
+        },
+      )
+  }, [])
+
+  // ── Auth / loading gates ───────────────────────────────────────────────────
+
+  if (authLoading) return <AuthLoadingScreen />
+
+  if (!user) {
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          background: 'var(--bg)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '40px 24px',
+          textAlign: 'center',
+        }}
+      >
+        <img
+          src="/fox-logo.png"
+          width="56"
+          height="56"
+          style={{ objectFit: 'contain', marginBottom: '24px' }}
+          alt=""
+        />
+        <h1
+          style={{
+            fontFamily: 'Georgia, serif',
+            fontStyle: 'italic',
+            fontWeight: 300,
+            fontSize: '26px',
+            color: 'var(--text)',
+            marginBottom: '10px',
+          }}
+        >
+          Your Feed
+        </h1>
+        <p
+          style={{
+            fontSize: '14px',
+            color: 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            maxWidth: '260px',
+            lineHeight: 1.6,
+            marginBottom: '28px',
+          }}
+        >
+          Sign in to see exclusive reels from creators on your Roster.
+        </p>
+        <button
+          onClick={() => router.push('/signin')}
+          style={{
+            padding: '13px 32px',
+            borderRadius: '12px',
+            border: 'none',
+            background: 'var(--teal)',
+            color: '#fff',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontWeight: 500,
+            fontSize: '15px',
+            cursor: 'pointer',
+          }}
+        >
+          Sign In
+        </button>
+      </div>
+    )
+  }
+
+  if (feedLoading) return <AuthLoadingScreen />
+
+  if (!hasRoster) {
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          background: 'var(--bg)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '40px 24px',
+          textAlign: 'center',
+        }}
+      >
+        <img
+          src="/fox-logo.png"
+          width="56"
+          height="56"
+          style={{ objectFit: 'contain', marginBottom: '24px', opacity: 0.5 }}
+          alt=""
+        />
+        <h1
+          style={{
+            fontFamily: 'Georgia, serif',
+            fontStyle: 'italic',
+            fontWeight: 300,
+            fontSize: '24px',
+            color: 'var(--text)',
+            marginBottom: '10px',
+          }}
+        >
+          Your Feed is empty
+        </h1>
+        <p
+          style={{
+            fontSize: '14px',
+            color: 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            maxWidth: '280px',
+            lineHeight: 1.6,
+            marginBottom: '28px',
+          }}
+        >
+          Add creators to your Roster on Discover to unlock their content here.
+        </p>
+        <button
+          onClick={() => router.push('/discover')}
+          style={{
+            padding: '13px 24px',
+            borderRadius: '12px',
+            border: 'none',
+            background: 'var(--teal)',
+            color: '#fff',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontWeight: 500,
+            fontSize: '15px',
+            cursor: 'pointer',
+          }}
+        >
+          Discover Creators →
+        </button>
+      </div>
+    )
+  }
+
+  if (!reels.length) {
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          background: 'var(--bg)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '40px 24px',
+          textAlign: 'center',
+        }}
+      >
+        <p
+          style={{
+            fontSize: '15px',
+            color: 'var(--text-muted)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            maxWidth: '260px',
+            lineHeight: 1.6,
+          }}
+        >
+          No reels from your roster yet. Check back soon!
+        </p>
+      </div>
+    )
+  }
+
+  const NAV_H = 'calc(68px + env(safe-area-inset-bottom))'
+  const MAX_CAP = 80
+
+  return (
+    <>
+      <style>{GLOBAL_CSS}</style>
+
+      {/* Creator + button — fixed above scroll layer */}
+      {isCreator && (
+        <button
+          onClick={() => setShowUpload(true)}
+          style={{
+            position: 'fixed',
+            top: 'calc(16px + env(safe-area-inset-top))',
+            right: '16px',
+            zIndex: 50,
+            width: '44px',
+            height: '44px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.18)',
+            border: '1.5px solid rgba(255,255,255,0.35)',
+            backdropFilter: 'blur(8px)',
+            cursor: 'pointer',
+            color: '#fff',
+            fontSize: '26px',
+            lineHeight: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          aria-label="Upload reel"
+        >
+          +
+        </button>
+      )}
+
+      {/* Token balance chip */}
+      <div
+        style={{
+          position: 'fixed',
+          top: 'calc(18px + env(safe-area-inset-top))',
+          left: '14px',
+          zIndex: 50,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '5px',
+          background: 'rgba(0,0,0,0.45)',
+          backdropFilter: 'blur(6px)',
+          borderRadius: '99px',
+          padding: '5px 10px 5px 7px',
+          border: '1px solid rgba(255,255,255,0.15)',
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16">
+          <circle cx="8" cy="8" r="7.5" fill="#F59E0B" />
+          <text
+            x="8"
+            y="11.5"
+            textAnchor="middle"
+            fontSize="8"
+            fill="#fff"
+            fontFamily="Space Grotesk, sans-serif"
+            fontWeight="700"
+          >
+            $
+          </text>
+        </svg>
+        <span
+          style={{
+            color: '#fff',
+            fontSize: '12px',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontWeight: 500,
+          }}
+        >
+          {tokenBalance}
+        </span>
+      </div>
+
+      {/* Full-screen scroll-snap container */}
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 1,
+          overflowY: 'scroll',
+          overflowX: 'hidden',
+          scrollSnapType: 'y mandatory',
+        }}
+      >
+        {reels.map((reel, idx) => {
+          const isLiked = likedIds.has(reel.id)
+          const totalTips = reel.token_count + (sessionTips[reel.id] ?? 0)
+          const coinKey = tipAnim[reel.id] ?? 0
+          const tap = tapAnim[reel.id]
+          const captionExpanded = expandedCaptions.has(reel.id)
+
+          return (
+            <div
+              key={reel.id}
+              style={{
+                height: '100dvh',
+                position: 'relative',
+                overflow: 'hidden',
+                scrollSnapAlign: 'start',
+                background: '#000',
+              }}
+            >
+              {/* Video */}
+              {reel.video_url && (
+                <video
+                  ref={(el): void => { videoRefs.current[idx] = el }}
+                  src={reel.video_url}
+                  loop
+                  playsInline
+                  preload="metadata"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                  }}
+                  onClick={() => handleVideoTap(reel, idx)}
+                />
+              )}
+
+              {/* Thumbnail fallback */}
+              {!reel.video_url && reel.thumbnail_url && (
+                <img
+                  src={reel.thumbnail_url}
+                  alt=""
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                  }}
+                />
+              )}
+
+              {/* Bottom gradient overlay */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: '60%',
+                  background:
+                    'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.28) 55%, transparent 100%)',
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                }}
+              />
+
+              {/* Tap animation */}
+              {tap && <TapAnim playing={tap.playing} key={tap.key} />}
+
+              {/* Bottom-left: creator info + caption */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: NAV_H,
+                  left: '14px',
+                  right: '68px',
+                  zIndex: 3,
+                  paddingBottom: '4px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginBottom: '8px',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => router.push(`/profile/${reel.creator_id}`)}
+                >
+                  <div
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '50%',
+                      overflow: 'hidden',
+                      border: '2px solid rgba(255,255,255,0.55)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {reel.avatar_url ? (
+                      <img
+                        src={reel.avatar_url}
+                        alt=""
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          background: 'rgba(255,255,255,0.15)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: '#fff',
+                            fontSize: '15px',
+                            fontFamily: 'Georgia, serif',
+                            fontStyle: 'italic',
+                          }}
+                        >
+                          {reel.display_name?.[0]?.toUpperCase() ?? '?'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <span
+                    style={{
+                      color: '#fff',
+                      fontSize: '14px',
+                      fontWeight: 500,
+                      fontFamily: 'Space Grotesk, sans-serif',
+                      textShadow: '0 1px 4px rgba(0,0,0,0.6)',
+                    }}
+                  >
+                    {reel.display_name ?? 'Creator'}
+                  </span>
+                  {reel.cx_verified && (
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="var(--teal)"
+                      style={{ flexShrink: 0 }}
+                    >
+                      <path d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                    </svg>
+                  )}
+                </div>
+
+                {reel.caption && (
+                  <p
+                    style={{
+                      color: '#fff',
+                      fontSize: '13px',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                      lineHeight: 1.45,
+                      textShadow: '0 1px 3px rgba(0,0,0,0.65)',
+                      margin: 0,
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {captionExpanded || reel.caption.length <= MAX_CAP
+                      ? reel.caption
+                      : reel.caption.slice(0, MAX_CAP)}
+                    {!captionExpanded && reel.caption.length > MAX_CAP && (
+                      <>
+                        {'… '}
+                        <span
+                          onClick={() =>
+                            setExpandedCaptions(prev => new Set([...prev, reel.id]))
+                          }
+                          style={{ color: 'rgba(255,255,255,0.65)', cursor: 'pointer' }}
+                        >
+                          more
+                        </span>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              {/* Bottom-right: action buttons */}
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: NAV_H,
+                  right: '12px',
+                  zIndex: 3,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '22px',
+                  paddingBottom: '4px',
+                }}
+              >
+                {/* Like */}
+                <button
+                  onClick={() => handleLike(reel)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '3px',
+                  }}
+                  aria-label={isLiked ? 'Unlike' : 'Like'}
+                >
+                  <svg
+                    width="30"
+                    height="30"
+                    viewBox="0 0 24 24"
+                    fill={isLiked ? '#ef4444' : 'none'}
+                    stroke={isLiked ? '#ef4444' : '#fff'}
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
+                  >
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                  </svg>
+                </button>
+
+                {/* Tip */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '3px',
+                    position: 'relative',
+                  }}
+                >
+                  {coinKey > 0 && <FloatingCoin key={`${reel.id}-${coinKey}`} />}
+                  <button
+                    onClick={() => handleTip(reel)}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                    aria-label="Tip creator"
+                  >
+                    <svg
+                      width="30"
+                      height="30"
+                      viewBox="0 0 30 30"
+                      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
+                    >
+                      <circle cx="15" cy="15" r="14" fill="#F59E0B" />
+                      <text
+                        x="15"
+                        y="20"
+                        textAnchor="middle"
+                        fontSize="14"
+                        fill="#fff"
+                        fontFamily="Space Grotesk, sans-serif"
+                        fontWeight="700"
+                      >
+                        $
+                      </text>
+                    </svg>
+                  </button>
+                  {totalTips > 0 && (
+                    <span
+                      style={{
+                        color: '#fff',
+                        fontSize: '11px',
+                        fontFamily: 'Space Grotesk, sans-serif',
+                        textShadow: '0 1px 3px rgba(0,0,0,0.7)',
+                      }}
+                    >
+                      {totalTips}
+                    </span>
+                  )}
+                </div>
+
+                {/* Message */}
+                <button
+                  onClick={() => setMessageReel(reel)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                  aria-label="Message creator"
+                >
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
+                  >
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                </button>
+
+                {/* Book (fox icon) */}
+                <button
+                  onClick={() => handleBook(reel)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                    filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))',
+                  }}
+                  aria-label="Book creator"
+                >
+                  <img
+                    src="/fox-logo.png"
+                    width="30"
+                    height="30"
+                    style={{ objectFit: 'cover', display: 'block', borderRadius: '50%' }}
+                    alt=""
+                  />
+                </button>
+              </div>
+            </div>
+          )
+        })}
+
+        {/* Load-more indicator */}
+        {loadingMore && (
+          <div
+            style={{
+              height: '60px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: '#000',
+            }}
+          >
+            <Spinner />
+          </div>
+        )}
+      </div>
+
+      {/* Toast */}
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 'calc(80px + env(safe-area-inset-bottom))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(0,0,0,0.82)',
+            color: '#fff',
+            padding: '10px 22px',
+            borderRadius: '99px',
+            fontSize: '13px',
+            fontFamily: 'Space Grotesk, sans-serif',
+            zIndex: 999,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* Panels */}
+      {messageReel && user && (
+        <MessagePanel
+          reel={messageReel}
+          userId={user.id}
+          onClose={() => setMessageReel(null)}
+          onToast={showToast}
+        />
+      )}
+
+      {showUpload && user && (
+        <UploadPanel
+          userId={user.id}
+          onClose={() => setShowUpload(false)}
+          onRefresh={() => {
+            if (rosterIdsRef.current.length) {
+              setFeedLoading(true)
+              isFetchingRef.current = true
+              void fetchReels(rosterIdsRef.current, 0, true)
+            }
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {showTokenPopup && (
+        <TokenPopup onClose={() => setShowTokenPopup(false)} onToast={showToast} />
+      )}
+
+      {bookingReel && (
+        <BookingPopup
+          creatorId={bookingReel.creator_id}
+          creatorName={bookingReel.display_name ?? 'Creator'}
+          availableNow={bookingListing?.availableNow ?? false}
+          agencyRates={bookingListing?.agencyRates ?? null}
+          fanRates={bookingListing?.fanRates ?? null}
+          creatorRates={bookingListing?.creatorRates ?? null}
+          bookingAudience={bookingListing?.bookingAudience ?? null}
+          viewerUserType={profile?.user_type ?? 'user'}
+          onClose={() => { setBookingReel(null); setBookingListing(null) }}
+          onSuccess={() => {
+            setBookingReel(null)
+            setBookingListing(null)
+            showToast('Booking request sent!')
+          }}
+        />
+      )}
+    </>
   )
 }
