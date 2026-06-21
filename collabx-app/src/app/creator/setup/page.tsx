@@ -8,29 +8,10 @@ import { supabase } from '@/lib/supabase'
 // ── types ─────────────────────────────────────────────────────────────────────
 
 type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
-type BookingAudience = 'all' | 'studios' | 'fans' | 'creators' | 'none' | ''
 
 // ── constants ─────────────────────────────────────────────────────────────────
 
-const TOTAL_SCREENS = 14
-
-const CATEGORIES = [
-  'Solo', 'Couples', 'Duo Shoots', 'Threesomes', 'Group', 'Editorial',
-  'Lifestyle', 'Fitness/Gym', 'Swimwear', 'Lingerie', 'Boudoir', 'Nude/Tasteful',
-  'Explicit/Adult', 'Fetish', 'BDSM', 'Bondage', 'Dominance', 'Submission',
-  'Roleplay', 'Cosplay', 'POV Content', 'Girl-on-Girl', 'Guy-on-Guy',
-  'Interracial', 'Outdoor/Public', 'Travel', 'Brand Deals', 'Studio Work', 'Custom/Request',
-]
-
-const BOOKING_OPTIONS: { value: BookingAudience; label: string; sub: string }[] = [
-  { value: 'all',     label: 'Everyone',             sub: 'Fans, creators and studios' },
-  { value: 'studios', label: 'Professional Studios',  sub: 'Studio accounts only' },
-  { value: 'fans',    label: 'Fans',                  sub: 'Individual fans only' },
-  { value: 'creators',label: 'Other Creators',        sub: 'Creator-to-creator only' },
-  { value: 'none',    label: 'No Bookings',           sub: 'Not accepting bookings right now' },
-]
-
-const RATE_TYPES = ['/hour', '/day', '/session']
+const TOTAL_SCREENS = 11
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_ITEMS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
@@ -52,6 +33,111 @@ const CONFETTI_ITEMS = Array.from({ length: 24 }, (_, i) => ({
   color: ['#C084FC', '#9B5CF6', '#ffffff', '#6B21A8'][i % 4],
   drift: `${((i * 29) % 60) - 30}px`,
 }))
+
+const COUNTRY_CODES = [
+  { code: '+1', flag: '🇺🇸', name: 'US / Canada' },
+  { code: '+44', flag: '🇬🇧', name: 'UK' },
+  { code: '+61', flag: '🇦🇺', name: 'Australia' },
+  { code: '+33', flag: '🇫🇷', name: 'France' },
+  { code: '+49', flag: '🇩🇪', name: 'Germany' },
+  { code: '+81', flag: '🇯🇵', name: 'Japan' },
+  { code: '+86', flag: '🇨🇳', name: 'China' },
+  { code: '+91', flag: '🇮🇳', name: 'India' },
+  { code: '+52', flag: '🇲🇽', name: 'Mexico' },
+  { code: '+55', flag: '🇧🇷', name: 'Brazil' },
+  { code: '+27', flag: '🇿🇦', name: 'South Africa' },
+  { code: '+234', flag: '🇳🇬', name: 'Nigeria' },
+  { code: '+254', flag: '🇰🇪', name: 'Kenya' },
+  { code: '+971', flag: '🇦🇪', name: 'UAE' },
+  { code: '+65', flag: '🇸🇬', name: 'Singapore' },
+  { code: '+64', flag: '🇳🇿', name: 'New Zealand' },
+  { code: '+353', flag: '🇮🇪', name: 'Ireland' },
+  { code: '+34', flag: '🇪🇸', name: 'Spain' },
+  { code: '+39', flag: '🇮🇹', name: 'Italy' },
+  { code: '+31', flag: '🇳🇱', name: 'Netherlands' },
+]
+
+const US_CITIES: { city: string; state: string }[] = [
+  { city: 'New York', state: 'NY' }, { city: 'Los Angeles', state: 'CA' }, { city: 'Chicago', state: 'IL' },
+  { city: 'Houston', state: 'TX' }, { city: 'Phoenix', state: 'AZ' }, { city: 'Philadelphia', state: 'PA' },
+  { city: 'San Antonio', state: 'TX' }, { city: 'San Diego', state: 'CA' }, { city: 'Dallas', state: 'TX' },
+  { city: 'San Jose', state: 'CA' }, { city: 'Austin', state: 'TX' }, { city: 'Jacksonville', state: 'FL' },
+  { city: 'Fort Worth', state: 'TX' }, { city: 'Columbus', state: 'OH' }, { city: 'Charlotte', state: 'NC' },
+  { city: 'Indianapolis', state: 'IN' }, { city: 'San Francisco', state: 'CA' }, { city: 'Seattle', state: 'WA' },
+  { city: 'Denver', state: 'CO' }, { city: 'Washington', state: 'DC' }, { city: 'Nashville', state: 'TN' },
+  { city: 'Oklahoma City', state: 'OK' }, { city: 'El Paso', state: 'TX' }, { city: 'Las Vegas', state: 'NV' },
+  { city: 'Louisville', state: 'KY' }, { city: 'Memphis', state: 'TN' }, { city: 'Portland', state: 'OR' },
+  { city: 'Baltimore', state: 'MD' }, { city: 'Milwaukee', state: 'WI' }, { city: 'Albuquerque', state: 'NM' },
+  { city: 'Tucson', state: 'AZ' }, { city: 'Fresno', state: 'CA' }, { city: 'Sacramento', state: 'CA' },
+  { city: 'Kansas City', state: 'MO' }, { city: 'Mesa', state: 'AZ' }, { city: 'Atlanta', state: 'GA' },
+  { city: 'Omaha', state: 'NE' }, { city: 'Colorado Springs', state: 'CO' }, { city: 'Raleigh', state: 'NC' },
+  { city: 'Long Beach', state: 'CA' }, { city: 'Virginia Beach', state: 'VA' }, { city: 'Minneapolis', state: 'MN' },
+  { city: 'Tampa', state: 'FL' }, { city: 'New Orleans', state: 'LA' }, { city: 'Arlington', state: 'TX' },
+  { city: 'Bakersfield', state: 'CA' }, { city: 'Honolulu', state: 'HI' }, { city: 'Anaheim', state: 'CA' },
+  { city: 'Aurora', state: 'CO' }, { city: 'Santa Ana', state: 'CA' }, { city: 'Corpus Christi', state: 'TX' },
+  { city: 'Riverside', state: 'CA' }, { city: 'Lexington', state: 'KY' }, { city: 'St. Louis', state: 'MO' },
+  { city: 'Pittsburgh', state: 'PA' }, { city: 'Stockton', state: 'CA' }, { city: 'St. Paul', state: 'MN' },
+  { city: 'Cincinnati', state: 'OH' }, { city: 'Irvine', state: 'CA' }, { city: 'Greensboro', state: 'NC' },
+  { city: 'Toledo', state: 'OH' }, { city: 'Newark', state: 'NJ' }, { city: 'Plano', state: 'TX' },
+  { city: 'Henderson', state: 'NV' }, { city: 'Orlando', state: 'FL' }, { city: 'Jersey City', state: 'NJ' },
+  { city: 'St. Petersburg', state: 'FL' }, { city: 'Chandler', state: 'AZ' }, { city: 'Laredo', state: 'TX' },
+  { city: 'Madison', state: 'WI' }, { city: 'Durham', state: 'NC' }, { city: 'Lubbock', state: 'TX' },
+  { city: 'Scottsdale', state: 'AZ' }, { city: 'Garland', state: 'TX' }, { city: 'Glendale', state: 'AZ' },
+  { city: 'Reno', state: 'NV' }, { city: 'Baton Rouge', state: 'LA' }, { city: 'Chesapeake', state: 'VA' },
+  { city: 'Norfolk', state: 'VA' }, { city: 'Irving', state: 'TX' }, { city: 'Fremont', state: 'CA' },
+  { city: 'Richmond', state: 'VA' }, { city: 'Boise', state: 'ID' }, { city: 'San Bernardino', state: 'CA' },
+  { city: 'Birmingham', state: 'AL' }, { city: 'Rochester', state: 'NY' }, { city: 'Spokane', state: 'WA' },
+  { city: 'Des Moines', state: 'IA' }, { city: 'Montgomery', state: 'AL' }, { city: 'Modesto', state: 'CA' },
+  { city: 'Fayetteville', state: 'NC' }, { city: 'Tacoma', state: 'WA' }, { city: 'Shreveport', state: 'LA' },
+  { city: 'Akron', state: 'OH' }, { city: 'Aurora', state: 'IL' }, { city: 'Yonkers', state: 'NY' },
+  { city: 'Little Rock', state: 'AR' }, { city: 'Columbus', state: 'GA' }, { city: 'Huntington Beach', state: 'CA' },
+  { city: 'Glendale', state: 'CA' }, { city: 'Salt Lake City', state: 'UT' }, { city: 'Amarillo', state: 'TX' },
+  { city: 'Huntsville', state: 'AL' }, { city: 'Worcester', state: 'MA' }, { city: 'Knoxville', state: 'TN' },
+  { city: 'Oxnard', state: 'CA' }, { city: 'Providence', state: 'RI' }, { city: 'Oceanside', state: 'CA' },
+  { city: 'Moreno Valley', state: 'CA' }, { city: 'Tempe', state: 'AZ' }, { city: 'Brownsville', state: 'TX' },
+  { city: 'Santa Clarita', state: 'CA' }, { city: 'Garden Grove', state: 'CA' }, { city: 'Tallahassee', state: 'FL' },
+  { city: 'Overland Park', state: 'KS' }, { city: 'Eugene', state: 'OR' }, { city: 'Fort Lauderdale', state: 'FL' },
+  { city: 'Chattanooga', state: 'TN' }, { city: 'Fontana', state: 'CA' }, { city: 'Rancho Cucamonga', state: 'CA' },
+  { city: 'Syracuse', state: 'NY' }, { city: 'Ontario', state: 'CA' }, { city: 'Vancouver', state: 'WA' },
+  { city: 'Cape Coral', state: 'FL' }, { city: 'Sioux Falls', state: 'SD' }, { city: 'Springfield', state: 'MO' },
+  { city: 'Peoria', state: 'IL' }, { city: 'Springfield', state: 'IL' }, { city: 'Elk Grove', state: 'CA' },
+  { city: 'Pembroke Pines', state: 'FL' }, { city: 'Salem', state: 'OR' }, { city: 'Fort Collins', state: 'CO' },
+  { city: 'Lancaster', state: 'CA' }, { city: 'Corona', state: 'CA' }, { city: 'Palmdale', state: 'CA' },
+  { city: 'Sunnyvale', state: 'CA' }, { city: 'Pomona', state: 'CA' }, { city: 'Escondido', state: 'CA' },
+  { city: 'Kansas City', state: 'KS' }, { city: 'Torrance', state: 'CA' }, { city: 'Paterson', state: 'NJ' },
+  { city: 'Pasadena', state: 'CA' }, { city: 'Hayward', state: 'CA' }, { city: 'Bridgeport', state: 'CT' },
+  { city: 'Killeen', state: 'TX' }, { city: 'McAllen', state: 'TX' }, { city: 'Savannah', state: 'GA' },
+  { city: 'Jackson', state: 'MS' }, { city: 'Macon', state: 'GA' }, { city: 'Salinas', state: 'CA' },
+  { city: 'Clarksville', state: 'TN' }, { city: 'Hollywood', state: 'FL' }, { city: 'Pasadena', state: 'TX' },
+  { city: 'Mesquite', state: 'TX' }, { city: 'Lakewood', state: 'CO' }, { city: 'Visalia', state: 'CA' },
+  { city: 'Bellevue', state: 'WA' }, { city: 'Gainesville', state: 'FL' }, { city: 'Miramar', state: 'FL' },
+  { city: 'Roseville', state: 'CA' }, { city: 'Surprise', state: 'AZ' }, { city: 'Thornton', state: 'CO' },
+  { city: 'Waco', state: 'TX' }, { city: 'Fullerton', state: 'CA' }, { city: 'Cedar Rapids', state: 'IA' },
+  { city: 'Cary', state: 'NC' }, { city: 'Warren', state: 'MI' }, { city: 'Sterling Heights', state: 'MI' },
+  { city: 'West Valley City', state: 'UT' }, { city: 'Columbia', state: 'SC' }, { city: 'New Haven', state: 'CT' },
+  { city: 'Olathe', state: 'KS' }, { city: 'Hartford', state: 'CT' }, { city: 'Victorville', state: 'CA' },
+  { city: 'Denton', state: 'TX' }, { city: 'Topeka', state: 'KS' }, { city: 'Murfreesboro', state: 'TN' },
+  { city: 'Fargo', state: 'ND' }, { city: 'Erie', state: 'PA' }, { city: 'McKinney', state: 'TX' },
+  { city: 'Boulder', state: 'CO' }, { city: 'Miami', state: 'FL' }, { city: 'Miami Beach', state: 'FL' },
+  { city: 'Hialeah', state: 'FL' }, { city: 'West Palm Beach', state: 'FL' }, { city: 'Pompano Beach', state: 'FL' },
+  { city: 'Coral Springs', state: 'FL' }, { city: 'Ann Arbor', state: 'MI' }, { city: 'Grand Rapids', state: 'MI' },
+  { city: 'Lansing', state: 'MI' }, { city: 'Lincoln', state: 'NE' }, { city: 'Tulsa', state: 'OK' },
+  { city: 'Anchorage', state: 'AK' }, { city: 'Santa Barbara', state: 'CA' }, { city: 'Santa Monica', state: 'CA' },
+  { city: 'Hollywood', state: 'CA' }, { city: 'Burbank', state: 'CA' }, { city: 'Culver City', state: 'CA' },
+  { city: 'West Hollywood', state: 'CA' }, { city: 'Compton', state: 'CA' }, { city: 'Inglewood', state: 'CA' },
+  { city: 'Manhattan Beach', state: 'CA' }, { city: 'Redondo Beach', state: 'CA' }, { city: 'Venice', state: 'CA' },
+  { city: 'Brooklyn', state: 'NY' }, { city: 'Queens', state: 'NY' }, { city: 'Bronx', state: 'NY' },
+  { city: 'Staten Island', state: 'NY' }, { city: 'Buffalo', state: 'NY' }, { city: 'Albany', state: 'NY' },
+  { city: 'Tempe', state: 'AZ' }, { city: 'Gilbert', state: 'AZ' }, { city: 'Peoria', state: 'AZ' },
+  { city: 'Scottsdale', state: 'AZ' }, { city: 'Flagstaff', state: 'AZ' }, { city: 'Sedona', state: 'AZ' },
+]
+
+function formatPhone(digits: string): string {
+  const d = digits.replace(/\D/g, '').slice(0, 10)
+  if (d.length <= 3) return d
+  if (d.length <= 6) return `(${d.slice(0, 3)})-${d.slice(3)}`
+  return `(${d.slice(0, 3)})-${d.slice(3, 6)}-${d.slice(6, 10)}`
+}
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -467,60 +553,6 @@ function MediaSlot({
   )
 }
 
-// ── RateEntry helpers ─────────────────────────────────────────────────────────
-
-type RateEntry = { type: string; amount: string }
-
-function RateEntryRow({ entry, usedTypes, onChange, onRemove }: {
-  entry: RateEntry
-  usedTypes: string[]
-  onChange: (e: RateEntry) => void
-  onRemove: () => void
-}) {
-  const available = RATE_TYPES.filter(t => t === entry.type || !usedTypes.includes(t))
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px' }}>
-      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', flex: 1 }}>
-        {available.map(rt => (
-          <button key={rt} type="button" onClick={() => onChange({ ...entry, type: rt })} style={{ padding: '5px 12px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${entry.type === rt ? 'var(--teal)' : 'var(--border)'}`, background: entry.type === rt ? 'rgba(192,132,252,0.12)' : 'transparent', color: entry.type === rt ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{rt}</button>
-        ))}
-      </div>
-      <div style={{ position: 'relative', width: '88px', flexShrink: 0 }}>
-        <span style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', pointerEvents: 'none' }}>$</span>
-        <input type="number" inputMode="decimal" value={entry.amount} onChange={e => onChange({ ...entry, amount: e.target.value })} placeholder="350" min="0" style={{ width: '100%', padding: '8px 8px 8px 22px', borderRadius: '8px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px', outline: 'none', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' }} />
-      </div>
-      <button type="button" onClick={onRemove} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '18px', cursor: 'pointer', padding: '0 2px', lineHeight: 1, flexShrink: 0 }}>×</button>
-    </div>
-  )
-}
-
-function RateEntriesList({ rates, onChange, label }: {
-  rates: RateEntry[]
-  onChange: (r: RateEntry[]) => void
-  label: string
-}) {
-  const usedTypes = rates.map(r => r.type).filter(Boolean)
-  return (
-    <div>
-      <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</label>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
-        {rates.map((entry, i) => (
-          <RateEntryRow
-            key={i}
-            entry={entry}
-            usedTypes={usedTypes.filter((_, j) => j !== i)}
-            onChange={updated => onChange(rates.map((r, j) => j === i ? updated : r))}
-            onRemove={() => onChange(rates.filter((_, j) => j !== i))}
-          />
-        ))}
-      </div>
-      {rates.length < 3 && (
-        <button type="button" onClick={() => onChange([...rates, { type: '', amount: '' }])} style={{ padding: '7px 16px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>+ Add rate</button>
-      )}
-    </div>
-  )
-}
-
 // ── main component ────────────────────────────────────────────────────────────
 
 export default function SetupPage() {
@@ -552,7 +584,9 @@ export default function SetupPage() {
   const [cardShowAge, setCardShowAge] = useState(true)
 
   // Screen 5 — phone
-  const [phone, setPhone] = useState('')
+  const [countryCode, setCountryCode] = useState('+1')
+  const [phoneDigits, setPhoneDigits] = useState('')
+  const [phoneDropdownOpen, setPhoneDropdownOpen] = useState(false)
 
   // Screen 6 — bio
   const [bio, setBio] = useState('')
@@ -561,11 +595,9 @@ export default function SetupPage() {
   // Screen 7 — location
   const [city, setCity] = useState('')
   const [stateRegion, setStateRegion] = useState('')
+  const [showCityDropdown, setShowCityDropdown] = useState(false)
 
-  // Screen 8 — categories
-  const [categories, setCategories] = useState<string[]>([])
-
-  // Screen 9 — discovery cards
+  // Screen 8 — discovery cards
   const [cardUrls, setCardUrls] = useState<string[]>(Array(6).fill(''))
   const [cardStatuses, setCardStatuses] = useState<SlotStatus[]>(Array(6).fill('idle'))
   const [cardErrors, setCardErrors] = useState<string[]>(Array(6).fill(''))
@@ -574,24 +606,12 @@ export default function SetupPage() {
   const cardMultiRef = useRef<HTMLInputElement | null>(null)
   const cardSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
 
-  // Screen 10 — height
+  // Screen 9 — height
   const [heightFeet, setHeightFeet] = useState('')
   const [heightInches, setHeightInches] = useState('')
   const [cardShowHeight, setCardShowHeight] = useState(false)
 
-  // Screen 11 — booking
-  const [bookingAudience, setBookingAudience] = useState<BookingAudience>('')
-
-  // Screen 14 — rates
-  const [studioRateType, setStudioRateType] = useState<'discuss' | 'fixed'>('discuss')
-  const [studioRate, setStudioRate] = useState('')
-  const [fanRates, setFanRates] = useState<RateEntry[]>([])
-  const [creatorRates, setCreatorRates] = useState<RateEntry[]>([])
-  const [applyRateToAll, setApplyRateToAll] = useState(false)
-  const [unifiedRates, setUnifiedRates] = useState<RateEntry[]>([])
-  const [ratesRosterOnly, setRatesRosterOnly] = useState(false)
-
-  // Screen 15 — verification
+  // Screen 11 — verification
   const videoRef = useRef<HTMLVideoElement>(null)
   const captureCanvasRef = useRef<HTMLCanvasElement>(null)
   const cameraStreamRef = useRef<MediaStream | null>(null)
@@ -631,8 +651,8 @@ export default function SetupPage() {
   }, [])
 
   useEffect(() => {
-    if (step === 13 && !capturedDataUrl) startCamera()
-    return () => { if (step === 13) stopCamera() }
+    if (step === 11 && !capturedDataUrl) startCamera()
+    return () => { if (step === 11) stopCamera() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
@@ -666,7 +686,16 @@ export default function SetupPage() {
           setDobYear(y); setDobMonth(m); setDobDay(d); setDobConfirmed(true)
         }
         if ((pd as any).card_show_age != null) setCardShowAge((pd as any).card_show_age)
-        if ((pd as any).phone) setPhone((pd as any).phone)
+        if ((pd as any).phone) {
+          const raw = ((pd as any).phone as string).trim()
+          const matched = COUNTRY_CODES.find(c => raw.startsWith(c.code))
+          if (matched) {
+            setCountryCode(matched.code)
+            setPhoneDigits(raw.slice(matched.code.length).replace(/\D/g, '').slice(0, 10))
+          } else {
+            setPhoneDigits(raw.replace(/\D/g, '').slice(0, 10))
+          }
+        }
         if (pd.bio) setBio(pd.bio)
         if ((pd as any).card_show_bio != null) setCardShowBio((pd as any).card_show_bio)
         if (pd.city) setCity(pd.city)
@@ -683,19 +712,6 @@ export default function SetupPage() {
         }
         if ((pd as any).verification_selfie_url) { setSelfieUrl((pd as any).verification_selfie_url); setSelfieUploaded(true); setSelfieStatus('done') }
       }
-      if (ld) {
-        if (Array.isArray(ld.categories) && ld.categories.length) setCategories(ld.categories as string[])
-        if (ld.booking_audience) setBookingAudience(ld.booking_audience as BookingAudience)
-        if (ld.studio_rate_type) setStudioRateType(ld.studio_rate_type as 'discuss' | 'fixed')
-        if ((ld as any).apply_rate_to_all != null) setApplyRateToAll((ld as any).apply_rate_to_all as boolean)
-        if ((ld as any).rates_roster_only != null) setRatesRosterOnly((ld as any).rates_roster_only)
-        if ((ld as any).apply_rate_to_all) {
-          if (Array.isArray((ld as any).fan_rates)) setUnifiedRates((ld as any).fan_rates)
-        } else {
-          if (Array.isArray((ld as any).fan_rates)) setFanRates((ld as any).fan_rates)
-          if (Array.isArray((ld as any).creator_rates)) setCreatorRates((ld as any).creator_rates)
-        }
-      }
 
       // Resume waterfall
       let start = 1
@@ -705,11 +721,8 @@ export default function SetupPage() {
       if ((pd as any)?.phone) start = 6
       if (pd?.bio && (pd.bio as string).length > 0) start = 7
       if (pd?.city) start = 8
-      if (ld && Array.isArray(ld.categories) && ld.categories.length > 0) start = 9
-      if (pd?.discovery_card_urls && Array.isArray(pd.discovery_card_urls) && (pd.discovery_card_urls as string[]).filter(Boolean).length > 0) start = 10
-      if (ld?.booking_audience) start = 11
-      if ((ld as any)?.fan_rates?.length > 0 || (ld as any)?.creator_rates?.length > 0 || ld?.studio_rate_type === 'fixed') start = 12
-      if ((pd as any)?.verification_selfie_url) start = 13
+      if (pd?.discovery_card_urls && Array.isArray(pd.discovery_card_urls) && (pd.discovery_card_urls as string[]).filter(Boolean).length > 0) start = 9
+      if ((pd as any)?.verification_selfie_url) start = 11
 
       const saved = (pd as any)?.setup_step
       if (saved && saved > start) start = saved
@@ -747,7 +760,8 @@ export default function SetupPage() {
   }
 
   const savePhone = async (): Promise<string | null> => {
-    const { error: e } = await supabase.from('profiles').update({ phone: phone.trim() || null } as any).eq('id', user!.id)
+    const fullPhone = phoneDigits ? `${countryCode}${phoneDigits}` : null
+    const { error: e } = await supabase.from('profiles').update({ phone: fullPhone } as any).eq('id', user!.id)
     return e?.message ?? null
   }
 
@@ -763,47 +777,10 @@ export default function SetupPage() {
     return e?.message ?? null
   }
 
-  const saveCategories = async (): Promise<string | null> => {
-    const { error: e } = await supabase.from('creator_listings').upsert({ profile_id: user!.id, categories, visible: false, setup_complete: false }, { onConflict: 'profile_id' })
-    return e?.message ?? null
-  }
-
   const saveHeight = async (): Promise<string | null> => {
     const ft = parseFloat(heightFeet) || 0, inc = parseFloat(heightInches) || 0
     const cm = ft > 0 || inc > 0 ? Math.round(ft * 30.48 + inc * 2.54) : null
     const { error: e } = await supabase.from('profiles').update({ height_cm: cm, card_show_height: cardShowHeight } as any).eq('id', user!.id)
-    return e?.message ?? null
-  }
-
-  const saveBookingAudience = async (): Promise<string | null> => {
-    const { error: e } = await supabase.from('creator_listings').upsert({
-      profile_id: user!.id,
-      booking_audience: bookingAudience,
-      accept_bookings: bookingAudience !== 'none',
-      visible: false,
-      setup_complete: false,
-    }, { onConflict: 'profile_id' })
-    return e?.message ?? null
-  }
-
-  const saveRates = async (): Promise<string | null> => {
-    const payload: Record<string, unknown> = {
-      profile_id: user!.id,
-      studio_rate_type: studioRateType,
-      apply_rate_to_all: applyRateToAll,
-      rates_roster_only: ratesRosterOnly,
-    }
-    if (applyRateToAll) {
-      const valid = unifiedRates.filter(r => r.type && r.amount)
-      payload.fan_rates = valid
-      payload.creator_rates = valid
-    } else {
-      if (bookingAudience === 'all' || bookingAudience === 'fans') payload.fan_rates = fanRates.filter(r => r.type && r.amount)
-      if (bookingAudience === 'all' || bookingAudience === 'creators') payload.creator_rates = creatorRates.filter(r => r.type && r.amount)
-      if (bookingAudience === 'all' || bookingAudience === 'studios') payload.studio_rate_type = studioRateType
-      if (studioRateType === 'fixed') payload.studio_rate = parseFloat(studioRate) || null
-    }
-    const { error: e } = await supabase.from('creator_listings').upsert(payload, { onConflict: 'profile_id' })
     return e?.message ?? null
   }
 
@@ -925,8 +902,8 @@ export default function SetupPage() {
       } as any)
       await supabase.from('profiles').update({ verification_status: 'pending' } as any).eq('id', user!.id)
       stopCamera()
-      await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
-      setStep(14); window.scrollTo(0, 0)
+      await supabase.from('profiles').update({ setup_step: 12 } as any).eq('id', user!.id)
+      setStep(12); window.scrollTo(0, 0)
     } catch (e: any) {
       setError(e.message ?? 'Failed to submit verification')
     }
@@ -939,7 +916,7 @@ export default function SetupPage() {
     setSaving(true); setError('')
     try {
       await supabase.from('creator_listings').upsert({ profile_id: user!.id, visible: true, setup_complete: true }, { onConflict: 'profile_id' })
-      await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
+      await supabase.from('profiles').update({ setup_step: 12 } as any).eq('id', user!.id)
       fetch('/api/notify/welcome', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: user!.email, displayName: profile?.display_name ?? displayName }),
@@ -954,9 +931,8 @@ export default function SetupPage() {
 
   const goBack = () => {
     setError('')
-    if (step === 13) stopCamera()
-    let prev = step - 1
-    if (prev === 12 && bookingAudience === 'none') prev = 11
+    if (step === 11) stopCamera()
+    const prev = step - 1
     setStep(Math.max(1, prev)); window.scrollTo(0, 0)
   }
 
@@ -984,8 +960,8 @@ export default function SetupPage() {
         `).join('')}
       `}</style>
 
-      {/* Confetti — screen 14 only */}
-      {step === 14 && (
+      {/* Confetti — screen 12 only */}
+      {step === 12 && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 490, pointerEvents: 'none', overflow: 'hidden' }}>
           {CONFETTI_ITEMS.map(c => (
             <div key={c.id} style={{
@@ -1100,8 +1076,48 @@ export default function SetupPage() {
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>What&apos;s your number?</h2>
                   <button onClick={() => advanceTo(6)} style={skipBtnStyle}>Skip</button>
                 </div>
-                <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advanceTo(6, savePhone) }} placeholder="+1 (310) 555-0100" style={{ ...inputStyle, fontSize: '18px', padding: '14px 16px' }} autoFocus />
-                <button onClick={() => advanceTo(6, savePhone)} disabled={saving} style={{ ...primaryBtn(saving), marginTop: '28px' }}>{saving ? 'Saving…' : 'Next →'}</button>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '28px' }}>
+                  {/* Country code picker */}
+                  <div style={{ position: 'relative', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => setPhoneDropdownOpen(p => !p)}
+                      style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '14px 10px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', color: 'var(--text)', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', boxSizing: 'border-box' }}
+                    >
+                      <span>{COUNTRY_CODES.find(c => c.code === countryCode)?.flag ?? '🇺🇸'}</span>
+                      <span style={{ fontSize: '13px' }}>{countryCode}</span>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>▾</span>
+                    </button>
+                    {phoneDropdownOpen && (
+                      <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', zIndex: 300, maxHeight: '220px', overflowY: 'auto', minWidth: '200px' }}>
+                        {COUNTRY_CODES.map(c => (
+                          <button
+                            key={c.code}
+                            type="button"
+                            onClick={() => { setCountryCode(c.code); setPhoneDropdownOpen(false) }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '10px 14px', background: c.code === countryCode ? 'rgba(192,132,252,0.1)' : 'none', border: 'none', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Space Grotesk, sans-serif' }}
+                          >
+                            <span>{c.flag}</span>
+                            <span>{c.code}</span>
+                            <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{c.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {/* Phone number input */}
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={formatPhone(phoneDigits)}
+                    onChange={e => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    onKeyDown={e => { if (e.key === 'Enter') advanceTo(6, savePhone) }}
+                    placeholder="(555)-555-5555"
+                    style={{ ...inputStyle, fontSize: '18px', padding: '14px 16px', flex: 1 }}
+                    autoFocus
+                  />
+                </div>
+                <button onClick={() => advanceTo(6, savePhone)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
@@ -1135,36 +1151,50 @@ export default function SetupPage() {
                 </div>
                 <p style={subStyle}>Helps bookers and studios find you locally.</p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '12px', marginBottom: '28px' }}>
-                  <div><label style={labelStyle}>City</label><input type="text" value={city} onChange={e => setCity(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advanceTo(8, saveLocation) }} placeholder="Los Angeles" style={inputStyle} autoFocus /></div>
+                  <div style={{ position: 'relative' }}>
+                    <label style={labelStyle}>City</label>
+                    <input
+                      type="text"
+                      value={city}
+                      onChange={e => { setCity(e.target.value); setShowCityDropdown(true) }}
+                      onKeyDown={e => { if (e.key === 'Enter') { setShowCityDropdown(false); advanceTo(8, saveLocation) } if (e.key === 'Escape') setShowCityDropdown(false) }}
+                      onBlur={() => setTimeout(() => setShowCityDropdown(false), 160)}
+                      onFocus={() => { if (city.length >= 2) setShowCityDropdown(true) }}
+                      placeholder="Los Angeles"
+                      style={inputStyle}
+                      autoFocus
+                    />
+                    {showCityDropdown && city.length >= 2 && (() => {
+                      const q = city.toLowerCase()
+                      const matches = US_CITIES.filter(c => c.city.toLowerCase().startsWith(q) || c.city.toLowerCase().includes(q)).slice(0, 6)
+                      return matches.length > 0 ? (
+                        <div style={{ position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', zIndex: 200, overflow: 'hidden' }}>
+                          {matches.map((m, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onMouseDown={() => { setCity(m.city); setStateRegion(m.state); setShowCityDropdown(false) }}
+                              style={{ display: 'block', width: '100%', padding: '10px 14px', background: 'none', border: 'none', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Space Grotesk, sans-serif' }}
+                            >
+                              {m.city}, <span style={{ color: 'var(--text-muted)' }}>{m.state}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : null
+                    })()}
+                  </div>
                   <div><label style={labelStyle}>State / Region</label><input type="text" value={stateRegion} onChange={e => setStateRegion(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advanceTo(8, saveLocation) }} placeholder="CA" style={inputStyle} /></div>
                 </div>
                 <button onClick={() => advanceTo(8, saveLocation)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 8: Categories ── */}
+            {/* ── Screen 8: Discovery Cards ── */}
             {step === 8 && (
-              <div>
-                <h2 style={headingStyle}>What are you open to?</h2>
-                <p style={subStyle}>Select everything that applies. You can change this later.</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '32px' }}>
-                  {CATEGORIES.map(cat => {
-                    const active = categories.includes(cat)
-                    return (
-                      <button key={cat} type="button" onClick={() => setCategories(p => p.includes(cat) ? p.filter(c => c !== cat) : [...p, cat])} style={{ padding: '8px 16px', borderRadius: '99px', fontSize: '13px', cursor: 'pointer', transition: 'all .15s', border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`, background: active ? 'rgba(192,132,252,0.12)' : 'transparent', color: active ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{cat}</button>
-                    )
-                  })}
-                </div>
-                <button onClick={() => advanceTo(9, saveCategories)} disabled={categories.length === 0 || saving} style={primaryBtn(categories.length === 0 || saving)}>{saving ? 'Saving…' : `Next → ${categories.length > 0 ? `(${categories.length} selected)` : ''}`}</button>
-              </div>
-            )}
-
-            {/* ── Screen 9: Discovery Cards ── */}
-            {step === 9 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <div><h2 style={{ ...headingStyle, marginBottom: '6px' }}>Add your swipe photos</h2><p style={{ ...subStyle, marginBottom: 0 }}>These appear on the Discover deck. Photos and short GIFs only.</p></div>
-                  <button onClick={() => advanceTo(10)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(9)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <input
                   ref={cardMultiRef}
@@ -1203,16 +1233,16 @@ export default function SetupPage() {
                     />
                   ))}
                 </div>
-                <button onClick={() => advanceTo(10)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(9)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 10: About You (height) ── */}
-            {step === 10 && (
+            {/* ── Screen 9: About You (height) ── */}
+            {step === 9 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>A little more about you</h2>
-                  <button onClick={() => advanceTo(11)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(10)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <p style={subStyle}>Optional — helps bookers find the right fit.</p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
@@ -1229,111 +1259,33 @@ export default function SetupPage() {
                   <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my height on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowHeight} onToggle={() => setCardShowHeight(p => !p)} />
                 </div>
-                <button onClick={() => advanceTo(11, saveHeight)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(10, saveHeight)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 11: Booking Preferences ── */}
+            {/* ── Screen 10: Booking Fees ── */}
+            {step === 10 && (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: '20px' }}>
+                <div style={{ marginBottom: '28px' }}>
+                  <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+                    <rect x="4" y="12" width="48" height="38" rx="8" fill="rgba(155,92,246,0.1)" stroke="var(--teal)" strokeWidth="1.5"/>
+                    <rect x="4" y="12" width="48" height="14" rx="8" fill="rgba(155,92,246,0.18)"/>
+                    <rect x="4" y="20" width="48" height="6" fill="rgba(155,92,246,0.18)"/>
+                    <line x1="18" y1="4" x2="18" y2="20" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
+                    <line x1="38" y1="4" x2="38" y2="20" stroke="var(--teal)" strokeWidth="2" strokeLinecap="round"/>
+                    <circle cx="18" cy="36" r="3" fill="var(--teal)"/>
+                    <circle cx="28" cy="36" r="3" fill="var(--teal)"/>
+                    <circle cx="38" cy="36" r="3" fill="var(--teal)"/>
+                  </svg>
+                </div>
+                <h2 style={headingStyle}>Set up your booking fees later</h2>
+                <p style={{ ...subStyle, maxWidth: '320px' }}>Head to <strong style={{ color: 'var(--text)' }}>Manage Bookings</strong> in your Me tab after going live to set your rates for agencies, fans, and other creators.</p>
+                <button onClick={() => advanceTo(11)} disabled={saving} style={{ ...primaryBtn(false), maxWidth: '320px', marginTop: '8px' }}>Next →</button>
+              </div>
+            )}
+
+            {/* ── Screen 11: Verification ── */}
             {step === 11 && (
-              <div>
-                <h2 style={headingStyle}>Who can book you?</h2>
-                <p style={subStyle}>You can change this anytime from your profile.</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '32px' }}>
-                  {BOOKING_OPTIONS.map(opt => {
-                    const active = bookingAudience === opt.value
-                    return (
-                      <button key={opt.value} type="button" onClick={() => setBookingAudience(opt.value)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px', borderRadius: '12px', border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`, background: active ? 'rgba(192,132,252,0.08)' : 'var(--card)', cursor: 'pointer', textAlign: 'left', transition: 'all .15s' }}>
-                        <div>
-                          <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{opt.label}</div>
-                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>{opt.sub}</div>
-                        </div>
-                        <div style={{ width: '18px', height: '18px', borderRadius: '50%', border: `2px solid ${active ? 'var(--teal)' : 'var(--border)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: '12px' }}>
-                          {active && <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)' }} />}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-                <button
-                  onClick={async () => {
-                    setSaving(true); setError('')
-                    const err = await saveBookingAudience()
-                    if (err) { setError(err); setSaving(false); return }
-                    const next = bookingAudience === 'none' ? 13 : 12
-                    await supabase.from('profiles').update({ setup_step: next } as any).eq('id', user!.id)
-                    setStep(next); setSaving(false); window.scrollTo(0, 0)
-                  }}
-                  disabled={!bookingAudience || saving}
-                  style={primaryBtn(!bookingAudience || saving)}
-                >
-                  {saving ? 'Saving…' : 'Next →'}
-                </button>
-              </div>
-            )}
-
-            {/* ── Screen 12: Rates ── */}
-            {step === 12 && (
-              <div>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <h2 style={{ ...headingStyle, marginBottom: 0 }}>Set your rates</h2>
-                  <button onClick={() => advanceTo(13)} style={skipBtnStyle}>Skip</button>
-                </div>
-                <p style={subStyle}>Help bookers know what to expect.</p>
-
-                {/* Apply to all checkbox */}
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={applyRateToAll} onChange={e => setApplyRateToAll(e.target.checked)} style={{ width: '16px', height: '16px', accentColor: 'var(--teal)' }} />
-                  <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Apply same rate to all</span>
-                </label>
-
-                {applyRateToAll ? (
-                  <div style={{ marginBottom: '20px' }}>
-                    <RateEntriesList rates={unifiedRates} onChange={r => setUnifiedRates(r)} label="All audiences" />
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginBottom: '20px' }}>
-                    {/* Studios */}
-                    {(bookingAudience === 'all' || bookingAudience === 'studios') && (
-                      <div>
-                        <label style={{ ...labelStyle, marginBottom: '12px' }}>Studios</label>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: studioRateType === 'fixed' ? '10px' : 0 }}>
-                          <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Prefer to discuss rates?</span>
-                          <Toggle on={studioRateType === 'discuss'} onToggle={() => setStudioRateType(p => p === 'discuss' ? 'fixed' : 'discuss')} />
-                        </div>
-                        {studioRateType === 'discuss' && <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px' }}>Your profile will display &ldquo;Reach out to discuss&rdquo;</p>}
-                        {studioRateType === 'fixed' && (
-                          <div style={{ position: 'relative' }}>
-                            <span style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', zIndex: 1 }}>$</span>
-                            <input type="number" inputMode="decimal" value={studioRate} onChange={e => setStudioRate(e.target.value)} placeholder="500" min="0" style={{ ...inputStyle, paddingLeft: '26px' }} />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {/* Fans */}
-                    {(bookingAudience === 'all' || bookingAudience === 'fans') && (
-                      <RateEntriesList rates={fanRates} onChange={r => setFanRates(r)} label="Fans" />
-                    )}
-                    {/* Other Creators */}
-                    {(bookingAudience === 'all' || bookingAudience === 'creators') && (
-                      <RateEntriesList rates={creatorRates} onChange={r => setCreatorRates(r)} label="Other Creators" />
-                    )}
-                  </div>
-                )}
-
-                {/* Roster only toggle */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px', marginTop: '8px' }}>
-                  <div>
-                    <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Only show rates to my Roster</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Roster members are fans who added you on Discover</div>
-                  </div>
-                  <Toggle on={ratesRosterOnly} onToggle={() => setRatesRosterOnly(p => !p)} />
-                </div>
-                <button onClick={() => advanceTo(13, saveRates)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
-              </div>
-            )}
-
-            {/* ── Screen 13: Verification ── */}
-            {step === 13 && (
               <div>
                 <h2 style={headingStyle}>Let people know it&apos;s really you</h2>
                 <p style={subStyle}>Get a gold checkmark on your profile.</p>
@@ -1442,14 +1394,14 @@ export default function SetupPage() {
                 <button onClick={submitVerification} disabled={!selfieUploaded || verificationSubmitting} style={primaryBtn(!selfieUploaded || verificationSubmitting)}>
                   {verificationSubmitting ? 'Submitting…' : 'Submit for Verification'}
                 </button>
-                <button onClick={() => { stopCamera(); advanceTo(14) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
+                <button onClick={() => { stopCamera(); advanceTo(12) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
                   Skip for now — you can verify later from your Me tab
                 </button>
               </div>
             )}
 
-            {/* ── Screen 14: Go Live ── */}
-            {step === 14 && (
+            {/* ── Screen 12: Go Live ── */}
+            {step === 12 && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: '20px', paddingBottom: '40px' }}>
                 <div style={{ width: '100px', height: '100px', borderRadius: '24px', overflow: 'hidden', background: '#040404', marginBottom: '32px', animation: 'logoGlow 2s ease-in-out infinite alternate' }}>
                   <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
