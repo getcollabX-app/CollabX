@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabase'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -68,11 +69,33 @@ const PROTECTED = new Set(['/feed', '/bookings', '/chat', '/profile'])
 const HIDDEN_PREFIXES = ['/signin', '/signup', '/creator/setup', '/studio/signup', '/payment']
 
 export default function BottomNav() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [showPrompt, setShowPrompt] = useState(false)
   const [showUploadWarning, setShowUploadWarning] = useState(false)
+  const [bookingDot, setBookingDot] = useState(false)
+
+  useEffect(() => {
+    if (!user?.id) { setBookingDot(false); return }
+    const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+    const checkDot = async () => {
+      try {
+        let count = 0
+        if (isCreator) {
+          const { count: c } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).eq('status', 'pending')
+          count = c ?? 0
+        } else {
+          const { count: c } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('booker_id', user.id).in('status', ['awaiting_payment', 'countered'])
+          count = c ?? 0
+        }
+        setBookingDot(count > 0)
+      } catch { /* non-blocking */ }
+    }
+    checkDot()
+    const interval = setInterval(checkDot, 60000)
+    return () => clearInterval(interval)
+  }, [user?.id, profile?.user_type])
 
   const navigate = (href: string) => {
     if (window.__collabxUploading) { setShowUploadWarning(true); return }
@@ -167,7 +190,7 @@ export default function BottomNav() {
                   padding: 0,
                 }}
               >
-                {icon}
+                <div style={{ position: 'relative' }}>{icon}</div>
                 <span style={{
                   fontSize: '10px', fontWeight: 400,
                   fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.2px',
@@ -193,7 +216,12 @@ export default function BottomNav() {
                 background: 'none', border: 'none', cursor: 'pointer', padding: 0,
               }}
             >
-              {icon}
+              <div style={{ position: 'relative' }}>
+                {icon}
+                {href === '/bookings' && bookingDot && (
+                  <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
+                )}
+              </div>
               <span style={{
                 fontSize: '10px',
                 fontWeight: active ? 500 : 400,
