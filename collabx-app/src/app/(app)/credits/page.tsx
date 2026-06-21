@@ -1,199 +1,183 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { startCheckout } from '@/lib/checkout'
+import { supabase } from '@/lib/supabase'
 
-const PRESETS = [
-  { credits: 50,  cents: 500,  label: 'Starter',  note: null },
-  { credits: 100, cents: 900,  label: 'Popular',   note: 'Most popular' },
-  { credits: 200, cents: 1600, label: 'Pro',        note: 'Best value' },
+type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
+
+const FALLBACK_PKGS: TokenPkg[] = [
+  { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
+  { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
+  { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
 ]
 
 export default function CreditsPage() {
   const router = useRouter()
-  const { user, profile, loading } = useAuth()
-  const [custom, setCustom] = useState('')
-  const [buying, setBuying] = useState<string | null>(null)
+  const { user, loading } = useAuth()
+
+  const [pkgs, setPkgs] = useState<TokenPkg[]>(FALLBACK_PKGS)
+  const [tokenBalance, setTokenBalance] = useState(0)
+  const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const showToast = (msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 2500)
+  }
+
+  // Handle return from Stripe
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const tokParam = params.get('tokens')
+    if (!tokParam) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('tokens')
+    window.history.replaceState({}, '', url.toString())
+    if (tokParam === 'success') showToast('Tokens added to your account!')
+    else if (tokParam === 'cancelled') showToast('Purchase cancelled')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Fetch packages + token balance
+  useEffect(() => {
+    ;(supabase as any)
+      .from('token_packages')
+      .select('id, token_amount, price_cents, label')
+      .eq('active', true)
+      .limit(6)
+      .then(({ data }: any) => {
+        if (data && data.length > 0) setPkgs(data)
+      }, () => {})
+  }, [])
+
+  useEffect(() => {
+    if (!user) return
+    supabase
+      .from('tokens')
+      .select('balance')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        setTokenBalance((data as any)?.balance ?? 0)
+      }, () => {})
+  }, [user])
+
+  const buyTokens = async (pkg: TokenPkg) => {
+    if (buyingTokenId || !user) return
+    setBuyingTokenId(pkg.id)
+    try {
+      const res = await fetch('/api/checkout/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageId: pkg.id, userId: user.id, returnPath: '/credits' }),
+      })
+      const json = await res.json()
+      if (json.url) {
+        window.location.href = json.url
+      } else {
+        showToast(json.error ?? 'Checkout failed')
+        setBuyingTokenId(null)
+      }
+    } catch {
+      showToast('Something went wrong')
+      setBuyingTokenId(null)
+    }
+  }
 
   if (loading) return <AuthLoadingScreen />
   if (!user) { router.push('/signin'); return null }
 
-  const balance = (profile as any)?.boost_credits ?? 0
-
-  const handlePreset = async (p: typeof PRESETS[0]) => {
-    if (buying) return
-    setBuying(p.label)
-    try {
-      await startCheckout({
-        type: 'boost_credits',
-        referenceId: user.id,
-        amountCents: p.cents,
-        quantity: p.credits,
-        description: `${p.credits} boost credits`,
-        returnPath: '/credits',
-        userId: user.id,
-      })
-    } finally {
-      setBuying(null)
-    }
-  }
-
-  const customCredits = parseInt(custom) || 0
-  const customCents = customCredits > 0 ? Math.ceil(customCredits * 9) : 0
-
-  const handleCustom = async () => {
-    if (buying || customCredits < 1) return
-    setBuying('custom')
-    try {
-      await startCheckout({
-        type: 'boost_credits',
-        referenceId: user.id,
-        amountCents: customCents,
-        quantity: customCredits,
-        description: `${customCredits} boost credits`,
-        returnPath: '/credits',
-        userId: user.id,
-      })
-    } finally {
-      setBuying(null)
-    }
-  }
-
   return (
-    <div style={{ background: 'var(--bg)' }}>
+    <div style={{ background: 'var(--bg)', minHeight: '100dvh' }}>
       <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px' }}>
 
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '32px' }}>
           <button
             onClick={() => router.back()}
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer', padding: '6px',
-              color: 'var(--text-muted)', display: 'flex', alignItems: 'center',
-            }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 12H5M12 5l-7 7 7 7"/>
             </svg>
           </button>
-          <h1 style={{
-            fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
-            fontSize: '24px', color: 'var(--text)', margin: 0,
-          }}>Credits</h1>
+          <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: 0 }}>
+            Tokens
+          </h1>
         </div>
 
         {/* Balance */}
-        <div style={{
-          background: 'var(--card)', borderRadius: '16px',
-          border: '1px solid var(--border)',
-          padding: '28px 24px', textAlign: 'center', marginBottom: '24px',
-        }}>
-          <div style={{
-            fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
-            fontSize: '64px', color: 'var(--teal)', lineHeight: 1,
-          }}>
-            {balance}
+        <div style={{ background: 'var(--card)', borderRadius: '16px', border: '1px solid var(--border)', padding: '28px 24px', textAlign: 'center', marginBottom: '24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <svg width="20" height="20" viewBox="0 0 20 20">
+              <circle cx="10" cy="10" r="10" fill="#F59E0B"/>
+              <text x="10" y="14" textAnchor="middle" fontSize="10" fill="#fff" fontFamily="Space Grotesk, sans-serif" fontWeight="700">$</text>
+            </svg>
+            <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '56px', color: 'var(--teal)', lineHeight: 1 }}>
+              {tokenBalance}
+            </div>
           </div>
-          <div style={{
-            fontSize: '11px', color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
-            textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '6px',
-          }}>
-            current credits
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '6px' }}>
+            current balance
           </div>
         </div>
 
-        {/* Preset cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '20px' }}>
-          {PRESETS.map(p => (
-            <button
-              key={p.label}
-              onClick={() => handlePreset(p)}
-              disabled={!!buying}
-              style={{
-                background: 'var(--card)', border: '1px solid var(--border)',
-                borderRadius: '14px', padding: '16px 12px', cursor: buying ? 'not-allowed' : 'pointer',
-                opacity: buying && buying !== p.label ? 0.5 : 1,
-                textAlign: 'center', position: 'relative', transition: 'transform 0.15s',
-              }}
-            >
-              {p.note && (
-                <div style={{
-                  position: 'absolute', top: '-1px', left: '50%', transform: 'translateX(-50%)',
-                  background: 'var(--teal)', color: '#fff',
-                  fontSize: '9px', fontWeight: 600, padding: '2px 8px', borderRadius: '0 0 6px 6px',
-                  fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', letterSpacing: '0.3px',
-                }}>
-                  {p.note}
+        {/* Token packages */}
+        <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
+          Buy tokens
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {pkgs.map(pkg => {
+            const isBuying = buyingTokenId === pkg.id
+            const isDisabled = buyingTokenId !== null
+            return (
+              <button
+                key={pkg.id}
+                onClick={() => buyTokens(pkg)}
+                disabled={isDisabled}
+                style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  padding: '16px 18px', borderRadius: '14px',
+                  border: '1px solid var(--border)',
+                  background: isBuying ? 'rgba(13,148,136,0.07)' : 'var(--card)',
+                  cursor: isDisabled ? 'not-allowed' : 'pointer',
+                  opacity: isDisabled && !isBuying ? 0.5 : 1,
+                  width: '100%', transition: 'background 0.15s',
+                }}
+              >
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', color: 'var(--text)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {isBuying && <div style={{ width: '13px', height: '13px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
+                    {pkg.label ?? `${pkg.token_amount} Tokens`}
+                  </div>
+                  <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    {pkg.token_amount} tokens
+                  </div>
                 </div>
-              )}
-              <div style={{
-                fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
-                marginBottom: '6px', marginTop: p.note ? '10px' : '0',
-              }}>
-                {p.label}
-              </div>
-              <div style={{
-                fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,
-                fontSize: '28px', color: 'var(--teal)', lineHeight: 1,
-              }}>
-                {p.credits}
-              </div>
-              <div style={{
-                fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
-                marginTop: '4px',
-              }}>
-                ${(p.cents / 100).toFixed(0)}
-              </div>
-            </button>
-          ))}
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--teal)', flexShrink: 0 }}>
+                  ${(pkg.price_cents / 100).toFixed(2)}
+                </div>
+              </button>
+            )
+          })}
         </div>
 
-        {/* Custom amount */}
-        <div style={{
-          background: 'var(--card)', borderRadius: '14px',
-          border: '1px solid var(--border)', padding: '20px',
-        }}>
-          <div style={{
-            fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
-            textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px',
-          }}>
-            Custom amount
-          </div>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <input
-              type="number"
-              min="1"
-              value={custom}
-              onChange={e => setCustom(e.target.value)}
-              placeholder="Credits"
-              style={{
-                flex: 1, padding: '11px 14px', borderRadius: '10px',
-                background: 'var(--bg)', border: '1px solid var(--border)',
-                fontSize: '14px', color: 'var(--text)', outline: 'none',
-                fontFamily: 'Space Grotesk, sans-serif',
-              }}
-            />
-            <button
-              onClick={handleCustom}
-              disabled={!!buying || customCredits < 1}
-              style={{
-                padding: '11px 18px', borderRadius: '10px', border: 'none',
-                background: 'var(--teal)', color: '#fff',
-                fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px',
-                cursor: buying || customCredits < 1 ? 'not-allowed' : 'pointer',
-                opacity: buying || customCredits < 1 ? 0.4 : 1,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {buying === 'custom' ? 'Loading…' : customCredits > 0 ? `Buy — $${(customCents / 100).toFixed(2)}` : 'Buy'}
-            </button>
-          </div>
-        </div>
+        <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', marginTop: '20px', lineHeight: 1.55 }}>
+          Tokens are used to tip creators on the Feed. They do not expire.
+        </p>
 
       </div>
+
+      {toast && (
+        <div style={{ position: 'fixed', bottom: 'calc(90px + env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,30,30,0.92)', color: '#fff', padding: '10px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>
+          {toast}
+        </div>
+      )}
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }

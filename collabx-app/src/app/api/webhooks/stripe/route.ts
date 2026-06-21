@@ -35,12 +35,105 @@ export async function POST(req: NextRequest) {
   }
 
   const session = event.data.object
-  const { purchase_id, type, reference_id, quantity } = session.metadata ?? {}
+  const {
+    purchase_id,
+    type,
+    reference_id,
+    quantity,
+    user_id: metaUserId,
+    token_amount: metaTokenAmount,
+    package_id: metaPackageId,
+  } = session.metadata ?? {}
 
-  if (!purchase_id || !type) {
-    console.error('Webhook error: missing metadata on session', session.id)
+  if (!type) {
+    console.error('Webhook error: missing type on session', session.id)
     return NextResponse.json({ error: 'Missing metadata' }, { status: 400 })
   }
+
+  if (type !== 'token_purchase' && !purchase_id) {
+    console.error('Webhook error: missing purchase_id on session', session.id)
+    return NextResponse.json({ error: 'Missing metadata' }, { status: 400 })
+  }
+
+  // ── Token purchase: handle entirely here, return early ─────────────────────
+  if (type === 'token_purchase') {
+    const tokUserId = metaUserId
+    const tokAmount = parseInt(metaTokenAmount ?? '0', 10)
+    if (!tokUserId || tokAmount <= 0) {
+      console.error('Webhook error: invalid token_purchase metadata', session.id)
+      return NextResponse.json({ received: true })
+    }
+
+    // Two-step balance upsert
+    const { data: existingTok } = await (supabase as any)
+      .from('tokens')
+      .select('balance')
+      .eq('user_id', tokUserId)
+      .maybeSingle()
+
+    if (existingTok) {
+      const { error: tokErr } = await supabase
+        .from('tokens')
+        .update({ balance: (existingTok.balance ?? 0) + tokAmount } as any)
+        .eq('user_id', tokUserId)
+      if (tokErr) console.error('Webhook error: failed to update token balance', tokErr)
+      else console.log('Token balance updated for:', tokUserId, '+', tokAmount)
+    } else {
+      const { error: tokErr } = await (supabase as any)
+        .from('tokens')
+        .insert({ user_id: tokUserId, balance: tokAmount, total_earned: 0 })
+      if (tokErr) console.error('Webhook error: failed to insert token balance', tokErr)
+      else console.log('Token balance created for:', tokUserId, tokAmount)
+    }
+
+    // Record transaction
+    const { error: txErr } = await (supabase as any)
+      .from('token_transactions')
+      .insert({
+        from_user_id: null,
+        to_user_id: tokUserId,
+        amount: tokAmount,
+        type: 'purchase',
+        reference_type: 'token_package',
+        reference_id: metaPackageId ?? null,
+      })
+    if (txErr) console.error('Webhook error: failed to insert token_transaction', txErr)
+    else console.log('token_transaction inserted for:', tokUserId, tokAmount)
+
+    // Record purchase
+    const { error: purchaseInsertErr } = await supabase
+      .from('purchases')
+      .insert({
+        user_id: tokUserId,
+        type: 'token_purchase',
+        reference_id: metaPackageId ?? null,
+        amount_cents: session.amount_total ?? 0,
+        status: 'completed',
+        stripe_session_id: session.id,
+      } as any)
+    if (purchaseInsertErr) console.error('Webhook error: failed to insert purchase', purchaseInsertErr)
+    else console.log('Purchase record created for token_purchase:', tokUserId)
+
+    // Confirmation email
+    const { data: adminData } = await supabase.auth.admin.getUserById(tokUserId)
+    const userEmail = adminData?.user?.email
+    if (userEmail) {
+      await sendEmail(
+        userEmail,
+        'Tokens added to your CollabX account',
+        emailTemplate(
+          'Tokens added',
+          `Your ${tokAmount} tokens have been added and are ready to use.`,
+          'Go to Feed',
+          'https://collabxapp.com/feed',
+        ),
+      )
+    }
+
+    return NextResponse.json({ received: true })
+  }
+
+  // ── Standard purchase flow (booking / boost_credits / content_access) ──────
 
   // Mark purchase as completed
   const { error: purchaseErr } = await supabase

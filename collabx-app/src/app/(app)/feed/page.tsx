@@ -167,16 +167,22 @@ function TapAnim({ playing }: { playing: boolean }) {
 
 // ── Token Purchase Popup ───────────────────────────────────────────────────────
 
+type TokenPackage = { id: string; token_amount: number; price_cents: number; label: string | null }
+
 function TokenPopup({
   onClose,
   onToast,
+  userId,
+  buyingTokenId,
+  onBuy,
 }: {
   onClose: () => void
   onToast: (msg: string) => void
+  userId: string
+  buyingTokenId: string | null
+  onBuy: (pkg: TokenPackage) => void
 }) {
-  const [pkgs, setPkgs] = useState<
-    { id: string; token_amount: number; price_cents: number; label: string | null }[]
-  >([
+  const [pkgs, setPkgs] = useState<TokenPackage[]>([
     { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
     { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
     { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
@@ -265,43 +271,56 @@ function TokenPopup({
           Buy tokens to tip your favorite creators.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {pkgs.map(pkg => (
-            <button
-              key={pkg.id}
-              onClick={() => { onToast('Token purchase coming soon'); onClose() }}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '12px 16px',
-                borderRadius: '12px',
-                border: '1px solid var(--border)',
-                background: 'var(--bg)',
-                cursor: 'pointer',
-                width: '100%',
-              }}
-            >
-              <span
+          {pkgs.map(pkg => {
+            const isBuying = buyingTokenId === pkg.id
+            const isDisabled = buyingTokenId !== null
+            return (
+              <button
+                key={pkg.id}
+                onClick={() => onBuy(pkg)}
+                disabled={isDisabled}
                 style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontSize: '14px',
-                  color: 'var(--text)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '12px 16px',
+                  borderRadius: '12px',
+                  border: '1px solid var(--border)',
+                  background: isBuying ? 'rgba(13,148,136,0.08)' : 'var(--bg)',
+                  cursor: isDisabled ? 'not-allowed' : 'pointer',
+                  width: '100%',
+                  opacity: isDisabled && !isBuying ? 0.5 : 1,
+                  transition: 'background 0.15s, opacity 0.15s',
                 }}
               >
-                {pkg.label ?? `${pkg.token_amount} Tokens`}
-              </span>
-              <span
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontSize: '14px',
-                  color: 'var(--teal)',
-                  fontWeight: 500,
-                }}
-              >
-                ${(pkg.price_cents / 100).toFixed(2)}
-              </span>
-            </button>
-          ))}
+                <span
+                  style={{
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    fontSize: '14px',
+                    color: 'var(--text)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  {isBuying && (
+                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'feedSpin 0.75s linear infinite', flexShrink: 0 }} />
+                  )}
+                  {pkg.label ?? `${pkg.token_amount} Tokens`}
+                </span>
+                <span
+                  style={{
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    fontSize: '14px',
+                    color: 'var(--teal)',
+                    fontWeight: 500,
+                  }}
+                >
+                  ${(pkg.price_cents / 100).toFixed(2)}
+                </span>
+              </button>
+            )
+          })}
         </div>
         <button
           onClick={onClose}
@@ -971,6 +990,7 @@ export default function FeedPage() {
   const [messageReel, setMessageReel] = useState<FeedReel | null>(null)
   const [showUpload, setShowUpload] = useState(false)
   const [showTokenPopup, setShowTokenPopup] = useState(false)
+  const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
   const [bookingReel, setBookingReel] = useState<FeedReel | null>(null)
   const [bookingListing, setBookingListing] = useState<BookingListing | null>(null)
 
@@ -993,6 +1013,43 @@ export default function FeedPage() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     toastTimerRef.current = setTimeout(() => setToast(null), 2500)
   }, [])
+
+  // ── Handle return from Stripe token checkout
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const tokParam = params.get('tokens')
+    if (!tokParam) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('tokens')
+    window.history.replaceState({}, '', url.toString())
+    if (tokParam === 'success') showToast('Tokens added to your account!')
+    else if (tokParam === 'cancelled') showToast('Purchase cancelled')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // ── Buy tokens via Stripe checkout
+  const buyTokens = useCallback(async (pkg: TokenPackage) => {
+    if (buyingTokenId || !user) return
+    setBuyingTokenId(pkg.id)
+    try {
+      const res = await fetch('/api/checkout/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageId: pkg.id, userId: user.id, returnPath: '/feed' }),
+      })
+      const json = await res.json()
+      if (json.url) {
+        window.location.href = json.url
+      } else {
+        showToast(json.error ?? 'Checkout failed')
+        setBuyingTokenId(null)
+      }
+    } catch {
+      showToast('Something went wrong')
+      setBuyingTokenId(null)
+    }
+  }, [buyingTokenId, user, showToast])
 
   // ── Fetch reels page (offset = 0 means reset)
   const fetchReels = useCallback(
@@ -1918,8 +1975,14 @@ export default function FeedPage() {
         />
       )}
 
-      {showTokenPopup && (
-        <TokenPopup onClose={() => setShowTokenPopup(false)} onToast={showToast} />
+      {showTokenPopup && user && (
+        <TokenPopup
+          onClose={() => setShowTokenPopup(false)}
+          onToast={showToast}
+          userId={user.id}
+          buyingTokenId={buyingTokenId}
+          onBuy={buyTokens}
+        />
       )}
 
       {bookingReel && (

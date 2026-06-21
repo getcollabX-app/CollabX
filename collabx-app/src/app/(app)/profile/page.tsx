@@ -170,6 +170,8 @@ export default function MyProfilePage() {
   const [showFansSheet,      setShowFansSheet]      = useState(false)
   const [showFollowingSheet, setShowFollowingSheet] = useState(false)
   const [showRosterSheet,    setShowRosterSheet]    = useState(false)
+  const [showTokenShop,      setShowTokenShop]      = useState(false)
+  const [buyingTokenId,      setBuyingTokenId]      = useState<string | null>(null)
   const [toast,              setToast]              = useState<string | null>(null)
 
   // Stats
@@ -270,6 +272,42 @@ export default function MyProfilePage() {
   const showToastMsg = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2500)
+  }
+
+  // Handle return from Stripe token checkout
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const tokParam = params.get('tokens')
+    if (!tokParam) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('tokens')
+    window.history.replaceState({}, '', url.toString())
+    if (tokParam === 'success') showToastMsg('Tokens added to your account!')
+    else if (tokParam === 'cancelled') showToastMsg('Purchase cancelled')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const buyTokensFromProfile = async (pkg: { id: string; token_amount: number; price_cents: number; label: string | null }) => {
+    if (buyingTokenId || !user) return
+    setBuyingTokenId(pkg.id)
+    try {
+      const res = await fetch('/api/checkout/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageId: pkg.id, userId: user.id, returnPath: '/profile' }),
+      })
+      const json = await res.json()
+      if (json.url) {
+        window.location.href = json.url
+      } else {
+        showToastMsg(json.error ?? 'Checkout failed')
+        setBuyingTokenId(null)
+      }
+    } catch {
+      showToastMsg('Something went wrong')
+      setBuyingTokenId(null)
+    }
   }
 
   // ── Camera helpers ────────────────────────────────────────────────────────────
@@ -680,7 +718,7 @@ export default function MyProfilePage() {
         {showMenuSheet && (
           <BottomSheet onClose={() => setShowMenuSheet(false)}>
             <div style={{ padding: '8px 0 24px' }}>
-              <button onClick={() => { setShowMenuSheet(false); router.push('/credits') }}
+              <button onClick={() => { setShowMenuSheet(false); setShowTokenShop(true) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Tokens</span>
                 <span style={{ fontSize: '14px', color: 'var(--teal)', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300 }}>{tokenBalance}</span>
@@ -805,13 +843,14 @@ export default function MyProfilePage() {
           )}
 
           {/* Token balance — subtle inline */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
             <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
               <circle cx="6.5" cy="6.5" r="6.5" fill="#F59E0B"/>
               <circle cx="6.5" cy="6.5" r="4.5" fill="#FCD34D" opacity="0.6"/>
               <circle cx="4.5" cy="4.5" r="1.5" fill="#FDE68A" opacity="0.35"/>
             </svg>
             <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{tokenBalance}</span>
+            <button onClick={() => setShowTokenShop(true)} style={{ fontSize: '11px', color: 'var(--teal)', background: 'none', border: '1px solid var(--teal)', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Buy</button>
           </div>
         </div>
 
@@ -978,6 +1017,17 @@ export default function MyProfilePage() {
       {toastEl}
       {deleteModalEl}
 
+      {/* Token Shop Sheet */}
+      {showTokenShop && user && (
+        <TokenShopSheet
+          userId={user.id}
+          tokenBalance={tokenBalance}
+          buyingTokenId={buyingTokenId}
+          onBuy={buyTokensFromProfile}
+          onClose={() => setShowTokenShop(false)}
+        />
+      )}
+
       {/* ── Story Creator Panel ──────────────────────────────────────────── */}
       {showStoryPanel && (
         <StoryCreatorPanel
@@ -1014,6 +1064,103 @@ export default function MyProfilePage() {
           onAllViewed={() => setShowMyStories(false)}
         />
       )}
+    </div>
+  )
+}
+
+// ── Token Shop Sheet component ────────────────────────────────────────────────
+
+type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
+
+function TokenShopSheet({
+  userId,
+  tokenBalance,
+  buyingTokenId,
+  onBuy,
+  onClose,
+}: {
+  userId: string
+  tokenBalance: number
+  buyingTokenId: string | null
+  onBuy: (pkg: TokenPkg) => void
+  onClose: () => void
+}) {
+  const [pkgs, setPkgs] = useState<TokenPkg[]>([
+    { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
+    { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
+    { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
+  ])
+
+  useEffect(() => {
+    ;(supabase as any)
+      .from('token_packages')
+      .select('id, token_amount, price_cents, label')
+      .eq('active', true)
+      .limit(6)
+      .then(({ data }: any) => {
+        if (data && data.length > 0) setPkgs(data)
+      }, () => {})
+  }, [])
+
+  return (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 810, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      onClick={onClose}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: '480px', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', paddingBottom: 'calc(28px + env(safe-area-inset-bottom))', maxHeight: '80dvh', overflowY: 'auto' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Buy Tokens</span>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '24px', lineHeight: 1, padding: 0 }}>×</button>
+        </div>
+
+        {/* Balance */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 16px', background: 'var(--card)', borderRadius: '12px', border: '1px solid var(--border)', marginBottom: '16px' }}>
+          <svg width="16" height="16" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="8" fill="#F59E0B"/>
+            <text x="8" y="11.5" textAnchor="middle" fontSize="8" fill="#fff" fontFamily="Space Grotesk, sans-serif" fontWeight="700">$</text>
+          </svg>
+          <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Current balance: <strong>{tokenBalance}</strong></span>
+        </div>
+
+        {/* Packages */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {pkgs.map(pkg => {
+            const isBuying = buyingTokenId === pkg.id
+            const isDisabled = buyingTokenId !== null
+            return (
+              <button
+                key={pkg.id}
+                onClick={() => onBuy(pkg)}
+                disabled={isDisabled}
+                style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  padding: '14px 16px', borderRadius: '12px',
+                  border: '1px solid var(--border)',
+                  background: isBuying ? 'rgba(13,148,136,0.07)' : 'var(--card)',
+                  cursor: isDisabled ? 'not-allowed' : 'pointer',
+                  opacity: isDisabled && !isBuying ? 0.5 : 1, width: '100%',
+                  transition: 'background 0.15s',
+                }}
+              >
+                <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {isBuying && <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
+                  {pkg.label ?? `${pkg.token_amount} Tokens`}
+                </span>
+                <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--teal)', fontWeight: 500 }}>
+                  ${(pkg.price_cents / 100).toFixed(2)}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        <button onClick={onClose} style={{ width: '100%', marginTop: '14px', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+          Cancel
+        </button>
+      </div>
     </div>
   )
 }
