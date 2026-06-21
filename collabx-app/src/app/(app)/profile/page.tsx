@@ -588,6 +588,10 @@ export default function MyProfilePage() {
                 <span style={{ fontSize: '14px', color: 'var(--teal)', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300 }}>{tokenBalance}</span>
               </button>
               <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
+              <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
+                style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Contact Support</span>
+              </button>
               <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
                 style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Sign Out</span>
@@ -799,6 +803,7 @@ export default function MyProfilePage() {
         <BottomSheet onClose={() => setShowMenuSheet(false)}>
           <div style={{ padding: '8px 0 24px' }}>
             {([
+              { label: 'Manage Bookings',    href: '/me/bookings' },
               { label: 'Earnings',           href: '/me/earnings' },
               { label: 'Archive',            href: '/me/archive' },
               { label: 'Edit Information',   href: '/me/edit' },
@@ -810,6 +815,10 @@ export default function MyProfilePage() {
               </button>
             ))}
             <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
+            <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
+              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Contact Support</span>
+            </button>
             <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Sign Out</span>
