@@ -4,6 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -30,8 +31,9 @@ type RateEntry = { type: string; amount: string }
 interface CreatorListing {
   accept_bookings: boolean | null
   booking_audience: string | null
-  fan_rates: unknown  // jsonb array of {type, amount} objects
-  creator_rates: unknown  // jsonb array of {type, amount} objects
+  fan_rates: unknown
+  creator_rates: unknown
+  agency_rates: unknown
   studio_rate_type: string | null
   studio_rate: string | null
   rates_roster_only: boolean | null
@@ -142,34 +144,6 @@ function RemoveRosterModal({ name, onConfirm, onClose }: { name: string; onConfi
   )
 }
 
-function BookingSheet({ creator, onClose }: { creator: CreatorProfile; onClose: () => void }) {
-  return (
-    <div
-      style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
-      onClick={onClose}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '28px 24px 48px', display: 'flex', flexDirection: 'column', gap: '12px' }}
-      >
-        <div style={{ width: '40px', height: '4px', borderRadius: '2px', background: 'var(--border)', marginBottom: '4px', alignSelf: 'center' }} />
-        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: 0 }}>
-          Book {creator.display_name ?? 'creator'}
-        </p>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.5 }}>
-          Full booking flow coming soon. For now, add them to your roster to reach out directly.
-        </p>
-        <button
-          onClick={onClose}
-          style={{ width: '100%', padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '4px' }}
-        >
-          Got it
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 function PublicProfilePage() {
@@ -225,7 +199,7 @@ function PublicProfilePage() {
       taggedTagsRes,
     ] = await Promise.all([
       supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_age, card_show_bio, card_show_height, date_of_birth, height_cm, content_unlock_price, exclusive_content_urls, available_now').eq('id', profileId).single(),
-      supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(),
+      supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(),
       supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(),
       supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
       supabase.from('reels').select('id, video_url, thumbnail_url, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }),
@@ -695,7 +669,20 @@ function PublicProfilePage() {
 
       {showSignup && <SignupModal name={creator.display_name ?? 'this creator'} onClose={() => setShowSignup(false)} />}
       {showRemoveRoster && <RemoveRosterModal name={creator.display_name ?? 'this creator'} onConfirm={handleRemoveRoster} onClose={() => setShowRemoveRoster(false)} />}
-      {showBooking && <BookingSheet creator={creator} onClose={() => setShowBooking(false)} />}
+      {showBooking && creator && (
+        <BookingPopup
+          creatorId={profileId}
+          creatorName={creator.display_name ?? 'Creator'}
+          availableNow={!!creator.available_now}
+          agencyRates={normalizeRates(listing?.agency_rates)}
+          fanRates={normalizeRates(listing?.fan_rates)}
+          creatorRates={normalizeRates(listing?.creator_rates)}
+          bookingAudience={listing?.booking_audience ?? null}
+          viewerUserType={viewerType ?? 'user'}
+          onClose={() => setShowBooking(false)}
+          onSuccess={() => { setShowBooking(false); showToast('Booking request sent!') }}
+        />
+      )}
 
       {toast && (
         <div style={{ position: 'fixed', bottom: '90px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>
