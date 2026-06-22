@@ -24,6 +24,7 @@ function SignupForm() {
   }, [user, authLoading, router])
 
   const handleSignup = async () => {
+    if (!isCreator) return
     if (!email || !password || !displayName) { setError('Please fill in all fields'); return }
     if (password.length < 8) { setError('Password must be at least 8 characters'); return }
     setLoading(true)
@@ -193,19 +194,27 @@ function SignupForm() {
 
           <button
             onClick={handleSignup}
-            disabled={loading || !ageConfirmed}
+            disabled={!isCreator || loading || !ageConfirmed}
             style={{
               width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
               fontWeight: 600, border: 'none',
-              cursor: loading || !ageConfirmed ? 'not-allowed' : 'pointer',
+              cursor: !isCreator || loading || !ageConfirmed ? 'not-allowed' : 'pointer',
               background: 'var(--teal)', color: '#fff',
-              opacity: loading || !ageConfirmed ? 0.4 : 1,
+              opacity: !isCreator || loading || !ageConfirmed ? 0.4 : 1,
               fontFamily: 'Space Grotesk, sans-serif',
               transition: 'opacity .15s',
             }}
           >
-            {loading ? 'Creating account…' : 'Create Account'}
+            {!isCreator ? 'Joining as a fan opens in July' : loading ? 'Creating account…' : 'Create Creator Account'}
           </button>
+
+          {!isCreator && (
+            <div style={{ marginTop: '14px', padding: '12px 14px', borderLeft: '3px solid rgba(168,85,247,0.55)', background: 'rgba(168,85,247,0.05)', borderRadius: '0 8px 8px 0' }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.55 }}>
+                CollabX opens to fans and bookers in July 2026. If you&apos;re a creator, check the <strong style={{ color: 'var(--text)' }}>Creator</strong> box above to join now.
+              </p>
+            </div>
+          )}
 
           <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
             Already have an account?{' '}
