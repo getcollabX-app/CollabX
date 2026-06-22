@@ -182,6 +182,13 @@ export default function MyProfilePage() {
   const [likesCount,    setLikesCount]    = useState(0)
   const [postsCount,    setPostsCount]    = useState(0)
   const [reelsCount,    setReelsCount]    = useState(0)
+  const [reelsList,     setReelsList]     = useState<{ id: string; video_url: string; thumbnail_url: string | null; caption: string | null }[]>([])
+  const [reelFile,      setReelFile]      = useState<File | null>(null)
+  const [reelPreviewUrl,setReelPreviewUrl]= useState<string | null>(null)
+  const [reelCaption,   setReelCaption]   = useState('')
+  const [reelUploading, setReelUploading] = useState(false)
+  const [reelErr,       setReelErr]       = useState('')
+  const reelFileRef = useRef<HTMLInputElement>(null)
   const [rtagsCount,    setRtagsCount]    = useState(0)
   const [hasStories,    setHasStories]    = useState(false)
 
@@ -392,6 +399,42 @@ export default function MyProfilePage() {
     setStoryTab('camera')
   }
 
+  const handleReelFile = (file: File) => {
+    const MAX = 500 * 1024 * 1024
+    if (file.size > MAX) {
+      setReelErr('Video must be under 500MB')
+      void supabase.from('upload_attempts' as any).insert({ user_id: user!.id, type: 'reel', filename: file.name, size_bytes: file.size, error: 'over_limit' }).then(() => {}, () => {})
+      return
+    }
+    setReelErr('')
+    setReelFile(file)
+    setReelPreviewUrl(URL.createObjectURL(file))
+    setReelCaption('')
+  }
+
+  const shareReel = async () => {
+    if (!reelFile || !user || reelUploading) return
+    setReelUploading(true)
+    setReelErr('')
+    try {
+      const path = `${user.id}/reels/${Date.now()}-${reelFile.name}`
+      const url = await uploadWithTimeout('content', path, reelFile, 300000)
+      await supabase.from('reels').insert({ creator_id: user.id, video_url: url, caption: reelCaption || null, token_count: 0 } as any)
+      const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption').eq('creator_id', user.id).order('created_at', { ascending: false })
+      setReelsList((fresh as any[]) ?? [])
+      setReelsCount(((fresh as any[]) ?? []).length)
+      if (reelPreviewUrl) URL.revokeObjectURL(reelPreviewUrl)
+      setReelFile(null)
+      setReelPreviewUrl(null)
+      setReelCaption('')
+      showToastMsg('Reel shared!')
+    } catch (e: any) {
+      setReelErr(e?.message ?? 'Upload failed')
+    } finally {
+      setReelUploading(false)
+    }
+  }
+
   const fetchAllData = async () => {
     if (!user || !profile) return
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
@@ -401,7 +444,7 @@ export default function MyProfilePage() {
         supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
         supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id),
-        supabase.from('reels').select('id', { count: 'exact', head: true }).eq('creator_id', user.id),
+        supabase.from('reels').select('id, video_url, thumbnail_url, caption', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }),
         supabase.from('stories').select('id').eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).limit(1),
         supabase.from('reel_tags').select('reel_id', { count: 'exact', head: true }).eq('creator_id', user.id),
         supabase.from('profiles').select('discovery_card_urls, preview_content_urls, exclusive_content_urls, content_unlock_price').eq('id', user.id).single(),
@@ -410,6 +453,7 @@ export default function MyProfilePage() {
       setFollowingCount((followingRes as any).count ?? 0)
       setFansCount((fansRes as any).count ?? 0)
       setReelsCount((reelsRes as any).count ?? 0)
+      setReelsList((reelsRes.data as any[]) ?? [])
       setHasStories(!!((storiesRes.data as any[])?.length))
       setRtagsCount((rtagsRes as any).count ?? 0)
       if (contentRes.data) {
@@ -898,14 +942,90 @@ export default function MyProfilePage() {
 
         {/* Reels tab */}
         {contentTab === 'reels' && (
-          <div style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
-              {reelsCount > 0 ? `${reelsCount} reel${reelsCount !== 1 ? 's' : ''}` : 'No reels yet'}
-            </p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-              {reelsCount > 0 ? 'Reel playback coming soon.' : 'Upload reels to appear here.'}
-            </p>
-          </div>
+          <>
+            <input
+              ref={reelFileRef}
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              style={{ display: 'none' }}
+              onChange={e => { if (e.target.files?.[0]) handleReelFile(e.target.files[0]); e.target.value = '' }}
+            />
+
+            {reelPreviewUrl ? (
+              <div>
+                <video
+                  src={reelPreviewUrl}
+                  controls
+                  autoPlay
+                  muted
+                  playsInline
+                  style={{ width: '100%', display: 'block', background: '#000', maxHeight: '60dvh' }}
+                />
+                <div style={{ padding: '16px' }}>
+                  <textarea
+                    value={reelCaption}
+                    onChange={e => setReelCaption(e.target.value.slice(0, 150))}
+                    placeholder="Add a caption..."
+                    rows={3}
+                    style={{ width: '100%', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none', outline: 'none', boxSizing: 'border-box' }}
+                  />
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>
+                    {reelCaption.length}/150
+                  </div>
+                  {reelErr && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', margin: '8px 0 0' }}>{reelErr}</p>}
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                    <button
+                      onClick={shareReel}
+                      disabled={reelUploading}
+                      style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: reelUploading ? 0.7 : 1 }}
+                    >
+                      {reelUploading && <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.35)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite' }} />}
+                      {reelUploading ? 'Uploading…' : 'Share to Feed'}
+                    </button>
+                    <button
+                      onClick={() => { if (reelPreviewUrl) URL.revokeObjectURL(reelPreviewUrl); setReelFile(null); setReelPreviewUrl(null); setReelCaption(''); setReelErr('') }}
+                      disabled={reelUploading}
+                      style={{ padding: '12px 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
+                  {/* Upload slot — always first */}
+                  <div
+                    onClick={() => reelFileRef.current?.click()}
+                    style={{ aspectRatio: '1', overflow: 'hidden', background: 'var(--bg)', border: '1px dashed var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                      <path d="M9 3v12M3 9h12" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.6"/>
+                    </svg>
+                  </div>
+
+                  {/* Existing reels */}
+                  {reelsList.map(reel => (
+                    <div
+                      key={reel.id}
+                      onClick={() => showToastMsg('Reel player coming soon')}
+                      style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', cursor: 'pointer', background: reel.thumbnail_url ? 'var(--bg)' : 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}
+                    >
+                      {reel.thumbnail_url ? (
+                        <img src={reel.thumbnail_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {reelErr && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', padding: '8px 16px 0', margin: 0 }}>{reelErr}</p>}
+              </>
+            )}
+          </>
         )}
 
         {/* Tagged tab */}
