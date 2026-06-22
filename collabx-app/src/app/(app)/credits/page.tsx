@@ -57,9 +57,9 @@ export default function CreditsPage() {
     if (!user) return
     supabase
       .from('tokens')
+      .upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true })
       .select('balance')
-      .eq('user_id', user.id)
-      .maybeSingle()
+      .single()
       .then(({ data }) => {
         setTokenBalance((data as any)?.balance ?? 0)
       }, () => {})

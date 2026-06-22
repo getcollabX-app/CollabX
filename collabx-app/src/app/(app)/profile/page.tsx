@@ -398,7 +398,7 @@ export default function MyProfilePage() {
 
     if (creatorUser) {
       const [tokensRes, followingRes, fansRes, reelsRes, storiesRes, rtagsRes, contentRes] = await Promise.all([
-        supabase.from('tokens').select('balance').eq('user_id', user.id).single(),
+        supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
         supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id),
         supabase.from('reels').select('id', { count: 'exact', head: true }).eq('creator_id', user.id),
@@ -435,7 +435,7 @@ export default function MyProfilePage() {
       }
     } else {
       const [tokensRes, rosterRes, likesRes] = await Promise.all([
-        supabase.from('tokens').select('balance').eq('user_id', user.id).single(),
+        supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
         supabase.from('likes').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'),
       ])

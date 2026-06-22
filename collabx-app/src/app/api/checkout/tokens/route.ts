@@ -20,7 +20,6 @@ export async function POST(req: NextRequest) {
       .from('token_packages')
       .select('token_amount, price_cents, label')
       .eq('id', packageId)
-      .eq('active', true)
       .single()
 
     if (pkgErr || !pkg) {

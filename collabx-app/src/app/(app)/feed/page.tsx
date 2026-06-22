@@ -1123,7 +1123,7 @@ export default function FeedPage() {
         isFetchingRef.current = true
         const [, tokRes, likesRes] = await Promise.all([
           fetchReels(creatorIds, 0, true),
-          supabase.from('tokens').select('balance').eq('user_id', user.id).maybeSingle(),
+          supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
           supabase
             .from('likes')
             .select('reference_id')
@@ -1235,7 +1235,7 @@ export default function FeedPage() {
 
         try {
           const [userTokRes, creatorTokRes] = await Promise.all([
-            supabase.from('tokens').select('balance').eq('user_id', user.id).maybeSingle(),
+            supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
             supabase
               .from('tokens')
               .select('balance, total_earned')
