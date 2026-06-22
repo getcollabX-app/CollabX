@@ -104,21 +104,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function fetchProfile(userId: string) {
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .single()
-      if (error) {
-        console.error('fetchProfile error:', error)
-        return
+
+      if (!data || error) {
+        // Row doesn't exist yet — create it from auth metadata
+        const { data: { user: authUser } } = await supabase.auth.getUser()
+        await supabase.from('profiles').upsert({
+          id: userId,
+          display_name: authUser?.user_metadata?.display_name || authUser?.email?.split('@')[0] || 'User',
+          user_type: authUser?.user_metadata?.user_type || 'user',
+        } as any, { onConflict: 'id', ignoreDuplicates: false })
+
+        // Retry fetch
+        const { data: retryData } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .single()
+        data = retryData
       }
-      if (data && isMounted.current) {
-        setProfile(data as Profile)
-        setTier(getTier((data as any).lifetime_spend ?? 0))
+
+      if (isMounted.current) {
+        if (data) {
+          setProfile(data as Profile)
+          setTier(getTier((data as any).lifetime_spend ?? 0))
+        } else {
+          setProfile(null)
+        }
       }
     } catch (e) {
-      console.error('fetchProfile network error:', e)
+      console.error('fetchProfile error:', e)
+      if (isMounted.current) setProfile(null)
     }
   }
 
@@ -129,16 +149,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     isMounted.current = true
 
-    // Hard fallback: if INITIAL_SESSION never fires, unblock the UI after 3s.
+    // Hard fallback: unblock the UI after 8s if INITIAL_SESSION never fires.
     const loadingTimeout = setTimeout(() => {
       if (isMounted.current) setLoading(false)
-    }, 3000)
+    }, 8000)
 
-    // Single source of truth for all auth events.
-    // INITIAL_SESSION fires after the Supabase client has fully initialised its
-    // internal session state, so fetchProfile here reliably sends the JWT.
-    // Using getSession() + INITIAL_SESSION skip was unreliable because the
-    // client's internal auth state wasn't ready for API calls at that point.
+    // Immediately read any existing session from local storage so the UI
+    // unblocks without waiting for the onAuthStateChange INITIAL_SESSION event.
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      if (s?.user && isMounted.current) {
+        setUser(s.user)
+        setSession(s)
+        fetchProfile(s.user.id).then(() => {
+          if (isMounted.current) {
+            clearTimeout(loadingTimeout)
+            setLoading(false)
+          }
+        })
+      }
+    })
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!isMounted.current) return
@@ -170,28 +200,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Tab backgrounding recovery: re-validate session and unblock any stuck loading state
+  // Tab backgrounding + window focus recovery: re-validate session and profile
   useEffect(() => {
     let fallback: ReturnType<typeof setTimeout> | null = null
 
     const onVisible = async () => {
       if (document.visibilityState !== 'visible' || !isMounted.current) return
-      // 8-second safety net — if refreshSession hangs, force loading off anyway
       fallback = setTimeout(() => {
         if (isMounted.current) setLoading(false)
       }, 8000)
       try {
-        // Fires TOKEN_REFRESHED in onAuthStateChange, updating session/profile state
-        // and reconnecting the Supabase realtime WebSocket after it drops while backgrounded
         await supabase.auth.refreshSession()
       } catch {}
       if (fallback) { clearTimeout(fallback); fallback = null }
       if (isMounted.current) setLoading(false)
     }
 
+    const onFocus = async () => {
+      if (!isMounted.current) return
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.user && isMounted.current) {
+        setUser(session.user)
+        setSession(session)
+        await fetchProfile(session.user.id)
+        if (isMounted.current) setLoading(false)
+      }
+    }
+
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
       if (fallback) clearTimeout(fallback)
     }
   }, [])
