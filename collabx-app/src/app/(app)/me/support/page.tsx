@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
 // Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
-const ADMIN_USER_ID = 'paste-admin-uuid-here'
+const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
 
 function formatTime(iso: string): string {
   const d = new Date(iso)
