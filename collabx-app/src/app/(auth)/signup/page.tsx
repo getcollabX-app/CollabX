@@ -31,7 +31,7 @@ function SignupForm() {
 
     const { data, error: signUpError } = await supabase.auth.signUp({
       email, password,
-      options: { data: { display_name: displayName } },
+      options: { data: { display_name: displayName, user_type: isCreator ? 'creator' : 'user' } },
     })
 
     if (signUpError) { setError(signUpError.message); setLoading(false); return }
