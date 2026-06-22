@@ -46,7 +46,7 @@ export default function CreditsPage() {
     ;(supabase as any)
       .from('token_packages')
       .select('id, token_amount, price_cents, label')
-      .eq('active', true)
+      .eq('is_active', true)
       .limit(6)
       .then(({ data }: any) => {
         if (data && data.length > 0) setPkgs(data)

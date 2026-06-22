@@ -1088,21 +1088,19 @@ function TokenShopSheet({
   onBuy: (pkg: TokenPkg) => void
   onClose: () => void
 }) {
-  const [pkgs, setPkgs] = useState<TokenPkg[]>([
-    { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
-    { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
-    { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
-  ])
+  const [pkgs, setPkgs] = useState<TokenPkg[]>([])
+  const [pkgsLoading, setPkgsLoading] = useState(true)
 
   useEffect(() => {
     ;(supabase as any)
       .from('token_packages')
       .select('id, token_amount, price_cents, label')
-      .eq('active', true)
+      .eq('is_active', true)
       .limit(6)
       .then(({ data }: any) => {
-        if (data && data.length > 0) setPkgs(data)
-      }, () => {})
+        setPkgs(data ?? [])
+        setPkgsLoading(false)
+      }, () => { setPkgsLoading(false) })
   }, [])
 
   return (
@@ -1130,34 +1128,42 @@ function TokenShopSheet({
 
         {/* Packages */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {pkgs.map(pkg => {
-            const isBuying = buyingTokenId === pkg.id
-            const isDisabled = buyingTokenId !== null
-            return (
-              <button
-                key={pkg.id}
-                onClick={() => onBuy(pkg)}
-                disabled={isDisabled}
-                style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '14px 16px', borderRadius: '12px',
-                  border: '1px solid var(--border)',
-                  background: isBuying ? 'rgba(13,148,136,0.07)' : 'var(--card)',
-                  cursor: isDisabled ? 'not-allowed' : 'pointer',
-                  opacity: isDisabled && !isBuying ? 0.5 : 1, width: '100%',
-                  transition: 'background 0.15s',
-                }}
-              >
-                <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {isBuying && <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
-                  {pkg.label ?? `${pkg.token_amount} Tokens`}
-                </span>
-                <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--teal)', fontWeight: 500 }}>
-                  ${(pkg.price_cents / 100).toFixed(2)}
-                </span>
-              </button>
-            )
-          })}
+          {pkgsLoading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '20px' }}>
+              <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
+            </div>
+          ) : pkgs.length === 0 ? (
+            <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '16px 0', margin: 0 }}>No packages available</p>
+          ) : (
+            pkgs.map(pkg => {
+              const isBuying = buyingTokenId === pkg.id
+              const isDisabled = buyingTokenId !== null
+              return (
+                <button
+                  key={pkg.id}
+                  onClick={() => onBuy(pkg)}
+                  disabled={isDisabled}
+                  style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    padding: '14px 16px', borderRadius: '12px',
+                    border: '1px solid var(--border)',
+                    background: isBuying ? 'rgba(13,148,136,0.07)' : 'var(--card)',
+                    cursor: isDisabled ? 'not-allowed' : 'pointer',
+                    opacity: isDisabled && !isBuying ? 0.5 : 1, width: '100%',
+                    transition: 'background 0.15s',
+                  }}
+                >
+                  <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {isBuying && <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
+                    {pkg.label ?? `${pkg.token_amount} Tokens`}
+                  </span>
+                  <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--teal)', fontWeight: 500 }}>
+                    ${(pkg.price_cents / 100).toFixed(2)}
+                  </span>
+                </button>
+              )
+            })
+          )}
         </div>
 
         <button onClick={onClose} style={{ width: '100%', marginTop: '14px', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
