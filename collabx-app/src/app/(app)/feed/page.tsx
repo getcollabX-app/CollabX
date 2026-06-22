@@ -974,6 +974,7 @@ export default function FeedPage() {
   // ── Feed data
   const [reels, setReels] = useState<FeedReel[]>([])
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
+  const [likeDelta, setLikeDelta] = useState<Record<string, number>>({})
   const [tokenBalance, setTokenBalance] = useState(0)
   const [hasRoster, setHasRoster] = useState(false)
   const [feedLoading, setFeedLoading] = useState(true)
@@ -1180,12 +1181,14 @@ export default function FeedPage() {
     (reel: FeedReel) => {
       if (!user) return
       const isLiked = likedIds.has(reel.id)
+      // Optimistic update
       setLikedIds(prev => {
         const next = new Set(prev)
         if (isLiked) next.delete(reel.id)
         else next.add(reel.id)
         return next
       })
+      setLikeDelta(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + (isLiked ? -1 : 1) }))
       if (isLiked) {
         void supabase
           .from('likes')
@@ -1193,12 +1196,21 @@ export default function FeedPage() {
           .eq('user_id', user.id)
           .eq('reference_id', reel.id)
           .eq('reference_type', 'reel')
-          .then(() => {}, () => {})
+          .then(() => {}, () => {
+            setLikedIds(prev => { const next = new Set(prev); next.add(reel.id); return next })
+            setLikeDelta(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+          })
       } else {
-        void supabase
+        void (supabase as any)
           .from('likes')
-          .insert({ user_id: user.id, reference_id: reel.id, reference_type: 'reel' } as any)
-          .then(() => {}, () => {})
+          .upsert(
+            { user_id: user.id, reference_id: reel.id, reference_type: 'reel' },
+            { onConflict: 'user_id,reference_id,reference_type', ignoreDuplicates: true },
+          )
+          .then(() => {}, () => {
+            setLikedIds(prev => { const next = new Set(prev); next.delete(reel.id); return next })
+            setLikeDelta(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) - 1 }))
+          })
       }
     },
     [user, likedIds],
@@ -1809,6 +1821,11 @@ export default function FeedPage() {
                   >
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                   </svg>
+                  {(likeDelta[reel.id] ?? 0) !== 0 && (
+                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))' }}>
+                      {likeDelta[reel.id] > 0 ? `+${likeDelta[reel.id]}` : likeDelta[reel.id]}
+                    </span>
+                  )}
                 </button>
 
                 {/* Tip */}

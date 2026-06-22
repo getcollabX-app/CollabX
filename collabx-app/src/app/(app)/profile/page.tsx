@@ -179,6 +179,7 @@ export default function MyProfilePage() {
   const [fansCount,     setFansCount]     = useState(0)
   const [followingCount,setFollowingCount]= useState(0)
   const [rosterCount,   setRosterCount]   = useState(0)
+  const [likesCount,    setLikesCount]    = useState(0)
   const [postsCount,    setPostsCount]    = useState(0)
   const [reelsCount,    setReelsCount]    = useState(0)
   const [rtagsCount,    setRtagsCount]    = useState(0)
@@ -433,12 +434,14 @@ export default function MyProfilePage() {
         if (d.content_unlock_price) setUnlockPrice(String(d.content_unlock_price))
       }
     } else {
-      const [tokensRes, rosterRes] = await Promise.all([
+      const [tokensRes, rosterRes, likesRes] = await Promise.all([
         supabase.from('tokens').select('balance').eq('user_id', user.id).single(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
+        supabase.from('likes').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'),
       ])
       setTokenBalance((tokensRes.data as any)?.balance ?? 0)
       setRosterCount((rosterRes as any).count ?? 0)
+      setLikesCount((likesRes as any).count ?? 0)
     }
   }
 
@@ -709,7 +712,7 @@ export default function MyProfilePage() {
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Roster</div>
             </button>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>0</div>
+              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{likesCount}</div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Likes</div>
             </div>
           </div>

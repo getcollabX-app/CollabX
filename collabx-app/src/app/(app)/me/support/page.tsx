@@ -1,34 +1,214 @@
 'use client'
 
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { supabase } from '@/lib/supabase'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+
+// Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
+const ADMIN_USER_ID = 'paste-admin-uuid-here'
+
+function formatTime(iso: string): string {
+  const d = new Date(iso)
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 export default function SupportPage() {
   const router = useRouter()
+  const { user, loading } = useAuth()
+
+  const [convId, setConvId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<any[]>([])
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [convLoading, setConvLoading] = useState(true)
+
+  const channelRef = useRef<RealtimeChannel | null>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages])
+
+  useEffect(() => {
+    if (!user) return
+
+    const init = async () => {
+      const { data: existing } = await supabase
+        .from('conversations')
+        .select('id')
+        .or(
+          `and(participant_1.eq.${user.id},participant_2.eq.${ADMIN_USER_ID}),` +
+          `and(participant_1.eq.${ADMIN_USER_ID},participant_2.eq.${user.id})`,
+        )
+        .maybeSingle()
+
+      let id: string
+      if ((existing as any)?.id) {
+        id = (existing as any).id
+      } else {
+        const { data: newConv, error } = await supabase
+          .from('conversations')
+          .insert({ participant_1: user.id, participant_2: ADMIN_USER_ID } as any)
+          .select('id')
+          .single()
+        if (error || !newConv) { setConvLoading(false); return }
+        id = (newConv as any).id
+      }
+
+      setConvId(id)
+
+      const { data: msgs } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('conversation_id', id)
+        .order('created_at', { ascending: true })
+      setMessages(msgs ?? [])
+      setConvLoading(false)
+
+      const channel = supabase
+        .channel(`support:${id}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}` },
+          payload => {
+            setMessages(prev => {
+              if (prev.some((m: any) => m.id === payload.new.id)) return prev
+              return [...prev, payload.new]
+            })
+          },
+        )
+        .subscribe()
+      channelRef.current = channel
+    }
+
+    void init()
+
+    return () => {
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current)
+      }
+    }
+  }, [user])
+
+  const send = async () => {
+    if (!text.trim() || sending || !convId || !user) return
+    const content = text.trim()
+    setText('')
+    setSending(true)
+    const optId = `opt-${Date.now()}`
+    const optimistic = { id: optId, conversation_id: convId, sender_id: user.id, content, created_at: new Date().toISOString() }
+    setMessages(prev => [...prev, optimistic])
+
+    supabase
+      .from('messages')
+      .insert({ conversation_id: convId, sender_id: user.id, content } as any)
+      .select()
+      .single()
+      .then(
+        ({ data }: any) => {
+          if (data) setMessages(prev => prev.map((m: any) => m.id === optId ? data : m))
+          setSending(false)
+        },
+        () => {
+          setMessages(prev => prev.filter((m: any) => m.id !== optId))
+          setText(content)
+          setSending(false)
+        },
+      )
+  }
+
+  if (loading) return <AuthLoadingScreen />
+  if (!user) { router.push('/signin'); return null }
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
       {/* Top bar */}
-      <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'var(--bg)', borderBottom: '1px solid var(--border)' }}>
-        <button onClick={() => router.back()} style={{ position: 'absolute', left: '16px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px', display: 'flex', alignItems: 'center' }}>
+      <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', paddingTop: 'calc(16px + env(safe-area-inset-top))', background: 'var(--bg)', borderBottom: '1px solid var(--border)' }}>
+        <button
+          onClick={() => router.back()}
+          style={{ position: 'absolute', left: '16px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px', display: 'flex', alignItems: 'center' }}
+        >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)' }}>Contact Support</span>
       </div>
 
-      {/* Body */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 24px', gap: '20px' }}>
-        {/* Fox logo */}
-        <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <ellipse cx="36" cy="38" rx="22" ry="20" fill="var(--teal)" opacity="0.15" />
-          <path d="M36 14 C28 14 20 20 18 28 L14 20 L20 32 C18 34 16 38 16 42 C16 52 25 58 36 58 C47 58 56 52 56 42 C56 38 54 34 52 32 L58 20 L54 28 C52 20 44 14 36 14Z" fill="var(--teal)" opacity="0.6"/>
-          <circle cx="29" cy="40" r="3" fill="var(--bg)" />
-          <circle cx="43" cy="40" r="3" fill="var(--bg)" />
-          <path d="M31 48 Q36 52 41 48" stroke="var(--bg)" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-        </svg>
+      {/* Messages */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: '80px 16px 120px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ textAlign: 'center', padding: '8px 0 12px' }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            Our team typically responds within 24 hours.
+          </span>
+        </div>
 
-        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', margin: 0, textAlign: 'center' }}>Coming soon</p>
-        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text-muted)', margin: 0, textAlign: 'center', maxWidth: '260px', lineHeight: 1.5 }}>Support chat is on its way. In the meantime, reach us at support@getcollabx.com</p>
+        {convLoading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}>
+            <div style={{ width: '24px', height: '24px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
+          </div>
+        ) : messages.length === 0 ? (
+          <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px 0', lineHeight: 1.55 }}>
+            Send us a message — we&apos;re here to help.
+          </p>
+        ) : (
+          messages.map((msg: any) => {
+            const isMine = msg.sender_id === user.id
+            return (
+              <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start' }}>
+                <div style={{
+                  maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
+                  background: isMine ? 'var(--teal)' : 'var(--card)',
+                  color: isMine ? '#fff' : 'var(--text)',
+                  borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                  border: isMine ? 'none' : '1px solid var(--border)',
+                  fontFamily: 'Space Grotesk, sans-serif',
+                  wordBreak: 'break-word',
+                }}>
+                  {msg.content}
+                </div>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>
+                  {formatTime(msg.created_at)}
+                </span>
+              </div>
+            )
+          })
+        )}
+        <div ref={bottomRef} />
       </div>
+
+      {/* Input bar */}
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: '10px 14px', paddingBottom: 'calc(10px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '99px', padding: '2px 2px 2px 16px' }}>
+          <input
+            type="text"
+            value={text}
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }}
+            placeholder="Message Support…"
+            disabled={convLoading}
+            style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Space Grotesk, sans-serif' }}
+          />
+          <button
+            onClick={() => void send()}
+            disabled={!text.trim() || sending || convLoading}
+            style={{
+              width: '36px', height: '36px', borderRadius: '50%', border: 'none', flexShrink: 0,
+              background: text.trim() && !sending ? 'var(--teal)' : 'var(--border)',
+              color: '#fff',
+              cursor: text.trim() && !sending ? 'pointer' : 'not-allowed',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              transition: 'background 0.15s',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }
