@@ -7,6 +7,9 @@ import { supabase } from '@/lib/supabase'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
+import MediaViewer from '@/components/MediaViewer'
+import { isVideoUrl } from '@/components/MediaViewer'
+import type { MediaItem } from '@/components/MediaViewer'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -229,6 +232,10 @@ export default function MyProfilePage() {
   // Reel player
   const [showReelPlayer,    setShowReelPlayer]    = useState(false)
   const [reelPlayerIndex,   setReelPlayerIndex]   = useState(0)
+
+  // Vault media viewer
+  const [showVaultViewer,   setShowVaultViewer]   = useState(false)
+  const [vaultViewerIndex,  setVaultViewerIndex]  = useState(0)
 
   // Delete modal
   const [showDeleteModal,   setShowDeleteModal]   = useState(false)
@@ -596,6 +603,7 @@ export default function MyProfilePage() {
     accept: string,
     aspectRatio: string,
     showPadlock = false,
+    onView?: (index: number) => void,
   ) => (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
       {urls.map((url, i) => {
@@ -608,6 +616,7 @@ export default function MyProfilePage() {
                 if (st === 'uploading') return
                 if (st === 'error') { slotRefs.current[i]?.click(); return }
                 if (urlsRef.current[i]) {
+                  if (onView) { onView(i); return }
                   if (!window.confirm('Replace this content?')) return
                   slotRefs.current[i]?.click()
                 } else {
@@ -925,7 +934,13 @@ export default function MyProfilePage() {
           <div>
             <input ref={vaultMultiRef} type="file" accept={MEDIA_ACCEPT} multiple style={{ display: 'none' }}
               onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }} />
-            {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', true)}
+            {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', false, (slotIdx) => {
+              const filledItems: MediaItem[] = vaultUrls
+                .map((u, si) => ({ id: String(si), url: u, type: isVideoUrl(u) ? 'video' as const : 'image' as const }))
+                .filter(it => it.url)
+              const viewerIdx = filledItems.findIndex(it => it.id === String(slotIdx))
+              if (viewerIdx >= 0) { setVaultViewerIndex(viewerIdx); setShowVaultViewer(true) }
+            })}
 
             <div style={{ padding: '16px 16px 24px' }}>
               <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Vault Unlock Price</p>
@@ -1190,6 +1205,16 @@ export default function MyProfilePage() {
           creatorAvatar={avatarUrl}
           onClose={() => setShowMyStories(false)}
           onAllViewed={() => setShowMyStories(false)}
+        />
+      )}
+
+      {showVaultViewer && (
+        <MediaViewer
+          items={vaultUrls
+            .map((u, si) => ({ id: String(si), url: u, type: isVideoUrl(u) ? 'video' as const : 'image' as const }))
+            .filter(it => it.url)}
+          initialIndex={vaultViewerIndex}
+          onClose={() => setShowVaultViewer(false)}
         />
       )}
 

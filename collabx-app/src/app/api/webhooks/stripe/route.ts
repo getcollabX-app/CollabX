@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing metadata' }, { status: 400 })
   }
 
-  if (type !== 'token_purchase' && !purchase_id) {
+  if (type !== 'token_purchase' && type !== 'vault_subscription' && !purchase_id) {
     console.error('Webhook error: missing purchase_id on session', session.id)
     return NextResponse.json({ error: 'Missing metadata' }, { status: 400 })
   }
@@ -126,6 +126,61 @@ export async function POST(req: NextRequest) {
           `Your ${tokAmount} tokens have been added and are ready to use.`,
           'Go to Feed',
           'https://collabxapp.com/feed',
+        ),
+      )
+    }
+
+    return NextResponse.json({ received: true })
+  }
+
+  // ── Vault subscription ──────────────────────────────────────────────────────
+  if (type === 'vault_subscription') {
+    const { fan_id, creator_id, amount_cents: metaAmountCents } = session.metadata ?? {}
+    if (!fan_id || !creator_id) {
+      console.error('Webhook error: missing fan_id/creator_id for vault_subscription', session.id)
+      return NextResponse.json({ received: true })
+    }
+
+    const now = new Date()
+    const expires = new Date(now)
+    expires.setDate(expires.getDate() + 30)
+
+    const { error: accessErr } = await (supabase as any)
+      .from('content_access')
+      .upsert(
+        {
+          fan_id,
+          creator_id,
+          access_type: 'vault_subscription',
+          started_at: now.toISOString(),
+          expires_at: expires.toISOString(),
+          stripe_session_id: session.id,
+          amount_cents: parseInt(metaAmountCents ?? '0', 10),
+        },
+        { onConflict: 'fan_id,creator_id,access_type' },
+      )
+    if (accessErr) console.error('Webhook error: failed to upsert vault content_access', accessErr)
+    else console.log('Vault access granted:', fan_id, '→', creator_id, 'until', expires.toISOString())
+
+    // Notify fan
+    const { data: creatorProfile } = await supabase
+      .from('profiles')
+      .select('display_name')
+      .eq('id', creator_id)
+      .single()
+    const creatorName = (creatorProfile as any)?.display_name ?? 'the creator'
+
+    const { data: fanAuth } = await supabase.auth.admin.getUserById(fan_id)
+    const fanEmail = fanAuth?.user?.email
+    if (fanEmail) {
+      await sendEmail(
+        fanEmail,
+        `You now have access to ${creatorName}'s vault`,
+        emailTemplate(
+          'Vault unlocked',
+          `You now have 30-day access to ${creatorName}'s exclusive content.`,
+          'View Vault',
+          `https://collabxapp.com/profile/${creator_id}`,
         ),
       )
     }

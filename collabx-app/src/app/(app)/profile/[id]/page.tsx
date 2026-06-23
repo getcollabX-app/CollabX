@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useState, Suspense } from 'react'
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter, useParams, useSearchParams, usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
+import MediaViewer from '@/components/MediaViewer'
+import type { MediaItem } from '@/components/MediaViewer'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -149,11 +151,74 @@ function RemoveRosterModal({ name, onConfirm, onClose }: { name: string; onConfi
   )
 }
 
+// ─── VaultSubscriptionPopup ──────────────────────────────────────────────────
+
+function VaultSubscriptionPopup({
+  creator,
+  profileId,
+  fanId,
+  loading,
+  onBuy,
+  onClose,
+}: {
+  creator: { display_name: string | null; avatar_url: string | null; content_unlock_price: number | null }
+  profileId: string
+  fanId: string
+  loading: boolean
+  onBuy: () => void
+  onClose: () => void
+}) {
+  const price = creator.content_unlock_price
+  const name = creator.display_name ?? 'Creator'
+  return (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 400, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+      onClick={onClose}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: '360px', background: 'var(--card)', borderRadius: '20px', border: '1px solid var(--border)', padding: '32px 24px 28px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}
+      >
+        {creator.avatar_url ? (
+          <img src={creator.avatar_url} alt="" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--border)', marginBottom: '2px' }} />
+        ) : (
+          <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--bg)', border: '2px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '2px' }}>
+            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text-muted)' }}>{name[0]?.toUpperCase()}</span>
+          </div>
+        )}
+        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', margin: 0, textAlign: 'center' }}>
+          {name}&apos;s Vault
+        </p>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
+          Unlock all exclusive content for 30 days
+        </p>
+        {price != null && (
+          <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '28px', color: 'var(--teal)', margin: '8px 0 2px' }}>
+            ${price.toFixed(2)} <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>/ 30 days</span>
+          </p>
+        )}
+        <button
+          onClick={onBuy}
+          disabled={loading || !price}
+          style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: loading || !price ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '10px', opacity: loading ? 0.65 : 1, transition: 'opacity .15s' }}
+        >
+          {loading ? 'Redirecting…' : 'Unlock Vault'}
+        </button>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '4px' }}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 function PublicProfilePage() {
   const router = useRouter()
   const params = useParams()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
   const profileId = params?.id as string
   const { user, profile: viewerProfile, loading: authLoading } = useAuth()
 
@@ -183,11 +248,30 @@ function PublicProfilePage() {
   const [showBooking, setShowBooking] = useState(false)
   const [showReelPlayer, setShowReelPlayer] = useState(false)
   const [reelPlayerIndex, setReelPlayerIndex] = useState(0)
+  const [hasVaultAccess, setHasVaultAccess] = useState(false)
+  const [showVaultPopup, setShowVaultPopup] = useState(false)
+  const [vaultCheckoutLoading, setVaultCheckoutLoading] = useState(false)
+  const [showMediaViewer, setShowMediaViewer] = useState(false)
+  const [mediaViewerIndex, setMediaViewerIndex] = useState(0)
 
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(''), 2500)
   }
+
+  // Handle Stripe vault return params
+  useEffect(() => {
+    const vault = searchParams?.get('vault')
+    if (!vault) return
+    if (vault === 'success') {
+      showToast('You now have 30-day access to this vault!')
+      fetchUserData().catch(() => {})
+    } else if (vault === 'cancelled') {
+      showToast('Purchase cancelled')
+    }
+    router.replace(pathname ?? `/profile/${profileId}`)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!profileId) return
@@ -256,12 +340,15 @@ function PublicProfilePage() {
 
   const fetchUserData = async () => {
     if (!user || !profileId) return
-    const [rosterRes, accessRes] = await Promise.all([
+    const [rosterRes, accessRes, vaultRes] = await Promise.all([
       supabase.from('roster').select('fan_id').eq('fan_id', user.id).eq('creator_id', profileId).in('status', ['trial', 'subscribed']).maybeSingle(),
       supabase.from('content_access').select('user_id').eq('user_id', user.id).eq('creator_id', profileId).maybeSingle(),
+      (supabase as any).from('content_access').select('expires_at').eq('fan_id', user.id).eq('creator_id', profileId).eq('access_type', 'vault_subscription').maybeSingle(),
     ])
     setInRoster(!!rosterRes.data)
     setHasAccess(!!accessRes.data)
+    const expiresAt = vaultRes.data?.expires_at as string | null | undefined
+    setHasVaultAccess(!!expiresAt && new Date(expiresAt) > new Date())
   }
 
   const handleAddRoster = async () => {
@@ -304,9 +391,14 @@ function PublicProfilePage() {
 
   const isOwnProfile = !!user && user.id === profileId
   const isVisible = listing?.visible !== false || isOwnProfile
-  const canViewVault = isOwnProfile || hasAccess
+  const canViewVault = isOwnProfile || hasAccess || hasVaultAccess
   const vaultUrls = creator?.exclusive_content_urls ?? []
   const postCount = vaultUrls.length
+  const vaultItems: MediaItem[] = vaultUrls.map((url, i) => ({
+    id: String(i),
+    url,
+    type: isVideoUrl(url) ? 'video' : 'image',
+  }))
 
   const rawBio = (creator?.card_show_bio !== false && creator?.bio) ? creator.bio : null
   const shortBio = rawBio && rawBio.length > 120 ? rawBio.slice(0, 120) : rawBio
@@ -564,8 +656,17 @@ function PublicProfilePage() {
               {vaultUrls.map((url, i) => (
                 <div
                   key={i}
-                  onClick={() => { if (!canViewVault) showToast('Unlock flow coming soon') }}
-                  style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: canViewVault ? 'default' : 'pointer' }}
+                  onClick={() => {
+                    if (canViewVault) {
+                      setMediaViewerIndex(i)
+                      setShowMediaViewer(true)
+                    } else if (user) {
+                      setShowVaultPopup(true)
+                    } else {
+                      setShowSignup(true)
+                    }
+                  }}
+                  style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: 'pointer' }}
                 >
                   {isVideoUrl(url) ? (
                     <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--card)' }}>
@@ -709,6 +810,37 @@ function PublicProfilePage() {
           creatorAvatar={creator.avatar_url}
           onClose={() => setShowProfileStories(false)}
           onAllViewed={() => setShowProfileStories(false)}
+        />
+      )}
+
+      {showVaultPopup && creator && user && (
+        <VaultSubscriptionPopup
+          creator={creator}
+          profileId={profileId}
+          fanId={user.id}
+          loading={vaultCheckoutLoading}
+          onBuy={async () => {
+            setVaultCheckoutLoading(true)
+            try {
+              const res = await fetch('/api/checkout/vault', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ creatorId: profileId, fanId: user.id, returnPath: `/profile/${profileId}` }),
+              })
+              const json = await res.json()
+              if (json.url) window.location.href = json.url
+              else { showToast(json.error ?? 'Something went wrong'); setVaultCheckoutLoading(false) }
+            } catch { showToast('Something went wrong'); setVaultCheckoutLoading(false) }
+          }}
+          onClose={() => setShowVaultPopup(false)}
+        />
+      )}
+
+      {showMediaViewer && vaultItems.length > 0 && (
+        <MediaViewer
+          items={vaultItems}
+          initialIndex={mediaViewerIndex}
+          onClose={() => setShowMediaViewer(false)}
         />
       )}
 
