@@ -11,7 +11,7 @@ type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
 
 // ── constants ─────────────────────────────────────────────────────────────────
 
-const TOTAL_SCREENS = 11
+const TOTAL_SCREENS = 13
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_ITEMS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
@@ -583,7 +583,13 @@ export default function SetupPage() {
   const [calculatedAge, setCalculatedAge] = useState(0)
   const [cardShowAge, setCardShowAge] = useState(true)
 
-  // Screen 5 — phone
+  // Screen 5 — gender
+  const [gender, setGender] = useState('')
+
+  // Screen 6 — collab pref
+  const [interestedIn, setInterestedIn] = useState<string[]>([])
+
+  // Screen 7 — phone
   const [countryCode, setCountryCode] = useState('+1')
   const [phoneDigits, setPhoneDigits] = useState('')
   const [phoneDropdownOpen, setPhoneDropdownOpen] = useState(false)
@@ -611,7 +617,11 @@ export default function SetupPage() {
   const [heightInches, setHeightInches] = useState('')
   const [cardShowHeight, setCardShowHeight] = useState(false)
 
-  // Screen 11 — verification
+  // Location popup
+  const [showLocationPopup, setShowLocationPopup] = useState(false)
+  const [locationLoading, setLocationLoading] = useState(false)
+
+  // Screen 13 — verification
   const videoRef = useRef<HTMLVideoElement>(null)
   const captureCanvasRef = useRef<HTMLCanvasElement>(null)
   const cameraStreamRef = useRef<MediaStream | null>(null)
@@ -651,8 +661,8 @@ export default function SetupPage() {
   }, [])
 
   useEffect(() => {
-    if (step === 11 && !capturedDataUrl) startCamera()
-    return () => { if (step === 11) stopCamera() }
+    if (step === 13 && !capturedDataUrl) startCamera()
+    return () => { if (step === 13) stopCamera() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
@@ -706,6 +716,8 @@ export default function SetupPage() {
           setHeightFeet(String(Math.floor(tot / 12))); setHeightInches(String(tot % 12))
         }
         if ((pd as any).card_show_height != null) setCardShowHeight((pd as any).card_show_height)
+        if ((pd as any).gender) setGender((pd as any).gender)
+        if (Array.isArray((pd as any).interested_in)) setInterestedIn((pd as any).interested_in)
         if (Array.isArray(pd.discovery_card_urls) && pd.discovery_card_urls.length) {
           const arr = [...pd.discovery_card_urls as string[]]; while (arr.length < 6) arr.push('')
           setCardUrls(arr); setCardStatuses(arr.map(u => u ? 'done' : 'idle'))
@@ -718,11 +730,13 @@ export default function SetupPage() {
       if (pd?.avatar_url) start = 3
       if (pd?.display_name) start = 4
       if ((pd as any)?.date_of_birth) start = 5
-      if ((pd as any)?.phone) start = 6
-      if (pd?.bio && (pd.bio as string).length > 0) start = 7
-      if (pd?.city) start = 8
-      if (pd?.discovery_card_urls && Array.isArray(pd.discovery_card_urls) && (pd.discovery_card_urls as string[]).filter(Boolean).length > 0) start = 9
-      if ((pd as any)?.verification_selfie_url) start = 11
+      if ((pd as any)?.gender) start = 6
+      if (Array.isArray((pd as any)?.interested_in) && (pd as any).interested_in.length > 0) start = 7
+      if ((pd as any)?.phone) start = 8
+      if (pd?.bio && (pd.bio as string).length > 0) start = 9
+      if (pd?.city) start = 10
+      if (pd?.discovery_card_urls && Array.isArray(pd.discovery_card_urls) && (pd.discovery_card_urls as string[]).filter(Boolean).length > 0) start = 11
+      if ((pd as any)?.verification_selfie_url) start = 13
 
       const saved = (pd as any)?.setup_step
       if (saved && saved > start) start = saved
@@ -782,6 +796,49 @@ export default function SetupPage() {
     const cm = ft > 0 || inc > 0 ? Math.round(ft * 30.48 + inc * 2.54) : null
     const { error: e } = await supabase.from('profiles').update({ height_cm: cm, card_show_height: cardShowHeight } as any).eq('id', user!.id)
     return e?.message ?? null
+  }
+
+  const saveGender = async (): Promise<string | null> => {
+    const { error: e } = await (supabase as any).from('profiles').update({ gender }).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const saveInterestedIn = async (): Promise<string | null> => {
+    const { error: e } = await (supabase as any).from('profiles').update({ interested_in: interestedIn }).eq('id', user!.id)
+    return e?.message ?? null
+  }
+
+  const handleEnableLocation = () => {
+    setLocationLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        await (supabase as any).from('profiles').update({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        }).eq('id', user!.id)
+        setLocationLoading(false)
+        setShowLocationPopup(false)
+        goLive()
+      },
+      async () => {
+        try {
+          const q = [city.trim(), stateRegion.trim()].filter(Boolean).join(', ')
+          if (q) {
+            const resp = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + ', USA')}&format=json&limit=1`)
+            const data = await resp.json()
+            if (data?.[0]?.lat && data?.[0]?.lon) {
+              await (supabase as any).from('profiles').update({
+                latitude: parseFloat(data[0].lat),
+                longitude: parseFloat(data[0].lon),
+              }).eq('id', user!.id)
+            }
+          }
+        } catch { /* non-critical */ }
+        setLocationLoading(false)
+        setShowLocationPopup(false)
+        goLive()
+      },
+    )
   }
 
   // ── birthday ────────────────────────────────────────────────────────────────
@@ -902,8 +959,8 @@ export default function SetupPage() {
       } as any)
       await supabase.from('profiles').update({ verification_status: 'pending' } as any).eq('id', user!.id)
       stopCamera()
-      await supabase.from('profiles').update({ setup_step: 12 } as any).eq('id', user!.id)
-      setStep(12); window.scrollTo(0, 0)
+      await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
+      setStep(14); window.scrollTo(0, 0)
     } catch (e: any) {
       setError(e.message ?? 'Failed to submit verification')
     }
@@ -916,7 +973,7 @@ export default function SetupPage() {
     setSaving(true); setError('')
     try {
       await supabase.from('creator_listings').upsert({ profile_id: user!.id, visible: true, setup_complete: true }, { onConflict: 'profile_id' })
-      await supabase.from('profiles').update({ setup_step: 12 } as any).eq('id', user!.id)
+      await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
       fetch('/api/notify/welcome', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: user!.email, displayName: profile?.display_name ?? displayName }),
@@ -931,7 +988,7 @@ export default function SetupPage() {
 
   const goBack = () => {
     setError('')
-    if (step === 11) stopCamera()
+    if (step === 13) stopCamera()
     const prev = step - 1
     setStep(Math.max(1, prev)); window.scrollTo(0, 0)
   }
@@ -960,8 +1017,8 @@ export default function SetupPage() {
         `).join('')}
       `}</style>
 
-      {/* Confetti — screen 12 only */}
-      {step === 12 && (
+      {/* Confetti — screen 14 only */}
+      {step === 14 && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 490, pointerEvents: 'none', overflow: 'hidden' }}>
           {CONFETTI_ITEMS.map(c => (
             <div key={c.id} style={{
@@ -1069,12 +1126,72 @@ export default function SetupPage() {
               </div>
             )}
 
-            {/* ── Screen 5: Phone ── */}
+            {/* ── Screen 5: Gender ── */}
             {step === 5 && (
+              <div>
+                <h2 style={headingStyle}>How do you identify?</h2>
+                <p style={subStyle}>Helps bookers and fans find the right match for their needs.</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
+                  {(['Male', 'Female', 'Non-binary', 'Prefer not to say'] as const).map(opt => {
+                    const val = opt.toLowerCase().replace(/ /g, '_')
+                    return (
+                      <button key={opt} type="button" onClick={() => setGender(val)} style={{
+                        width: '100%', padding: '14px 16px', borderRadius: '12px',
+                        border: `1px solid ${gender === val ? 'var(--teal)' : 'var(--border)'}`,
+                        background: gender === val ? 'rgba(13,148,136,0.08)' : 'transparent',
+                        color: 'var(--text)', fontSize: '15px', cursor: 'pointer',
+                        fontFamily: 'Space Grotesk, sans-serif', textAlign: 'left',
+                        transition: 'border-color .15s, background .15s',
+                      }}>{opt}</button>
+                    )
+                  })}
+                </div>
+                <button onClick={() => advanceTo(6, saveGender)} disabled={!gender || saving} style={primaryBtn(!gender || saving)}>
+                  {saving ? 'Saving…' : 'Next →'}
+                </button>
+              </div>
+            )}
+
+            {/* ── Screen 6: Collab Pref ── */}
+            {step === 6 && (
+              <div>
+                <h2 style={headingStyle}>Who are you open to collaborating with?</h2>
+                <p style={subStyle}>Select all that apply. You can change this anytime.</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
+                  {([{ label: 'Men', val: 'men' }, { label: 'Women', val: 'women' }, { label: 'Everyone', val: 'everyone' }] as const).map(({ label, val }) => {
+                    const isSelected = val === 'everyone'
+                      ? interestedIn.length === 2 && interestedIn.includes('men') && interestedIn.includes('women')
+                      : interestedIn.includes(val)
+                    return (
+                      <button key={val} type="button" onClick={() => {
+                        if (val === 'everyone') {
+                          setInterestedIn(['men', 'women'])
+                        } else {
+                          setInterestedIn(prev => prev.includes(val) ? prev.filter(v => v !== val) : [...prev, val])
+                        }
+                      }} style={{
+                        width: '100%', padding: '14px 16px', borderRadius: '12px',
+                        border: `1px solid ${isSelected ? 'var(--teal)' : 'var(--border)'}`,
+                        background: isSelected ? 'rgba(13,148,136,0.08)' : 'transparent',
+                        color: 'var(--text)', fontSize: '15px', cursor: 'pointer',
+                        fontFamily: 'Space Grotesk, sans-serif', textAlign: 'left',
+                        transition: 'border-color .15s, background .15s',
+                      }}>{label}</button>
+                    )
+                  })}
+                </div>
+                <button onClick={() => advanceTo(7, saveInterestedIn)} disabled={interestedIn.length === 0 || saving} style={primaryBtn(interestedIn.length === 0 || saving)}>
+                  {saving ? 'Saving…' : 'Next →'}
+                </button>
+              </div>
+            )}
+
+            {/* ── Screen 7: Phone ── */}
+            {step === 7 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '28px' }}>
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>What&apos;s your number?</h2>
-                  <button onClick={() => advanceTo(6)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(8)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '28px' }}>
                   {/* Country code picker */}
@@ -1111,22 +1228,22 @@ export default function SetupPage() {
                     inputMode="numeric"
                     value={formatPhone(phoneDigits)}
                     onChange={e => setPhoneDigits(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    onKeyDown={e => { if (e.key === 'Enter') advanceTo(6, savePhone) }}
+                    onKeyDown={e => { if (e.key === 'Enter') advanceTo(8, savePhone) }}
                     placeholder="(555)-555-5555"
                     style={{ ...inputStyle, fontSize: '18px', padding: '14px 16px', flex: 1 }}
                     autoFocus
                   />
                 </div>
-                <button onClick={() => advanceTo(6, savePhone)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(8, savePhone)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 6: Bio ── */}
-            {step === 6 && (
+            {/* ── Screen 8: Bio ── */}
+            {step === 8 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>Describe yourself</h2>
-                  <button onClick={() => advanceTo(7)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(9)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <p style={subStyle}>Tell bookers about your style, what you offer, and what makes you unique.</p>
                 <textarea value={bio} onChange={e => { if (countWords(e.target.value) <= 150) setBio(e.target.value) }} onBlur={e => setBio(sanitizeBio(e.target.value))} placeholder="I'm a model based in LA specializing in editorial and lifestyle shoots…" rows={6} style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.6 }} />
@@ -1138,16 +1255,16 @@ export default function SetupPage() {
                   <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show bio preview on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowBio} onToggle={() => setCardShowBio(p => !p)} />
                 </div>
-                <button onClick={() => advanceTo(7, saveBio)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(9, saveBio)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 7: Location ── */}
-            {step === 7 && (
+            {/* ── Screen 9: Location ── */}
+            {step === 9 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>Where are you based?</h2>
-                  <button onClick={() => advanceTo(8)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(10)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <p style={subStyle}>Helps bookers and studios find you locally.</p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '12px', marginBottom: '28px' }}>
@@ -1157,7 +1274,7 @@ export default function SetupPage() {
                       type="text"
                       value={city}
                       onChange={e => { setCity(e.target.value); setShowCityDropdown(true) }}
-                      onKeyDown={e => { if (e.key === 'Enter') { setShowCityDropdown(false); advanceTo(8, saveLocation) } if (e.key === 'Escape') setShowCityDropdown(false) }}
+                      onKeyDown={e => { if (e.key === 'Enter') { setShowCityDropdown(false); advanceTo(10, saveLocation) } if (e.key === 'Escape') setShowCityDropdown(false) }}
                       onBlur={() => setTimeout(() => setShowCityDropdown(false), 160)}
                       onFocus={() => { if (city.length >= 2) setShowCityDropdown(true) }}
                       placeholder="Los Angeles"
@@ -1183,18 +1300,18 @@ export default function SetupPage() {
                       ) : null
                     })()}
                   </div>
-                  <div><label style={labelStyle}>State / Region</label><input type="text" value={stateRegion} onChange={e => setStateRegion(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advanceTo(8, saveLocation) }} placeholder="CA" style={inputStyle} /></div>
+                  <div><label style={labelStyle}>State / Region</label><input type="text" value={stateRegion} onChange={e => setStateRegion(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advanceTo(10, saveLocation) }} placeholder="CA" style={inputStyle} /></div>
                 </div>
-                <button onClick={() => advanceTo(8, saveLocation)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(10, saveLocation)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 8: Discovery Cards ── */}
-            {step === 8 && (
+            {/* ── Screen 10: Discovery Cards ── */}
+            {step === 10 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <div><h2 style={{ ...headingStyle, marginBottom: '6px' }}>Add your swipe photos</h2><p style={{ ...subStyle, marginBottom: 0 }}>These appear on the Discover deck. Photos and short GIFs only.</p></div>
-                  <button onClick={() => advanceTo(9)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(11)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <input
                   ref={cardMultiRef}
@@ -1233,16 +1350,16 @@ export default function SetupPage() {
                     />
                   ))}
                 </div>
-                <button onClick={() => advanceTo(9)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(11)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 9: About You (height) ── */}
-            {step === 9 && (
+            {/* ── Screen 11: About You (height) ── */}
+            {step === 11 && (
               <div>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '10px' }}>
                   <h2 style={{ ...headingStyle, marginBottom: 0 }}>A little more about you</h2>
-                  <button onClick={() => advanceTo(10)} style={skipBtnStyle}>Skip</button>
+                  <button onClick={() => advanceTo(12)} style={skipBtnStyle}>Skip</button>
                 </div>
                 <p style={subStyle}>Optional — helps bookers find the right fit.</p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
@@ -1259,12 +1376,12 @@ export default function SetupPage() {
                   <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my height on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowHeight} onToggle={() => setCardShowHeight(p => !p)} />
                 </div>
-                <button onClick={() => advanceTo(10, saveHeight)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(12, saveHeight)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
-            {/* ── Screen 10: Booking Fees ── */}
-            {step === 10 && (
+            {/* ── Screen 12: Booking Fees ── */}
+            {step === 12 && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: '20px' }}>
                 <div style={{ marginBottom: '28px' }}>
                   <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
@@ -1280,12 +1397,12 @@ export default function SetupPage() {
                 </div>
                 <h2 style={headingStyle}>Set up your booking fees later</h2>
                 <p style={{ ...subStyle, maxWidth: '320px' }}>Head to <strong style={{ color: 'var(--text)' }}>Manage Bookings</strong> in your Me tab after going live to set your rates for agencies, fans, and other creators.</p>
-                <button onClick={() => advanceTo(11)} disabled={saving} style={{ ...primaryBtn(false), maxWidth: '320px', marginTop: '8px' }}>Next →</button>
+                <button onClick={() => advanceTo(13)} disabled={saving} style={{ ...primaryBtn(false), maxWidth: '320px', marginTop: '8px' }}>Next →</button>
               </div>
             )}
 
-            {/* ── Screen 11: Verification ── */}
-            {step === 11 && (
+            {/* ── Screen 13: Verification ── */}
+            {step === 13 && (
               <div>
                 <h2 style={headingStyle}>Let people know it&apos;s really you</h2>
                 <p style={subStyle}>Get a gold checkmark on your profile.</p>
@@ -1394,14 +1511,14 @@ export default function SetupPage() {
                 <button onClick={submitVerification} disabled={!selfieUploaded || verificationSubmitting} style={primaryBtn(!selfieUploaded || verificationSubmitting)}>
                   {verificationSubmitting ? 'Submitting…' : 'Submit for Verification'}
                 </button>
-                <button onClick={() => { stopCamera(); advanceTo(12) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
+                <button onClick={() => { stopCamera(); advanceTo(14) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
                   Skip for now — you can verify later from your Me tab
                 </button>
               </div>
             )}
 
-            {/* ── Screen 12: Go Live ── */}
-            {step === 12 && (
+            {/* ── Screen 14: Go Live ── */}
+            {step === 14 && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', paddingTop: '20px', paddingBottom: '40px' }}>
                 <div style={{ width: '100px', height: '100px', borderRadius: '24px', overflow: 'hidden', background: '#040404', marginBottom: '32px', animation: 'logoGlow 2s ease-in-out infinite alternate' }}>
                   <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1418,9 +1535,36 @@ export default function SetupPage() {
                 <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '40px' }}>
                   You can also upload preview content and exclusive content from the Content tab in your Me page.
                 </p>
-                <button onClick={goLive} disabled={saving} style={{ ...primaryBtn(saving), maxWidth: '320px' }}>
+                <button onClick={() => setShowLocationPopup(true)} disabled={saving} style={{ ...primaryBtn(saving), maxWidth: '320px' }}>
                   {saving ? 'Going live…' : 'Start Discovering →'}
                 </button>
+
+                {showLocationPopup && (
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 800, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                    <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '340px', border: '1px solid var(--border)', textAlign: 'center' }}>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '12px', overflow: 'hidden', margin: '0 auto 16px' }}>
+                        <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      </div>
+                      <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Enable location?</h3>
+                      <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
+                        CollabX uses your location to show nearby creators and help local bookers find you.
+                      </p>
+                      <button
+                        onClick={handleEnableLocation}
+                        disabled={locationLoading}
+                        style={{ ...primaryBtn(locationLoading), marginBottom: '10px' }}
+                      >
+                        {locationLoading ? 'Getting location…' : 'Enable Location'}
+                      </button>
+                      <button
+                        onClick={() => { setShowLocationPopup(false); goLive() }}
+                        style={{ width: '100%', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '10px 0' }}
+                      >
+                        Skip
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

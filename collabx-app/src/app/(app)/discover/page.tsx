@@ -40,6 +40,10 @@ type CreatorProfile = {
   available_now: boolean | null
   cx_verified: boolean | null
   discovery_card_urls: string[] | null
+  gender?: string | null
+  date_of_birth?: string | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 type Creator = {
@@ -67,6 +71,25 @@ function Toast({ message }: { message: string }) {
       {message}
     </div>
   )
+}
+
+// ─── Distance / age helpers ───────────────────────────────────────────────────
+
+function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 3958.8
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function calculateAge(dob: string | null): number | null {
+  if (!dob) return null
+  const [y, m, d] = dob.split('-').map(Number)
+  const today = new Date()
+  let age = today.getFullYear() - y
+  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--
+  return age
 }
 
 // ─── Photo layer (card background) ───────────────────────────────────────────
@@ -383,6 +406,16 @@ export default function DiscoverPage() {
   const [isRevealed, setIsRevealed] = useState(false)
   const [signupModal, setSignupModal] = useState<string | null>(null)
 
+  // Filter state
+  const [showFilter, setShowFilter] = useState(false)
+  const [filterGender, setFilterGender] = useState('')
+  const [filterAgeMin, setFilterAgeMin] = useState(18)
+  const [filterAgeMax, setFilterAgeMax] = useState(60)
+  const [filterDistanceMiles, setFilterDistanceMiles] = useState(0)
+  const [userLat, setUserLat] = useState<number | null>(null)
+  const [userLng, setUserLng] = useState<number | null>(null)
+  const rawCreatorsRef = useRef<Creator[]>([])
+
   // Per-card image carousel
   const [photoIndex, setPhotoIndex] = useState(0)
   const photoIndexRef = useRef(0)
@@ -455,16 +488,22 @@ export default function DiscoverPage() {
           available_now: row.available_now,
           cx_verified: null,
           discovery_card_urls: Array.isArray(row.discovery_card_urls) ? row.discovery_card_urls : null,
+          gender: null,
+          date_of_birth: null,
+          latitude: null,
+          longitude: null,
         },
       })) as Creator[]
-      setCreators(user ? mapped.filter(c => c.profile_id !== user.id) : mapped)
+      const result = user ? mapped.filter(c => c.profile_id !== user.id) : mapped
+      rawCreatorsRef.current = result
+      setCreators(result)
       setFetching(false)
       return
     }
 
     const { data: fallbackData, error: fallbackErr } = await supabase
       .from('creator_listings')
-      .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified)')
+      .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
       .eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
@@ -474,8 +513,9 @@ export default function DiscoverPage() {
       setFetching(false)
       return
     }
-    const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id)
-    setCreators(fallbackFiltered as unknown as Creator[])
+    const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
+    rawCreatorsRef.current = fallbackFiltered
+    setCreators(fallbackFiltered)
     setFetching(false)
   }
 
@@ -487,6 +527,39 @@ export default function DiscoverPage() {
       if (data) setRosterIds(new Set(data.map((r: any) => r.creator_id)))
     })
   }, [user])
+
+  useEffect(() => {
+    if (!user) return
+    supabase.from('profiles').select('latitude, longitude').eq('id', user.id).maybeSingle()
+      .then(({ data }) => {
+        if ((data as any)?.latitude) setUserLat((data as any).latitude)
+        if ((data as any)?.longitude) setUserLng((data as any).longitude)
+      }, () => {})
+  }, [user])
+
+  const applyFilters = useCallback((raw: Creator[]) => {
+    let filtered = raw
+    if (filterGender) {
+      filtered = filtered.filter(c => (c.profiles as any).gender === filterGender)
+    }
+    if (filterAgeMin !== 18 || filterAgeMax !== 60) {
+      filtered = filtered.filter(c => {
+        const age = calculateAge((c.profiles as any).date_of_birth ?? null)
+        if (age === null) return true
+        return age >= filterAgeMin && age <= filterAgeMax
+      })
+    }
+    if (filterDistanceMiles > 0 && userLat !== null && userLng !== null) {
+      filtered = filtered.filter(c => {
+        const clat = (c.profiles as any).latitude
+        const clng = (c.profiles as any).longitude
+        if (clat == null || clng == null) return true
+        return haversineDistance(userLat, userLng, clat, clng) <= filterDistanceMiles
+      })
+    }
+    setCreators(filtered)
+    setCurrentIndex(0)
+  }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng])
 
   useEffect(() => {
     setPhotoIndex(0)
@@ -940,12 +1013,46 @@ export default function DiscoverPage() {
       userSelect: 'none',
     }}>
 
-      {/* Fixed fox logo — top left, replaces top nav */}
-      <div style={{ position: 'fixed', top: 12, left: 16, zIndex: 50, pointerEvents: 'none' }}>
-        <div style={{ width: 32, height: 32, borderRadius: '50%', overflow: 'hidden' }}>
+      {/* Full top bar */}
+      <div style={{
+        position: 'fixed', top: 0, left: 0, right: 0, height: '52px', zIndex: 50,
+        background: 'rgba(8,6,8,0.85)', backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(255,255,255,0.06)',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        padding: '0 16px',
+      }}>
+        <div style={{ width: 28, height: 28, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
           <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
+        <span style={{
+          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px',
+          color: 'rgba(255,255,255,0.35)', userSelect: 'none',
+        }}>CollabX</span>
+        <button
+          onPointerDown={e => e.stopPropagation()}
+          onClick={() => setShowFilter(true)}
+          style={{
+            background: 'none', border: 'none', cursor: 'pointer',
+            padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            position: 'relative',
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <line x1="8" y1="12" x2="16" y2="12"/>
+            <line x1="10" y1="18" x2="14" y2="18"/>
+          </svg>
+          {(filterGender !== '' || filterAgeMin !== 18 || filterAgeMax !== 60 || filterDistanceMiles > 0) && (
+            <div style={{
+              position: 'absolute', top: 2, right: 2,
+              width: 6, height: 6, borderRadius: '50%',
+              background: '#C084FC',
+            }} />
+          )}
+        </button>
       </div>
+      {/* Spacer for fixed top bar */}
+      <div style={{ height: 52, flexShrink: 0 }} />
 
       {/* ── Incomplete-setup banner (creators only) ───────────────────────── */}
       {user && setupComplete === false && !setupBannerDismissed && (
@@ -1138,6 +1245,96 @@ export default function DiscoverPage() {
 
           {/* LAYER 2 — Card stack (memoized) */}
           {cardStackMemo}
+        </div>
+      )}
+
+      {showFilter && (
+        <div
+          onClick={() => setShowFilter(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 200,
+            background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'flex-end',
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: '100%', background: 'var(--bg)',
+              borderRadius: '20px 20px 0 0',
+              padding: '20px 20px 40px',
+              animation: 'slideUp 0.3s ease',
+              maxHeight: '85vh', overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)' }}>Filters</span>
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <button
+                  onClick={() => { setFilterGender(''); setFilterAgeMin(18); setFilterAgeMax(60); setFilterDistanceMiles(0); setCreators(rawCreatorsRef.current); setCurrentIndex(0) }}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}
+                >Reset</button>
+                <button
+                  onClick={() => setShowFilter(false)}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '20px', lineHeight: 1, padding: 0 }}
+                >×</button>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '20px' }}>
+              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Gender</div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {([{ label: 'All', val: '' }, { label: 'Male', val: 'male' }, { label: 'Female', val: 'female' }, { label: 'Non-binary', val: 'non_binary' }] as const).map(({ label, val }) => (
+                  <button key={val} onClick={() => setFilterGender(val)} style={{
+                    padding: '8px 16px', borderRadius: '20px',
+                    border: `1px solid ${filterGender === val ? 'var(--teal)' : 'var(--border)'}`,
+                    background: filterGender === val ? 'rgba(13,148,136,0.1)' : 'transparent',
+                    color: 'var(--text)', fontSize: '13px', cursor: 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                  }}>{label}</button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '20px' }}>
+              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Age Range</div>
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <input
+                  type="number" value={filterAgeMin} min={18} max={filterAgeMax}
+                  onChange={e => setFilterAgeMin(parseInt(e.target.value) || 18)}
+                  style={{ width: '80px', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', textAlign: 'center' } as React.CSSProperties}
+                />
+                <span style={{ color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>—</span>
+                <input
+                  type="number" value={filterAgeMax} min={filterAgeMin} max={120}
+                  onChange={e => setFilterAgeMax(parseInt(e.target.value) || 60)}
+                  style={{ width: '80px', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', textAlign: 'center' } as React.CSSProperties}
+                />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '28px' }}>
+              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Distance</div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {([{ label: 'Any', val: 0 }, { label: '25 mi', val: 25 }, { label: '50 mi', val: 50 }, { label: '100 mi', val: 100 }, { label: '250 mi', val: 250 }] as const).map(({ label, val }) => (
+                  <button key={val} onClick={() => setFilterDistanceMiles(val)} style={{
+                    padding: '8px 16px', borderRadius: '20px',
+                    border: `1px solid ${filterDistanceMiles === val ? 'var(--teal)' : 'var(--border)'}`,
+                    background: filterDistanceMiles === val ? 'rgba(13,148,136,0.1)' : 'transparent',
+                    color: 'var(--text)', fontSize: '13px', cursor: 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                  }}>{label}</button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              onClick={() => { applyFilters(rawCreatorsRef.current); setShowFilter(false) }}
+              style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#9B5CF6', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '15px', cursor: 'pointer' }}
+            >
+              Apply Filters
+            </button>
+          </div>
         </div>
       )}
 
