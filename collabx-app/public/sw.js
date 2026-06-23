@@ -76,7 +76,14 @@ self.addEventListener('fetch', e => {
         }
         return res
       })
-      .catch(() => caches.match(request))
+      .catch(async () => {
+        const cached = await caches.match(request)
+        if (cached) return cached
+        return new Response('Offline — please check your connection.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      })
   )
 })
 
