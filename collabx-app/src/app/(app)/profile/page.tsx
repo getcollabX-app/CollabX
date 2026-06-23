@@ -6,6 +6,7 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
+import ReelPlayer from '@/components/ReelPlayer'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -182,7 +183,7 @@ export default function MyProfilePage() {
   const [likesCount,    setLikesCount]    = useState(0)
   const [postsCount,    setPostsCount]    = useState(0)
   const [reelsCount,    setReelsCount]    = useState(0)
-  const [reelsList,     setReelsList]     = useState<{ id: string; video_url: string; thumbnail_url: string | null; caption: string | null }[]>([])
+  const [reelsList,     setReelsList]     = useState<{ id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]>([])
   const [reelFile,      setReelFile]      = useState<File | null>(null)
   const [reelPreviewUrl,setReelPreviewUrl]= useState<string | null>(null)
   const [reelCaption,   setReelCaption]   = useState('')
@@ -224,6 +225,10 @@ export default function MyProfilePage() {
   const [savingPrice, setSavingPrice] = useState(false)
   const [priceSaved,  setPriceSaved]  = useState(false)
 
+
+  // Reel player
+  const [showReelPlayer,    setShowReelPlayer]    = useState(false)
+  const [reelPlayerIndex,   setReelPlayerIndex]   = useState(0)
 
   // Delete modal
   const [showDeleteModal,   setShowDeleteModal]   = useState(false)
@@ -420,7 +425,7 @@ export default function MyProfilePage() {
       const path = `${user.id}/reels/${Date.now()}-${reelFile.name}`
       const url = await uploadWithTimeout('content', path, reelFile, 300000)
       await supabase.from('reels').insert({ creator_id: user.id, video_url: url, caption: reelCaption || null, token_count: 0 } as any)
-      const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption').eq('creator_id', user.id).order('created_at', { ascending: false })
+      const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])
       setReelsCount(((fresh as any[]) ?? []).length)
       if (reelPreviewUrl) URL.revokeObjectURL(reelPreviewUrl)
@@ -444,7 +449,7 @@ export default function MyProfilePage() {
         supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
         supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id),
-        supabase.from('reels').select('id, video_url, thumbnail_url, caption', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }),
         supabase.from('stories').select('id').eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).limit(1),
         supabase.from('reel_tags').select('reel_id', { count: 'exact', head: true }).eq('creator_id', user.id),
         supabase.from('profiles').select('discovery_card_urls, preview_content_urls, exclusive_content_urls, content_unlock_price').eq('id', user.id).single(),
@@ -1006,10 +1011,10 @@ export default function MyProfilePage() {
                   </div>
 
                   {/* Existing reels */}
-                  {reelsList.map(reel => (
+                  {reelsList.map((reel, idx) => (
                     <div
                       key={reel.id}
-                      onClick={() => showToastMsg('Reel player coming soon')}
+                      onClick={() => { setReelPlayerIndex(idx); setShowReelPlayer(true) }}
                       style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', cursor: 'pointer', background: reel.thumbnail_url ? 'var(--bg)' : 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}
                     >
                       {reel.thumbnail_url ? (
@@ -1185,6 +1190,24 @@ export default function MyProfilePage() {
           creatorAvatar={avatarUrl}
           onClose={() => setShowMyStories(false)}
           onAllViewed={() => setShowMyStories(false)}
+        />
+      )}
+
+      {showReelPlayer && profile && reelsList.length > 0 && (
+        <ReelPlayer
+          reels={reelsList.map(r => ({
+            id: r.id,
+            video_url: r.video_url,
+            thumbnail_url: r.thumbnail_url,
+            caption: r.caption,
+            creator_id: user.id,
+            token_count: r.token_count,
+          }))}
+          initialIndex={reelPlayerIndex}
+          creatorName={profile.display_name ?? 'Me'}
+          creatorAvatar={avatarUrl}
+          creatorId={user.id}
+          onClose={() => setShowReelPlayer(false)}
         />
       )}
     </div>

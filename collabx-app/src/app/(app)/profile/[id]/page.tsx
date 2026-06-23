@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
+import ReelPlayer from '@/components/ReelPlayer'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -46,6 +47,8 @@ interface Reel {
   id: string
   video_url: string | null
   thumbnail_url: string | null
+  caption: string | null
+  token_count: number
   created_at: string
 }
 
@@ -178,6 +181,8 @@ function PublicProfilePage() {
   const [showSignup, setShowSignup] = useState(false)
   const [showRemoveRoster, setShowRemoveRoster] = useState(false)
   const [showBooking, setShowBooking] = useState(false)
+  const [showReelPlayer, setShowReelPlayer] = useState(false)
+  const [reelPlayerIndex, setReelPlayerIndex] = useState(0)
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -206,7 +211,7 @@ function PublicProfilePage() {
       supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(),
       supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(),
       (supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
-      supabase.from('reels').select('id, video_url, thumbnail_url, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }),
+      supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }),
       supabase.from('roster').select('*', { count: 'exact', head: true }).eq('creator_id', profileId).in('status', ['trial', 'subscribed']),
       supabase.from('roster').select('*', { count: 'exact', head: true }).eq('fan_id', profileId).in('status', ['trial', 'subscribed']),
       supabase.from('reel_tags').select('reel_id').eq('creator_id', profileId),
@@ -338,6 +343,7 @@ function PublicProfilePage() {
 
   const rateDisplay = getRateDisplay()
   const showRatesGate = user && listing?.rates_roster_only && !inRoster && !isOwnProfile
+  const videoReels = reels.filter(r => r.video_url != null)
 
   if (loading || authLoading) {
     return (
@@ -591,21 +597,24 @@ function PublicProfilePage() {
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
-                {reels.map(reel => (
-                  <div
-                    key={reel.id}
-                    onClick={() => showToast('Reel player coming soon')}
-                    style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: 'pointer' }}
-                  >
-                    {reel.thumbnail_url ? (
-                      <img src={reel.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(192,132,252,0.2)"/><path d="M10 8l7 4-7 4V8z" fill="var(--teal)"/></svg>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                {reels.map(reel => {
+                  const playerIdx = videoReels.findIndex(r => r.id === reel.id)
+                  return (
+                    <div
+                      key={reel.id}
+                      onClick={() => { if (playerIdx >= 0) { setReelPlayerIndex(playerIdx); setShowReelPlayer(true) } }}
+                      style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: playerIdx >= 0 ? 'pointer' : 'default' }}
+                    >
+                      {reel.thumbnail_url ? (
+                        <img src={reel.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(192,132,252,0.2)"/><path d="M10 8l7 4-7 4V8z" fill="var(--teal)"/></svg>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )
           ) : (
@@ -700,6 +709,24 @@ function PublicProfilePage() {
           creatorAvatar={creator.avatar_url}
           onClose={() => setShowProfileStories(false)}
           onAllViewed={() => setShowProfileStories(false)}
+        />
+      )}
+
+      {showReelPlayer && creator && videoReels.length > 0 && (
+        <ReelPlayer
+          reels={videoReels.map(r => ({
+            id: r.id,
+            video_url: r.video_url!,
+            thumbnail_url: r.thumbnail_url,
+            caption: r.caption,
+            creator_id: profileId,
+            token_count: r.token_count,
+          }))}
+          initialIndex={reelPlayerIndex}
+          creatorName={creator.display_name ?? 'Creator'}
+          creatorAvatar={creator.avatar_url}
+          creatorId={profileId}
+          onClose={() => setShowReelPlayer(false)}
         />
       )}
 
