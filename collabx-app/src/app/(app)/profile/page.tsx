@@ -484,25 +484,30 @@ export default function MyProfilePage() {
     if (!user || !profile) return
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
 
-    if (creatorUser) {
-      const [tokensRes, followingRes, fansRes, reelsRes, storiesRes, rtagsRes, contentRes] = await Promise.all([
+    const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
+      supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single(),
+      Promise.all([
         supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
-        supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
-        supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id),
+        supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']),
+        supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']),
         supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('stories').select('id').eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).limit(1),
-        supabase.from('reel_tags').select('reel_id', { count: 'exact', head: true }).eq('creator_id', user.id),
-        supabase.from('profiles').select('discovery_card_urls, preview_content_urls, exclusive_content_urls, content_unlock_price').eq('id', user.id).single(),
-      ])
-      setTokenBalance((tokensRes.data as any)?.balance ?? 0)
-      setFollowingCount((followingRes as any).count ?? 0)
+        supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
+        supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id),
+        supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'),
+      ]),
+    ])
+
+    const profileData = profileRes.data as any
+    setTokenBalance((tokensRes.data as any)?.balance ?? 0)
+
+    if (creatorUser) {
       setFansCount((fansRes as any).count ?? 0)
+      setFollowingCount((followingRes as any).count ?? 0)
       setReelsCount((reelsRes as any).count ?? 0)
       setReelsList((reelsRes.data as any[]) ?? [])
-      setHasStories(!!((storiesRes.data as any[])?.length))
-      setRtagsCount((rtagsRes as any).count ?? 0)
-      if (contentRes.data) {
-        const d = contentRes.data as any
+      setHasStories(((storiesRes as any).count ?? 0) > 0)
+      setRtagsCount((reelTagsRes as any).count ?? 0)
+      if (profileData) {
         const hydrate = (
           raw: unknown,
           ref: React.MutableRefObject<string[]>,
@@ -516,20 +521,14 @@ export default function MyProfilePage() {
           setUrls(arr)
           setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
         }
-        hydrate(d.discovery_card_urls,   cardUrlsRef,    setCardUrls,    setCardStatus)
-        hydrate(d.preview_content_urls,  previewUrlsRef, setPreviewUrls, setPreviewStatus)
-        hydrate(d.exclusive_content_urls,vaultUrlsRef,   setVaultUrls,   setVaultStatus)
-        setPostsCount(Array.isArray(d.exclusive_content_urls) ? (d.exclusive_content_urls as string[]).filter(Boolean).length : 0)
-        if (d.content_unlock_price) setUnlockPrice(String(d.content_unlock_price))
+        hydrate(profileData.discovery_card_urls,   cardUrlsRef,    setCardUrls,    setCardStatus)
+        hydrate(profileData.preview_content_urls,  previewUrlsRef, setPreviewUrls, setPreviewStatus)
+        hydrate(profileData.exclusive_content_urls,vaultUrlsRef,   setVaultUrls,   setVaultStatus)
+        setPostsCount(Array.isArray(profileData.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0)
+        if (profileData.content_unlock_price) setUnlockPrice(String(profileData.content_unlock_price))
       }
     } else {
-      const [tokensRes, rosterRes, likesRes] = await Promise.all([
-        supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
-        supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
-        supabase.from('likes').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'),
-      ])
-      setTokenBalance((tokensRes.data as any)?.balance ?? 0)
-      setRosterCount((rosterRes as any).count ?? 0)
+      setRosterCount((followingRes as any).count ?? 0)
       setLikesCount((likesRes as any).count ?? 0)
     }
   }
@@ -1124,6 +1123,7 @@ export default function MyProfilePage() {
               { label: 'Manage Bookings',    href: '/me/bookings' },
               { label: 'Earnings',           href: '/me/earnings' },
               { label: 'Archive',            href: '/me/archive' },
+              { label: 'Manage Cards',       href: '/me/cards' },
               { label: 'Edit Information',   href: '/me/edit' },
               { label: 'Change Preferences', href: '/me/preferences' },
             ] as { label: string; href: string }[]).map(({ label, href }) => (
