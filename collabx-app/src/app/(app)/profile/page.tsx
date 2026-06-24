@@ -446,9 +446,12 @@ export default function MyProfilePage() {
     setReelUploading(true)
     setReelErr('')
     try {
-      const path = `${user.id}/reels/${Date.now()}-${reelFile.name}`
-      const url = await uploadWithTimeout('content', path, reelFile, 300000)
-      await supabase.from('reels').insert({ creator_id: user.id, video_url: url, caption: reelCaption || null, token_count: 0 } as any)
+      const fd = new FormData()
+      fd.append('video', reelFile, reelFile.name)
+      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
+      const streamJson = await streamRes.json()
+      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
+      await supabase.from('reels').insert({ creator_id: user.id, video_url: streamJson.hlsUrl, thumbnail_url: streamJson.thumbnailUrl, caption: reelCaption || null, token_count: 0 } as any)
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])
       setReelsCount(((fresh as any[]) ?? []).length)
@@ -1017,7 +1020,7 @@ export default function MyProfilePage() {
                       style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: reelUploading ? 0.7 : 1 }}
                     >
                       {reelUploading && <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.35)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite' }} />}
-                      {reelUploading ? 'Uploading…' : 'Share to Feed'}
+                      {reelUploading ? 'Uploading to Stream…' : 'Share to Feed'}
                     </button>
                     <button
                       onClick={() => { if (reelPreviewUrl) URL.revokeObjectURL(reelPreviewUrl); setReelFile(null); setReelPreviewUrl(null); setReelCaption(''); setReelErr('') }}

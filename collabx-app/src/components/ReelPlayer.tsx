@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Hls from 'hls.js'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
@@ -60,6 +61,7 @@ export default function ReelPlayer({
   const { user } = useAuth()
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([])
+  const hlsInstancesRef = useRef<(Hls | null)[]>([])
   const touchStartY = useRef<number | null>(null)
 
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
@@ -88,6 +90,28 @@ export default function ReelPlayer({
         if (data) setLikedIds(new Set((data as any[]).map((l: any) => l.reference_id)))
       }, () => {})
   }, [user, reels])
+
+  // HLS.js setup — runs before IntersectionObserver so src is ready when autoplay fires
+  useEffect(() => {
+    hlsInstancesRef.current.forEach(h => h?.destroy())
+    hlsInstancesRef.current = []
+    reels.forEach((reel, idx) => {
+      const video = videoRefs.current[idx]
+      if (!video) return
+      if (Hls.isSupported() && reel.video_url.includes('.m3u8')) {
+        const hls = new Hls({ enableWorker: false })
+        hlsInstancesRef.current[idx] = hls
+        hls.loadSource(reel.video_url)
+        hls.attachMedia(video)
+      } else {
+        video.src = reel.video_url
+      }
+    })
+    return () => {
+      hlsInstancesRef.current.forEach(h => h?.destroy())
+      hlsInstancesRef.current = []
+    }
+  }, [reels])
 
   // IntersectionObserver autoplay — exact same pattern as Feed page
   useEffect(() => {
@@ -246,7 +270,6 @@ export default function ReelPlayer({
                 {/* Video — uses poster for thumbnail while loading */}
                 <video
                   ref={el => { videoRefs.current[idx] = el }}
-                  src={reel.video_url}
                   poster={reel.thumbnail_url ?? undefined}
                   loop
                   playsInline

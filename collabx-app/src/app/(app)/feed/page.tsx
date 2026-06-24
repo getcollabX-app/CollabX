@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import Hls from 'hls.js'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -707,16 +708,21 @@ function UploadPanel({
     tickRef.current = setInterval(() => setProgress(p => Math.min(p + 4, 88)), 900)
 
     try {
-      const safeName = file.name.replace(/[^a-z0-9._-]/gi, '_')
-      const path = `${userId}/reels/${Date.now()}-${safeName}`
-      const url = await uploadWithTimeout('content', path, file)
+      const fd = new FormData()
+      fd.append('video', file, file.name)
+      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
 
       if (tickRef.current) clearInterval(tickRef.current)
+
+      const streamJson = await streamRes.json()
+      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
+
       setProgress(95)
 
       await supabase.from('reels').insert({
         creator_id: userId,
-        video_url: url,
+        video_url: streamJson.hlsUrl,
+        thumbnail_url: streamJson.thumbnailUrl,
         caption: caption.trim() || null,
         token_count: 0,
       } as any)
@@ -1067,6 +1073,7 @@ export default function FeedPage() {
   // ── Refs for stable callbacks
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([])
+  const hlsInstancesRef = useRef<(Hls | null)[]>([])
   const rosterIdsRef = useRef<string[]>([])
   const reelsLengthRef = useRef(0)
   const hasMoreRef = useRef(true)
@@ -1220,6 +1227,28 @@ export default function FeedPage() {
     void init()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?.id])
+
+  // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires
+  useEffect(() => {
+    hlsInstancesRef.current.forEach(h => h?.destroy())
+    hlsInstancesRef.current = []
+    reels.forEach((reel, idx) => {
+      const video = videoRefs.current[idx]
+      if (!video || !reel.video_url) return
+      if (Hls.isSupported() && reel.video_url.includes('.m3u8')) {
+        const hls = new Hls({ enableWorker: false })
+        hlsInstancesRef.current[idx] = hls
+        hls.loadSource(reel.video_url)
+        hls.attachMedia(video)
+      } else {
+        video.src = reel.video_url
+      }
+    })
+    return () => {
+      hlsInstancesRef.current.forEach(h => h?.destroy())
+      hlsInstancesRef.current = []
+    }
+  }, [reels])
 
   // ── IntersectionObserver: autoplay visible video
   useEffect(() => {
@@ -1692,7 +1721,7 @@ export default function FeedPage() {
               {reel.video_url && (
                 <video
                   ref={(el): void => { videoRefs.current[idx] = el }}
-                  src={reel.video_url}
+                  poster={reel.thumbnail_url ?? undefined}
                   loop
                   playsInline
                   preload="metadata"
