@@ -75,6 +75,24 @@ export default function BottomNav() {
   const [showPrompt, setShowPrompt] = useState(false)
   const [showUploadWarning, setShowUploadWarning] = useState(false)
   const [bookingDot, setBookingDot] = useState(false)
+  const [chatDot, setChatDot] = useState(false)
+
+  useEffect(() => {
+    if (!user?.id) { setChatDot(false); return }
+    const checkChatDot = async () => {
+      try {
+        const { count } = await supabase
+          .from('stories')
+          .select('id', { count: 'exact', head: true })
+          .gt('expires_at', new Date().toISOString())
+          .eq('is_archived', false)
+        setChatDot((count ?? 0) > 0)
+      } catch { /* non-blocking */ }
+    }
+    checkChatDot()
+    const interval = setInterval(checkChatDot, 60000)
+    return () => clearInterval(interval)
+  }, [user?.id])
 
   useEffect(() => {
     if (!user?.id) { setBookingDot(false); return }
@@ -190,7 +208,12 @@ export default function BottomNav() {
                   padding: 0,
                 }}
               >
-                <div style={{ position: 'relative' }}>{icon}</div>
+                <div style={{ position: 'relative' }}>
+                  {icon}
+                  {href === '/chat' && chatDot && (
+                    <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
+                  )}
+                </div>
                 <span style={{
                   fontSize: '10px', fontWeight: 400,
                   fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.2px',
@@ -219,6 +242,9 @@ export default function BottomNav() {
               <div style={{ position: 'relative' }}>
                 {icon}
                 {href === '/bookings' && bookingDot && (
+                  <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
+                )}
+                {href === '/chat' && chatDot && (
                   <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
                 )}
               </div>

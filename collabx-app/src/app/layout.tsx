@@ -4,7 +4,7 @@ import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
 import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
-import PWAPrompt from '@/components/PWAPrompt'
+import PWAInstallPrompt from '@/components/PWAInstallPrompt'
 import UpdateBanner from '@/components/UpdateBanner'
 import VersionCheck from '@/components/VersionCheck'
 
@@ -32,10 +32,11 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#6B21A8" />
+        <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="CollabX" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="apple-touch-icon" href="/icon-192.png" />
         {/* Prevent flash: html is dark by default; remove only if user explicitly chose light */}
         <script dangerouslySetInnerHTML={{ __html: `
 try {
@@ -54,7 +55,7 @@ try {
             {children}
           </div>
           <BottomNav />
-          <PWAPrompt />
+          <PWAInstallPrompt />
         </AuthProvider>
 
         {/* Service worker registration */}

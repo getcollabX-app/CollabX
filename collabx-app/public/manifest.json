@@ -1,15 +1,14 @@
 {
   "name": "CollabX",
-  "short_name": "CX",
-  "description": "Book and get booked by creators",
+  "short_name": "CollabX",
+  "description": "The creator booking marketplace",
   "start_url": "/discover",
   "display": "standalone",
-  "background_color": "#040404",
-  "theme_color": "#0d9488",
+  "background_color": "#0D0A12",
+  "theme_color": "#6B21A8",
   "orientation": "portrait",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
