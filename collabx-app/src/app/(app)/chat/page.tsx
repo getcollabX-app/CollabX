@@ -55,6 +55,7 @@ function MessagesPage() {
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
 
   const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
+  const rosterCreatorIdsRef = useRef(new Set<string>())
   const [loadingStories, setLoadingStories] = useState(true)
   const [viewedInSession, setViewedInSession] = useState<Set<string>>(new Set())
   const [creatorStories, setCreatorStories] = useState<Record<string, Story[]>>({})
@@ -120,6 +121,31 @@ function MessagesPage() {
       setSearchQuery('')
     }
   }, [searchOpen])
+
+  useEffect(() => {
+    rosterCreatorIdsRef.current = new Set(rosterCreators.map(rc => rc.creator_id))
+  }, [rosterCreators])
+
+  useEffect(() => {
+    if (!user) return
+    const storiesChannel = supabase
+      .channel('roster-stories')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'stories',
+      }, (payload) => {
+        const newStory = payload.new as any
+        if (rosterCreatorIdsRef.current.has(newStory.creator_id)) {
+          setCreatorStories(prev => ({
+            ...prev,
+            [newStory.creator_id]: [...(prev[newStory.creator_id] ?? []), newStory],
+          }))
+        }
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(storiesChannel) }
+  }, [user?.id])
 
   const fetchRosterStories = async () => {
     if (!user) return

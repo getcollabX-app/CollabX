@@ -16,6 +16,7 @@ type FeedReel = {
   thumbnail_url: string | null
   caption: string | null
   token_count: number
+  like_count: number
   created_at: string
   display_name: string | null
   avatar_url: string | null
@@ -1150,7 +1151,7 @@ export default function FeedPage() {
         const { data } = await supabase
           .from('reels')
           .select(
-            'id, creator_id, video_url, thumbnail_url, caption, token_count, created_at,' +
+            'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, created_at,' +
               ' profiles!creator_id(display_name, avatar_url, cx_verified)',
           )
           .in('creator_id', creatorIds)
@@ -1164,6 +1165,7 @@ export default function FeedPage() {
           thumbnail_url: r.thumbnail_url ?? null,
           caption: r.caption ?? null,
           token_count: r.token_count ?? 0,
+          like_count: r.like_count ?? 0,
           created_at: r.created_at,
           display_name: r.profiles?.display_name ?? null,
           avatar_url: r.profiles?.avatar_url ?? null,
@@ -1240,6 +1242,33 @@ export default function FeedPage() {
       )
       .subscribe()
     return () => { supabase.removeChannel(tokenChannel) }
+  }, [user?.id])
+
+  // ── Real-time likes
+  useEffect(() => {
+    if (!user) return
+    const likesChannel = supabase
+      .channel('feed-likes')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'likes',
+        filter: 'reference_type=eq.reel',
+      }, (payload) => {
+        const reelId = (payload.new as any)?.reference_id || (payload.old as any)?.reference_id
+        if (!reelId) return
+        setReels(prev => prev.map(r => {
+          if (r.id !== reelId) return r
+          const delta = payload.eventType === 'INSERT' ? 1 : payload.eventType === 'DELETE' ? -1 : 0
+          return { ...r, like_count: Math.max(0, (r.like_count ?? 0) + delta) }
+        }))
+        const eventUserId = (payload.new as any)?.user_id ?? (payload.old as any)?.user_id
+        if (eventUserId === user.id) {
+          setLikeDelta(prev => { const next = { ...prev }; delete next[reelId]; return next })
+        }
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(likesChannel) }
   }, [user?.id])
 
   // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires
@@ -1657,48 +1686,22 @@ export default function FeedPage() {
         </button>
       )}
 
-      {/* Token balance chip */}
-      <div
+      {/* CollabX branding */}
+      <span
         style={{
           position: 'fixed',
           top: 'calc(18px + env(safe-area-inset-top))',
           left: '14px',
           zIndex: 50,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '5px',
-          background: 'rgba(0,0,0,0.45)',
-          backdropFilter: 'blur(6px)',
-          borderRadius: '99px',
-          padding: '5px 10px 5px 7px',
-          border: '1px solid rgba(255,255,255,0.15)',
+          fontFamily: 'Georgia, serif',
+          fontStyle: 'italic',
+          fontSize: '14px',
+          color: 'rgba(255,255,255,0.35)',
+          userSelect: 'none',
         }}
       >
-        <svg width="16" height="16" viewBox="0 0 16 16">
-          <circle cx="8" cy="8" r="7.5" fill="#F59E0B" />
-          <text
-            x="8"
-            y="11.5"
-            textAnchor="middle"
-            fontSize="8"
-            fill="#fff"
-            fontFamily="Space Grotesk, sans-serif"
-            fontWeight="700"
-          >
-            $
-          </text>
-        </svg>
-        <span
-          style={{
-            color: '#fff',
-            fontSize: '12px',
-            fontFamily: 'Space Grotesk, sans-serif',
-            fontWeight: 500,
-          }}
-        >
-          {tokenBalance}
-        </span>
-      </div>
+        CollabX
+      </span>
 
       {/* Full-screen scroll-snap container */}
       <div
@@ -1716,6 +1719,7 @@ export default function FeedPage() {
         {reels.map((reel, idx) => {
           const isLiked = likedIds.has(reel.id)
           const totalTips = reel.token_count + (sessionTips[reel.id] ?? 0)
+          const likeCount = (reel.like_count ?? 0) + (likeDelta[reel.id] ?? 0)
           const coinKey = tipAnim[reel.id] ?? 0
           const tap = tapAnim[reel.id]
           const captionExpanded = expandedCaptions.has(reel.id)
@@ -1942,9 +1946,9 @@ export default function FeedPage() {
                   >
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                   </svg>
-                  {(likeDelta[reel.id] ?? 0) !== 0 && (
+                  {likeCount > 0 && (
                     <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))' }}>
-                      {likeDelta[reel.id] > 0 ? `+${likeDelta[reel.id]}` : likeDelta[reel.id]}
+                      {likeCount}
                     </span>
                   )}
                 </button>

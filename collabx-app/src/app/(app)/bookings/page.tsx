@@ -749,6 +749,40 @@ function BookingsContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, loading])
 
+  useEffect(() => {
+    if (!user) return
+    const creatorChannel = supabase
+      .channel('user-bookings-creator-' + user.id)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'bookings',
+        filter: `creator_id=eq.${user.id}`,
+      }, (payload) => {
+        setBookings(prev => prev.map(b =>
+          b.id === (payload.new as any).id ? { ...b, ...(payload.new as any) } : b
+        ))
+      })
+      .subscribe()
+    const fanChannel = supabase
+      .channel('user-bookings-fan-' + user.id)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'bookings',
+        filter: `booker_id=eq.${user.id}`,
+      }, (payload) => {
+        setBookings(prev => prev.map(b =>
+          b.id === (payload.new as any).id ? { ...b, ...(payload.new as any) } : b
+        ))
+      })
+      .subscribe()
+    return () => {
+      supabase.removeChannel(creatorChannel)
+      supabase.removeChannel(fanChannel)
+    }
+  }, [user?.id])
+
   const fetchAll = async () => {
     if (!user) return
 
