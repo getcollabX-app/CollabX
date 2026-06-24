@@ -154,21 +154,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isMounted.current) setLoading(false)
     }, 8000)
 
-    // Immediately read any existing session from local storage so the UI
-    // unblocks without waiting for the onAuthStateChange INITIAL_SESSION event.
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (s?.user && isMounted.current) {
-        setUser(s.user)
-        setSession(s)
-        fetchProfile(s.user.id).then(() => {
-          if (isMounted.current) {
-            clearTimeout(loadingTimeout)
-            setLoading(false)
-          }
-        })
-      }
-    })
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!isMounted.current) return
