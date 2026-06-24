@@ -80,10 +80,10 @@ export default function SideNav() {
   }, [user])
 
   if (!user) return (
-    <aside style={{
+    <aside className="sidenav-loggedout" style={{
       width: '220px', height: '100vh', position: 'fixed', left: 0, top: 0,
       background: 'var(--card)', borderRight: '1px solid var(--border)',
-      display: 'flex', flexDirection: 'column', alignItems: 'center',
+      flexDirection: 'column', alignItems: 'center',
       justifyContent: 'center', gap: '12px', zIndex: 100, padding: '20px',
       boxSizing: 'border-box',
     }}>
