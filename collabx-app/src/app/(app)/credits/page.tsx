@@ -21,6 +21,8 @@ export default function CreditsPage() {
   const [tokenBalance, setTokenBalance] = useState(0)
   const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [customAmt, setCustomAmt] = useState('')
+  const [buyingCustom, setBuyingCustom] = useState(false)
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -64,6 +66,34 @@ export default function CreditsPage() {
         setTokenBalance((data as any)?.balance ?? 0)
       }, () => {})
   }, [user])
+
+  const parsedCustom = parseInt(customAmt, 10)
+  const customValid = customAmt !== '' && !isNaN(parsedCustom) && parsedCustom >= 100
+  const customPriceDisplay = customValid
+    ? `≈ $${(Math.round(parsedCustom * 0.014 * 100) / 100).toFixed(2)}`
+    : ''
+
+  const buyCustomTokens = async () => {
+    if (buyingCustom || !customValid || !user) return
+    setBuyingCustom(true)
+    try {
+      const res = await fetch('/api/checkout/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customAmount: parsedCustom, userId: user.id, returnPath: '/credits' }),
+      })
+      const json = await res.json()
+      if (json.url) {
+        window.location.href = json.url
+      } else {
+        showToast(json.error ?? 'Checkout failed')
+        setBuyingCustom(false)
+      }
+    } catch {
+      showToast('Something went wrong')
+      setBuyingCustom(false)
+    }
+  }
 
   const buyTokens = async (pkg: TokenPkg) => {
     if (buyingTokenId || !user) return
@@ -163,6 +193,45 @@ export default function CreditsPage() {
               </button>
             )
           })}
+        </div>
+
+        {/* Custom amount */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0 14px' }}>
+          <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>or</span>
+          <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
+            Custom amount
+          </label>
+          <input
+            type="number"
+            min={100}
+            value={customAmt}
+            onChange={e => setCustomAmt(e.target.value)}
+            placeholder="Enter token amount"
+            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
+          />
+          {customPriceDisplay && (
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px' }}>
+              {customPriceDisplay}
+            </div>
+          )}
+          <button
+            onClick={buyCustomTokens}
+            disabled={buyingCustom || !customValid}
+            style={{
+              width: '100%', marginTop: '10px', padding: '13px', borderRadius: '12px', border: 'none',
+              background: '#9B5CF6', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+              fontSize: '14px', cursor: buyingCustom || !customValid ? 'not-allowed' : 'pointer',
+              opacity: buyingCustom || !customValid ? 0.5 : 1,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+            }}
+          >
+            {buyingCustom && <div style={{ width: '13px', height: '13px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
+            {buyingCustom ? 'Redirecting…' : customValid ? `Buy ${parsedCustom} tokens` : 'Buy tokens'}
+          </button>
         </div>
 
         <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', marginTop: '20px', lineHeight: 1.55 }}>

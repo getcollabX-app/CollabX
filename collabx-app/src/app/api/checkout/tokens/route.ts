@@ -10,10 +10,54 @@ const supabase = createClient(
 
 export async function POST(req: NextRequest) {
   try {
-    const { packageId, userId, returnPath } = await req.json()
+    const { packageId, customAmount, userId, returnPath } = await req.json()
 
-    if (!packageId || !userId || !returnPath) {
+    if (!userId || !returnPath) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    }
+
+    const origin =
+      req.headers.get('origin') ??
+      process.env.NEXT_PUBLIC_APP_URL ??
+      'https://collabxapp.com'
+
+    if (customAmount !== undefined) {
+      const amount = typeof customAmount === 'string' ? parseInt(customAmount, 10) : Number(customAmount)
+      if (!Number.isInteger(amount) || amount < 100) {
+        return NextResponse.json({ error: 'Custom amount must be an integer >= 100' }, { status: 400 })
+      }
+      const priceCents = Math.round(amount * 0.014 * 100)
+
+      const session = await getStripe().checkout.sessions.create({
+        mode: 'payment',
+        line_items: [
+          {
+            price_data: {
+              currency: 'usd',
+              unit_amount: priceCents,
+              product_data: {
+                name: `${amount} Tokens — CollabX`,
+                description: `Custom token purchase: ${amount} tokens`,
+              },
+            },
+            quantity: 1,
+          },
+        ],
+        metadata: {
+          type: 'token_purchase',
+          user_id: userId,
+          token_amount: String(amount),
+          package_id: 'custom',
+        },
+        success_url: `${origin}${returnPath}?tokens=success`,
+        cancel_url: `${origin}${returnPath}?tokens=cancelled`,
+      })
+
+      return NextResponse.json({ url: session.url })
+    }
+
+    if (!packageId) {
+      return NextResponse.json({ error: 'Missing packageId or customAmount' }, { status: 400 })
     }
 
     const { data: pkg, error: pkgErr } = await (supabase as any)
@@ -26,11 +70,6 @@ export async function POST(req: NextRequest) {
       console.error('Token checkout: package not found', packageId, pkgErr)
       return NextResponse.json({ error: 'Package not found' }, { status: 404 })
     }
-
-    const origin =
-      req.headers.get('origin') ??
-      process.env.NEXT_PUBLIC_APP_URL ??
-      'https://collabxapp.com'
 
     const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
