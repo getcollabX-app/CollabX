@@ -64,27 +64,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true })
     }
 
-    // Two-step balance upsert
-    const { data: existingTok } = await (supabaseAdmin as any)
-      .from('tokens')
-      .select('balance')
-      .eq('user_id', tokUserId)
-      .maybeSingle()
-
-    if (existingTok) {
-      const { error: tokErr } = await supabaseAdmin
-        .from('tokens')
-        .update({ balance: (existingTok.balance ?? 0) + tokAmount } as any)
-        .eq('user_id', tokUserId)
-      if (tokErr) console.error('Webhook error: failed to update token balance', tokErr)
-      else console.log('Token balance updated for:', tokUserId, '+', tokAmount)
-    } else {
-      const { error: tokErr } = await (supabaseAdmin as any)
-        .from('tokens')
-        .insert({ user_id: tokUserId, balance: tokAmount, total_earned: 0 })
-      if (tokErr) console.error('Webhook error: failed to insert token balance', tokErr)
-      else console.log('Token balance created for:', tokUserId, tokAmount)
-    }
+    const { error: tokErr } = await supabaseAdmin
+      .rpc('increment_token_balance', {
+        p_user_id: tokUserId,
+        p_amount: tokAmount,
+      } as any)
+    if (tokErr) console.error('Webhook error: failed to increment token balance', tokErr)
+    else console.log('Token balance incremented for:', tokUserId, '+', tokAmount)
 
     // Record transaction
     const { error: txErr } = await (supabaseAdmin as any)
