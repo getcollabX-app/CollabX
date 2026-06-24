@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getStripe } from '@/lib/stripe'
 import { sendEmail, emailTemplate } from '@/lib/email'
 
-const supabase = createClient(
+const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { autoRefreshToken: false, persistSession: false } },
@@ -65,21 +65,21 @@ export async function POST(req: NextRequest) {
     }
 
     // Two-step balance upsert
-    const { data: existingTok } = await (supabase as any)
+    const { data: existingTok } = await (supabaseAdmin as any)
       .from('tokens')
       .select('balance')
       .eq('user_id', tokUserId)
       .maybeSingle()
 
     if (existingTok) {
-      const { error: tokErr } = await supabase
+      const { error: tokErr } = await supabaseAdmin
         .from('tokens')
         .update({ balance: (existingTok.balance ?? 0) + tokAmount } as any)
         .eq('user_id', tokUserId)
       if (tokErr) console.error('Webhook error: failed to update token balance', tokErr)
       else console.log('Token balance updated for:', tokUserId, '+', tokAmount)
     } else {
-      const { error: tokErr } = await (supabase as any)
+      const { error: tokErr } = await (supabaseAdmin as any)
         .from('tokens')
         .insert({ user_id: tokUserId, balance: tokAmount, total_earned: 0 })
       if (tokErr) console.error('Webhook error: failed to insert token balance', tokErr)
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Record transaction
-    const { error: txErr } = await (supabase as any)
+    const { error: txErr } = await (supabaseAdmin as any)
       .from('token_transactions')
       .insert({
         from_user_id: null,
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
     else console.log('token_transaction inserted for:', tokUserId, tokAmount)
 
     // Record purchase
-    const { error: purchaseInsertErr } = await supabase
+    const { error: purchaseInsertErr } = await supabaseAdmin
       .from('purchases')
       .insert({
         user_id: tokUserId,
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
     else console.log('Purchase record created for token_purchase:', tokUserId)
 
     // Confirmation email
-    const { data: adminData } = await supabase.auth.admin.getUserById(tokUserId)
+    const { data: adminData } = await supabaseAdmin.auth.admin.getUserById(tokUserId)
     const userEmail = adminData?.user?.email
     if (userEmail) {
       await sendEmail(
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
     const expires = new Date(now)
     expires.setDate(expires.getDate() + 30)
 
-    const { error: accessErr } = await (supabase as any)
+    const { error: accessErr } = await (supabaseAdmin as any)
       .from('content_access')
       .upsert(
         {
@@ -163,14 +163,14 @@ export async function POST(req: NextRequest) {
     else console.log('Vault access granted:', fan_id, '→', creator_id, 'until', expires.toISOString())
 
     // Notify fan
-    const { data: creatorProfile } = await supabase
+    const { data: creatorProfile } = await supabaseAdmin
       .from('profiles')
       .select('display_name')
       .eq('id', creator_id)
       .single()
     const creatorName = (creatorProfile as any)?.display_name ?? 'the creator'
 
-    const { data: fanAuth } = await supabase.auth.admin.getUserById(fan_id)
+    const { data: fanAuth } = await supabaseAdmin.auth.admin.getUserById(fan_id)
     const fanEmail = fanAuth?.user?.email
     if (fanEmail) {
       await sendEmail(
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest) {
   // ── Standard purchase flow (booking / boost_credits / content_access) ──────
 
   // Mark purchase as completed
-  const { error: purchaseErr } = await supabase
+  const { error: purchaseErr } = await supabaseAdmin
     .from('purchases')
     .update({ status: 'completed', stripe_session_id: session.id })
     .eq('id', purchase_id)
@@ -199,21 +199,21 @@ export async function POST(req: NextRequest) {
   else console.log('Updated purchases:', purchase_id, 'status: completed')
 
   // Increment fan's lifetime_spend for tier calculation
-  const { data: spendRow } = await supabase
+  const { data: spendRow } = await supabaseAdmin
     .from('purchases')
     .select('user_id, amount_cents')
     .eq('stripe_session_id', session.id)
     .single()
 
   if (spendRow?.user_id) {
-    await supabase.rpc('increment_lifetime_spend', {
+    await supabaseAdmin.rpc('increment_lifetime_spend', {
       user_id: spendRow.user_id,
       amount: (spendRow.amount_cents ?? 0) / 100,
     })
   }
 
   if (type === 'booking') {
-    const { error: bookingErr } = await supabase
+    const { error: bookingErr } = await supabaseAdmin
       .from('bookings')
       .update({ payment_status: 'paid' })
       .eq('id', reference_id)
@@ -221,13 +221,13 @@ export async function POST(req: NextRequest) {
     else console.log('Updated bookings payment_status for:', reference_id)
 
     // Notify creator of new booking request
-    const { data: booking } = await supabase
+    const { data: booking } = await supabaseAdmin
       .from('bookings')
       .select('creator_id')
       .eq('id', reference_id)
       .single()
     if (booking?.creator_id) {
-      const { data: adminData } = await supabase.auth.admin.getUserById(booking.creator_id)
+      const { data: adminData } = await supabaseAdmin.auth.admin.getUserById(booking.creator_id)
       const creatorEmail = adminData?.user?.email
       if (creatorEmail) {
         await sendEmail(
@@ -247,20 +247,20 @@ export async function POST(req: NextRequest) {
   if (type === 'boost_credits') {
     const qty = parseInt(quantity ?? '0', 10)
     if (qty > 0 && reference_id) {
-      const { data: listing } = await supabase
+      const { data: listing } = await supabaseAdmin
         .from('creator_listings')
         .select('boost_credits')
         .eq('profile_id', reference_id)
         .single()
 
-      const { error: creditsErr } = await supabase
+      const { error: creditsErr } = await supabaseAdmin
         .from('creator_listings')
         .update({ boost_credits: (listing?.boost_credits ?? 0) + qty })
         .eq('profile_id', reference_id)
       if (creditsErr) console.error('Webhook error: failed to update boost_credits for:', reference_id, creditsErr)
       else console.log('Updated boost_credits for:', reference_id, '+', qty)
 
-      const { data: adminData } = await supabase.auth.admin.getUserById(reference_id)
+      const { data: adminData } = await supabaseAdmin.auth.admin.getUserById(reference_id)
       const userEmail = adminData?.user?.email
       if (userEmail) {
         await sendEmail(
@@ -278,14 +278,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (type === 'content_access') {
-    const { data: purchase } = await supabase
+    const { data: purchase } = await supabaseAdmin
       .from('purchases')
       .select('user_id')
       .eq('id', purchase_id)
       .single()
 
     if (purchase?.user_id && reference_id) {
-      const { error: accessErr } = await supabase
+      const { error: accessErr } = await supabaseAdmin
         .from('content_access')
         .upsert(
           { user_id: purchase.user_id, creator_id: reference_id, granted_at: new Date().toISOString() },
@@ -294,7 +294,7 @@ export async function POST(req: NextRequest) {
       if (accessErr) console.error('Webhook error: failed to grant content_access for:', reference_id, accessErr)
       else console.log('Granted content_access:', purchase.user_id, '→', reference_id)
 
-      const { data: adminData } = await supabase.auth.admin.getUserById(purchase.user_id)
+      const { data: adminData } = await supabaseAdmin.auth.admin.getUserById(purchase.user_id)
       const userEmail = adminData?.user?.email
       if (userEmail) {
         await sendEmail(
