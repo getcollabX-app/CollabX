@@ -231,7 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setTier('Member')
     setSessionExpired(false)
     intentionalSignOutRef.current = false
-    router.push('/')
+    router.push('/signin')
   }
 
   return (

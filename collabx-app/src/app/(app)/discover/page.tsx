@@ -496,7 +496,7 @@ export default function DiscoverPage() {
       })) as Creator[]
       const result = user ? mapped.filter(c => c.profile_id !== user.id) : mapped
       rawCreatorsRef.current = result
-      setCreators(result)
+      setCreators(result.filter(c => !rosterIds.has(c.profile_id)))
       setFetching(false)
       return
     }
@@ -515,7 +515,7 @@ export default function DiscoverPage() {
     }
     const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
     rawCreatorsRef.current = fallbackFiltered
-    setCreators(fallbackFiltered)
+    setCreators(fallbackFiltered.filter(c => !rosterIds.has(c.profile_id)))
     setFetching(false)
   }
 
@@ -527,6 +527,12 @@ export default function DiscoverPage() {
       if (data) setRosterIds(new Set(data.map((r: any) => r.creator_id)))
     })
   }, [user])
+
+  useEffect(() => {
+    if (rawCreatorsRef.current.length > 0) {
+      setCreators(rawCreatorsRef.current.filter(c => !rosterIds.has(c.profile_id)))
+    }
+  }, [rosterIds])
 
   useEffect(() => {
     if (!user) return
@@ -1271,7 +1277,7 @@ export default function DiscoverPage() {
               <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)' }}>Filters</span>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                 <button
-                  onClick={() => { setFilterGender(''); setFilterAgeMin(18); setFilterAgeMax(60); setFilterDistanceMiles(0); setCreators(rawCreatorsRef.current); setCurrentIndex(0) }}
+                  onClick={() => { setFilterGender(''); setFilterAgeMin(18); setFilterAgeMax(60); setFilterDistanceMiles(0); setCreators(rawCreatorsRef.current.filter(c => !rosterIds.has(c.profile_id))); setCurrentIndex(0) }}
                   style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}
                 >Reset</button>
                 <button

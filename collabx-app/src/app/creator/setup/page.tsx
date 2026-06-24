@@ -575,9 +575,9 @@ export default function SetupPage() {
   const nameInputRef = useRef<HTMLInputElement>(null)
 
   // Screen 4 — birthday
-  const [dobMonth, setDobMonth] = useState('')
-  const [dobDay, setDobDay] = useState('')
-  const [dobYear, setDobYear] = useState('')
+  const [dobMonth, setDobMonth] = useState('01')
+  const [dobDay, setDobDay] = useState('01')
+  const [dobYear, setDobYear] = useState(String(new Date().getFullYear() - 25))
   const [dobConfirmed, setDobConfirmed] = useState(false)
   const [showAgeModal, setShowAgeModal] = useState(false)
   const [calculatedAge, setCalculatedAge] = useState(0)
@@ -611,6 +611,7 @@ export default function SetupPage() {
   const cardRetryFiles = useRef<(File | null)[]>(Array(6).fill(null))
   const cardMultiRef = useRef<HTMLInputElement | null>(null)
   const cardSlotRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const cardUrlsRef = useRef<string[]>(Array(6).fill(''))
 
   // Screen 9 — height
   const [heightFeet, setHeightFeet] = useState('')
@@ -877,6 +878,8 @@ export default function SetupPage() {
     setError(''); setCropFile(file)
   }
 
+  useEffect(() => { cardUrlsRef.current = cardUrls }, [cardUrls])
+
   // ── card slot upload ────────────────────────────────────────────────────────
 
   const uploadCardFile = async (i: number, file: File) => {
@@ -893,11 +896,15 @@ export default function SetupPage() {
     try {
       const toUpload = !isGif ? await compressImage(file, 1200, 0.82) : file
       const url = await uploadWithTimeout('content', `${user!.id}/cards/${Date.now()}-${toUpload.name}`, toUpload, 60000)
-      setCardUrls(prev => {
-        const next = [...prev]; next[i] = url
-        supabase.from('profiles').update({ discovery_card_urls: next.filter(Boolean) } as any).eq('id', user!.id)
-        return next
-      })
+      const newCardUrls = [...cardUrlsRef.current]
+      newCardUrls[i] = url
+      cardUrlsRef.current = newCardUrls
+      setCardUrls(newCardUrls)
+      const { error: saveErr } = await supabase
+        .from('profiles')
+        .update({ discovery_card_urls: newCardUrls.filter(Boolean) } as any)
+        .eq('id', user!.id)
+      if (saveErr) console.error('Failed to save discovery card:', saveErr)
       setCardStatuses(p => { const n = [...p]; n[i] = 'done'; return n })
     } catch (e: any) {
       setCardErrors(p => { const n = [...p]; n[i] = e.message ?? 'Upload failed'; return n })

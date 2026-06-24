@@ -79,7 +79,26 @@ export default function SideNav() {
     document.body.classList.toggle('sidebar-visible', !!user)
   }, [user])
 
-  if (!user) return null
+  if (!user) return (
+    <aside style={{
+      width: '220px', height: '100vh', position: 'fixed', left: 0, top: 0,
+      background: 'var(--card)', borderRight: '1px solid var(--border)',
+      display: 'flex', flexDirection: 'column', alignItems: 'center',
+      justifyContent: 'center', gap: '12px', zIndex: 100, padding: '20px',
+      boxSizing: 'border-box',
+    }}>
+      <img src="/fox-logo.png" alt="CollabX" style={{ width: '40px', borderRadius: '10px', marginBottom: '8px' }} />
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', lineHeight: 1.5 }}>
+        Sign in to discover and book creators
+      </p>
+      <a href="/signin" style={{ padding: '10px 24px', borderRadius: '99px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
+        Sign In
+      </a>
+      <a href="/signup" style={{ padding: '10px 24px', borderRadius: '99px', border: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
+        Join as Creator
+      </a>
+    </aside>
+  )
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
   const isStudioOrBrand = profile?.user_type === 'studio' || profile?.user_type === 'brand'
