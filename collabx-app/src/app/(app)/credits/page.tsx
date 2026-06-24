@@ -75,13 +75,23 @@ export default function CreditsPage() {
     if (!user) return
     supabase
       .from('tokens')
-      .upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true })
-      .select('balance')
-      .single()
+      .select('balance, total_earned')
+      .eq('user_id', user.id)
+      .maybeSingle()
       .then(({ data }) => {
-        setTokenBalance((data as any)?.balance ?? 0)
+        setTokenBalance(data?.balance ?? 0)
       }, () => {})
-  }, [user])
+
+    const tokenChannel = supabase
+      .channel('token-balance-' + user.id)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `user_id=eq.${user.id}` },
+        (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(tokenChannel) }
+  }, [user?.id])
 
   const parsedCustom = parseInt(customAmt, 10)
   const customValid = customAmt !== '' && !isNaN(parsedCustom) && parsedCustom >= 100

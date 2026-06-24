@@ -279,6 +279,19 @@ export default function MyProfilePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, profile?.user_type, loading])
 
+  useEffect(() => {
+    if (!user) return
+    const tokenChannel = supabase
+      .channel('token-balance-' + user.id)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `user_id=eq.${user.id}` },
+        (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(tokenChannel) }
+  }, [user?.id])
+
   useEffect(() => { window.__collabxUploading = isUploading }, [isUploading])
 
   useEffect(() => {
@@ -473,7 +486,7 @@ export default function MyProfilePage() {
 
     if (creatorUser) {
       const [tokensRes, followingRes, fansRes, reelsRes, storiesRes, rtagsRes, contentRes] = await Promise.all([
-        supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
+        supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
         supabase.from('roster').select('fan_id', { count: 'exact', head: true }).eq('creator_id', user.id),
         supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }),
@@ -511,7 +524,7 @@ export default function MyProfilePage() {
       }
     } else {
       const [tokensRes, rosterRes, likesRes] = await Promise.all([
-        supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
+        supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
         supabase.from('roster').select('creator_id', { count: 'exact', head: true }).eq('fan_id', user.id),
         supabase.from('likes').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'),
       ])
@@ -1050,14 +1063,19 @@ export default function MyProfilePage() {
                     <div
                       key={reel.id}
                       onClick={() => { setReelPlayerIndex(idx); setShowReelPlayer(true) }}
-                      style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', cursor: 'pointer', background: reel.thumbnail_url ? 'var(--bg)' : 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}
+                      style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', cursor: 'pointer', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}
                     >
-                      {reel.thumbnail_url ? (
-                        <img src={reel.thumbnail_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>
-                        </div>
+                      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>
+                      </div>
+                      {reel.thumbnail_url && (
+                        <img
+                          src={reel.thumbnail_url}
+                          alt=""
+                          loading="lazy"
+                          onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
+                          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
                       )}
                     </div>
                   ))}

@@ -1208,7 +1208,7 @@ export default function FeedPage() {
         isFetchingRef.current = true
         const [, tokRes, likesRes] = await Promise.all([
           fetchReels(creatorIds, 0, true),
-          supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
+          supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
           supabase
             .from('likes')
             .select('reference_id')
@@ -1227,6 +1227,20 @@ export default function FeedPage() {
     void init()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?.id])
+
+  // ── Real-time token balance
+  useEffect(() => {
+    if (!user) return
+    const tokenChannel = supabase
+      .channel('token-balance-' + user.id)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `user_id=eq.${user.id}` },
+        (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(tokenChannel) }
+  }, [user?.id])
 
   // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires
   useEffect(() => {

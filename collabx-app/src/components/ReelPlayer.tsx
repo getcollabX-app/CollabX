@@ -106,6 +106,11 @@ export default function ReelPlayer({
       } else {
         video.src = reel.video_url
       }
+      if (reel.thumbnail_url) {
+        const img = new Image()
+        img.onerror = () => { if (video) video.poster = '' }
+        img.src = reel.thumbnail_url
+      }
     })
     return () => {
       hlsInstancesRef.current.forEach(h => h?.destroy())
