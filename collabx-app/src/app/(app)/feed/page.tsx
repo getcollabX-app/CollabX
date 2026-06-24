@@ -84,6 +84,11 @@ const GLOBAL_CSS = `
   50%  { opacity: 1; transform: scale(1.18); }
   100% { opacity: 0; transform: scale(0.85); }
 }
+@keyframes coinFloat {
+  0%   { transform: translateX(0px) translateY(0px) scale(1); opacity: 1; }
+  50%  { transform: translateX(var(--coin-x, 0px)) translateY(-60px) scale(1.2); opacity: 0.9; }
+  100% { transform: translateX(var(--coin-x, 0px)) translateY(-120px) scale(0.8); opacity: 0; }
+}
 `
 
 // ── Spinner ────────────────────────────────────────────────────────────────────
@@ -1082,6 +1087,8 @@ export default function FeedPage() {
   const pendingTipsRef = useRef<Record<string, number>>({})
   const tipTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [coinAnimations, setCoinAnimations] = useState<Array<{id: number; x: number; y: number}>>([])
+  const coinIdRef = useRef(0)
 
   useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
 
@@ -1306,8 +1313,27 @@ export default function FeedPage() {
       { threshold: 0.7 },
     )
     videoRefs.current.forEach(v => { if (v) observer.observe(v) })
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      videoRefs.current.forEach(v => v?.pause())
+    }
   }, [reels])
+
+  // ── Visibilitychange: resume active video on tab return
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      const videoEls = document.querySelectorAll('[data-feed-video]')
+      videoEls.forEach((v: any) => {
+        const rect = v.getBoundingClientRect()
+        const inView = rect.top >= -window.innerHeight * 0.5 && rect.top <= window.innerHeight * 0.5
+        if (inView) v.play().catch(() => {})
+        else v.pause()
+      })
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   // ── Scroll → load more (stable — uses only refs)
   const handleScroll = useCallback(() => {
@@ -1375,6 +1401,11 @@ export default function FeedPage() {
       setTokenBalance(b => Math.max(0, b - 1))
       setSessionTips(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
       setTipAnim(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+      const coinId = ++coinIdRef.current
+      const coinX = (Math.random() * 60) - 30
+      const coinY = (Math.random() * 20)
+      setCoinAnimations(prev => [...prev, { id: coinId, x: coinX, y: coinY }])
+      setTimeout(() => setCoinAnimations(prev => prev.filter(c => c.id !== coinId)), 1200)
 
       pendingTipsRef.current[reel.id] = (pendingTipsRef.current[reel.id] ?? 0) + 1
       clearTimeout(tipTimerRef.current[reel.id])
@@ -1739,6 +1770,7 @@ export default function FeedPage() {
               {reel.video_url && (
                 <video
                   ref={(el): void => { videoRefs.current[idx] = el }}
+                  data-feed-video="1"
                   poster={reel.thumbnail_url ?? undefined}
                   loop
                   playsInline
@@ -2049,6 +2081,33 @@ export default function FeedPage() {
                     alt=""
                   />
                 </button>
+              </div>
+
+              {/* Floating coin stream animations */}
+              <div style={{ position: 'absolute', right: '16px', bottom: '220px', pointerEvents: 'none', zIndex: 20 }}>
+                {coinAnimations.map(coin => (
+                  <div
+                    key={coin.id}
+                    style={{
+                      position: 'absolute',
+                      bottom: `${coin.y}px`,
+                      right: '0px',
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: 'radial-gradient(circle at 35% 35%, #FDE68A, #F59E0B)',
+                      boxShadow: '0 2px 8px rgba(245,158,11,0.6)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '14px',
+                      animation: 'coinFloat 1.2s ease-out forwards',
+                      '--coin-x': `${coin.x}px`,
+                    } as React.CSSProperties}
+                  >
+                    $
+                  </div>
+                ))}
               </div>
             </div>
           )
