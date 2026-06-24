@@ -1020,7 +1020,7 @@ export default function DiscoverPage() {
     }}>
 
       {/* Full top bar */}
-      <div style={{
+      <div className="discover-container" style={{
         position: 'fixed', top: 0, left: 0, right: 0, height: '52px', zIndex: 50,
         background: 'rgba(8,6,8,0.85)', backdropFilter: 'blur(12px)',
         borderBottom: '1px solid rgba(255,255,255,0.06)',

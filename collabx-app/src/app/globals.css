@@ -244,9 +244,34 @@ html.dark .card-lift:hover {
 }
 
 /* ── Desktop sidebar layout ─────────────────────────────────── */
+
+/* Logged-out: sidenav-loggedout is visible at ≥769px — offset content */
+@media (min-width: 769px) {
+  body:not(.sidebar-visible) .main-content {
+    margin-left: 220px;
+  }
+  body:not(.sidebar-visible) .discover-container {
+    width: calc(100vw - 220px) !important;
+    left: 220px !important;
+  }
+  body:not(.sidebar-visible) .feed-container {
+    width: calc(100vw - 220px) !important;
+    left: 220px !important;
+  }
+}
+
+/* Logged-in: side-nav is visible at ≥1024px — offset content and fixed containers */
 @media (min-width: 1024px) {
   .bottom-nav { display: none !important; }
   .main-content { margin-left: 220px; padding-top: 56px; }
+  body.sidebar-visible .discover-container {
+    width: calc(100vw - 220px) !important;
+    left: 220px !important;
+  }
+  body.sidebar-visible .feed-container {
+    width: calc(100vw - 220px) !important;
+    left: 220px !important;
+  }
 }
 
 /* ── Mobile layout — BottomNav active (max-width: 1023px) ──── */

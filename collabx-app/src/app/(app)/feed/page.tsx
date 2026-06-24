@@ -1738,6 +1738,7 @@ export default function FeedPage() {
       <div
         ref={containerRef}
         onScroll={handleScroll}
+        className="feed-container"
         style={{
           position: 'fixed',
           inset: 0,
