@@ -38,8 +38,17 @@ export default function CreditsPage() {
     const url = new URL(window.location.href)
     url.searchParams.delete('tokens')
     window.history.replaceState({}, '', url.toString())
-    if (tokParam === 'success') showToast('Tokens added to your account!')
-    else if (tokParam === 'cancelled') showToast('Purchase cancelled')
+    if (tokParam === 'success') {
+      showToast('Tokens added to your account!')
+      supabase
+        .from('tokens')
+        .select('balance')
+        .eq('user_id', user?.id)
+        .single()
+        .then(({ data }) => {
+          if (data) setTokenBalance((data as any).balance ?? 0)
+        })
+    } else if (tokParam === 'cancelled') showToast('Purchase cancelled')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
