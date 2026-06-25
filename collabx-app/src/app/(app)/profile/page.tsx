@@ -101,11 +101,17 @@ function DarkToggle() {
 // ─── BottomSheet ───────────────────────────────────────────────────────────────
 
 function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const startYRef = useRef(0)
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} />
-      <div style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div
+        onTouchStart={e => { startYRef.current = e.touches[0].clientY }}
+        onTouchMove={e => { if (e.touches[0].clientY - startYRef.current > 80) onClose() }}
+        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
         <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '12px auto 8px' }} />
+        <button onClick={onClose} style={{ position: 'absolute', top: '12px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer', padding: '0', lineHeight: 1 }}>×</button>
         {children}
       </div>
     </div>
