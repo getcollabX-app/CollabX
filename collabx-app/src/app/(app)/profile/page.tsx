@@ -253,6 +253,8 @@ export default function MyProfilePage() {
   const cameraVideoRef   = useRef<HTMLVideoElement>(null)
   const cameraStreamRef  = useRef<MediaStream | null>(null)
   const storyFileRef     = useRef<HTMLInputElement>(null)
+  const lpTimerRef       = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lpFiredRef       = useRef(false)
 
   // My own active stories (for viewing my own story ring)
   const [myStories, setMyStories] = useState<Story[]>([])
@@ -261,6 +263,42 @@ export default function MyProfilePage() {
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
   const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading')
   const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
+
+  // ── Avatar tap / long-press ──────────────────────────────────────────────────
+  const handleAvatarSingleTap = async () => {
+    if (hasStories) {
+      const { data } = await supabase
+        .from('stories')
+        .select('id, media_url, media_type, caption, created_at, expires_at')
+        .eq('creator_id', user!.id)
+        .gt('expires_at', new Date().toISOString())
+        .eq('is_archived', false)
+        .order('created_at', { ascending: true })
+      if (data && data.length > 0) {
+        setMyStories(data as Story[])
+        setShowMyStories(true)
+        return
+      }
+    }
+    router.push('/profile/' + user!.id)
+  }
+
+  const handleAvatarPointerDown = () => {
+    lpFiredRef.current = false
+    lpTimerRef.current = setTimeout(() => {
+      lpFiredRef.current = true
+      setShowAvatarSheet(true)
+    }, 500)
+  }
+
+  const handleAvatarPointerUp = () => {
+    if (lpTimerRef.current) { clearTimeout(lpTimerRef.current); lpTimerRef.current = null }
+    if (!lpFiredRef.current) handleAvatarSingleTap()
+  }
+
+  const handleAvatarPointerCancel = () => {
+    if (lpTimerRef.current) { clearTimeout(lpTimerRef.current); lpTimerRef.current = null }
+  }
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -880,7 +918,13 @@ export default function MyProfilePage() {
 
             {/* Avatar with story ring */}
             <div style={{ position: 'relative', flexShrink: 0 }}>
-              <div onClick={() => setShowAvatarSheet(true)} style={{ width: '80px', height: '80px', borderRadius: '50%', cursor: 'pointer', padding: '3px', background: hasStories ? 'linear-gradient(135deg, #a855f7, #ec4899)' : 'var(--border)' }}>
+              <div
+                onPointerDown={handleAvatarPointerDown}
+                onPointerUp={handleAvatarPointerUp}
+                onPointerLeave={handleAvatarPointerCancel}
+                onPointerCancel={handleAvatarPointerCancel}
+                style={{ width: '80px', height: '80px', borderRadius: '50%', cursor: 'pointer', padding: '3px', background: hasStories ? 'linear-gradient(135deg, #a855f7, #ec4899)' : 'var(--border)', userSelect: 'none' }}
+              >
                 <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', background: 'var(--card)', border: '2px solid var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {avatarUrl
                     ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
