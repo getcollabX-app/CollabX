@@ -110,7 +110,6 @@ export default function SideNav() {
     { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
     { href: '/chat',      label: 'Chat',      icon: <ChatIcon /> },
     { href: '/profile',   label: 'Me',        icon: <UserIcon /> },
-    ...(isCreator ? [{ href: '/dashboard', label: 'Dashboard', icon: <DashIcon /> }] : []),
   ]
 
   const isActive = (href: string) =>

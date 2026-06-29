@@ -253,6 +253,17 @@ export default function MyProfilePage() {
   const [deleteLoading,     setDeleteLoading]     = useState(false)
   const [deleteError,       setDeleteError]       = useState('')
 
+  // Manage Account submenu
+  const [showManageAccount,  setShowManageAccount]  = useState(false)
+  const [maEmail,            setMaEmail]            = useState('')
+  const [maEmailSent,        setMaEmailSent]        = useState(false)
+  const [maPassword,         setMaPassword]         = useState('')
+  const [maPasswordConfirm,  setMaPasswordConfirm]  = useState('')
+  const [maPasswordSaved,    setMaPasswordSaved]    = useState(false)
+  const [maDeleteInput,      setMaDeleteInput]      = useState('')
+  const [maDeleting,         setMaDeleting]         = useState(false)
+  const [maError,            setMaError]            = useState('')
+
   // Story upload panel
   const [showStoryPanel,       setShowStoryPanel]       = useState(false)
   const [storyTab,             setStoryTab]             = useState<'camera' | 'library'>('camera')
@@ -265,6 +276,7 @@ export default function MyProfilePage() {
   const cameraVideoRef   = useRef<HTMLVideoElement>(null)
   const cameraStreamRef  = useRef<MediaStream | null>(null)
   const storyFileRef     = useRef<HTMLInputElement>(null)
+  const menuStartYRef    = useRef(0)
   const lpTimerRef       = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lpFiredRef       = useRef(false)
 
@@ -865,6 +877,140 @@ export default function MyProfilePage() {
     </div>
   ) : null
 
+  const menuSheetEl = showMenuSheet ? (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+      <div onClick={() => { setShowMenuSheet(false); setShowManageAccount(false) }} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} />
+      <div
+        onTouchStart={e => { menuStartYRef.current = e.touches[0].clientY }}
+        onTouchMove={e => {
+          const sheet = e.currentTarget
+          const dy = e.touches[0].clientY - menuStartYRef.current
+          if (dy > 80 && sheet.scrollTop === 0) { setShowMenuSheet(false); setShowManageAccount(false) }
+        }}
+        style={{
+          position: 'relative', zIndex: 1, background: 'var(--card)',
+          borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none',
+          paddingBottom: 'calc(64px + env(safe-area-inset-bottom))',
+          overflowY: 'auto', overflowX: 'hidden', maxHeight: '85vh',
+          WebkitOverflowScrolling: 'touch',
+        } as React.CSSProperties}
+      >
+        <div style={{ width: '36px', height: '3px', background: 'var(--border)', borderRadius: '2px', margin: '12px auto 8px' }} />
+        {showManageAccount ? (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px 16px', borderBottom: '1px solid var(--border)', position: 'relative' }}>
+              <button onClick={() => { setShowManageAccount(false); setMaError('') }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px', display: 'flex', alignItems: 'center' }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M19 12H5"/><path d="M12 5l-7 7 7 7"/></svg>
+              </button>
+              <span style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'var(--text)', whiteSpace: 'nowrap' }}>Manage Account</span>
+            </div>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Email</p>
+              <input type="email" value={maEmail} onChange={e => { setMaEmail(e.target.value); setMaEmailSent(false) }}
+                placeholder={user?.email ?? 'New email address'}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
+              {maEmailSent && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>Confirmation email sent</p>}
+              <button onClick={async () => { if (!maEmail.trim()) return; await supabase.auth.updateUser({ email: maEmail.trim() }); setMaEmailSent(true) }}
+                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>Save</button>
+            </div>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Password</p>
+              <input type="password" value={maPassword} onChange={e => { setMaPassword(e.target.value); setMaPasswordSaved(false); setMaError('') }}
+                placeholder="New password"
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
+              <input type="password" value={maPasswordConfirm} onChange={e => { setMaPasswordConfirm(e.target.value); setMaPasswordSaved(false); setMaError('') }}
+                placeholder="Confirm password"
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
+              {maPasswordSaved && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>Password updated</p>}
+              {maError && !maDeleting && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>{maError}</p>}
+              <button onClick={async () => {
+                  if (!maPassword || maPassword !== maPasswordConfirm) { setMaError('Passwords do not match'); return }
+                  setMaError('')
+                  const { error } = await supabase.auth.updateUser({ password: maPassword })
+                  if (error) setMaError(error.message)
+                  else { setMaPasswordSaved(true); setMaPassword(''); setMaPasswordConfirm('') }
+                }}
+                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>Save</button>
+            </div>
+            <div style={{ height: '1px', background: 'var(--border)', margin: '8px 0' }} />
+            <div style={{ padding: '16px 20px' }}>
+              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: '#ef4444', margin: '0 0 6px' }}>Delete Account</p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 10px' }}>This cannot be undone. Type DELETE to confirm:</p>
+              <input type="text" value={maDeleteInput} onChange={e => setMaDeleteInput(e.target.value)} placeholder="DELETE"
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '10px', outline: 'none' } as React.CSSProperties} />
+              <button
+                disabled={maDeleteInput !== 'DELETE' || maDeleting}
+                onClick={async () => {
+                  if (maDeleteInput !== 'DELETE') return
+                  setMaDeleting(true)
+                  try {
+                    const { data: { session } } = await supabase.auth.getSession()
+                    const res = await fetch('/api/account/delete', { method: 'DELETE', headers: { Authorization: `Bearer ${session?.access_token}` } })
+                    if (res.ok) { await signOut(); router.push('/') }
+                    else { setMaDeleting(false); setMaError('Failed to delete account') }
+                  } catch { setMaDeleting(false); setMaError('Failed to delete account') }
+                }}
+                style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: maDeleteInput === 'DELETE' ? '#ef4444' : 'rgba(239,68,68,0.15)', color: maDeleteInput === 'DELETE' ? '#fff' : 'rgba(239,68,68,0.35)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: maDeleteInput === 'DELETE' && !maDeleting ? 'pointer' : 'not-allowed', opacity: maDeleting ? 0.6 : 1 }}>
+                {maDeleting ? 'Deleting…' : 'Permanently Delete'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            {isCreator && ([
+              { label: 'Earnings', href: '/me/earnings', icon: '💰' },
+              { label: 'Dashboard', href: '/me/dashboard', icon: '📊' },
+              { label: 'Manage Bookings', href: '/me/bookings', icon: '📅' },
+              { label: 'Manage Cards', href: '/me/cards', icon: '🗂️' },
+              { label: 'Archive', href: '/me/archive', icon: '📦' },
+            ] as { label: string; href: string; icon: string }[]).map(({ label, href, icon }) => (
+              <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  <span style={{ width: '22px', textAlign: 'center' }}>{icon}</span>{label}
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
+              </button>
+            ))}
+            {([
+              { label: 'Edit Information', href: '/me/edit', icon: '✏️' },
+              { label: 'Change Preferences', href: '/me/preferences', icon: '⚙️' },
+            ] as { label: string; href: string; icon: string }[]).map(({ label, href, icon }) => (
+              <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  <span style={{ width: '22px', textAlign: 'center' }}>{icon}</span>{label}
+                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
+              </button>
+            ))}
+            <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
+            <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <span style={{ width: '22px', textAlign: 'center' }}>🎧</span>Contact Support
+              </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+            <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <span style={{ width: '22px', textAlign: 'center' }}>🚪</span>Sign Out
+              </span>
+            </button>
+            <button onClick={() => { setShowManageAccount(true); setMaEmail(''); setMaEmailSent(false); setMaPassword(''); setMaPasswordConfirm(''); setMaPasswordSaved(false); setMaDeleteInput(''); setMaError('') }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <span style={{ width: '22px', textAlign: 'center' }}>⚙️</span>Manage Account
+              </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null
+
   const deleteModalEl = showDeleteModal ? (
     <DeleteModal
       deleteConfirmText={deleteConfirmText} setDeleteConfirmText={setDeleteConfirmText}
@@ -914,31 +1060,6 @@ export default function MyProfilePage() {
           </div>
         </div>
 
-        {showMenuSheet && (
-          <BottomSheet onClose={() => setShowMenuSheet(false)}>
-            <div style={{ padding: '8px 0 24px' }}>
-              <button onClick={() => { setShowMenuSheet(false); setShowTokenShop(true) }}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Tokens</span>
-                <span style={{ fontSize: '14px', color: 'var(--teal)', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300 }}>{tokenBalance}</span>
-              </button>
-              <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
-              <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
-                style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Contact Support</span>
-              </button>
-              <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
-                style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Sign Out</span>
-              </button>
-              <button onClick={() => { setShowMenuSheet(false); setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
-                style={{ width: '100%', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-                <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Manage Account</span>
-              </button>
-            </div>
-          </BottomSheet>
-        )}
-
         {showRosterSheet && (
           <BottomSheet onClose={() => setShowRosterSheet(false)}>
             <div style={{ padding: '8px 0 0', maxHeight: 'calc(100dvh - 120px - env(safe-area-inset-bottom))', overflowY: 'auto', paddingBottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
@@ -964,6 +1085,7 @@ export default function MyProfilePage() {
 
         {toastEl}
         {deleteModalEl}
+        {menuSheetEl}
       </div>
     )
   }
@@ -1227,40 +1349,6 @@ export default function MyProfilePage() {
         </BottomSheet>
       )}
 
-      {/* Creator ≡ menu sheet */}
-      {showMenuSheet && (
-        <BottomSheet onClose={() => setShowMenuSheet(false)}>
-          <div style={{ padding: '8px 0 24px' }}>
-            {([
-              { label: 'Manage Bookings',    href: '/me/bookings' },
-              { label: 'Earnings',           href: '/me/earnings' },
-              { label: 'Archive',            href: '/me/archive' },
-              { label: 'Manage Cards',       href: '/me/cards' },
-              { label: 'Edit Information',   href: '/me/edit' },
-              { label: 'Change Preferences', href: '/me/preferences' },
-            ] as { label: string; href: string }[]).map(({ label, href }) => (
-              <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
-                style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{label}</span>
-              </button>
-            ))}
-            <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
-            <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
-              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Contact Support</span>
-            </button>
-            <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
-              style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Sign Out</span>
-            </button>
-            <button onClick={() => { setShowMenuSheet(false); setShowDeleteModal(true); setDeleteConfirmText(''); setDeleteError('') }}
-              style={{ width: '100%', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-              <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Manage Account</span>
-            </button>
-          </div>
-        </BottomSheet>
-      )}
-
       {/* Fans sheet */}
       {showFansSheet && (
         <BottomSheet onClose={() => setShowFansSheet(false)}>
@@ -1309,6 +1397,7 @@ export default function MyProfilePage() {
 
       {toastEl}
       {deleteModalEl}
+      {menuSheetEl}
 
       {/* Token Shop Sheet */}
       {showTokenShop && user && (
