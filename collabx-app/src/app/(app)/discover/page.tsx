@@ -130,6 +130,7 @@ function ExpandView({
   onClose,
   onAddToRoster,
   onSignupRequired,
+  onBlock,
   viewerUserType,
 }: {
   creator: Creator
@@ -138,6 +139,7 @@ function ExpandView({
   onClose: () => void
   onAddToRoster: () => void
   onSignupRequired: (title: string) => void
+  onBlock: () => void
   viewerUserType: string
 }) {
   const router = useRouter()
@@ -378,6 +380,19 @@ function ExpandView({
         />
       )}
 
+      <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }}>
+        <button
+          onClick={onBlock}
+          style={{
+            background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)',
+            fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif',
+            cursor: 'pointer', padding: '8px', marginTop: '8px',
+          }}
+        >
+          Block this creator
+        </button>
+      </div>
+
       <style>{`
         @keyframes slideUpFull {
           from { transform: translateY(100%); }
@@ -440,6 +455,8 @@ export default function DiscoverPage() {
   const overlayUpRef = useRef<HTMLDivElement>(null)
   const tokenBalanceRef = useRef(0)
   const commitGiftRef = useRef<((c: Creator) => void) | null>(null)
+  const seenIdsRef = useRef<Set<string>>(new Set())
+  const blockedIdsRef = useRef<Set<string>>(new Set())
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
@@ -503,7 +520,11 @@ export default function DiscoverPage() {
       })) as Creator[]
       const result = user ? mapped.filter(c => c.profile_id !== user.id) : mapped
       rawCreatorsRef.current = result
-      setCreators(result.filter(c => !rosterIds.has(c.profile_id)))
+      setCreators(result.filter(c =>
+        !rosterIds.has(c.profile_id) &&
+        !seenIdsRef.current.has(c.profile_id) &&
+        !blockedIdsRef.current.has(c.profile_id)
+      ))
       setFetching(false)
       return
     }
@@ -522,7 +543,11 @@ export default function DiscoverPage() {
     }
     const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
     rawCreatorsRef.current = fallbackFiltered
-    setCreators(fallbackFiltered.filter(c => !rosterIds.has(c.profile_id)))
+    setCreators(fallbackFiltered.filter(c =>
+      !rosterIds.has(c.profile_id) &&
+      !seenIdsRef.current.has(c.profile_id) &&
+      !blockedIdsRef.current.has(c.profile_id)
+    ))
     setFetching(false)
   }
 
@@ -530,14 +555,25 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     if (!user) return
-    supabase.from('roster').select('creator_id').eq('fan_id', user.id).then(({ data }) => {
-      if (data) setRosterIds(new Set(data.map((r: any) => r.creator_id)))
+    Promise.all([
+      supabase.from('roster').select('creator_id').eq('fan_id', user.id),
+      supabase.from('seen_creators' as any).select('creator_id').eq('user_id', user.id)
+        .gte('seen_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
+      supabase.from('blocked_users' as any).select('blocked_id').eq('blocker_id', user.id),
+    ]).then(([rosterRes, seenRes, blockedRes]) => {
+      seenIdsRef.current = new Set((seenRes.data ?? []).map((r: any) => r.creator_id))
+      blockedIdsRef.current = new Set((blockedRes.data ?? []).map((r: any) => r.blocked_id))
+      setRosterIds(new Set((rosterRes.data ?? []).map((r: any) => r.creator_id)))
     })
   }, [user])
 
   useEffect(() => {
     if (rawCreatorsRef.current.length > 0) {
-      setCreators(rawCreatorsRef.current.filter(c => !rosterIds.has(c.profile_id)))
+      setCreators(rawCreatorsRef.current.filter(c =>
+        !rosterIds.has(c.profile_id) &&
+        !seenIdsRef.current.has(c.profile_id) &&
+        !blockedIdsRef.current.has(c.profile_id)
+      ))
     }
   }, [rosterIds])
 
@@ -705,6 +741,15 @@ export default function DiscoverPage() {
     dragYRef.current = 0
 
     if (direction === 'right') insertRoster(creator.profiles.id)
+
+    if (user) {
+      const seenId = creator.profile_id
+      seenIdsRef.current.add(seenId)
+      supabase.from('seen_creators' as any).upsert(
+        { user_id: user.id, creator_id: seenId, seen_at: new Date().toISOString() },
+        { onConflict: 'user_id,creator_id' }
+      ).then(() => {})
+    }
 
     setTimeout(() => {
       setCurrentIndex(prev => prev + 1)
@@ -1207,11 +1252,11 @@ export default function DiscoverPage() {
           </p>
           <button
             onClick={() => {
-              setCurrentIndex(0)
               isRevealedRef.current = false
               setIsRevealed(false)
               setIsExiting(false)
               setExitDirection(0)
+              doFetch()
             }}
             style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
           >
@@ -1455,6 +1500,17 @@ export default function DiscoverPage() {
           onClose={() => setExpanded(null)}
           onAddToRoster={() => insertRoster(expanded.profiles.id)}
           onSignupRequired={setSignupModal}
+          onBlock={() => {
+            const blockedId = expanded.profile_id
+            supabase.from('blocked_users' as any).upsert(
+              { blocker_id: user!.id, blocked_id: blockedId },
+              { onConflict: 'blocker_id,blocked_id' }
+            ).then(() => {})
+            blockedIdsRef.current.add(blockedId)
+            setExpanded(null)
+            setCreators(prev => prev.filter(c => c.profile_id !== blockedId))
+            showToast('Creator blocked')
+          }}
           viewerUserType={fanProfile?.user_type ?? 'user'}
         />
       )}
