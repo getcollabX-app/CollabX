@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import Hls from 'hls.js'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { getFilterCSS } from '@/components/VideoEditor'
+import type { TextOverlay } from '@/components/VideoEditor'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -14,6 +16,11 @@ export type ReelPlayerItem = {
   caption: string | null
   creator_id: string
   token_count: number
+  filter_name?: string | null
+  text_overlays?: TextOverlay[] | null
+  speed?: number | null
+  original_volume?: number | null
+  music_title?: string | null
 }
 
 interface ReelPlayerProps {
@@ -111,6 +118,8 @@ export default function ReelPlayer({
         img.onerror = () => { if (video) video.poster = '' }
         img.src = reel.thumbnail_url
       }
+      video.playbackRate = reel.speed ?? 1
+      video.volume = reel.original_volume ?? 1
     })
     return () => {
       hlsInstancesRef.current.forEach(h => h?.destroy())
@@ -279,9 +288,29 @@ export default function ReelPlayer({
                   loop
                   playsInline
                   preload="metadata"
-                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1, filter: getFilterCSS(reel.filter_name ?? 'normal') }}
                   onClick={() => handleVideoTap(reel, idx)}
                 />
+
+                {/* Text overlays */}
+                {reel.text_overlays?.map(o => (
+                  <div
+                    key={o.id}
+                    style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}
+                  >
+                    {o.text}
+                  </div>
+                ))}
+
+                {/* Music ticker */}
+                {reel.music_title && (
+                  <div style={{ position: 'absolute', bottom: 'calc(80px + env(safe-area-inset-bottom))', left: 0, right: 0, zIndex: 4, overflow: 'hidden', height: '22px' }}>
+                    <div style={{ display: 'inline-flex', whiteSpace: 'nowrap', animation: 'tickerScroll 14s linear infinite' }}>
+                      <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                      <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Bottom gradient overlay — same as Feed page */}
                 <div style={{

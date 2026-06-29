@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
+import VideoEditor from '@/components/VideoEditor'
+import type { VideoMetadata } from '@/components/VideoEditor'
 import MediaViewer from '@/components/MediaViewer'
 import { isVideoUrl } from '@/components/MediaViewer'
 import type { MediaItem } from '@/components/MediaViewer'
@@ -193,12 +195,14 @@ export default function MyProfilePage() {
   const [postsCount,    setPostsCount]    = useState(0)
   const [reelsCount,    setReelsCount]    = useState(0)
   const [reelsList,     setReelsList]     = useState<{ id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]>([])
-  const [reelFile,      setReelFile]      = useState<File | null>(null)
-  const [reelPreviewUrl,setReelPreviewUrl]= useState<string | null>(null)
-  const [reelCaption,   setReelCaption]   = useState('')
-  const [reelUploading, setReelUploading] = useState(false)
-  const [reelErr,       setReelErr]       = useState('')
+  const [reelFile,       setReelFile]       = useState<File | null>(null)
+  const [reelPreviewUrl, setReelPreviewUrl] = useState<string | null>(null)
+  const [reelCaption,    setReelCaption]    = useState('')
+  const [reelUploading,  setReelUploading]  = useState(false)
+  const [reelErr,        setReelErr]        = useState('')
   const reelFileRef = useRef<HTMLInputElement>(null)
+  const [showVideoEditor, setShowVideoEditor] = useState(false)
+  const [editorFile,      setEditorFile]      = useState<File | null>(null)
   const [rtagsCount,    setRtagsCount]    = useState(0)
   const [hasStories,    setHasStories]    = useState(false)
 
@@ -493,9 +497,51 @@ export default function MyProfilePage() {
       return
     }
     setReelErr('')
-    setReelFile(file)
-    setReelPreviewUrl(URL.createObjectURL(file))
-    setReelCaption('')
+    setEditorFile(file)
+    setShowVideoEditor(true)
+  }
+
+  const handleEditorComplete = async (metadata: VideoMetadata) => {
+    setShowVideoEditor(false)
+    setEditorFile(null)
+    setReelUploading(true)
+    setReelErr('')
+    try {
+      const fd = new FormData()
+      fd.append('video', metadata.file, metadata.file.name)
+      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
+      const streamJson = await streamRes.json()
+      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
+      await supabase.from('reels').insert({
+        creator_id: user!.id,
+        video_url: streamJson.hlsUrl,
+        thumbnail_url: streamJson.thumbnailUrl,
+        caption: metadata.caption || null,
+        token_count: 0,
+        trim_start: metadata.trimStart,
+        trim_end: metadata.trimEnd,
+        filter_name: metadata.filterName,
+        text_overlays: metadata.textOverlays,
+        music_url: metadata.musicUrl || null,
+        music_title: metadata.musicTitle || null,
+        speed: metadata.speed,
+        original_volume: metadata.originalVolume,
+        music_volume: metadata.musicVolume,
+      } as any)
+      const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user!.id).order('created_at', { ascending: false })
+      setReelsList((fresh as any[]) ?? [])
+      setReelsCount(((fresh as any[]) ?? []).length)
+      showToastMsg('Reel shared!')
+    } catch (e: any) {
+      setReelErr(e?.message ?? 'Upload failed')
+    } finally {
+      setReelUploading(false)
+    }
+  }
+
+  const handleEditorCancel = () => {
+    setShowVideoEditor(false)
+    setEditorFile(null)
   }
 
   const shareReel = async () => {
@@ -1321,6 +1367,14 @@ export default function MyProfilePage() {
           creatorAvatar={avatarUrl}
           creatorId={user.id}
           onClose={() => setShowReelPlayer(false)}
+        />
+      )}
+
+      {showVideoEditor && editorFile && (
+        <VideoEditor
+          file={editorFile}
+          onComplete={handleEditorComplete}
+          onCancel={handleEditorCancel}
         />
       )}
     </div>

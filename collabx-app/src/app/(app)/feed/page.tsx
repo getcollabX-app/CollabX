@@ -6,6 +6,8 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import Hls from 'hls.js'
+import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
+import type { VideoMetadata, TextOverlay } from '@/components/VideoEditor'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -21,6 +23,11 @@ type FeedReel = {
   display_name: string | null
   avatar_url: string | null
   cx_verified: boolean | null
+  filter_name: string | null
+  text_overlays: TextOverlay[] | null
+  speed: number | null
+  original_volume: number | null
+  music_title: string | null
 }
 
 type BookingListing = {
@@ -671,11 +678,13 @@ function UploadPanel({
   onClose,
   onRefresh,
   onToast,
+  onOpenEditor,
 }: {
   userId: string
   onClose: () => void
   onRefresh: () => void
   onToast: (msg: string) => void
+  onOpenEditor: (file: File) => void
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -702,9 +711,7 @@ function UploadPanel({
         .then(() => {}, () => {})
       return
     }
-    setFile(f)
-    setPreviewUrl(URL.createObjectURL(f))
-    setErr('')
+    onOpenEditor(f)
   }
 
   const handleUpload = async () => {
@@ -1070,7 +1077,9 @@ export default function FeedPage() {
   // ── Panels
   const [toast, setToast] = useState<string | null>(null)
   const [messageReel, setMessageReel] = useState<FeedReel | null>(null)
-  const [showUpload, setShowUpload] = useState(false)
+  const [showUpload,       setShowUpload]       = useState(false)
+  const [showVideoEditor,  setShowVideoEditor]  = useState(false)
+  const [editorFile,       setEditorFile]       = useState<File | null>(null)
   const [showTokenPopup, setShowTokenPopup] = useState(false)
   const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
   const [bookingReel, setBookingReel] = useState<FeedReel | null>(null)
@@ -1098,6 +1107,54 @@ export default function FeedPage() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     toastTimerRef.current = setTimeout(() => setToast(null), 2500)
   }, [])
+
+  // ── VideoEditor handlers
+  const handleOpenEditor = (file: File) => {
+    setEditorFile(file)
+    setShowVideoEditor(true)
+  }
+
+  const handleEditorComplete = async (metadata: VideoMetadata) => {
+    setShowVideoEditor(false)
+    setEditorFile(null)
+    setShowUpload(false)
+    try {
+      const fd = new FormData()
+      fd.append('video', metadata.file, metadata.file.name)
+      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
+      const streamJson = await streamRes.json()
+      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
+      await supabase.from('reels').insert({
+        creator_id: user!.id,
+        video_url: streamJson.hlsUrl,
+        thumbnail_url: streamJson.thumbnailUrl,
+        caption: metadata.caption || null,
+        token_count: 0,
+        trim_start: metadata.trimStart,
+        trim_end: metadata.trimEnd,
+        filter_name: metadata.filterName,
+        text_overlays: metadata.textOverlays,
+        music_url: metadata.musicUrl || null,
+        music_title: metadata.musicTitle || null,
+        speed: metadata.speed,
+        original_volume: metadata.originalVolume,
+        music_volume: metadata.musicVolume,
+      } as any)
+      showToast('Reel published!')
+      if (rosterIdsRef.current.length) {
+        setFeedLoading(true)
+        isFetchingRef.current = true
+        void fetchReels(rosterIdsRef.current, 0, true)
+      }
+    } catch (e: any) {
+      showToast(e?.message ?? 'Upload failed')
+    }
+  }
+
+  const handleEditorCancel = () => {
+    setShowVideoEditor(false)
+    setEditorFile(null)
+  }
 
   // ── Handle return from Stripe token checkout
   useEffect(() => {
@@ -1159,6 +1216,7 @@ export default function FeedPage() {
           .from('reels')
           .select(
             'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, created_at,' +
+              ' filter_name, text_overlays, speed, original_volume, music_title,' +
               ' profiles!creator_id(display_name, avatar_url, cx_verified)',
           )
           .in('creator_id', creatorIds)
@@ -1177,6 +1235,11 @@ export default function FeedPage() {
           display_name: r.profiles?.display_name ?? null,
           avatar_url: r.profiles?.avatar_url ?? null,
           cx_verified: r.profiles?.cx_verified ?? null,
+          filter_name: r.filter_name ?? null,
+          text_overlays: r.text_overlays ?? null,
+          speed: r.speed ?? null,
+          original_volume: r.original_volume ?? null,
+          music_title: r.music_title ?? null,
         }))
 
         hasMoreRef.current = mapped.length === 20
@@ -1293,6 +1356,8 @@ export default function FeedPage() {
       } else {
         video.src = reel.video_url
       }
+      video.playbackRate = reel.speed ?? 1
+      video.volume = reel.original_volume ?? 1
     })
     return () => {
       hlsInstancesRef.current.forEach(h => h?.destroy())
@@ -1782,9 +1847,30 @@ export default function FeedPage() {
                     width: '100%',
                     height: '100%',
                     objectFit: 'cover',
+                    filter: getFilterCSS(reel.filter_name ?? 'normal'),
                   }}
                   onClick={() => handleVideoTap(reel, idx)}
                 />
+              )}
+
+              {/* Text overlays */}
+              {reel.text_overlays?.map(o => (
+                <div
+                  key={o.id}
+                  style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}
+                >
+                  {o.text}
+                </div>
+              ))}
+
+              {/* Music ticker */}
+              {reel.music_title && (
+                <div style={{ position: 'absolute', bottom: `calc(${NAV_H} + 76px)`, left: 0, right: 0, zIndex: 4, overflow: 'hidden', height: '22px' }}>
+                  <div style={{ display: 'inline-flex', whiteSpace: 'nowrap', animation: 'tickerScroll 14s linear infinite' }}>
+                    <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                    <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                  </div>
+                </div>
               )}
 
               {/* Thumbnail fallback */}
@@ -2174,6 +2260,15 @@ export default function FeedPage() {
             }
           }}
           onToast={showToast}
+          onOpenEditor={handleOpenEditor}
+        />
+      )}
+
+      {showVideoEditor && editorFile && (
+        <VideoEditor
+          file={editorFile}
+          onComplete={handleEditorComplete}
+          onCancel={handleEditorCancel}
         />
       )}
 

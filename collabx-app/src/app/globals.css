@@ -317,6 +317,11 @@ html.dark .card-lift:hover {
   white-space: nowrap;
 }
 
+@keyframes tickerScroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
 /* ── Spinner ─────────────────────────────────────────────────── */
 @keyframes spin {
   to { transform: rotate(360deg); }
