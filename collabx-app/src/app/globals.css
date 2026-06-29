@@ -258,6 +258,10 @@ html.dark .card-lift:hover {
     width: calc(100vw - 220px) !important;
     left: 220px !important;
   }
+  body:not(.sidebar-visible) .discover-card-area {
+    margin-left: 220px;
+    width: calc(100vw - 220px);
+  }
 }
 
 /* Logged-in: side-nav is visible at ≥1024px — offset content and fixed containers */
@@ -271,6 +275,10 @@ html.dark .card-lift:hover {
   body.sidebar-visible .feed-container {
     width: calc(100vw - 220px) !important;
     left: 220px !important;
+  }
+  body.sidebar-visible .discover-card-area {
+    margin-left: 220px;
+    width: calc(100vw - 220px);
   }
 }
 

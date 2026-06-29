@@ -1265,7 +1265,7 @@ export default function DiscoverPage() {
         </div>
       ) : (
         /* ── Card area ──────────────────────────────────────────────────── */
-        <div style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: '8px 8px 0' }}>
+        <div className="discover-card-area" style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: '8px 8px 0' }}>
 
           {/* LAYER 1 — Profile content (revealed beneath card stack) */}
           <div style={{
