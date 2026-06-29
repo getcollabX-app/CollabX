@@ -1672,7 +1672,7 @@ function StoryCreatorPanel({
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
           />
         ) : (
-          <div style={{ position: 'absolute', inset: 0, padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', alignContent: 'start' }}>
+          <div style={{ position: 'absolute', inset: 0, padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', alignContent: 'start', marginTop: '80px' }}>
             {Array.from({ length: 9 }).map((_, i) => (
               <div
                 key={i}
