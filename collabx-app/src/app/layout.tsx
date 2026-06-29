@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
+import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
 import BottomNav from '@/components/layout/BottomNav'
@@ -57,6 +58,7 @@ try {
           <BottomNav />
           <PWAInstallPrompt />
         </AuthProvider>
+        <Analytics />
 
         {/* Service worker registration */}
         <Script id="sw-register" strategy="afterInteractive">{`
