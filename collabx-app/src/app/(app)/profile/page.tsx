@@ -110,7 +110,7 @@ function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose
       <div
         onTouchStart={e => { startYRef.current = e.touches[0].clientY }}
         onTouchMove={e => { if (e.touches[0].clientY - startYRef.current > 80) onClose() }}
-        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'env(safe-area-inset-bottom)' }}
+        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'calc(64px + env(safe-area-inset-bottom))' }}
       >
         <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '12px auto 8px' }} />
         <button onClick={onClose} style={{ position: 'absolute', top: '12px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer', padding: '0', lineHeight: 1 }}>×</button>
@@ -254,12 +254,14 @@ export default function MyProfilePage() {
   const [deleteError,       setDeleteError]       = useState('')
 
   // Story upload panel
-  const [showStoryPanel,  setShowStoryPanel]  = useState(false)
-  const [storyTab,        setStoryTab]        = useState<'camera' | 'library'>('camera')
-  const [storyCapture,    setStoryCapture]    = useState<{ file: File; previewUrl: string } | null>(null)
-  const [storyCaption,    setStoryCaption]    = useState('')
-  const [storyUploading,  setStoryUploading]  = useState(false)
-  const [storyErr,        setStoryErr]        = useState('')
+  const [showStoryPanel,       setShowStoryPanel]       = useState(false)
+  const [storyTab,             setStoryTab]             = useState<'camera' | 'library'>('camera')
+  const [storyCapture,         setStoryCapture]         = useState<{ type: 'image' | 'video'; url: string; metadata?: VideoMetadata; file?: File } | null>(null)
+  const [storyCaption,         setStoryCaption]         = useState('')
+  const [storyUploading,       setStoryUploading]       = useState(false)
+  const [storyErr,             setStoryErr]             = useState('')
+  const [showStoryVideoEditor, setShowStoryVideoEditor] = useState(false)
+  const [storyEditorFile,      setStoryEditorFile]      = useState<File | null>(null)
   const cameraVideoRef   = useRef<HTMLVideoElement>(null)
   const cameraStreamRef  = useRef<MediaStream | null>(null)
   const storyFileRef     = useRef<HTMLInputElement>(null)
@@ -439,7 +441,7 @@ export default function MyProfilePage() {
     canvas.toBlob(blob => {
       if (!blob) return
       const file = new File([blob], `story-${Date.now()}.jpg`, { type: 'image/jpeg' })
-      setStoryCapture({ file, previewUrl: URL.createObjectURL(blob) })
+      setStoryCapture({ type: 'image', url: URL.createObjectURL(blob), file })
       stopCamera()
     }, 'image/jpeg', 0.88)
   }
@@ -449,7 +451,18 @@ export default function MyProfilePage() {
     if (isVideo && f.size > 500 * 1024 * 1024) { setStoryErr('Video must be under 500 MB'); return }
     if (!isVideo && f.size > 10 * 1024 * 1024)  { setStoryErr('Image must be under 10 MB');  return }
     setStoryErr('')
-    setStoryCapture({ file: f, previewUrl: URL.createObjectURL(f) })
+    if (isVideo) {
+      setStoryEditorFile(f)
+      setShowStoryVideoEditor(true)
+    } else {
+      setStoryCapture({ type: 'image', url: URL.createObjectURL(f), file: f })
+    }
+  }
+
+  const handleStoryEditorComplete = (metadata: VideoMetadata) => {
+    setShowStoryVideoEditor(false)
+    setStoryEditorFile(null)
+    setStoryCapture({ type: 'video', url: URL.createObjectURL(metadata.file), metadata })
   }
 
   const shareStory = async () => {
@@ -457,8 +470,9 @@ export default function MyProfilePage() {
     setStoryUploading(true)
     setStoryErr('')
     try {
-      const { file } = storyCapture
-      const isVideo = file.type.startsWith('video/')
+      const file = storyCapture.file ?? storyCapture.metadata?.file
+      if (!file) throw new Error('No file to upload')
+      const isVideo = storyCapture.type === 'video'
       const safeName = file.name.replace(/[^a-z0-9._-]/gi, '_')
       const path = `${user.id}/stories/${Date.now()}-${safeName}`
       const url = await uploadWithTimeout('content', path, file, isVideo ? 300000 : 60000)
@@ -487,6 +501,8 @@ export default function MyProfilePage() {
     setStoryErr('')
     setShowStoryPanel(false)
     setStoryTab('camera')
+    setShowStoryVideoEditor(false)
+    setStoryEditorFile(null)
   }
 
   const handleReelFile = (file: File) => {
@@ -1305,6 +1321,15 @@ export default function MyProfilePage() {
         />
       )}
 
+      {/* ── Story video editor ────────────────────────────────────────────── */}
+      {showStoryVideoEditor && storyEditorFile && (
+        <VideoEditor
+          file={storyEditorFile}
+          onComplete={handleStoryEditorComplete}
+          onCancel={() => { setShowStoryVideoEditor(false); setStoryEditorFile(null) }}
+        />
+      )}
+
       {/* ── Story Creator Panel ──────────────────────────────────────────── */}
       {showStoryPanel && (
         <StoryCreatorPanel
@@ -1402,6 +1427,7 @@ function TokenShopSheet({
   const [pkgsLoading, setPkgsLoading] = useState(true)
   const [customAmt, setCustomAmt] = useState('')
   const [buyingCustom, setBuyingCustom] = useState(false)
+  const shopStartYRef = useRef(0)
 
   useEffect(() => {
     ;(supabase as any)
@@ -1448,7 +1474,9 @@ function TokenShopSheet({
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: '480px', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', paddingBottom: 'calc(28px + env(safe-area-inset-bottom))', maxHeight: '80dvh', overflowY: 'auto' }}
+        onTouchStart={e => { shopStartYRef.current = e.touches[0].clientY }}
+        onTouchMove={e => { if (e.touches[0].clientY - shopStartYRef.current > 80) onClose() }}
+        style={{ width: '100%', maxWidth: '480px', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', paddingBottom: 'calc(64px + env(safe-area-inset-bottom))', maxHeight: '80dvh', overflowY: 'auto' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Buy Tokens</span>
@@ -1561,7 +1589,7 @@ function StoryCreatorPanel({
 }: {
   userId: string
   tab: 'camera' | 'library'
-  capture: { file: File; previewUrl: string } | null
+  capture: { type: 'image' | 'video'; url: string; metadata?: VideoMetadata; file?: File } | null
   caption: string
   uploading: boolean
   err: string
@@ -1577,12 +1605,14 @@ function StoryCreatorPanel({
   onClose: () => void
 }) {
   // Start camera when mounted on camera tab (no capture yet)
+  // Auto-trigger file picker when switching to library tab
   useEffect(() => {
     if (tab === 'camera' && !capture) onCameraReady()
+    if (tab === 'library' && !capture) setTimeout(() => storyFileRef.current?.click(), 100)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
-  const isVideo = capture ? capture.file.type.startsWith('video/') : false
+  const isVideo = capture ? capture.type === 'video' : false
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 800, background: '#000', display: 'flex', flexDirection: 'column' }}>
@@ -1629,9 +1659,9 @@ function StoryCreatorPanel({
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         {capture ? (
           isVideo ? (
-            <video src={capture.previewUrl} autoPlay loop playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+            <video src={capture.url} autoPlay loop playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
           ) : (
-            <img src={capture.previewUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+            <img src={capture.url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
           )
         ) : tab === 'camera' ? (
           <video
@@ -1642,21 +1672,29 @@ function StoryCreatorPanel({
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
           />
         ) : (
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-            <button
-              onClick={() => storyFileRef.current?.click()}
-              style={{ padding: '13px 32px', borderRadius: '12px', border: '1.5px solid rgba(255,255,255,0.35)', background: 'transparent', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px', fontWeight: 500, cursor: 'pointer' }}
-            >
-              Choose from Library
-            </button>
-            <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Space Grotesk, sans-serif' }}>
-              Image ≤ 10 MB · Video ≤ 500 MB
-            </span>
+          <div style={{ position: 'absolute', inset: 0, padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', alignContent: 'start' }}>
+            {Array.from({ length: 9 }).map((_, i) => (
+              <div
+                key={i}
+                onClick={i === 0 ? () => storyFileRef.current?.click() : undefined}
+                style={{
+                  aspectRatio: '1',
+                  borderRadius: '8px',
+                  background: i === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: i === 0 ? 'pointer' : 'default',
+                  border: i === 0 ? '1.5px dashed rgba(255,255,255,0.3)' : 'none',
+                }}
+              >
+                {i === 0 && (
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2" strokeLinecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                )}
+              </div>
+            ))}
           </div>
         )}
 
@@ -1695,7 +1733,7 @@ function StoryCreatorPanel({
 
       {/* Bottom bar */}
       <div style={{
-        paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)',
+        paddingBottom: 'calc(64px + env(safe-area-inset-bottom))',
         paddingTop: '16px', paddingLeft: '24px', paddingRight: '24px',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '32px',
         background: 'rgba(0,0,0,0.5)',

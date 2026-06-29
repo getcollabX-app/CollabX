@@ -696,6 +696,11 @@ function UploadPanel({
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.click(), 100)
+    return () => clearTimeout(t)
+  }, [])
+
+  useEffect(() => {
     return () => {
       if (tickRef.current) clearInterval(tickRef.current)
       if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -775,7 +780,7 @@ function UploadPanel({
           background: 'var(--bg)',
           borderRadius: '20px 20px 0 0',
           padding: '24px 16px',
-          paddingBottom: 'calc(28px + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(64px + env(safe-area-inset-bottom))',
           maxHeight: '92dvh',
           overflowY: 'auto',
         }}
@@ -816,65 +821,31 @@ function UploadPanel({
         </div>
 
         {!file ? (
-          <button
-            onClick={() => inputRef.current?.click()}
-            style={{
-              width: '100%',
-              paddingTop: '56%',
-              position: 'relative',
-              borderRadius: '12px',
-              border: '2px dashed var(--border)',
-              background: 'var(--card)',
-              cursor: 'pointer',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '10px',
-              }}
-            >
-              <svg
-                width="40"
-                height="40"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="var(--text-muted)"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-              <span
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+            {Array.from({ length: 9 }).map((_, i) => (
+              <div
+                key={i}
+                onClick={i === 0 ? () => inputRef.current?.click() : undefined}
                 style={{
-                  fontSize: '14px',
-                  color: 'var(--text-muted)',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  aspectRatio: '1',
+                  borderRadius: '10px',
+                  background: i === 0 ? 'var(--card)' : 'var(--card)',
+                  opacity: i === 0 ? 1 : 0.45,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: i === 0 ? 'pointer' : 'default',
+                  border: i === 0 ? '1.5px dashed var(--border)' : '1px solid var(--border)',
                 }}
               >
-                Tap to select video
-              </span>
-              <span
-                style={{
-                  fontSize: '11px',
-                  color: 'var(--text-muted)',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  opacity: 0.6,
-                }}
-              >
-                MP4 · MOV · WebM · max 500 MB
-              </span>
-            </div>
-          </button>
+                {i === 0 && (
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="2" strokeLinecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                )}
+              </div>
+            ))}
+          </div>
         ) : (
           <video
             src={previewUrl}
