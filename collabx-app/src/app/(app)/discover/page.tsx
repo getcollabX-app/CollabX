@@ -405,6 +405,10 @@ export default function DiscoverPage() {
   const [msgTooltip, setMsgTooltip] = useState(false)
   const [isRevealed, setIsRevealed] = useState(false)
   const [signupModal, setSignupModal] = useState<string | null>(null)
+  const [tokenBalance, setTokenBalance] = useState(0)
+  const [showGiftOverlay, setShowGiftOverlay] = useState(false)
+  const [giftCreatorName, setGiftCreatorName] = useState('')
+  const [bioExpanded, setBioExpanded] = useState(false)
 
   // Filter state
   const [showFilter, setShowFilter] = useState(false)
@@ -433,6 +437,9 @@ export default function DiscoverPage() {
   const cardRef = useRef<HTMLDivElement>(null)
   const overlayRightRef = useRef<HTMLDivElement>(null)
   const overlayLeftRef = useRef<HTMLDivElement>(null)
+  const overlayUpRef = useRef<HTMLDivElement>(null)
+  const tokenBalanceRef = useRef(0)
+  const commitGiftRef = useRef<((c: Creator) => void) | null>(null)
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
@@ -568,8 +575,15 @@ export default function DiscoverPage() {
   }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng])
 
   useEffect(() => {
+    if (!user) return
+    supabase.from('profiles').select('token_balance').eq('id', user.id).maybeSingle()
+      .then(({ data }) => { if (data) setTokenBalance((data as any).token_balance ?? 0) }, () => {})
+  }, [user])
+
+  useEffect(() => {
     setPhotoIndex(0)
     photoIndexRef.current = 0
+    setBioExpanded(false)
   }, [currentIndex])
 
   useEffect(() => {
@@ -599,10 +613,55 @@ export default function DiscoverPage() {
     const img2 = new Image(); img2.src = next.profiles?.discovery_card_urls?.[0] ?? ''
   }, [currentIndex, creators])
 
+  tokenBalanceRef.current = tokenBalance
+
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2000)
   }
+
+  const doGift = async (creator: Creator) => {
+    if (!user) {
+      setSignupModal(`Sign up to gift tokens to ${creator.profiles.display_name ?? 'this creator'}`)
+      if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s ease' }
+      return
+    }
+    const GIFT_TOKENS = 213
+    if (tokenBalanceRef.current < GIFT_TOKENS) {
+      showToast('Not enough tokens — buy more')
+      if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
+      dragXRef.current = 0
+      dragYRef.current = 0
+      return
+    }
+    if (cardRef.current) {
+      cardRef.current.style.transform = 'translateY(-120%) scale(0.9)'
+      cardRef.current.style.transition = 'transform 0.3s ease, opacity 0.3s ease'
+      cardRef.current.style.opacity = '0'
+    }
+    await Promise.allSettled([
+      supabase.rpc('increment_token_balance' as any, { p_user_id: user.id, p_amount: -GIFT_TOKENS }),
+      supabase.rpc('increment_token_balance' as any, { p_user_id: creator.profile_id, p_amount: GIFT_TOKENS }),
+      supabase.from('token_transactions' as any).insert({
+        from_user_id: user.id,
+        to_user_id: creator.profile_id,
+        amount: GIFT_TOKENS,
+        type: 'gift',
+        reference_type: 'discover_swipe',
+        reference_id: creator.profile_id,
+      }),
+    ])
+    setTokenBalance(prev => prev - GIFT_TOKENS)
+    setGiftCreatorName(creator.profiles.display_name ?? 'Creator')
+    setShowGiftOverlay(true)
+    setTimeout(() => {
+      setShowGiftOverlay(false)
+      setCurrentIndex(prev => prev + 1)
+      dragXRef.current = 0
+      dragYRef.current = 0
+    }, 2000)
+  }
+  commitGiftRef.current = doGift
 
   const insertRoster = useCallback(async (creatorProfileId: string) => {
     if (!user) { router.push('/signup'); return }
@@ -690,11 +749,16 @@ export default function DiscoverPage() {
       cardRef.current.style.transform = `translateY(calc(-75% + ${closeY}px))`
       cardRef.current.style.transition = 'none'
     } else {
-      cardRef.current.style.transform = `translateX(${dx}px) translateY(${dy}px) rotate(${dx / 20}deg)`
+      cardRef.current.style.transform = `translateX(${dx}px) translateY(${dy * 0.3}px) rotate(${dx * 0.05}deg)`
       cardRef.current.style.transition = 'none'
       const opac = String(Math.min(Math.abs(dx) / 80, 1))
       if (overlayRightRef.current) overlayRightRef.current.style.opacity = dx > 10 ? opac : '0'
       if (overlayLeftRef.current) overlayLeftRef.current.style.opacity = dx < -10 ? opac : '0'
+      if (overlayUpRef.current) {
+        overlayUpRef.current.style.opacity = (dy < -50 && Math.abs(dy) > Math.abs(dx))
+          ? String(Math.min(Math.abs(dy) / 150, 1))
+          : '0'
+      }
     }
   }, [])
 
@@ -740,16 +804,17 @@ export default function DiscoverPage() {
       return
     }
 
-    if (dy < -80 && Math.abs(dy) > Math.abs(dx)) {
-      isRevealedRef.current = true
-      setIsRevealed(true)
+    if (dy < -100 && Math.abs(dy) > Math.abs(dx)) {
+      if (overlayUpRef.current) overlayUpRef.current.style.opacity = '0'
       dragXRef.current = 0
       dragYRef.current = 0
+      commitGiftRef.current?.(creators[currentIndex])
     } else if (Math.abs(dx) > 100) {
       dragXRef.current = 0
       dragYRef.current = 0
       if (overlayRightRef.current) overlayRightRef.current.style.opacity = '0'
       if (overlayLeftRef.current) overlayLeftRef.current.style.opacity = '0'
+      if (overlayUpRef.current) overlayUpRef.current.style.opacity = '0'
       if (dx > 0) commitSwipe('right')
       else commitSwipe('left')
     } else {
@@ -761,6 +826,7 @@ export default function DiscoverPage() {
       }
       if (overlayRightRef.current) overlayRightRef.current.style.opacity = '0'
       if (overlayLeftRef.current) overlayLeftRef.current.style.opacity = '0'
+      if (overlayUpRef.current) overlayUpRef.current.style.opacity = '0'
     }
   }, [creators, currentIndex, commitSwipe])
 
@@ -930,14 +996,34 @@ export default function DiscoverPage() {
                     </svg>
                   </button>
                 </div>
-                <div style={{ width: '100%' }}>
-                  <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 4px', lineHeight: 1.2 }}>
+                <div style={{ width: '100%', marginBottom: '4px' }}>
+                  <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 2px', lineHeight: 1.2 }}>
                     {c.profiles.display_name ?? 'Creator'}
                   </h2>
                   {c.profiles.city && (
-                    <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif', display: 'block', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif', display: 'block', marginBottom: '4px' }}>
                       {c.profiles.city}
                     </span>
+                  )}
+                  {c.profiles.bio && (
+                    <p
+                      onPointerDown={e => e.stopPropagation()}
+                      onClick={e => { e.stopPropagation(); setBioExpanded(v => !v) }}
+                      style={{
+                        fontSize: '12px', color: 'rgba(255,255,255,0.6)',
+                        fontFamily: 'Space Grotesk, sans-serif',
+                        margin: '0 0 6px', lineHeight: 1.5,
+                        display: '-webkit-box',
+                        WebkitLineClamp: bioExpanded ? undefined : 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: bioExpanded ? 'visible' : 'hidden',
+                        cursor: 'pointer',
+                      } as React.CSSProperties}
+                    >
+                      {c.profiles.bio}
+                      {!bioExpanded && <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px' }}> …more</span>}
+                      {bioExpanded && <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px' }}> less</span>}
+                    </p>
                   )}
                   {(c.categories ?? []).length > 0 && (
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
@@ -980,12 +1066,30 @@ export default function DiscoverPage() {
                   PASS
                 </div>
               </div>
+
+              {/* GIFT overlay — opacity driven by overlayUpRef during upward drag */}
+              <div
+                ref={overlayUpRef}
+                style={{
+                  position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px',
+                  background: 'linear-gradient(to bottom, rgba(245,158,11,0.4), transparent 60%)',
+                  opacity: 0, pointerEvents: 'none',
+                  display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '28px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                  <div style={{ fontSize: '24px' }}>🎁</div>
+                  <div style={{ border: '2px solid #F59E0B', borderRadius: '8px', padding: '4px 12px', color: '#F59E0B', fontSize: '15px', fontWeight: 600, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '2px' }}>
+                    GIFT
+                  </div>
+                </div>
+              </div>
             </>
           )}
         </div>
       )
     })
-  ), [creators, currentIndex, isRevealed, isDragging, photoIndex, topTransform, topTransition, topOpacity, commitSwipe, onPointerDown, onPointerMove, onPointerUp])
+  ), [creators, currentIndex, isRevealed, isDragging, photoIndex, topTransform, topTransition, topOpacity, commitSwipe, onPointerDown, onPointerMove, onPointerUp, bioExpanded, setBioExpanded])
 
   if (fetching) return <AuthLoadingScreen />
 
@@ -1022,18 +1126,17 @@ export default function DiscoverPage() {
       {/* Full top bar */}
       <div className="discover-container" style={{
         position: 'fixed', top: 0, left: 0, right: 0, height: '52px', zIndex: 50,
-        background: 'rgba(8,6,8,0.85)', backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid rgba(255,255,255,0.06)',
+        background: 'var(--card)', backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid var(--border)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0 16px',
       }}>
         <div style={{ width: 28, height: 28, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
           <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
-        <span style={{
-          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px',
-          color: 'rgba(255,255,255,0.35)', userSelect: 'none',
-        }}>CollabX</span>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'rgba(255,255,255,0.35)', userSelect: 'none' }}>
+          Collab<span style={{ color: '#9B5CF6' }}>X</span>
+        </span>
         <button
           onPointerDown={e => e.stopPropagation()}
           onClick={() => setShowFilter(true)}
@@ -1357,6 +1460,36 @@ export default function DiscoverPage() {
       )}
 
       {toast && <Toast message={toast} />}
+
+      {/* ── Gift overlay ──────────────────────────────────────────────────── */}
+      {showGiftOverlay && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 800,
+          background: 'linear-gradient(135deg, #F59E0B, #FCD34D, #FBBF24)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          animation: 'giftIn 0.3s ease forwards',
+        }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center', padding: '24px' }}>
+            <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 12 20 22 4 22 4 12"/>
+              <rect x="2" y="7" width="20" height="5"/>
+              <line x1="12" y1="22" x2="12" y2="7"/>
+              <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+              <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+            </svg>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: '#fff', margin: 0 }}>
+              Gift Sent!
+            </p>
+            <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.9)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+              {giftCreatorName}
+            </p>
+            <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.75)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+              213 tokens gifted
+            </p>
+          </div>
+          <style>{`@keyframes giftIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }`}</style>
+        </div>
+      )}
 
       {/* ── Signup intercept modal ────────────────────────────────────────── */}
       {signupModal && (
