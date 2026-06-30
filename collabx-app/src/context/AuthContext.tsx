@@ -101,6 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isMounted            = useRef(true)
   const hadUserRef           = useRef(false)
   const intentionalSignOutRef = useRef(false)
+  const hiddenAtRef          = useRef<number | null>(null)
 
   async function fetchProfile(userId: string) {
     try {
@@ -224,6 +225,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', onFocus)
       if (fallback) clearTimeout(fallback)
     }
+  }, [])
+
+  useEffect(() => {
+    const handleVisibility = async () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now()
+      } else if (document.visibilityState === 'visible' && hiddenAtRef.current) {
+        const hiddenDuration = Date.now() - hiddenAtRef.current
+        hiddenAtRef.current = null
+        if (hiddenDuration > 120000) {
+          try {
+            await supabase.auth.refreshSession()
+            supabase.realtime.disconnect()
+            setTimeout(() => supabase.realtime.connect(), 500)
+          } catch (err) {
+            console.error('Failed to recover session after backgrounding:', err)
+            window.location.reload()
+          }
+        }
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
   }, [])
 
   const signOut = async () => {

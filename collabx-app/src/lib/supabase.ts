@@ -6,13 +6,46 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
+    autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: true,
     flowType: 'pkce',
     storage: typeof window !== 'undefined' ? localStorage : undefined,
     storageKey: 'collabx-auth',
   },
+  realtime: {
+    heartbeatIntervalMs: 15000,
+    reconnectAfterMs: (tries: number) => Math.min(tries * 1000, 10000),
+    timeout: 20000,
+  },
 })
+
+export async function isClientHealthy(): Promise<boolean> {
+  try {
+    const timeoutId = setTimeout(() => {}, 5000)
+    const { error } = await supabase.auth.getSession()
+    clearTimeout(timeoutId)
+    if (error) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function safeQuery<T>(
+  queryFn: () => PromiseLike<{ data: T | null; error: any }>,
+  timeoutMs = 8000,
+): Promise<{ data: T | null; error: any }> {
+  return Promise.race([
+    queryFn(),
+    new Promise<{ data: null; error: any }>((resolve) =>
+      setTimeout(
+        () => resolve({ data: null, error: { message: 'Query timeout - client may be stale' } }),
+        timeoutMs,
+      ),
+    ),
+  ])
+}
 
 export const signUp = async (email: string, password: string) => {
   const { data, error } = await supabase.auth.signUp({ email, password })
