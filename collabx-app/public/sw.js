@@ -1,4 +1,4 @@
-const CACHE_NAME = 'collabx-v2'
+const CACHE_NAME = 'collabx-v3'
 
 const PRECACHE = [
   '/manifest.json',
@@ -66,7 +66,28 @@ self.addEventListener('fetch', e => {
     return
   }
 
-  // Network-first for pages (navigation), falling back to cache
+  // Define routes that should NEVER be cached (authenticated/dynamic app pages)
+  const NEVER_CACHE_PREFIXES = [
+    '/discover', '/feed', '/bookings', '/chat', '/profile',
+    '/me/', '/admin', '/creator/setup', '/signin', '/signup',
+    '/credits', '/roster', '/dashboard'
+  ]
+  const shouldNeverCache = NEVER_CACHE_PREFIXES.some(p => url.pathname.startsWith(p))
+
+  if (shouldNeverCache) {
+    // Pure network, no cache read or write at all — always fresh
+    e.respondWith(
+      fetch(request).catch(() =>
+        new Response('Offline — please check your connection.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      )
+    )
+    return
+  }
+
+  // Network-first WITH cache fallback for remaining (static/public) pages only
   e.respondWith(
     fetch(request)
       .then(res => {
