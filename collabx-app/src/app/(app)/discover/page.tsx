@@ -489,14 +489,27 @@ export default function DiscoverPage() {
    * $$;
    */
   const doFetch = async () => {
+    // Proactive reload if page was hidden for 60s+ — skip wasted query wait entirely
+    const lastHiddenKey = 'cx_last_hidden_at'
+    const lastHidden = sessionStorage.getItem(lastHiddenKey)
+    if (lastHidden) {
+      const hiddenMs = Date.now() - parseInt(lastHidden, 10)
+      sessionStorage.removeItem(lastHiddenKey)
+      if (hiddenMs > 60000) {
+        console.warn('Page was hidden for', hiddenMs, 'ms — client may be stale, reloading proactively')
+        window.location.reload()
+        return
+      }
+    }
+
     lastFetchRef.current = Date.now()
     setFetching(true)
     setFetchError(false)
 
-    // RPC path — race against 6s timeout so a hung client doesn't block forever
+    // RPC path — race against 3s timeout so a hung client doesn't block forever
     const rpcPromise = supabase.rpc('get_weighted_creators')
     const rpcTimeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('RPC_TIMEOUT')), 6000)
+      setTimeout(() => reject(new Error('RPC_TIMEOUT')), 3000)
     )
     let rpcData: any = null
     let rpcErr: any = null
@@ -556,7 +569,7 @@ export default function DiscoverPage() {
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
     const fallbackTimeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('FALLBACK_TIMEOUT')), 6000)
+      setTimeout(() => reject(new Error('FALLBACK_TIMEOUT')), 3000)
     )
     let fallbackData: any = null
     let fallbackErr: any = null
@@ -589,6 +602,16 @@ export default function DiscoverPage() {
   }
 
   useEffect(() => { doFetch() }, [])
+
+  useEffect(() => {
+    const recordHidden = () => {
+      if (document.visibilityState === 'hidden') {
+        sessionStorage.setItem('cx_last_hidden_at', String(Date.now()))
+      }
+    }
+    document.addEventListener('visibilitychange', recordHidden)
+    return () => document.removeEventListener('visibilitychange', recordHidden)
+  }, [])
 
   useEffect(() => {
     if (!user) return
