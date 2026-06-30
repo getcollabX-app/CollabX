@@ -493,7 +493,22 @@ export default function DiscoverPage() {
     setFetching(true)
     setFetchError(false)
 
-    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_weighted_creators')
+    // RPC path — race against 6s timeout so a hung client doesn't block forever
+    const rpcPromise = supabase.rpc('get_weighted_creators')
+    const rpcTimeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('RPC_TIMEOUT')), 6000)
+    )
+    let rpcData: any = null
+    let rpcErr: any = null
+    try {
+      const result: any = await Promise.race([rpcPromise, rpcTimeout])
+      rpcData = result.data
+      rpcErr = result.error
+    } catch (raceErr) {
+      console.warn('RPC call hung or timed out, falling back:', raceErr)
+      rpcData = null
+      rpcErr = raceErr
+    }
 
     if (!rpcErr && rpcData) {
       const mapped = (rpcData as any[]).map(row => ({
@@ -533,12 +548,30 @@ export default function DiscoverPage() {
       return
     }
 
-    const { data: fallbackData, error: fallbackErr } = await supabase
+    // Fallback query — also race against 6s timeout
+    const fallbackPromise = supabase
       .from('creator_listings')
       .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
       .eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
+    const fallbackTimeout = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('FALLBACK_TIMEOUT')), 6000)
+    )
+    let fallbackData: any = null
+    let fallbackErr: any = null
+    try {
+      const fallbackResult: any = await Promise.race([fallbackPromise, fallbackTimeout])
+      fallbackData = fallbackResult.data
+      fallbackErr = fallbackResult.error
+    } catch {
+      // Both RPC and fallback hung — client is corrupted, force a clean reload
+      console.error('Both Discover queries hung — Supabase client likely corrupted. Forcing page reload.')
+      setDiagInfo('Client stuck — reloading page to recover...')
+      setTimeout(() => window.location.reload(), 1500)
+      return
+    }
+
     if (fallbackErr) {
       console.error('[Discover] fallback query error:', fallbackErr)
       setFetchError(true)
