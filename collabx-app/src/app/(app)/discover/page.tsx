@@ -459,6 +459,7 @@ export default function DiscoverPage() {
   const blockedIdsRef = useRef<Set<string>>(new Set())
   const lastFetchRef = useRef(Date.now())
   const doFetchCbRef = useRef<() => void>(() => {})
+  const hasHydratedFromCacheRef = useRef(false)
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
@@ -503,7 +504,7 @@ export default function DiscoverPage() {
     }
 
     lastFetchRef.current = Date.now()
-    setFetching(true)
+    if (!hasHydratedFromCacheRef.current) setFetching(true)
     setFetchError(false)
 
     // RPC path — race against 3s timeout so a hung client doesn't block forever
@@ -551,12 +552,24 @@ export default function DiscoverPage() {
         },
       })) as Creator[]
       const result = user ? mapped.filter(c => c.profile_id !== user.id) : mapped
-      rawCreatorsRef.current = result
-      setCreators(result.filter(c =>
+      const filtered = result.filter(c =>
         !rosterIds.has(c.profile_id) &&
         !seenIdsRef.current.has(c.profile_id) &&
         !blockedIdsRef.current.has(c.profile_id)
-      ))
+      )
+      if (hasHydratedFromCacheRef.current && filtered.length === 0 && rawCreatorsRef.current.length > 0) {
+        console.warn('Fresh fetch returned empty, keeping cached creators visible')
+      } else {
+        rawCreatorsRef.current = result
+        setCreators(filtered)
+      }
+      try {
+        sessionStorage.setItem('cx_discover_cache', JSON.stringify({
+          creators: result,
+          rosterIds: Array.from(rosterIds),
+          savedAt: Date.now(),
+        }))
+      } catch {}
       setFetching(false)
       return
     }
@@ -592,14 +605,42 @@ export default function DiscoverPage() {
       return
     }
     const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
-    rawCreatorsRef.current = fallbackFiltered
-    setCreators(fallbackFiltered.filter(c =>
+    const fallbackFinal = fallbackFiltered.filter(c =>
       !rosterIds.has(c.profile_id) &&
       !seenIdsRef.current.has(c.profile_id) &&
       !blockedIdsRef.current.has(c.profile_id)
-    ))
+    )
+    if (hasHydratedFromCacheRef.current && fallbackFinal.length === 0 && rawCreatorsRef.current.length > 0) {
+      console.warn('Fresh fetch returned empty, keeping cached creators visible')
+    } else {
+      rawCreatorsRef.current = fallbackFiltered
+      setCreators(fallbackFinal)
+    }
+    try {
+      sessionStorage.setItem('cx_discover_cache', JSON.stringify({
+        creators: fallbackFiltered,
+        rosterIds: Array.from(rosterIds),
+        savedAt: Date.now(),
+      }))
+    } catch {}
     setFetching(false)
   }
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_discover_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        const ageMs = Date.now() - parsed.savedAt
+        if (ageMs < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) {
+          rawCreatorsRef.current = parsed.creators
+          setCreators(parsed.creators)
+          setFetching(false)
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => { doFetch() }, [])
 
