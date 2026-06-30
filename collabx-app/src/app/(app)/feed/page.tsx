@@ -1064,6 +1064,7 @@ export default function FeedPage() {
   const reelsLengthRef = useRef(0)
   const hasMoreRef = useRef(true)
   const isFetchingRef = useRef(false)
+  const lastFetchRef = useRef(Date.now())
   const pendingTipsRef = useRef<Record<string, number>>({})
   const tipTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1230,6 +1231,7 @@ export default function FeedPage() {
     if (authLoading || !user) return
 
     const init = async () => {
+      lastFetchRef.current = Date.now()
       setFeedLoading(true)
       try {
         const { data: rosterData } = await supabase
@@ -1552,6 +1554,31 @@ export default function FeedPage() {
         },
       )
   }, [])
+
+  useEffect(() => {
+    if (!feedLoading) return
+    const timeout = setTimeout(() => {
+      setFeedLoading(false)
+      console.warn('Feed fetch timed out, forcing loading false')
+    }, 10000)
+    return () => clearTimeout(timeout)
+  }, [feedLoading])
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
+        lastFetchRef.current = Date.now()
+        if (rosterIdsRef.current.length > 0) {
+          isFetchingRef.current = true
+          setFeedLoading(true)
+          void fetchReels(rosterIdsRef.current, 0, true)
+        }
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchReels])
 
   // ── Auth / loading gates ───────────────────────────────────────────────────
 

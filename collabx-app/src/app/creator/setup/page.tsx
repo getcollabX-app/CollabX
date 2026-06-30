@@ -728,7 +728,6 @@ export default function SetupPage() {
 
       // Resume waterfall
       let start = 1
-      if (pd?.avatar_url) start = 3
       if (pd?.display_name) start = 4
       if ((pd as any)?.date_of_birth) start = 5
       if ((pd as any)?.gender) start = 6
@@ -1241,7 +1240,7 @@ export default function SetupPage() {
                     autoFocus
                   />
                 </div>
-                <button onClick={() => advanceTo(8, savePhone)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(8, savePhone)} disabled={saving || (phoneDigits.length > 0 && phoneDigits.length < 10)} style={primaryBtn(saving || (phoneDigits.length > 0 && phoneDigits.length < 10))}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
@@ -1309,7 +1308,7 @@ export default function SetupPage() {
                   </div>
                   <div><label style={labelStyle}>State / Region</label><input type="text" value={stateRegion} onChange={e => setStateRegion(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') advanceTo(10, saveLocation) }} placeholder="CA" style={inputStyle} /></div>
                 </div>
-                <button onClick={() => advanceTo(10, saveLocation)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(10, saveLocation)} disabled={saving || (city.trim().length > 0 && city.trim().length < 2)} style={primaryBtn(saving || (city.trim().length > 0 && city.trim().length < 2))}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 
@@ -1383,7 +1382,7 @@ export default function SetupPage() {
                   <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my height on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowHeight} onToggle={() => setCardShowHeight(p => !p)} />
                 </div>
-                <button onClick={() => advanceTo(12, saveHeight)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
+                <button onClick={() => advanceTo(12, saveHeight)} disabled={saving || (!!heightFeet && (parseInt(heightFeet) < 3 || parseInt(heightFeet) > 8))} style={primaryBtn(saving || (!!heightFeet && (parseInt(heightFeet) < 3 || parseInt(heightFeet) > 8)))}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
 

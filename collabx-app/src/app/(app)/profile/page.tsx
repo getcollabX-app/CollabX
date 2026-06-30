@@ -175,6 +175,8 @@ export default function MyProfilePage() {
   const [contentTab,   setContentTab]   = useState<ContentTab>('grid')
   const avatarFileRef  = useRef<HTMLInputElement>(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
+  const lastFetchRef = useRef(Date.now())
+  const fetchAllDataRef = useRef<() => void>(() => {})
 
   // Sheets & toast
   const [showAvatarSheet,    setShowAvatarSheet]    = useState(false)
@@ -600,6 +602,7 @@ export default function MyProfilePage() {
 
   const fetchAllData = async () => {
     if (!user || !profile) return
+    lastFetchRef.current = Date.now()
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
 
     const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
@@ -668,6 +671,19 @@ export default function MyProfilePage() {
     const { data } = await supabase.from('roster').select('creator_id, creator:profiles!creator_id(avatar_url, display_name)').eq('fan_id', user.id).limit(50)
     setRosterList(data ?? [])
   }
+
+  fetchAllDataRef.current = fetchAllData
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
+        lastFetchRef.current = Date.now()
+        fetchAllDataRef.current()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   const removeFromRoster = async (creatorId: string) => {
     if (!user) return

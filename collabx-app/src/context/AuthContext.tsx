@@ -203,11 +203,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const onFocus = async () => {
       if (!isMounted.current) return
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session?.user && isMounted.current) {
-        setUser(session.user)
-        setSession(session)
-        await fetchProfile(session.user.id)
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (session?.user && isMounted.current) {
+          setUser(session.user)
+          setSession(session)
+          await fetchProfile(session.user.id)
+        }
+      } catch (err) {
+        console.error('onFocus session check failed:', err)
+      } finally {
         if (isMounted.current) setLoading(false)
       }
     }

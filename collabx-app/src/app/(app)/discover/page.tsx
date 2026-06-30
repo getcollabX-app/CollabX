@@ -457,6 +457,8 @@ export default function DiscoverPage() {
   const commitGiftRef = useRef<((c: Creator) => void) | null>(null)
   const seenIdsRef = useRef<Set<string>>(new Set())
   const blockedIdsRef = useRef<Set<string>>(new Set())
+  const lastFetchRef = useRef(Date.now())
+  const doFetchCbRef = useRef<() => void>(() => {})
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
@@ -486,6 +488,7 @@ export default function DiscoverPage() {
    * $$;
    */
   const doFetch = async () => {
+    lastFetchRef.current = Date.now()
     setFetching(true)
     setFetchError(false)
 
@@ -698,6 +701,7 @@ export default function DiscoverPage() {
     }, 2000)
   }
   commitGiftRef.current = doGift
+  doFetchCbRef.current = doFetch
 
   const insertRoster = useCallback(async (creatorProfileId: string) => {
     if (!user) { router.push('/signup'); return }
@@ -769,6 +773,26 @@ export default function DiscoverPage() {
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
   }, [commitSwipe, expanded])
+
+  useEffect(() => {
+    if (!fetching) return
+    const timeout = setTimeout(() => {
+      setFetching(false)
+      console.warn('Discover fetch timed out, forcing loading false')
+    }, 10000)
+    return () => clearTimeout(timeout)
+  }, [fetching])
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
+        lastFetchRef.current = Date.now()
+        doFetchCbRef.current()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (isExiting || !creators[currentIndex]) return

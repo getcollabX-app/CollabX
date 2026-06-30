@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -736,6 +736,8 @@ function BookingsContent() {
   const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
   const [fetching, setFetching]         = useState(true)
   const [fetchError, setFetchError]     = useState(false)
+  const lastFetchRef = useRef(Date.now())
+  const fetchAllRef = useRef<() => void>(() => {})
 
   const paymentStatus = searchParams.get('payment')
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
@@ -785,6 +787,7 @@ function BookingsContent() {
 
   const fetchAll = async () => {
     if (!user) return
+    lastFetchRef.current = Date.now()
 
     const { data: bData, error: bErr } = await supabase
       .from('bookings')
@@ -831,6 +834,28 @@ function BookingsContent() {
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [router])
+
+  fetchAllRef.current = fetchAll
+
+  useEffect(() => {
+    if (!fetching) return
+    const timeout = setTimeout(() => {
+      setFetching(false)
+      console.warn('Bookings fetch timed out, forcing loading false')
+    }, 10000)
+    return () => clearTimeout(timeout)
+  }, [fetching])
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
+        lastFetchRef.current = Date.now()
+        fetchAllRef.current()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   if (loading || fetching) return <AuthLoadingScreen />
 
