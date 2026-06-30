@@ -237,7 +237,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const hiddenDuration = Date.now() - hiddenAtRef.current
         console.log('[VISIBILITY] Tab visible again, hidden for', hiddenDuration, 'ms')
         hiddenAtRef.current = null
-        if (hiddenDuration > 120000) {
+        // Always verify session is still valid, regardless of duration
+        try {
+          const { data: { session }, error } = await supabase.auth.getSession()
+          console.log('[VISIBILITY] Quick session check:', session ? 'valid' : 'MISSING', error ? error.message : 'no error')
+        } catch (err) {
+          console.error('[VISIBILITY] Session check threw:', err)
+        }
+        if (hiddenDuration > 20000) {
           console.log('[VISIBILITY] Triggering recovery — refreshing session and realtime')
           try {
             await supabase.auth.refreshSession()
