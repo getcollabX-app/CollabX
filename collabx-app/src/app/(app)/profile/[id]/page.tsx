@@ -808,6 +808,8 @@ function PublicProfilePage() {
           stories={profileStories}
           creatorName={creator.display_name ?? 'Creator'}
           creatorAvatar={creator.avatar_url}
+          creatorId={profileId}
+          isOwnStory={false}
           onClose={() => setShowProfileStories(false)}
           onAllViewed={() => setShowProfileStories(false)}
         />

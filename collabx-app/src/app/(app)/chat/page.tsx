@@ -807,18 +807,45 @@ function MessagesPage() {
               const isMine = msg.sender_id === user?.id
               const prevMsg = messages[i - 1]
               const differentSender = i > 0 && (prevMsg as any)?.sender_id !== msg.sender_id
+              const isStoryReply = msg.payload?.type === 'story_reply'
               return (
                 <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
-                  <div style={{
-                    maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
-                    background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                    color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
-                    borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                    border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                    fontFamily: 'Space Grotesk, sans-serif',
-                  }}>
-                    {msg.content}
-                  </div>
+                  {isStoryReply ? (
+                    <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '4px' }}>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
+                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', flexDirection: isMine ? 'row-reverse' : 'row' }}>
+                        {msg.payload?.story_thumbnail_url && (
+                          <div style={{ width: '54px', flexShrink: 0, aspectRatio: '9/16', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)' }}>
+                            {msg.payload.story_thumbnail_url.match(/\.(mp4|mov|webm)/i)
+                              ? <video src={msg.payload.story_thumbnail_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted playsInline />
+                              : <img src={msg.payload.story_thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            }
+                          </div>
+                        )}
+                        <div style={{
+                          padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
+                          background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                          color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
+                          borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                          border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}>
+                          {msg.content}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{
+                      maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
+                      background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                      color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
+                      borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                      border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
+                      fontFamily: 'Space Grotesk, sans-serif',
+                    }}>
+                      {msg.content}
+                    </div>
+                  )}
                   {msg.failed ? (
                     <button onClick={() => retryMessage(msg)} style={{ marginTop: '3px', background: 'none', border: 'none', color: '#ef4444', fontSize: '10px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>Failed · Tap to retry</button>
                   ) : msg.created_at ? (
@@ -872,6 +899,8 @@ function MessagesPage() {
           stories={storyViewerData.stories}
           creatorName={storyViewerData.name}
           creatorAvatar={storyViewerData.avatar}
+          creatorId={storyViewerData.creatorId}
+          isOwnStory={false}
           onClose={() => setStoryViewerData(null)}
           onAllViewed={() => {
             setViewedInSession(prev => new Set([...prev, storyViewerData.creatorId]))

@@ -181,6 +181,7 @@ export default function MyProfilePage() {
 
   // Sheets & toast
   const [showAvatarSheet,    setShowAvatarSheet]    = useState(false)
+  const [showPhotoZoomModal, setShowPhotoZoomModal] = useState(false)
   const [showMenuSheet,      setShowMenuSheet]      = useState(false)
   const [showFansSheet,      setShowFansSheet]      = useState(false)
   const [showFollowingSheet, setShowFollowingSheet] = useState(false)
@@ -319,7 +320,7 @@ export default function MyProfilePage() {
         return
       }
     }
-    router.push('/profile/' + user!.id)
+    setShowAvatarSheet(true)
   }
 
   const handleAvatarPointerDown = () => {
@@ -1512,7 +1513,7 @@ export default function MyProfilePage() {
       {showAvatarSheet && (
         <BottomSheet onClose={() => setShowAvatarSheet(false)}>
           <div style={{ padding: '8px 0 24px' }}>
-            <button onClick={() => { setShowAvatarSheet(false); router.push(`/profile/${user.id}`) }}
+            <button onClick={() => { setShowAvatarSheet(false); setShowPhotoZoomModal(true) }}
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>View Profile</span>
             </button>
@@ -1522,6 +1523,44 @@ export default function MyProfilePage() {
             </button>
           </div>
         </BottomSheet>
+      )}
+
+      {/* Photo zoom + edit modal */}
+      {showPhotoZoomModal && (
+        <div
+          onClick={() => setShowPhotoZoomModal(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{ background: 'var(--card)', borderRadius: '20px', padding: '24px', maxWidth: '320px', width: '90%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' }}
+          >
+            <div style={{ position: 'relative' }}>
+              <div style={{ width: '160px', height: '160px', borderRadius: '50%', overflow: 'hidden', background: 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid var(--border)' }}>
+                {avatarUrl
+                  ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  : <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '56px', color: 'var(--text-muted)' }}>{profile?.display_name?.[0]?.toUpperCase() ?? '?'}</span>
+                }
+              </div>
+              <button
+                onClick={() => { setShowPhotoZoomModal(false); avatarFileRef.current?.click() }}
+                style={{ position: 'absolute', bottom: '4px', right: '4px', width: '32px', height: '32px', borderRadius: '50%', background: 'var(--teal)', border: '2px solid var(--card)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                aria-label="Edit photo"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+              </button>
+            </div>
+            <button
+              onClick={() => setShowPhotoZoomModal(false)}
+              style={{ fontSize: '14px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '4px 12px' }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Fans sheet */}
@@ -1636,8 +1675,11 @@ export default function MyProfilePage() {
           stories={myStories}
           creatorName={profile.display_name ?? 'Me'}
           creatorAvatar={avatarUrl}
+          creatorId={user!.id}
+          isOwnStory={true}
           onClose={() => setShowMyStories(false)}
           onAllViewed={() => setShowMyStories(false)}
+          onAddStory={() => { setShowMyStories(false); setShowStoryPanel(true); setStoryTab('camera') }}
         />
       )}
 
