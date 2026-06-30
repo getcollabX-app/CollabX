@@ -70,10 +70,30 @@ export default function ManageCardsPage() {
   const [optionsSlot, setOptionsSlot] = useState<number | null>(null)
   const cardUrlsRef = useRef<string[]>(Array(6).fill(''))
   const fileInputRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
+  const hasHydratedFromCacheRef = useRef(false)
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
   }, [user, loading, router])
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_cards_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.cardUrls)) {
+          const arr = [...p.cardUrls]
+          while (arr.length < 6) arr.push('')
+          cardUrlsRef.current = arr
+          setCardUrls(arr)
+          setCardStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+          setPageLoading(false)
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     if (user) fetchCards()
@@ -89,6 +109,9 @@ export default function ManageCardsPage() {
     setCardUrls([...arr])
     setCardStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
     setPageLoading(false)
+    try {
+      sessionStorage.setItem('cx_cards_cache', JSON.stringify({ cardUrls: arr, savedAt: Date.now() }))
+    } catch {}
   }
 
   const showToastMsg = (msg: string) => {

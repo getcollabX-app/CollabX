@@ -177,6 +177,7 @@ export default function MyProfilePage() {
   const [avatarUploading, setAvatarUploading] = useState(false)
   const lastFetchRef = useRef(Date.now())
   const fetchAllDataRef = useRef<() => void>(() => {})
+  const hasHydratedFromCacheRef = useRef(false)
 
   // Sheets & toast
   const [showAvatarSheet,    setShowAvatarSheet]    = useState(false)
@@ -337,6 +338,31 @@ export default function MyProfilePage() {
       setCxVerified((profile as any).cx_verified ?? false)
     }
   }, [profile])
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_profile_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000) {
+          setTokenBalance(p.tokenBalance ?? 0)
+          if (p.userType === 'creator' || p.userType === 'verified_creator') {
+            setFansCount(p.fansCount ?? 0)
+            setFollowingCount(p.followingCount ?? 0)
+            setReelsCount(p.reelsCount ?? 0)
+            if (Array.isArray(p.reelsList)) setReelsList(p.reelsList)
+            setHasStories(p.hasStories ?? false)
+            setRtagsCount(p.rtagsCount ?? 0)
+          } else {
+            setRosterCount(p.rosterCount ?? 0)
+            setLikesCount(p.likesCount ?? 0)
+          }
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     if (user && !loading && profile) fetchAllData()
@@ -652,6 +678,22 @@ export default function MyProfilePage() {
       setRosterCount((followingRes as any).count ?? 0)
       setLikesCount((likesRes as any).count ?? 0)
     }
+
+    try {
+      sessionStorage.setItem('cx_profile_cache', JSON.stringify({
+        userType: profile.user_type,
+        tokenBalance: (tokensRes.data as any)?.balance ?? 0,
+        fansCount: (fansRes as any).count ?? 0,
+        followingCount: (followingRes as any).count ?? 0,
+        reelsCount: (reelsRes as any).count ?? 0,
+        reelsList: (reelsRes.data as any[]) ?? [],
+        hasStories: ((storiesRes as any).count ?? 0) > 0,
+        rtagsCount: (reelTagsRes as any).count ?? 0,
+        rosterCount: (followingRes as any).count ?? 0,
+        likesCount: (likesRes as any).count ?? 0,
+        savedAt: Date.now(),
+      }))
+    } catch {}
   }
 
   const loadFansList = async () => {

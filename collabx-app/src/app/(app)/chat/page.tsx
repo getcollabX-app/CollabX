@@ -56,6 +56,7 @@ function MessagesPage() {
 
   const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
   const rosterCreatorIdsRef = useRef(new Set<string>())
+  const hasHydratedFromCacheRef = useRef(false)
   const [loadingStories, setLoadingStories] = useState(true)
   const [viewedInSession, setViewedInSession] = useState<Set<string>>(new Set())
   const [creatorStories, setCreatorStories] = useState<Record<string, Story[]>>({})
@@ -83,6 +84,27 @@ function MessagesPage() {
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [router])
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_chat_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000) {
+          if (Array.isArray(p.conversations) && p.conversations.length > 0) {
+            setConversations(p.conversations)
+            setLoadingConvs(false)
+          }
+          if (Array.isArray(p.rosterCreators) && p.rosterCreators.length > 0) {
+            setRosterCreators(p.rosterCreators)
+            setLoadingStories(false)
+          }
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     if (user) {
@@ -213,6 +235,13 @@ function MessagesPage() {
 
       creators.sort((a, b) => STORY_ORDER[a.storyState] - STORY_ORDER[b.storyState])
       setRosterCreators(creators)
+      if (creators.length > 0) {
+        try {
+          const existingRaw = sessionStorage.getItem('cx_chat_cache')
+          const existing = existingRaw ? JSON.parse(existingRaw) : {}
+          sessionStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, rosterCreators: creators, savedAt: Date.now() }))
+        } catch {}
+      }
     } catch (e) {
       console.error('[Chat] fetchRosterStories error:', e)
     }
@@ -267,6 +296,13 @@ function MessagesPage() {
 
     setConversations(enriched)
     setLoadingConvs(false)
+    if (enriched.length > 0) {
+      try {
+        const existingRaw = sessionStorage.getItem('cx_chat_cache')
+        const existing = existingRaw ? JSON.parse(existingRaw) : {}
+        sessionStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
+      } catch {}
+    }
 
     const convId = searchParams.get('conv')
     if (convId) {

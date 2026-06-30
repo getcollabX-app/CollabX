@@ -738,6 +738,7 @@ function BookingsContent() {
   const [fetchError, setFetchError]     = useState(false)
   const lastFetchRef = useRef(Date.now())
   const fetchAllRef = useRef<() => void>(() => {})
+  const hasHydratedFromCacheRef = useRef(false)
 
   const paymentStatus = searchParams.get('payment')
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
@@ -745,6 +746,22 @@ function BookingsContent() {
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
   }, [user, loading])
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_bookings_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.bookings) && p.bookings.length > 0) {
+          setBookings(p.bookings)
+          if (p.profiles) setProfiles(p.profiles as Record<string, Profile>)
+          setFetching(false)
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     if (user && !loading) fetchAll()
@@ -808,6 +825,7 @@ function BookingsContent() {
 
     setBookings(allBookings)
 
+    let profilesMap: Record<string, Profile> = {}
     const ids = new Set<string>()
     allBookings.forEach(b => {
       if (b.booker_id !== user.id)  ids.add(b.booker_id)
@@ -816,9 +834,8 @@ function BookingsContent() {
 
     if (ids.size > 0) {
       const { data: pData } = await supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids])
-      const map: Record<string, Profile> = {}
-      pData?.forEach((p: Profile) => { map[p.id] = p })
-      setProfiles(map)
+      pData?.forEach((p: Profile) => { profilesMap[p.id] = p })
+      setProfiles(profilesMap)
     }
 
     if (isCreator) {
@@ -827,6 +844,11 @@ function BookingsContent() {
     }
 
     setFetching(false)
+    if (allBookings.length > 0) {
+      try {
+        sessionStorage.setItem('cx_bookings_cache', JSON.stringify({ bookings: allBookings, profiles: profilesMap, savedAt: Date.now() }))
+      } catch {}
+    }
   }
 
   useEffect(() => {

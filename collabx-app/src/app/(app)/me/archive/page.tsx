@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -20,10 +20,26 @@ export default function ArchivePage() {
   const [selected, setSelected] = useState<Story | null>(null)
   const [fetching, setFetching] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
+  const hasHydratedFromCacheRef = useRef(false)
 
   useEffect(() => {
     if (!loading && !user) router.push('/discover')
   }, [user, loading, router])
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_archive_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.stories) && p.stories.length > 0) {
+          setStories(p.stories)
+          setFetching(false)
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     if (!user) return
@@ -32,7 +48,7 @@ export default function ArchivePage() {
 
   const fetchArchive = async () => {
     if (!user) return
-    setFetching(true)
+    if (!hasHydratedFromCacheRef.current) setFetching(true)
     setFetchError(null)
     const timeout = setTimeout(() => {
       setFetching(false)
@@ -53,7 +69,13 @@ export default function ArchivePage() {
         setFetching(false)
         return
       }
-      setStories(data ?? [])
+      const freshStories = data ?? []
+      setStories(freshStories)
+      if (freshStories.length > 0) {
+        try {
+          sessionStorage.setItem('cx_archive_cache', JSON.stringify({ stories: freshStories, savedAt: Date.now() }))
+        } catch {}
+      }
     } catch (e: any) {
       clearTimeout(timeout)
       console.error('[Archive] unexpected error:', e)

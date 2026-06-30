@@ -1062,6 +1062,7 @@ export default function FeedPage() {
   const hlsInstancesRef = useRef<(Hls | null)[]>([])
   const rosterIdsRef = useRef<string[]>([])
   const reelsLengthRef = useRef(0)
+  const hasHydratedFromCacheRef = useRef(false)
   const hasMoreRef = useRef(true)
   const isFetchingRef = useRef(false)
   const lastFetchRef = useRef(Date.now())
@@ -1215,8 +1216,19 @@ export default function FeedPage() {
         }))
 
         hasMoreRef.current = mapped.length === 20
-        if (reset) setReels(mapped)
-        else setReels(prev => [...prev, ...mapped])
+        if (reset) {
+          setReels(mapped)
+          if (mapped.length > 0) {
+            try {
+              sessionStorage.setItem('cx_feed_cache', JSON.stringify({
+                reels: mapped,
+                hasRoster: true,
+                rosterIds: rosterIdsRef.current,
+                savedAt: Date.now(),
+              }))
+            } catch {}
+          }
+        } else setReels(prev => [...prev, ...mapped])
       } finally {
         isFetchingRef.current = false
         if (reset) setFeedLoading(false)
@@ -1226,13 +1238,30 @@ export default function FeedPage() {
     [],
   )
 
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_feed_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.reels) && p.reels.length > 0) {
+          setReels(p.reels)
+          setHasRoster(p.hasRoster ?? true)
+          if (Array.isArray(p.rosterIds)) rosterIdsRef.current = p.rosterIds
+          setFeedLoading(false)
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
+
   // ── Initial load: roster → reels + token balance + liked IDs
   useEffect(() => {
     if (authLoading || !user) return
 
     const init = async () => {
       lastFetchRef.current = Date.now()
-      setFeedLoading(true)
+      if (!hasHydratedFromCacheRef.current) setFeedLoading(true)
       try {
         const { data: rosterData } = await supabase
           .from('roster')

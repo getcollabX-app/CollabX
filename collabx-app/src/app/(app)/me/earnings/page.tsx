@@ -62,10 +62,27 @@ export default function EarningsPage() {
   const [success, setSuccess] = useState(false)
   const txOffset = useRef(0)
   const historyRef = useRef<HTMLDivElement>(null)
+  const hasHydratedFromCacheRef = useRef(false)
 
   useEffect(() => {
     if (!loading && !user) router.push('/discover')
   }, [user, loading, router])
+
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_earnings_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        const ageMs = Date.now() - p.savedAt
+        if (ageMs < 10 * 60 * 1000) {
+          setBalance(p.balance ?? 0)
+          setTotalEarned(p.totalEarned ?? 0)
+          if (Array.isArray(p.transactions)) setTransactions(p.transactions)
+          hasHydratedFromCacheRef.current = true
+        }
+      }
+    } catch {}
+  }, [])
 
   useEffect(() => {
     if (user) fetchData()
@@ -91,8 +108,17 @@ export default function EarningsPage() {
     }
     const txns = (txRes.data ?? []) as Transaction[]
     setHasMore(txns.length > 20)
-    setTransactions(txns.slice(0, 20))
+    const displayTxns = txns.slice(0, 20)
+    setTransactions(displayTxns)
     txOffset.current = Math.min(txns.length, 20)
+    try {
+      sessionStorage.setItem('cx_earnings_cache', JSON.stringify({
+        balance: (tokRes.data as any)?.balance ?? 0,
+        totalEarned: (tokRes.data as any)?.total_earned ?? 0,
+        transactions: displayTxns,
+        savedAt: Date.now(),
+      }))
+    } catch {}
   }
 
   const loadMore = async () => {
