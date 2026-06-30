@@ -423,6 +423,12 @@ export default function DiscoverPage() {
   const [tokenBalance, setTokenBalance] = useState(0)
   const [showGiftOverlay, setShowGiftOverlay] = useState(false)
   const [giftCreatorName, setGiftCreatorName] = useState('')
+  const [showInsufficientTokensModal, setShowInsufficientTokensModal] = useState(false)
+  const [buyingGiftPkgId, setBuyingGiftPkgId] = useState<string | null>(null)
+  const [giftTokenPkgs, setGiftTokenPkgs] = useState<Array<{id: string; token_amount: number; price_cents: number; label: string | null}>>([
+    { id: 'pkg-sm-1', token_amount: 150, price_cents: 1999, label: null },
+    { id: 'pkg-sm-2', token_amount: 250, price_cents: 2999, label: null },
+  ])
   const [bioExpanded, setBioExpanded] = useState(false)
 
   // Filter state
@@ -655,11 +661,23 @@ export default function DiscoverPage() {
   }, [])
 
   useEffect(() => {
+    ;(supabase as any)
+      .from('token_packages')
+      .select('id, token_amount, price_cents, label')
+      .eq('is_active', true)
+      .order('token_amount', { ascending: true })
+      .limit(2)
+      .then(({ data }: any) => {
+        if (data && data.length > 0) setGiftTokenPkgs(data)
+      })
+  }, [])
+
+  useEffect(() => {
     if (!user) return
     Promise.all([
       supabase.from('roster').select('creator_id').eq('fan_id', user.id),
       supabase.from('seen_creators' as any).select('creator_id').eq('user_id', user.id)
-        .gte('seen_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
+        .gte('seen_at', new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()),
       supabase.from('blocked_users' as any).select('blocked_id').eq('blocker_id', user.id),
     ]).then(([rosterRes, seenRes, blockedRes]) => {
       seenIdsRef.current = new Set((seenRes.data ?? []).map((r: any) => r.creator_id))
@@ -765,7 +783,7 @@ export default function DiscoverPage() {
     }
     const GIFT_TOKENS = 213
     if (tokenBalanceRef.current < GIFT_TOKENS) {
-      showToast('Not enough tokens — buy more')
+      setShowInsufficientTokensModal(true)
       if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
       dragXRef.current = 0
       dragYRef.current = 0
@@ -1733,6 +1751,83 @@ export default function DiscoverPage() {
               Free to join · No credit card required
             </p>
           </div>
+        </div>
+      )}
+
+      {/* ── Insufficient tokens modal ──────────────────────────────────────── */}
+      {showInsufficientTokensModal && (
+        <div
+          onClick={() => setShowInsufficientTokensModal(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 300,
+            background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
+            display: 'flex', alignItems: 'flex-end',
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: '100%', background: 'var(--bg)',
+              borderRadius: '20px 20px 0 0',
+              padding: '28px 20px calc(40px + env(safe-area-inset-bottom))',
+              animation: 'slideUp 0.3s ease',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+              <svg width="48" height="48" viewBox="0 0 26 26">
+                <circle cx="13" cy="13" r="12" fill="#F59E0B" />
+                <text x="13" y="18" textAnchor="middle" fontSize="14" fill="#fff" fontFamily="Space Grotesk, sans-serif" fontWeight="700">✦</text>
+              </svg>
+            </div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', textAlign: 'center', margin: '0 0 8px' }}>
+              Not enough tokens
+            </p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5 }}>
+              You need 213 tokens to send this gift.<br />You have {tokenBalance}.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {giftTokenPkgs.map(pkg => (
+                <button
+                  key={pkg.id}
+                  disabled={buyingGiftPkgId !== null}
+                  onClick={async () => {
+                    if (buyingGiftPkgId) return
+                    setBuyingGiftPkgId(pkg.id)
+                    try {
+                      const res = await fetch('/api/checkout/tokens', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ packageId: pkg.id, userId: user!.id, returnPath: '/discover' }),
+                      })
+                      const json = await res.json()
+                      if (json.url) { window.location.href = json.url }
+                      else { showToast(json.error ?? 'Checkout failed'); setBuyingGiftPkgId(null) }
+                    } catch { showToast('Something went wrong'); setBuyingGiftPkgId(null) }
+                  }}
+                  style={{
+                    width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
+                    background: '#F59E0B', color: '#fff',
+                    fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, fontSize: '14px',
+                    cursor: buyingGiftPkgId ? 'not-allowed' : 'pointer',
+                    opacity: buyingGiftPkgId && buyingGiftPkgId !== pkg.id ? 0.5 : 1,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                  }}
+                >
+                  {buyingGiftPkgId === pkg.id && (
+                    <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />
+                  )}
+                  {buyingGiftPkgId === pkg.id ? 'Redirecting…' : `${pkg.token_amount} tokens — $${(pkg.price_cents / 100).toFixed(2)}`}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setShowInsufficientTokensModal(false)}
+              style={{ width: '100%', marginTop: '14px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '10px' }}
+            >
+              Cancel
+            </button>
+          </div>
+          <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
         </div>
       )}
     </div>

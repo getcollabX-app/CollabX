@@ -1780,34 +1780,58 @@ export default function FeedPage() {
     <>
       <style>{GLOBAL_CSS}</style>
 
-      {/* Creator + button — fixed above scroll layer */}
-      {isCreator && (
+      {/* Top-right: search + notifications (+ creator upload) */}
+      <div
+        style={{
+          position: 'fixed',
+          top: 'calc(14px + env(safe-area-inset-top))',
+          right: '14px',
+          zIndex: 50,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+        }}
+      >
+        {/* Search */}
         <button
-          onClick={() => setShowUpload(true)}
-          style={{
-            position: 'fixed',
-            top: 'calc(16px + env(safe-area-inset-top))',
-            right: '16px',
-            zIndex: 50,
-            width: '44px',
-            height: '44px',
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.18)',
-            border: '1.5px solid rgba(255,255,255,0.35)',
-            backdropFilter: 'blur(8px)',
-            cursor: 'pointer',
-            color: '#fff',
-            fontSize: '26px',
-            lineHeight: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          aria-label="Upload reel"
+          onClick={() => showToast('Search coming soon')}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px', color: 'rgba(255,255,255,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          aria-label="Search"
         >
-          +
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
         </button>
-      )}
+        {/* Notifications bell */}
+        <button
+          onClick={() => showToast('Notifications coming soon')}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px', color: 'rgba(255,255,255,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}
+          aria-label="Notifications"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          {/* TODO: show dot only when there are unread notifications */}
+        </button>
+        {/* Creator upload */}
+        {isCreator && (
+          <button
+            onClick={() => setShowUpload(true)}
+            style={{
+              width: '40px', height: '40px', borderRadius: '50%',
+              background: 'rgba(255,255,255,0.18)',
+              border: '1.5px solid rgba(255,255,255,0.35)',
+              backdropFilter: 'blur(8px)',
+              cursor: 'pointer', color: '#fff',
+              fontSize: '24px', lineHeight: 1,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}
+            aria-label="Upload reel"
+          >
+            +
+          </button>
+        )}
+      </div>
 
       {/* CollabX branding */}
       <span

@@ -279,6 +279,18 @@ export default function MyProfilePage() {
   const cameraVideoRef   = useRef<HTMLVideoElement>(null)
   const cameraStreamRef  = useRef<MediaStream | null>(null)
   const storyFileRef     = useRef<HTMLInputElement>(null)
+  const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user')
+  const [isRecording, setIsRecording] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [torchOn, setTorchOn] = useState(false)
+  const [captureCountdown, setCaptureCountdown] = useState<number>(0)
+  const [countingDown, setCountingDown] = useState<number | null>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const recordedChunksRef = useRef<Blob[]>([])
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const recordingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const maxRecordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const menuStartYRef    = useRef(0)
   const lpTimerRef       = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lpFiredRef       = useRef(false)
@@ -458,14 +470,106 @@ export default function MyProfilePage() {
     if (cameraVideoRef.current) cameraVideoRef.current.srcObject = null
   }
 
-  const startCamera = async () => {
+  const startCamera = async (facing: 'user' | 'environment' = 'user') => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: true })
       cameraStreamRef.current = stream
       if (cameraVideoRef.current) cameraVideoRef.current.srcObject = stream
     } catch {
       // Camera denied or unavailable → fall back to library
       setStoryTab('library')
+    }
+  }
+
+  const flipCamera = async () => {
+    const next: 'user' | 'environment' = cameraFacing === 'user' ? 'environment' : 'user'
+    setCameraFacing(next)
+    setTorchOn(false)
+    stopCamera()
+    await startCamera(next)
+  }
+
+  const toggleTorch = async () => {
+    const stream = cameraStreamRef.current
+    if (!stream) return
+    const track = stream.getVideoTracks()[0]
+    if (!track) return
+    const next = !torchOn
+    try {
+      await (track as any).applyConstraints({ advanced: [{ torch: next }] })
+      setTorchOn(next)
+    } catch { /* torch not supported on this device */ }
+  }
+
+  const stopVideoRecording = () => {
+    if (maxRecordTimerRef.current) { clearTimeout(maxRecordTimerRef.current); maxRecordTimerRef.current = null }
+    if (recordingIntervalRef.current) { clearInterval(recordingIntervalRef.current); recordingIntervalRef.current = null }
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop()
+    }
+  }
+
+  const startVideoRecording = () => {
+    if (!cameraStreamRef.current) return
+    recordedChunksRef.current = []
+    const mimeType = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm']
+      .find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+    let mr: MediaRecorder
+    try {
+      mr = new MediaRecorder(cameraStreamRef.current, mimeType ? { mimeType } : {})
+    } catch {
+      try { mr = new MediaRecorder(cameraStreamRef.current) } catch { return }
+    }
+    mr.ondataavailable = (e) => { if (e.data.size > 0) recordedChunksRef.current.push(e.data) }
+    mr.onstop = () => {
+      const type = mr.mimeType || 'video/webm'
+      const blob = new Blob(recordedChunksRef.current, { type })
+      const ext = type.includes('mp4') ? 'mp4' : 'webm'
+      const file = new File([blob], `story-${Date.now()}.${ext}`, { type })
+      setIsRecording(false)
+      setRecordingSeconds(0)
+      stopCamera()
+      setStoryEditorFile(file)
+      setShowStoryVideoEditor(true)
+    }
+    mr.start(100)
+    mediaRecorderRef.current = mr
+    setIsRecording(true)
+    setRecordingSeconds(0)
+    recordingIntervalRef.current = setInterval(() => setRecordingSeconds(s => s + 1), 1000)
+    maxRecordTimerRef.current = setTimeout(stopVideoRecording, 60000)
+  }
+
+  const handleCaptureHoldStart = () => {
+    holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null
+      startVideoRecording()
+    }, 300)
+  }
+
+  const handleCaptureHoldEnd = () => {
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
+      // Short tap → photo (with optional countdown)
+      if (captureCountdown > 0) {
+        setCountingDown(captureCountdown)
+        let remaining = captureCountdown
+        countdownIntervalRef.current = setInterval(() => {
+          remaining -= 1
+          if (remaining <= 0) {
+            if (countdownIntervalRef.current) { clearInterval(countdownIntervalRef.current); countdownIntervalRef.current = null }
+            setCountingDown(null)
+            captureFromCamera()
+          } else {
+            setCountingDown(remaining)
+          }
+        }, 1000)
+      } else {
+        captureFromCamera()
+      }
+    } else if (mediaRecorderRef.current?.state === 'recording') {
+      stopVideoRecording()
     }
   }
 
@@ -535,6 +639,19 @@ export default function MyProfilePage() {
   }
 
   const closeStoryPanel = () => {
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop()
+      mediaRecorderRef.current = null
+    }
+    setIsRecording(false)
+    setRecordingSeconds(0)
+    setTorchOn(false)
+    setCountingDown(null)
+    setCameraFacing('user')
+    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null }
+    if (recordingIntervalRef.current) { clearInterval(recordingIntervalRef.current); recordingIntervalRef.current = null }
+    if (maxRecordTimerRef.current) { clearTimeout(maxRecordTimerRef.current); maxRecordTimerRef.current = null }
+    if (countdownIntervalRef.current) { clearInterval(countdownIntervalRef.current); countdownIntervalRef.current = null }
     stopCamera()
     setStoryCapture(null)
     setStoryCaption('')
@@ -1486,20 +1603,30 @@ export default function MyProfilePage() {
           caption={storyCaption}
           uploading={storyUploading}
           err={storyErr}
+          cameraFacing={cameraFacing}
+          isRecording={isRecording}
+          recordingSeconds={recordingSeconds}
+          torchOn={torchOn}
+          captureCountdown={captureCountdown}
+          countingDown={countingDown}
           cameraVideoRef={cameraVideoRef}
           storyFileRef={storyFileRef}
           onTabChange={t => {
             if (t === 'library') stopCamera()
-            else if (!storyCapture) startCamera()
+            else if (!storyCapture) void startCamera(cameraFacing)
             setStoryTab(t)
           }}
-          onCameraReady={startCamera}
-          onCapture={captureFromCamera}
-          onRetake={() => { setStoryCapture(null); startCamera(); setStoryTab('camera') }}
+          onCameraReady={() => startCamera(cameraFacing)}
+          onHoldStart={handleCaptureHoldStart}
+          onHoldEnd={handleCaptureHoldEnd}
+          onRetake={() => { setStoryCapture(null); void startCamera(cameraFacing); setStoryTab('camera') }}
           onFileChange={handleStoryLibraryFile}
           onCaptionChange={v => setStoryCaption(v)}
           onShare={shareStory}
           onClose={closeStoryPanel}
+          onFlipCamera={flipCamera}
+          onToggleTorch={toggleTorch}
+          onCycleTimer={() => setCaptureCountdown(c => c === 0 ? 3 : c === 3 ? 10 : 0)}
         />
       )}
 
@@ -1730,9 +1857,11 @@ function TokenShopSheet({
 
 function StoryCreatorPanel({
   tab, capture, caption, uploading, err,
+  cameraFacing, isRecording, recordingSeconds, torchOn, captureCountdown, countingDown,
   cameraVideoRef, storyFileRef,
-  onTabChange, onCameraReady, onCapture, onRetake,
+  onTabChange, onCameraReady, onHoldStart, onHoldEnd, onRetake,
   onFileChange, onCaptionChange, onShare, onClose,
+  onFlipCamera, onToggleTorch, onCycleTimer,
 }: {
   userId: string
   tab: 'camera' | 'library'
@@ -1740,16 +1869,26 @@ function StoryCreatorPanel({
   caption: string
   uploading: boolean
   err: string
+  cameraFacing: 'user' | 'environment'
+  isRecording: boolean
+  recordingSeconds: number
+  torchOn: boolean
+  captureCountdown: number
+  countingDown: number | null
   cameraVideoRef: RefObject<HTMLVideoElement | null>
   storyFileRef: RefObject<HTMLInputElement | null>
   onTabChange: (t: 'camera' | 'library') => void
   onCameraReady: () => void
-  onCapture: () => void
+  onHoldStart: () => void
+  onHoldEnd: () => void
   onRetake: () => void
   onFileChange: (f: File) => void
   onCaptionChange: (v: string) => void
   onShare: () => void
   onClose: () => void
+  onFlipCamera: () => void
+  onToggleTorch: () => void
+  onCycleTimer: () => void
 }) {
   // Start camera when mounted on camera tab (no capture yet)
   // Auto-trigger file picker when switching to library tab
@@ -1811,13 +1950,47 @@ function StoryCreatorPanel({
             <img src={capture.url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
           )
         ) : tab === 'camera' ? (
-          <video
-            ref={cameraVideoRef}
-            autoPlay
-            muted
-            playsInline
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
-          />
+          <>
+            <video
+              ref={cameraVideoRef}
+              autoPlay
+              muted
+              playsInline
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: cameraFacing === 'user' ? 'scaleX(-1)' : 'none' }}
+            />
+            {/* Recording indicator */}
+            {isRecording && (
+              <div style={{ position: 'absolute', top: '70px', left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(0,0,0,0.6)', borderRadius: '20px', padding: '4px 14px', zIndex: 5 }}>
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444', flexShrink: 0 }} />
+                <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{recordingSeconds}s</span>
+              </div>
+            )}
+            {/* Countdown overlay */}
+            {countingDown !== null && (
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.25)', zIndex: 6 }}>
+                <span style={{ fontSize: '120px', fontFamily: 'Georgia, serif', color: '#fff', fontWeight: 300, lineHeight: 1 }}>{countingDown}</span>
+              </div>
+            )}
+            {/* Edit icons — hidden during recording */}
+            {!isRecording && (
+              <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: '14px', zIndex: 10 }}>
+                <button onClick={onFlipCamera} style={{ background: 'rgba(0,0,0,0.45)', border: 'none', borderRadius: '50%', width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', backdropFilter: 'blur(8px)' }} aria-label="Flip camera">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 4v6h6"/><path d="M23 20v-6h-6"/>
+                    <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/>
+                  </svg>
+                </button>
+                <button onClick={onToggleTorch} style={{ background: torchOn ? 'rgba(251,191,36,0.35)' : 'rgba(0,0,0,0.45)', border: 'none', borderRadius: '50%', width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', backdropFilter: 'blur(8px)' }} aria-label="Toggle flash">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill={torchOn ? '#FBBF24' : 'none'} stroke={torchOn ? '#FBBF24' : '#fff'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                  </svg>
+                </button>
+                <button onClick={onCycleTimer} style={{ background: captureCountdown > 0 ? 'rgba(155,92,246,0.4)' : 'rgba(0,0,0,0.45)', border: 'none', borderRadius: '50%', width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', backdropFilter: 'blur(8px)' }} aria-label="Capture timer">
+                  <span style={{ color: captureCountdown > 0 ? '#C4B5FD' : '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, fontSize: '12px' }}>{captureCountdown === 0 ? 'Off' : `${captureCountdown}s`}</span>
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div style={{ position: 'absolute', inset: 0, padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', alignContent: 'start', marginTop: '80px' }}>
             {Array.from({ length: 9 }).map((_, i) => (
@@ -1914,15 +2087,16 @@ function StoryCreatorPanel({
           </>
         ) : tab === 'camera' ? (
           <button
-            onClick={onCapture}
+            onPointerDown={e => { e.currentTarget.style.transform = 'scale(0.93)'; onHoldStart() }}
+            onPointerUp={e => { e.currentTarget.style.transform = 'scale(1)'; onHoldEnd() }}
+            onPointerLeave={e => { e.currentTarget.style.transform = 'scale(1)'; onHoldEnd() }}
             style={{
               width: '72px', height: '72px', borderRadius: '50%',
-              border: '4px solid #fff', background: 'rgba(255,255,255,0.2)',
-              cursor: 'pointer', flexShrink: 0, transition: 'transform .1s',
+              border: isRecording ? '4px solid #ef4444' : '4px solid #fff',
+              background: isRecording ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.2)',
+              cursor: 'pointer', flexShrink: 0, transition: 'transform .1s, border-color .2s, background .2s',
             }}
-            onPointerDown={e => (e.currentTarget.style.transform = 'scale(0.93)')}
-            onPointerUp={e => (e.currentTarget.style.transform = 'scale(1)')}
-            aria-label="Capture photo"
+            aria-label="Tap for photo, hold for video"
           />
         ) : (
           <button
