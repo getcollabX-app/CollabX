@@ -463,6 +463,7 @@ export default function DiscoverPage() {
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
+  const [diagInfo, setDiagInfo] = useState<string | null>(null) // TEMP DEBUG
   const [exitDirection, setExitDirection] = useState(0)
 
   /*
@@ -777,6 +778,13 @@ export default function DiscoverPage() {
   useEffect(() => {
     if (!fetching) return
     const timeout = setTimeout(() => {
+      // TEMP DEBUG — run a raw fetch to diagnose connectivity on mobile PWA
+      const diagStart = Date.now()
+      fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/profiles?select=id&limit=1`, {
+        headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '' }
+      })
+        .then(r => setDiagInfo(`Raw fetch: ${r.status} in ${Date.now() - diagStart}ms`))
+        .catch(err => setDiagInfo(`Raw fetch FAILED: ${err.message}`))
       setFetching(false)
       console.warn('Discover fetch timed out, forcing loading false')
     }, 10000)
@@ -1191,6 +1199,19 @@ export default function DiscoverPage() {
       background: 'var(--bg)',
       userSelect: 'none',
     }}>
+
+      {/* TEMP DEBUG — diagnostic banner, only shown when 10s safety timeout fires */}
+      {diagInfo && (
+        <div style={{
+          position: 'fixed', top: '60px', left: '12px', right: '12px', zIndex: 9999,
+          background: 'rgba(239,68,68,0.95)', color: '#fff', padding: '10px 14px',
+          borderRadius: '10px', fontSize: '12px', fontFamily: 'monospace',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+        }}>
+          <span>{diagInfo}</span>
+          <button onClick={() => setDiagInfo(null)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '16px', cursor: 'pointer' }}>×</button>
+        </div>
+      )}
 
       {/* Full top bar */}
       <div className="discover-container" style={{
