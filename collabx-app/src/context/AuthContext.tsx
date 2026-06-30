@@ -229,20 +229,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleVisibility = async () => {
+      console.log('[VISIBILITY]', document.visibilityState, 'at', new Date().toISOString())
       if (document.visibilityState === 'hidden') {
         hiddenAtRef.current = Date.now()
+        console.log('[VISIBILITY] Tab hidden, timestamp recorded')
       } else if (document.visibilityState === 'visible' && hiddenAtRef.current) {
         const hiddenDuration = Date.now() - hiddenAtRef.current
+        console.log('[VISIBILITY] Tab visible again, hidden for', hiddenDuration, 'ms')
         hiddenAtRef.current = null
         if (hiddenDuration > 120000) {
+          console.log('[VISIBILITY] Triggering recovery — refreshing session and realtime')
           try {
             await supabase.auth.refreshSession()
+            console.log('[VISIBILITY] Session refreshed successfully')
             supabase.realtime.disconnect()
             setTimeout(() => supabase.realtime.connect(), 500)
+            console.log('[VISIBILITY] Realtime reconnect initiated')
           } catch (err) {
-            console.error('Failed to recover session after backgrounding:', err)
+            console.error('[VISIBILITY] Failed to recover session:', err)
             window.location.reload()
           }
+        } else {
+          console.log('[VISIBILITY] Duration below threshold, no recovery triggered')
         }
       }
     }
