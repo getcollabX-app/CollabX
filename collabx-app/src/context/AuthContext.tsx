@@ -101,8 +101,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isMounted            = useRef(true)
   const hadUserRef           = useRef(false)
   const intentionalSignOutRef = useRef(false)
-  const hiddenAtRef          = useRef<number | null>(null)
-
   async function fetchProfile(userId: string) {
     try {
       let { data, error } = await supabase
@@ -186,24 +184,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Tab backgrounding + window focus recovery: re-validate session and profile
   useEffect(() => {
-    let fallback: ReturnType<typeof setTimeout> | null = null
+    const hiddenAtRef_local = { current: null as number | null }
 
-    const onVisible = async () => {
-      if (document.visibilityState !== 'visible' || !isMounted.current) return
-      fallback = setTimeout(() => {
-        if (isMounted.current) setLoading(false)
-      }, 8000)
-      try {
-        await supabase.auth.refreshSession()
-      } catch {}
-      if (fallback) { clearTimeout(fallback); fallback = null }
-      if (isMounted.current) setLoading(false)
-    }
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef_local.current = Date.now()
+        return
+      }
 
-    const onFocus = async () => {
+      // Tab is now visible
       if (!isMounted.current) return
+
+      const hiddenDuration = hiddenAtRef_local.current ? Date.now() - hiddenAtRef_local.current : 0
+      hiddenAtRef_local.current = null
+
       try {
         const { data: { session } } = await supabase.auth.getSession()
         if (session?.user && isMounted.current) {
@@ -212,57 +207,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await fetchProfile(session.user.id)
         }
       } catch (err) {
-        console.error('onFocus session check failed:', err)
+        console.error('Visibility recovery failed:', err)
       } finally {
         if (isMounted.current) setLoading(false)
       }
-    }
 
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onFocus)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onFocus)
-      if (fallback) clearTimeout(fallback)
-    }
-  }, [])
-
-  useEffect(() => {
-    const handleVisibility = async () => {
-      console.log('[VISIBILITY]', document.visibilityState, 'at', new Date().toISOString())
-      if (document.visibilityState === 'hidden') {
-        hiddenAtRef.current = Date.now()
-        console.log('[VISIBILITY] Tab hidden, timestamp recorded')
-      } else if (document.visibilityState === 'visible' && hiddenAtRef.current) {
-        const hiddenDuration = Date.now() - hiddenAtRef.current
-        console.log('[VISIBILITY] Tab visible again, hidden for', hiddenDuration, 'ms')
-        hiddenAtRef.current = null
-        // Always verify session is still valid, regardless of duration
+      // Only force realtime reconnect after meaningful backgrounding
+      if (hiddenDuration > 30000) {
         try {
-          const { data: { session }, error } = await supabase.auth.getSession()
-          console.log('[VISIBILITY] Quick session check:', session ? 'valid' : 'MISSING', error ? error.message : 'no error')
+          supabase.realtime.disconnect()
+          setTimeout(() => supabase.realtime.connect(), 500)
         } catch (err) {
-          console.error('[VISIBILITY] Session check threw:', err)
-        }
-        if (hiddenDuration > 20000) {
-          console.log('[VISIBILITY] Triggering recovery — refreshing session and realtime')
-          try {
-            await supabase.auth.refreshSession()
-            console.log('[VISIBILITY] Session refreshed successfully')
-            supabase.realtime.disconnect()
-            setTimeout(() => supabase.realtime.connect(), 500)
-            console.log('[VISIBILITY] Realtime reconnect initiated')
-          } catch (err) {
-            console.error('[VISIBILITY] Failed to recover session:', err)
-            window.location.reload()
-          }
-        } else {
-          console.log('[VISIBILITY] Duration below threshold, no recovery triggered')
+          console.error('Realtime reconnect failed:', err)
         }
       }
     }
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => document.removeEventListener('visibilitychange', handleVisibility)
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', handleVisibilityChange)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', handleVisibilityChange)
+    }
   }, [])
 
   const signOut = async () => {
