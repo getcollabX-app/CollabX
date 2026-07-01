@@ -683,11 +683,13 @@ export default function MyProfilePage() {
     setReelErr('')
     try {
       const fd = new FormData()
-      fd.append('video', metadata.file, metadata.file.name)
+      const reelMime = metadata.file.type || 'video/mp4'
+      const reelExt = reelMime.toLowerCase().includes('webm') ? 'webm' : 'mp4'
+      fd.append('video', metadata.file, `reel.${reelExt}`)
       const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
       const streamJson = await streamRes.json()
       if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
-      await supabase.from('reels').insert({
+      const { error: reelInsertErr } = await supabase.from('reels').insert({
         creator_id: user!.id,
         video_url: streamJson.hlsUrl,
         thumbnail_url: streamJson.thumbnailUrl,
@@ -703,6 +705,7 @@ export default function MyProfilePage() {
         original_volume: metadata.originalVolume,
         music_volume: metadata.musicVolume,
       } as any)
+      if (reelInsertErr) throw new Error(reelInsertErr.message)
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user!.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])
       setReelsCount(((fresh as any[]) ?? []).length)
@@ -725,11 +728,14 @@ export default function MyProfilePage() {
     setReelErr('')
     try {
       const fd = new FormData()
-      fd.append('video', reelFile, reelFile.name)
+      const directMime = reelFile.type || 'video/mp4'
+      const directExt = directMime.toLowerCase().includes('webm') ? 'webm' : 'mp4'
+      fd.append('video', reelFile, `reel.${directExt}`)
       const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
       const streamJson = await streamRes.json()
       if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
-      await supabase.from('reels').insert({ creator_id: user.id, video_url: streamJson.hlsUrl, thumbnail_url: streamJson.thumbnailUrl, caption: reelCaption || null, token_count: 0 } as any)
+      const { error: directInsertErr } = await supabase.from('reels').insert({ creator_id: user.id, video_url: streamJson.hlsUrl, thumbnail_url: streamJson.thumbnailUrl, caption: reelCaption || null, token_count: 0 } as any)
+      if (directInsertErr) throw new Error(directInsertErr.message)
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])
       setReelsCount(((fresh as any[]) ?? []).length)
@@ -2064,6 +2070,7 @@ function StoryCreatorPanel({
         {/* Caption overlay (when preview is showing) */}
         {capture && (
           <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '16px', background: 'linear-gradient(transparent, rgba(0,0,0,0.6))' }}>
+            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '4px', letterSpacing: '0.5px' }}>Caption</div>
             <input
               type="text"
               value={caption}
