@@ -312,13 +312,20 @@ function MessagesPage() {
       return { ...conv, otherProfile: p }
     }))
 
-    setConversations(enriched)
+    const { data: msgRows } = await supabase
+      .from('messages')
+      .select('conversation_id')
+      .in('conversation_id', enriched.map(c => c.id))
+    const convIdsWithMessages = new Set((msgRows ?? []).map((r: any) => r.conversation_id))
+    const withMessages = enriched.filter(c => convIdsWithMessages.has(c.id))
+
+    setConversations(withMessages)
     setLoadingConvs(false)
-    if (enriched.length > 0) {
+    if (withMessages.length > 0) {
       try {
         const existingRaw = localStorage.getItem('cx_chat_cache')
         const existing = existingRaw ? JSON.parse(existingRaw) : {}
-        localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
+        localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: withMessages, savedAt: Date.now() }))
       } catch {}
     }
 

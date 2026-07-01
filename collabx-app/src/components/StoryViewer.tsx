@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
@@ -52,6 +53,7 @@ export default function StoryViewer({
   onAllViewed,
   onAddStory,
 }: StoryViewerProps) {
+  const router = useRouter()
   const { user } = useAuth()
   const [currentIdx, setCurrentIdx] = useState(0)
   const [progress, setProgress] = useState(0)
@@ -307,7 +309,10 @@ export default function StoryViewer({
         }}
       >
         {/* Creator info */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto', cursor: 'pointer' }}
+          onClick={() => { onClose(); router.push(`/profile/${creatorId}`) }}
+        >
           <div
             style={{
               width: '32px',
@@ -539,7 +544,7 @@ export default function StoryViewer({
         <div
           style={{
             position: 'absolute',
-            bottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+            bottom: 'calc(env(safe-area-inset-bottom) + 76px)',
             left: '14px',
             right: '14px',
             zIndex: 10,
@@ -614,7 +619,7 @@ export default function StoryViewer({
         <div
           style={{
             position: 'absolute',
-            bottom: 'calc(env(safe-area-inset-bottom) + 68px)',
+            bottom: 'calc(env(safe-area-inset-bottom) + 128px)',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 11,
