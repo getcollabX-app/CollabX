@@ -1222,8 +1222,8 @@ export default function DiscoverPage() {
                       } as React.CSSProperties}
                     >
                       {c.profiles.bio}
-                      {!bioExpanded && <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px' }}> …more</span>}
-                      {bioExpanded && <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px' }}> less</span>}
+                      {!bioExpanded && c.profiles.bio.length > 120 && <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px' }}> …more</span>}
+                      {bioExpanded  && c.profiles.bio.length > 120 && <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px' }}> less</span>}
                     </p>
                   )}
                   {(c.categories ?? []).length > 0 && (
