@@ -2138,6 +2138,10 @@ function StoryCreatorPanel({
               border: isRecording ? '4px solid #ef4444' : '4px solid #fff',
               background: isRecording ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.2)',
               cursor: 'pointer', flexShrink: 0, transition: 'transform .1s, border-color .2s, background .2s',
+              userSelect: 'none' as const,
+              WebkitUserSelect: 'none' as const,
+              WebkitTouchCallout: 'none' as const,
+              touchAction: 'none',
             }}
             aria-label="Tap for photo, hold for video"
           />
