@@ -720,7 +720,9 @@ export default function MyProfilePage() {
       setReelsCount(((fresh as any[]) ?? []).length)
       showToastMsg('Reel shared!')
     } catch (e: any) {
-      setReelErr(e?.message ?? 'Upload failed')
+      const msg = e?.message ?? 'Upload failed'
+      setReelErr(msg)
+      showToastMsg(msg)
     } finally {
       setReelUploading(false)
     }
@@ -758,7 +760,9 @@ export default function MyProfilePage() {
       setReelCaption('')
       showToastMsg('Reel shared!')
     } catch (e: any) {
-      setReelErr(e?.message ?? 'Upload failed')
+      const msg = e?.message ?? 'Upload failed'
+      setReelErr(msg)
+      showToastMsg(msg)
     } finally {
       setReelUploading(false)
     }
