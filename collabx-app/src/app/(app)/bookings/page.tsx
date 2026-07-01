@@ -888,8 +888,7 @@ function BookingsContent() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
-  if (loading) return <AuthLoadingScreen />
-  if (fetching) return null
+  if (loading || fetching) return <AuthLoadingScreen />
 
   if (fetchError) return (
     <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>

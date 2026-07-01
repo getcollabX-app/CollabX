@@ -153,8 +153,7 @@ export default function CreatorDashboardPage() {
     })()
   }, [user, isCreator])
 
-  if (loading) return <AuthLoadingScreen />
-  if (fetching) return null
+  if (loading || fetching) return <AuthLoadingScreen />
   if (!user || !profile || !isCreator) return null
 
   const boostActive = isBoosted && !!boostExpiresAt && new Date(boostExpiresAt) > new Date()
