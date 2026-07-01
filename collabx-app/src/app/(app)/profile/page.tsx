@@ -2014,9 +2014,8 @@ function StoryCreatorPanel({
             />
             {/* Recording indicator */}
             {isRecording && (
-              <div style={{ position: 'absolute', top: '70px', left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(0,0,0,0.6)', borderRadius: '20px', padding: '4px 14px', zIndex: 5 }}>
+              <div style={{ position: 'absolute', top: '70px', left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', background: 'rgba(0,0,0,0.6)', borderRadius: '20px', padding: '6px 10px', zIndex: 5 }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444', flexShrink: 0 }} />
-                <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{recordingSeconds}s</span>
               </div>
             )}
             {/* Countdown overlay */}
@@ -2142,14 +2141,14 @@ function StoryCreatorPanel({
           </>
         ) : tab === 'camera' ? (
           <button
-            onPointerDown={e => { e.currentTarget.style.transform = 'scale(0.93)'; onHoldStart() }}
+            onPointerDown={e => { e.currentTarget.style.transform = 'scale(1.15)'; onHoldStart() }}
             onPointerUp={e => { e.currentTarget.style.transform = 'scale(1)'; onHoldEnd() }}
             onPointerLeave={e => { e.currentTarget.style.transform = 'scale(1)'; onHoldEnd() }}
             style={{
               width: '72px', height: '72px', borderRadius: '50%',
               border: isRecording ? '4px solid #ef4444' : '4px solid #fff',
               background: isRecording ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.2)',
-              cursor: 'pointer', flexShrink: 0, transition: 'transform .1s, border-color .2s, background .2s',
+              cursor: 'pointer', flexShrink: 0, transition: 'transform 0.15s ease, border-color .2s, background .2s',
               userSelect: 'none' as const,
               WebkitUserSelect: 'none' as const,
               WebkitTouchCallout: 'none' as const,
