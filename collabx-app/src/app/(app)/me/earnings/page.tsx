@@ -70,7 +70,7 @@ export default function EarningsPage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_earnings_cache')
+      const cached = localStorage.getItem('cx_earnings_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -112,7 +112,7 @@ export default function EarningsPage() {
     setTransactions(displayTxns)
     txOffset.current = Math.min(txns.length, 20)
     try {
-      sessionStorage.setItem('cx_earnings_cache', JSON.stringify({
+      localStorage.setItem('cx_earnings_cache', JSON.stringify({
         balance: (tokRes.data as any)?.balance ?? 0,
         totalEarned: (tokRes.data as any)?.total_earned ?? 0,
         transactions: displayTxns,

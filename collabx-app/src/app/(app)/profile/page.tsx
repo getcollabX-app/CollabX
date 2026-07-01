@@ -354,7 +354,7 @@ export default function MyProfilePage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_profile_cache')
+      const cached = localStorage.getItem('cx_profile_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -798,7 +798,7 @@ export default function MyProfilePage() {
     }
 
     try {
-      sessionStorage.setItem('cx_profile_cache', JSON.stringify({
+      localStorage.setItem('cx_profile_cache', JSON.stringify({
         userType: profile.user_type,
         tokenBalance: (tokensRes.data as any)?.balance ?? 0,
         fansCount: (fansRes as any).count ?? 0,

@@ -20,7 +20,7 @@ export default function ArchivePage() {
   const [selected, setSelected] = useState<Story | null>(null)
   const [fetching, setFetching] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_archive_cache')
+      const cached = localStorage.getItem('cx_archive_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.stories) && parsed.stories.length > 0) return false
@@ -37,7 +37,7 @@ export default function ArchivePage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_archive_cache')
+      const cached = localStorage.getItem('cx_archive_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -82,7 +82,7 @@ export default function ArchivePage() {
       setStories(freshStories)
       if (freshStories.length > 0) {
         try {
-          sessionStorage.setItem('cx_archive_cache', JSON.stringify({ stories: freshStories, savedAt: Date.now() }))
+          localStorage.setItem('cx_archive_cache', JSON.stringify({ stories: freshStories, savedAt: Date.now() }))
         } catch {}
       }
     } catch (e: any) {

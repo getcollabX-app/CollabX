@@ -26,7 +26,7 @@ export default function CreatorDashboardPage() {
 
   const [fetching, setFetching] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_dashboard_cache')
+      const cached = localStorage.getItem('cx_dashboard_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && parsed.totalEarned !== undefined) return false
@@ -55,7 +55,7 @@ export default function CreatorDashboardPage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_dashboard_cache')
+      const cached = localStorage.getItem('cx_dashboard_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -143,7 +143,7 @@ export default function CreatorDashboardPage() {
 
       setFetching(false)
       try {
-        sessionStorage.setItem('cx_dashboard_cache', JSON.stringify({
+        localStorage.setItem('cx_dashboard_cache', JSON.stringify({
           totalEarned: _totalEarned, inEscrow: _inEscrow, totalBookings: _totalBookings,
           rosterSize: _rosterSize, statusCounts: _statusCounts, isBoosted: _isBoosted,
           boostExpiresAt: _boostExpiresAt, recentBookings: _recentBookings, recentTxns: _recentTxns,

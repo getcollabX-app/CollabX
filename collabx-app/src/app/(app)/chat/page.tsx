@@ -45,7 +45,7 @@ function MessagesPage() {
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
   const [loadingConvs, setLoadingConvs] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_chat_cache')
+      const cached = localStorage.getItem('cx_chat_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.conversations) && parsed.conversations.length > 0) return false
@@ -68,7 +68,7 @@ function MessagesPage() {
   const hasHydratedFromCacheRef = useRef(false)
   const [loadingStories, setLoadingStories] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_chat_cache')
+      const cached = localStorage.getItem('cx_chat_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.rosterCreators) && parsed.rosterCreators.length > 0) return false
@@ -105,7 +105,7 @@ function MessagesPage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_chat_cache')
+      const cached = localStorage.getItem('cx_chat_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -255,9 +255,9 @@ function MessagesPage() {
       setRosterCreators(creators)
       if (creators.length > 0) {
         try {
-          const existingRaw = sessionStorage.getItem('cx_chat_cache')
+          const existingRaw = localStorage.getItem('cx_chat_cache')
           const existing = existingRaw ? JSON.parse(existingRaw) : {}
-          sessionStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, rosterCreators: creators, savedAt: Date.now() }))
+          localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, rosterCreators: creators, savedAt: Date.now() }))
         } catch {}
       }
     } catch (e) {
@@ -316,9 +316,9 @@ function MessagesPage() {
     setLoadingConvs(false)
     if (enriched.length > 0) {
       try {
-        const existingRaw = sessionStorage.getItem('cx_chat_cache')
+        const existingRaw = localStorage.getItem('cx_chat_cache')
         const existing = existingRaw ? JSON.parse(existingRaw) : {}
-        sessionStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
+        localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
       } catch {}
     }
 

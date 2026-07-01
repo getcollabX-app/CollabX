@@ -412,7 +412,7 @@ export default function DiscoverPage() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [fetching, setFetching] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_discover_cache')
+      const cached = localStorage.getItem('cx_discover_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) return false
@@ -507,10 +507,10 @@ export default function DiscoverPage() {
   const doFetch = async () => {
     // Proactive reload if page was hidden for 60s+ — skip wasted query wait entirely
     const lastHiddenKey = 'cx_last_hidden_at'
-    const lastHidden = sessionStorage.getItem(lastHiddenKey)
+    const lastHidden = localStorage.getItem(lastHiddenKey)
     if (lastHidden) {
       const hiddenMs = Date.now() - parseInt(lastHidden, 10)
-      sessionStorage.removeItem(lastHiddenKey)
+      localStorage.removeItem(lastHiddenKey)
       if (hiddenMs > 60000) {
         console.warn('Page was hidden for', hiddenMs, 'ms — client may be stale, reloading proactively')
         window.location.reload()
@@ -579,7 +579,7 @@ export default function DiscoverPage() {
         setCreators(filtered)
       }
       try {
-        sessionStorage.setItem('cx_discover_cache', JSON.stringify({
+        localStorage.setItem('cx_discover_cache', JSON.stringify({
           creators: result,
           rosterIds: Array.from(rosterIds),
           savedAt: Date.now(),
@@ -632,7 +632,7 @@ export default function DiscoverPage() {
       setCreators(fallbackFinal)
     }
     try {
-      sessionStorage.setItem('cx_discover_cache', JSON.stringify({
+      localStorage.setItem('cx_discover_cache', JSON.stringify({
         creators: fallbackFiltered,
         rosterIds: Array.from(rosterIds),
         savedAt: Date.now(),
@@ -643,7 +643,7 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_discover_cache')
+      const cached = localStorage.getItem('cx_discover_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         const ageMs = Date.now() - parsed.savedAt
@@ -662,7 +662,7 @@ export default function DiscoverPage() {
   useEffect(() => {
     const recordHidden = () => {
       if (document.visibilityState === 'hidden') {
-        sessionStorage.setItem('cx_last_hidden_at', String(Date.now()))
+        localStorage.setItem('cx_last_hidden_at', String(Date.now()))
       }
     }
     document.addEventListener('visibilitychange', recordHidden)

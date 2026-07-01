@@ -736,7 +736,7 @@ function BookingsContent() {
   const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
   const [fetching, setFetching]         = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_bookings_cache')
+      const cached = localStorage.getItem('cx_bookings_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.bookings) && parsed.bookings.length > 0) return false
@@ -758,7 +758,7 @@ function BookingsContent() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_bookings_cache')
+      const cached = localStorage.getItem('cx_bookings_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -855,7 +855,7 @@ function BookingsContent() {
     setFetching(false)
     if (allBookings.length > 0) {
       try {
-        sessionStorage.setItem('cx_bookings_cache', JSON.stringify({ bookings: allBookings, profiles: profilesMap, savedAt: Date.now() }))
+        localStorage.setItem('cx_bookings_cache', JSON.stringify({ bookings: allBookings, profiles: profilesMap, savedAt: Date.now() }))
       } catch {}
     }
   }

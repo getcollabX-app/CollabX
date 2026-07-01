@@ -1038,7 +1038,7 @@ export default function FeedPage() {
   const [hasRoster, setHasRoster] = useState(false)
   const [feedLoading, setFeedLoading] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_feed_cache')
+      const cached = localStorage.getItem('cx_feed_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.reels) && parsed.reels.length > 0) return false
@@ -1229,7 +1229,7 @@ export default function FeedPage() {
           setReels(mapped)
           if (mapped.length > 0) {
             try {
-              sessionStorage.setItem('cx_feed_cache', JSON.stringify({
+              localStorage.setItem('cx_feed_cache', JSON.stringify({
                 reels: mapped,
                 hasRoster: true,
                 rosterIds: rosterIdsRef.current,
@@ -1249,7 +1249,7 @@ export default function FeedPage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_feed_cache')
+      const cached = localStorage.getItem('cx_feed_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt

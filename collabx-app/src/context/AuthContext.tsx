@@ -96,14 +96,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile]       = useState<Profile | null>(null)
   const [loading, setLoading]       = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_auth_profile')
+      const cached = localStorage.getItem('cx_auth_profile')
       if (cached) {
         const p = JSON.parse(cached)
-        if (
-          p?.savedAt &&
-          p?.profile &&
-          Date.now() - p.savedAt < 10 * 60 * 1000
-        ) return false
+        if (p?.profile && p?.userId) return false
       }
     } catch {}
     return true
@@ -145,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProfile(data as Profile)
           setTier(getTier((data as any).lifetime_spend ?? 0))
           try {
-            sessionStorage.setItem('cx_auth_profile', JSON.stringify({ userId, profile: data, savedAt: Date.now() }))
+            localStorage.setItem('cx_auth_profile', JSON.stringify({ userId, profile: data, savedAt: Date.now() }))
           } catch {}
         } else {
           setProfile(null)
@@ -179,7 +175,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (event === 'INITIAL_SESSION') {
             let hitCache = false
             try {
-              const raw = sessionStorage.getItem('cx_auth_profile')
+              const raw = localStorage.getItem('cx_auth_profile')
               if (raw) {
                 const cached = JSON.parse(raw)
                 if (
@@ -279,7 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     intentionalSignOutRef.current = true
     hadUserRef.current = false
-    try { sessionStorage.removeItem('cx_auth_profile') } catch {}
+    try { localStorage.removeItem('cx_auth_profile') } catch {}
     await supabase.auth.signOut()
     setUser(null)
     setSession(null)

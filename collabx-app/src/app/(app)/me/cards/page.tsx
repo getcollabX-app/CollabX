@@ -67,7 +67,7 @@ export default function ManageCardsPage() {
   const [cardErr, setCardErr] = useState<string[]>(Array(6).fill(''))
   const [pageLoading, setPageLoading] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('cx_cards_cache')
+      const cached = localStorage.getItem('cx_cards_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.cardUrls) && parsed.cardUrls.length > 0) return false
@@ -87,7 +87,7 @@ export default function ManageCardsPage() {
 
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('cx_cards_cache')
+      const cached = localStorage.getItem('cx_cards_cache')
       if (cached) {
         const p = JSON.parse(cached)
         const ageMs = Date.now() - p.savedAt
@@ -119,7 +119,7 @@ export default function ManageCardsPage() {
     setCardStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
     setPageLoading(false)
     try {
-      sessionStorage.setItem('cx_cards_cache', JSON.stringify({ cardUrls: arr, savedAt: Date.now() }))
+      localStorage.setItem('cx_cards_cache', JSON.stringify({ cardUrls: arr, savedAt: Date.now() }))
     } catch {}
   }
 
