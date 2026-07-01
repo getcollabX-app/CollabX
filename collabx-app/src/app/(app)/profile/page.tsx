@@ -12,6 +12,7 @@ import type { VideoMetadata } from '@/components/VideoEditor'
 import MediaViewer from '@/components/MediaViewer'
 import { isVideoUrl } from '@/components/MediaViewer'
 import type { MediaItem } from '@/components/MediaViewer'
+import { DollarSign, LayoutDashboard, CalendarDays, CreditCard, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -1134,12 +1135,12 @@ export default function MyProfilePage() {
         ) : (
           <div>
             {isCreator && ([
-              { label: 'Earnings', href: '/me/earnings', icon: '💰' },
-              { label: 'Dashboard', href: '/me/dashboard', icon: '📊' },
-              { label: 'Manage Bookings', href: '/me/bookings', icon: '📅' },
-              { label: 'Manage Cards', href: '/me/cards', icon: '🗂️' },
-              { label: 'Archive', href: '/me/archive', icon: '📦' },
-            ] as { label: string; href: string; icon: string }[]).map(({ label, href, icon }) => (
+              { label: 'Earnings',        href: '/me/earnings', icon: <DollarSign size={16} strokeWidth={1.6} /> },
+              { label: 'Dashboard',       href: '/me/dashboard', icon: <LayoutDashboard size={16} strokeWidth={1.6} /> },
+              { label: 'Manage Bookings', href: '/me/bookings', icon: <CalendarDays size={16} strokeWidth={1.6} /> },
+              { label: 'Manage Cards',    href: '/me/cards', icon: <CreditCard size={16} strokeWidth={1.6} /> },
+              { label: 'Archive',         href: '/me/archive', icon: <Archive size={16} strokeWidth={1.6} /> },
+            ] as { label: string; href: string; icon: React.ReactNode }[]).map(({ label, href, icon }) => (
               <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
@@ -1149,9 +1150,9 @@ export default function MyProfilePage() {
               </button>
             ))}
             {([
-              { label: 'Edit Information', href: '/me/edit', icon: '✏️' },
-              { label: 'Change Preferences', href: '/me/preferences', icon: '⚙️' },
-            ] as { label: string; href: string; icon: string }[]).map(({ label, href, icon }) => (
+              { label: 'Edit Information',    href: '/me/edit', icon: <UserPen size={16} strokeWidth={1.6} /> },
+              { label: 'Change Preferences', href: '/me/preferences', icon: <SlidersHorizontal size={16} strokeWidth={1.6} /> },
+            ] as { label: string; href: string; icon: React.ReactNode }[]).map(({ label, href, icon }) => (
               <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
@@ -1164,20 +1165,20 @@ export default function MyProfilePage() {
             <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
               style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                <span style={{ width: '22px', textAlign: 'center' }}>🎧</span>Contact Support
+                <span style={{ width: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Headphones size={16} strokeWidth={1.6} /></span>Contact Support
               </span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
             </button>
             <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
               style={{ width: '100%', display: 'flex', alignItems: 'center', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                <span style={{ width: '22px', textAlign: 'center' }}>🚪</span>Sign Out
+                <span style={{ width: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LogOut size={16} strokeWidth={1.6} /></span>Sign Out
               </span>
             </button>
             <button onClick={() => { setShowManageAccount(true); setMaEmail(''); setMaEmailSent(false); setMaPassword(''); setMaPasswordConfirm(''); setMaPasswordSaved(false); setMaDeleteInput(''); setMaError('') }}
               style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                <span style={{ width: '22px', textAlign: 'center' }}>⚙️</span>Manage Account
+                <span style={{ width: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SlidersHorizontal size={16} strokeWidth={1.6} /></span>Manage Account
               </span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
             </button>
