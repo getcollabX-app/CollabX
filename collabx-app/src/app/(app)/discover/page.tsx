@@ -410,7 +410,16 @@ export default function DiscoverPage() {
 
   const [creators, setCreators] = useState<Creator[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [fetching, setFetching] = useState(true)
+  const [fetching, setFetching] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_discover_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [fetchError, setFetchError] = useState(false)
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null)
   const [setupBannerDismissed, setSetupBannerDismissed] = useState(false)

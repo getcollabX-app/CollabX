@@ -43,7 +43,16 @@ function MessagesPage() {
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
-  const [loadingConvs, setLoadingConvs] = useState(true)
+  const [loadingConvs, setLoadingConvs] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_chat_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.conversations) && parsed.conversations.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [fetchError, setFetchError] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
@@ -57,7 +66,16 @@ function MessagesPage() {
   const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
   const rosterCreatorIdsRef = useRef(new Set<string>())
   const hasHydratedFromCacheRef = useRef(false)
-  const [loadingStories, setLoadingStories] = useState(true)
+  const [loadingStories, setLoadingStories] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_chat_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.rosterCreators) && parsed.rosterCreators.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [viewedInSession, setViewedInSession] = useState<Set<string>>(new Set())
   const [creatorStories, setCreatorStories] = useState<Record<string, Story[]>>({})
   const [storyViewerData, setStoryViewerData] = useState<{ stories: Story[]; name: string; avatar: string | null; creatorId: string } | null>(null)

@@ -1036,7 +1036,16 @@ export default function FeedPage() {
   const [likeDelta, setLikeDelta] = useState<Record<string, number>>({})
   const [tokenBalance, setTokenBalance] = useState(0)
   const [hasRoster, setHasRoster] = useState(false)
-  const [feedLoading, setFeedLoading] = useState(true)
+  const [feedLoading, setFeedLoading] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_feed_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.reels) && parsed.reels.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [loadingMore, setLoadingMore] = useState(false)
 
   // ── Optimistic UI

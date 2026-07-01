@@ -24,7 +24,16 @@ export default function CreatorDashboardPage() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
 
-  const [fetching, setFetching] = useState(true)
+  const [fetching, setFetching] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_dashboard_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && parsed.totalEarned !== undefined) return false
+      }
+    } catch {}
+    return true
+  })
   const hasHydratedFromCacheRef = useRef(false)
   const [totalEarned, setTotalEarned] = useState(0)
   const [inEscrow, setInEscrow] = useState(0)

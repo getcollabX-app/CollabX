@@ -65,7 +65,16 @@ export default function ManageCardsPage() {
   const [cardUrls, setCardUrls] = useState<string[]>(Array(6).fill(''))
   const [cardStatus, setCardStatus] = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
   const [cardErr, setCardErr] = useState<string[]>(Array(6).fill(''))
-  const [pageLoading, setPageLoading] = useState(true)
+  const [pageLoading, setPageLoading] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_cards_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.cardUrls) && parsed.cardUrls.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [toast, setToast] = useState<string | null>(null)
   const [optionsSlot, setOptionsSlot] = useState<number | null>(null)
   const cardUrlsRef = useRef<string[]>(Array(6).fill(''))

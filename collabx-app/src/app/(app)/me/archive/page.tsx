@@ -18,7 +18,16 @@ export default function ArchivePage() {
   const { user, loading } = useAuth()
   const [stories, setStories] = useState<Story[]>([])
   const [selected, setSelected] = useState<Story | null>(null)
-  const [fetching, setFetching] = useState(true)
+  const [fetching, setFetching] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_archive_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.stories) && parsed.stories.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [fetchError, setFetchError] = useState<string | null>(null)
   const hasHydratedFromCacheRef = useRef(false)
 

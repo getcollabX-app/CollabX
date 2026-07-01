@@ -734,7 +734,16 @@ function BookingsContent() {
   const [bookings, setBookings]         = useState<Booking[]>([])
   const [profiles, setProfiles]         = useState<Record<string, Profile>>({})
   const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
-  const [fetching, setFetching]         = useState(true)
+  const [fetching, setFetching]         = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_bookings_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.bookings) && parsed.bookings.length > 0) return false
+      }
+    } catch {}
+    return true
+  })
   const [fetchError, setFetchError]     = useState(false)
   const lastFetchRef = useRef(Date.now())
   const fetchAllRef = useRef<() => void>(() => {})
