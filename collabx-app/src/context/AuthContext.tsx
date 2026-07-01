@@ -94,7 +94,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession]       = useState<Session | null>(null)
   const [user,    setUser]          = useState<User | null>(null)
   const [profile, setProfile]       = useState<Profile | null>(null)
-  const [loading, setLoading]       = useState(true)
+  const [loading, setLoading]       = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('cx_auth_profile')
+      if (cached) {
+        const p = JSON.parse(cached)
+        if (
+          p?.savedAt &&
+          p?.profile &&
+          Date.now() - p.savedAt < 10 * 60 * 1000
+        ) return false
+      }
+    } catch {}
+    return true
+  })
   const [sessionExpired, setSessionExpired] = useState(false)
   const [tier, setTier]             = useState<string>('Member')
   const router               = useRouter()
