@@ -78,6 +78,19 @@ export default function BottomNav() {
   const [chatDot, setChatDot] = useState(false)
 
   useEffect(() => {
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        // Force reflow to fix iOS fixed-position glitch after bfcache restore
+        document.body.style.display = 'none'
+        void document.body.offsetHeight
+        document.body.style.display = ''
+      }
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [])
+
+  useEffect(() => {
     if (!user?.id) { setChatDot(false); return }
     const checkChatDot = async () => {
       try {
@@ -186,6 +199,7 @@ export default function BottomNav() {
           borderTop: '1px solid var(--border)',
           display: 'flex', alignItems: 'stretch',
           paddingBottom: 'env(safe-area-inset-bottom)',
+          transform: 'translateZ(0)',
         }}
       >
         {NAV_ITEMS.map(({ href, label, icon }) => {
