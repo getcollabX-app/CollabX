@@ -538,7 +538,7 @@ export default function StoryViewer({
       {!isOwnStory && (
         <div
           style={{
-            position: 'fixed',
+            position: 'absolute',
             bottom: 'calc(env(safe-area-inset-bottom) + 16px)',
             left: '14px',
             right: '14px',
@@ -613,7 +613,7 @@ export default function StoryViewer({
       {replySent && (
         <div
           style={{
-            position: 'fixed',
+            position: 'absolute',
             bottom: 'calc(env(safe-area-inset-bottom) + 68px)',
             left: '50%',
             transform: 'translateX(-50%)',
