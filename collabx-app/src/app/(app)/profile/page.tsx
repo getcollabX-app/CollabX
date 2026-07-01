@@ -514,20 +514,25 @@ export default function MyProfilePage() {
   const startVideoRecording = () => {
     if (!cameraStreamRef.current) return
     recordedChunksRef.current = []
-    const mimeType = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm']
-      .find(t => MediaRecorder.isTypeSupported(t)) ?? ''
+    const mimeType = MediaRecorder.isTypeSupported('video/mp4')
+      ? 'video/mp4'
+      : MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : 'video/webm'
     let mr: MediaRecorder
     try {
-      mr = new MediaRecorder(cameraStreamRef.current, mimeType ? { mimeType } : {})
+      mr = new MediaRecorder(cameraStreamRef.current, { mimeType })
     } catch {
       try { mr = new MediaRecorder(cameraStreamRef.current) } catch { return }
     }
     mr.ondataavailable = (e) => { if (e.data.size > 0) recordedChunksRef.current.push(e.data) }
     mr.onstop = () => {
-      const type = mr.mimeType || 'video/webm'
+      // mr.mimeType can be empty on some iOS versions even after a successful recording;
+      // fall back to the type we requested rather than defaulting to webm incorrectly
+      const type = mr.mimeType || mimeType
       const blob = new Blob(recordedChunksRef.current, { type })
       const ext = type.includes('mp4') ? 'mp4' : 'webm'
-      const file = new File([blob], `story-${Date.now()}.${ext}`, { type })
+      const file = new File([blob], `story.${ext}`, { type })
       setIsRecording(false)
       setRecordingSeconds(0)
       stopCamera()
