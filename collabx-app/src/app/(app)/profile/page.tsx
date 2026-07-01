@@ -692,8 +692,12 @@ export default function MyProfilePage() {
       const reelExt = reelMime.toLowerCase().includes('webm') ? 'webm' : 'mp4'
       fd.append('video', metadata.file, `reel.${reelExt}`)
       const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
+      if (!streamRes.ok) {
+        const errBody = await streamRes.text()
+        console.error('Cloudflare upload failed:', streamRes.status, errBody)
+        throw new Error(`Upload failed: ${streamRes.status} ${errBody}`)
+      }
       const streamJson = await streamRes.json()
-      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
       const { error: reelInsertErr } = await supabase.from('reels').insert({
         creator_id: user!.id,
         video_url: streamJson.hlsUrl,
@@ -737,8 +741,12 @@ export default function MyProfilePage() {
       const directExt = directMime.toLowerCase().includes('webm') ? 'webm' : 'mp4'
       fd.append('video', reelFile, `reel.${directExt}`)
       const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
+      if (!streamRes.ok) {
+        const errBody = await streamRes.text()
+        console.error('Cloudflare upload failed:', streamRes.status, errBody)
+        throw new Error(`Upload failed: ${streamRes.status} ${errBody}`)
+      }
       const streamJson = await streamRes.json()
-      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
       const { error: directInsertErr } = await supabase.from('reels').insert({ creator_id: user.id, video_url: streamJson.hlsUrl, thumbnail_url: streamJson.thumbnailUrl, caption: reelCaption || null, token_count: 0 } as any)
       if (directInsertErr) throw new Error(directInsertErr.message)
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user.id).order('created_at', { ascending: false })

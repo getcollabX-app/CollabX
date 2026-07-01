@@ -764,7 +764,7 @@ function MessagesPage() {
 
       {/* Chat pane overlay */}
       {mobileView === 'chat' && selectedConv && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
           {/* Header */}
           <div
             onClick={() => router.push(`/profile/${selectedConv.otherProfile?.id}`)}
@@ -851,16 +851,18 @@ function MessagesPage() {
                             }
                           </div>
                         )}
-                        <div style={{
-                          padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
-                          background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                          color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
-                          borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                          border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                          fontFamily: 'Space Grotesk, sans-serif',
-                        }}>
-                          {msg.content}
-                        </div>
+                        {msg.content ? (
+                          <div style={{
+                            padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
+                            background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                            color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
+                            borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                            border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
+                            fontFamily: 'Space Grotesk, sans-serif',
+                          }}>
+                            {msg.content}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                   ) : (
@@ -872,7 +874,22 @@ function MessagesPage() {
                       border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
                       fontFamily: 'Space Grotesk, sans-serif',
                     }}>
-                      {msg.content}
+                      {msg.content ? (
+                        <span>{msg.content}</span>
+                      ) : msg.payload?.type === 'story_reply' ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          {msg.payload.story_thumbnail_url && (
+                            <img
+                              src={msg.payload.story_thumbnail_url}
+                              alt=""
+                              style={{ width: '60px', height: '80px', objectFit: 'cover', borderRadius: '6px' }}
+                            />
+                          )}
+                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                            Replied to your story
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                   )}
                   {msg.failed ? (
