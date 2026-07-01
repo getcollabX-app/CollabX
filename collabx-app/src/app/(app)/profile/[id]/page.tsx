@@ -219,7 +219,7 @@ function PublicProfilePage() {
   const params = useParams()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const profileId = params?.id as string
+  const profileId = typeof params?.id === 'string' ? params.id : null
   const { user, profile: viewerProfile, loading: authLoading } = useAuth()
 
   const [creator, setCreator] = useState<CreatorProfile | null>(null)
@@ -236,8 +236,8 @@ function PublicProfilePage() {
   const [inRoster, setInRoster] = useState<boolean | null>(null)
   const [hasAccess, setHasAccess] = useState(false)
 
-  const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
+  const [loading, setLoading] = useState(!!profileId)
+  const [notFound, setNotFound] = useState(!profileId)
   const [activeTab, setActiveTab] = useState<'vault' | 'reels' | 'tagged'>('vault')
   const [bioExpanded, setBioExpanded] = useState(false)
   const [toast, setToast] = useState('')
