@@ -545,6 +545,9 @@ export default function StoryViewer({
             zIndex: 10,
           }}
           onClick={e => e.stopPropagation()}
+          onTouchStart={e => e.stopPropagation()}
+          onTouchEnd={e => e.stopPropagation()}
+          onTouchMove={e => e.stopPropagation()}
         >
           <div
             style={{
@@ -575,6 +578,8 @@ export default function StoryViewer({
                 color: '#fff',
                 fontSize: '14px',
                 fontFamily: 'Space Grotesk, sans-serif',
+                userSelect: 'text',
+                WebkitUserSelect: 'text',
               }}
             />
             <button
