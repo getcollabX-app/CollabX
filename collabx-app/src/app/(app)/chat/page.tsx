@@ -125,12 +125,23 @@ function MessagesPage() {
   }, [])
 
   useEffect(() => {
-    if (user) {
-      fetchConversations()
-      fetchRosterStories()
-    }
+    if (!user) return
+    fetchConversations()
+    fetchRosterStories()
+    const convChannel = supabase
+      .channel('new-conversations')
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'conversations',
+        filter: `participant_1=eq.${user.id}`,
+      }, () => { fetchConversations() })
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'conversations',
+        filter: `participant_2=eq.${user.id}`,
+      }, () => { fetchConversations() })
+      .subscribe()
+    return () => { supabase.removeChannel(convChannel) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user])
+  }, [user?.id])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -312,20 +323,13 @@ function MessagesPage() {
       return { ...conv, otherProfile: p }
     }))
 
-    const { data: msgRows } = await supabase
-      .from('messages')
-      .select('conversation_id')
-      .in('conversation_id', enriched.map(c => c.id))
-    const convIdsWithMessages = new Set((msgRows ?? []).map((r: any) => r.conversation_id))
-    const withMessages = enriched.filter(c => convIdsWithMessages.has(c.id))
-
-    setConversations(withMessages)
+    setConversations(enriched)
     setLoadingConvs(false)
-    if (withMessages.length > 0) {
+    if (enriched.length > 0) {
       try {
         const existingRaw = localStorage.getItem('cx_chat_cache')
         const existing = existingRaw ? JSON.parse(existingRaw) : {}
-        localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: withMessages, savedAt: Date.now() }))
+        localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
       } catch {}
     }
 

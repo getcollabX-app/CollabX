@@ -535,9 +535,9 @@ export default function MyProfilePage() {
       const file = new File([blob], `story.${ext}`, { type })
       setIsRecording(false)
       setRecordingSeconds(0)
-      stopCamera()
       setStoryEditorFile(file)
       setShowStoryVideoEditor(true)
+      stopCamera()
     }
     mr.start(100)
     mediaRecorderRef.current = mr

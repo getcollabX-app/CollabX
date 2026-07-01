@@ -1340,8 +1340,7 @@ export default function DiscoverPage() {
       {/* Full top bar */}
       <div className="discover-container" style={{
         position: 'fixed', top: 0, left: 0, right: 0, height: '52px', zIndex: 50,
-        background: 'var(--card)', backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid var(--border)',
+        background: 'var(--bg)', borderBottom: '1px solid var(--border)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0 16px',
       }}>
