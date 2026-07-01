@@ -131,6 +131,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (data) {
           setProfile(data as Profile)
           setTier(getTier((data as any).lifetime_spend ?? 0))
+          try {
+            sessionStorage.setItem('cx_auth_profile', JSON.stringify({ userId, profile: data, savedAt: Date.now() }))
+          } catch {}
         } else {
           setProfile(null)
         }
@@ -160,7 +163,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(session?.user ?? null)
         if (session?.user) {
           hadUserRef.current = true
-          await fetchProfile(session.user.id)
+          if (event === 'INITIAL_SESSION') {
+            let hitCache = false
+            try {
+              const raw = sessionStorage.getItem('cx_auth_profile')
+              if (raw) {
+                const cached = JSON.parse(raw)
+                if (
+                  cached.userId === session.user.id &&
+                  Date.now() - cached.savedAt < 10 * 60 * 1000 &&
+                  cached.profile
+                ) {
+                  if (isMounted.current) {
+                    setProfile(cached.profile as Profile)
+                    setTier(getTier((cached.profile as any).lifetime_spend ?? 0))
+                  }
+                  hitCache = true
+                }
+              }
+            } catch {}
+            if (hitCache) {
+              clearTimeout(loadingTimeout)
+              setLoading(false)
+              fetchProfile(session.user.id)
+            } else {
+              await fetchProfile(session.user.id)
+            }
+          } else {
+            await fetchProfile(session.user.id)
+          }
         } else {
           setProfile(null)
           setTier('Member')
@@ -235,6 +266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     intentionalSignOutRef.current = true
     hadUserRef.current = false
+    try { sessionStorage.removeItem('cx_auth_profile') } catch {}
     await supabase.auth.signOut()
     setUser(null)
     setSession(null)
