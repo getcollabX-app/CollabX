@@ -180,7 +180,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const cached = JSON.parse(raw)
                 if (
                   cached.userId === session.user.id &&
-                  Date.now() - cached.savedAt < 10 * 60 * 1000 &&
                   cached.profile
                 ) {
                   if (isMounted.current) {
@@ -241,15 +240,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        if (session?.user && isMounted.current) {
-          setUser(session.user)
-          setSession(session)
-          await fetchProfile(session.user.id)
-        }
+        if (!session?.user) return
+        if (!isMounted.current) return
+        setUser(session.user)
+        setSession(session)
+        fetchProfile(session.user.id)
       } catch (err) {
         console.error('Visibility recovery failed:', err)
-      } finally {
-        if (isMounted.current) setLoading(false)
+        return
       }
 
       // Only force realtime reconnect after meaningful backgrounding
