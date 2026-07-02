@@ -432,6 +432,10 @@ export default function DiscoverPage() {
   const [tokenBalance, setTokenBalance] = useState(0)
   const [showGiftOverlay, setShowGiftOverlay] = useState(false)
   const [giftCreatorName, setGiftCreatorName] = useState('')
+  const [showMatchOverlay, setShowMatchOverlay] = useState(false)
+  const [matchCreatorName, setMatchCreatorName] = useState('')
+  const [matchCreatorAvatar, setMatchCreatorAvatar] = useState<string | null>(null)
+  const [matchCreatorId, setMatchCreatorId] = useState('')
   const [showInsufficientTokensModal, setShowInsufficientTokensModal] = useState(false)
   const [buyingGiftPkgId, setBuyingGiftPkgId] = useState<string | null>(null)
   const [giftTokenPkgs, setGiftTokenPkgs] = useState<Array<{id: string; token_amount: number; price_cents: number; label: string | null}>>([
@@ -814,6 +818,10 @@ export default function DiscoverPage() {
         reference_type: 'discover_swipe',
         reference_id: creator.profile_id,
       }),
+      supabase.from('swipe_likes' as any).upsert(
+        { swiper_id: user.id, swiped_id: creator.profiles.id, swipe_type: 'up' },
+        { onConflict: 'swiper_id,swiped_id' }
+      ),
     ])
     setTokenBalance(prev => prev - GIFT_TOKENS)
     setGiftCreatorName(creator.profiles.display_name ?? 'Creator')
@@ -849,6 +857,50 @@ export default function DiscoverPage() {
     }
   }, [user, router, fanProfile])
 
+  const handleSwipeLike = useCallback(async (creator: Creator) => {
+    if (!user) return
+    const swipedId = creator.profiles.id
+
+    await supabase.from('swipe_likes' as any).upsert(
+      { swiper_id: user.id, swiped_id: swipedId, swipe_type: 'right' },
+      { onConflict: 'swiper_id,swiped_id' }
+    )
+
+    const { data: mutual } = await supabase
+      .from('swipe_likes' as any)
+      .select('id')
+      .eq('swiper_id', swipedId)
+      .eq('swiped_id', user.id)
+      .maybeSingle()
+
+    if (mutual) {
+      const [profileA, profileB] = [user.id, swipedId].sort()
+      await supabase.from('matches' as any).upsert(
+        { profile_a: profileA, profile_b: profileB },
+        { onConflict: 'profile_a,profile_b' }
+      )
+      const trialDays: Record<string, number> = { Member: 3, Gold: 7, Platinum: 14, Black: 30 }
+      const fanTier = getTier((fanProfile as any)?.lifetime_spend ?? 0)
+      const days = fanTier === 'Obsidian' ? 36500 : (trialDays[fanTier] ?? 3)
+      const expiresAt = new Date(Date.now() + days * 86400000).toISOString()
+      await Promise.allSettled([
+        supabase.from('roster').upsert(
+          { fan_id: user.id, creator_id: swipedId, status: 'trial', trial_started_at: new Date().toISOString(), expires_at: expiresAt },
+          { onConflict: 'fan_id,creator_id' }
+        ),
+        supabase.from('roster').upsert(
+          { fan_id: swipedId, creator_id: user.id, status: 'trial', trial_started_at: new Date().toISOString(), expires_at: expiresAt },
+          { onConflict: 'fan_id,creator_id' }
+        ),
+      ])
+      setRosterIds(prev => new Set([...prev, swipedId]))
+      setMatchCreatorName(creator.profiles.display_name ?? 'Creator')
+      setMatchCreatorAvatar(creator.profiles.avatar_url ?? null)
+      setMatchCreatorId(swipedId)
+      setShowMatchOverlay(true)
+    }
+  }, [user, fanProfile])
+
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
     if (isExiting) return
     const creator = creators[currentIndex]
@@ -869,7 +921,7 @@ export default function DiscoverPage() {
     dragXRef.current = 0
     dragYRef.current = 0
 
-    if (direction === 'right') insertRoster(creator.profiles.id)
+    if (direction === 'right') handleSwipeLike(creator).catch(() => {})
 
     if (user) {
       const seenId = creator.profile_id
@@ -885,7 +937,7 @@ export default function DiscoverPage() {
       setIsExiting(false)
       setExitDirection(0)
     }, 300)
-  }, [isExiting, creators, currentIndex, insertRoster, user])
+  }, [isExiting, creators, currentIndex, handleSwipeLike, user])
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -1686,6 +1738,69 @@ export default function DiscoverPage() {
       {toast && <Toast message={toast} />}
 
       {/* ── Gift overlay ──────────────────────────────────────────────────── */}
+      {showMatchOverlay && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 900,
+          background: 'linear-gradient(135deg, #1a0533 0%, #2d1465 50%, #1a0533 100%)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          animation: 'giftIn 0.3s ease forwards',
+          padding: '24px',
+        }}>
+          {/* Avatars */}
+          <div style={{ display: 'flex', alignItems: 'center', marginBottom: '32px' }}>
+            <div style={{ width: '90px', height: '90px', borderRadius: '50%', border: '3px solid #9B5CF6', overflow: 'hidden', flexShrink: 0, position: 'relative', zIndex: 2 }}>
+              {(fanProfile as any)?.avatar_url ? (
+                <img src={(fanProfile as any).avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <div style={{ width: '100%', height: '100%', background: '#9B5CF6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <span style={{ color: '#fff', fontSize: '28px', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>
+                    {(fanProfile as any)?.display_name?.[0]?.toUpperCase() ?? '?'}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#C084FC', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', zIndex: 3, margin: '0 -10px', flexShrink: 0 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+              </svg>
+            </div>
+            <div style={{ width: '90px', height: '90px', borderRadius: '50%', border: '3px solid #9B5CF6', overflow: 'hidden', flexShrink: 0, position: 'relative', zIndex: 2 }}>
+              {matchCreatorAvatar ? (
+                <img src={matchCreatorAvatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <div style={{ width: '100%', height: '100%', background: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <span style={{ color: '#fff', fontSize: '28px', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>
+                    {matchCreatorName[0]?.toUpperCase() ?? '?'}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '34px', color: '#fff', margin: '0 0 8px', textAlign: 'center' }}>
+            It&apos;s a Match!
+          </p>
+          <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 40px', textAlign: 'center' }}>
+            You and {matchCreatorName} both liked each other
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', maxWidth: '300px' }}>
+            <button
+              onClick={() => { setShowMatchOverlay(false); router.push(`/chat?creator=${matchCreatorId}`) }}
+              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: 'none', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Send a message
+            </button>
+            <button
+              onClick={() => setShowMatchOverlay(false)}
+              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: 'rgba(255,255,255,0.8)', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            >
+              Keep swiping
+            </button>
+          </div>
+        </div>
+      )}
+
       {showGiftOverlay && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 800,
