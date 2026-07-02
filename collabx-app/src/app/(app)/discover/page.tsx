@@ -526,6 +526,41 @@ export default function DiscoverPage() {
     if (!hasHydratedFromCacheRef.current) setFetching(true)
     setFetchError(false)
 
+    // Fetch people who liked me so we can inject them into the deck
+    let likerCreators: Creator[] = []
+    if (user) {
+      const { data: likersData } = await supabase
+        .from('swipe_likes' as any)
+        .select('swiper_id')
+        .eq('swiped_id', user.id)
+        .eq('swipe_type', 'right')
+      if (likersData && (likersData as any[]).length > 0) {
+        const likerIds = (likersData as any[]).map((r: any) => r.swiper_id)
+        const { data: likerListings } = await supabase
+          .from('creator_listings')
+          .select('id, profile_id, categories, roster_price, roster_perks, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
+          .eq('visible', true)
+          .in('profile_id', likerIds)
+        if (likerListings) likerCreators = likerListings as unknown as Creator[]
+      }
+    }
+    const injectLikers = (deck: Creator[]): Creator[] => {
+      if (likerCreators.length === 0 || deck.length < 3) return deck
+      const deckIds = new Set(deck.map(c => c.profile_id))
+      const toInject = likerCreators.filter(c =>
+        !seenIdsRef.current.has(c.profile_id) &&
+        !blockedIdsRef.current.has(c.profile_id) &&
+        !deckIds.has(c.profile_id)
+      )
+      if (toInject.length === 0) return deck
+      const result = [...deck]
+      let pos = 2
+      for (let i = 0; i < toInject.length && pos <= result.length; i++, pos += 3) {
+        result.splice(pos, 0, toInject[i])
+      }
+      return result
+    }
+
     // RPC path — race against 3s timeout so a hung client doesn't block forever
     const rpcPromise = supabase.rpc('get_weighted_creators')
     const rpcTimeout = new Promise((_, reject) =>
@@ -580,7 +615,7 @@ export default function DiscoverPage() {
         console.warn('Fresh fetch returned empty, keeping cached creators visible')
       } else {
         rawCreatorsRef.current = result
-        setCreators(filtered)
+        setCreators(injectLikers(filtered))
       }
       try {
         localStorage.setItem('cx_discover_cache', JSON.stringify({
@@ -633,7 +668,7 @@ export default function DiscoverPage() {
       console.warn('Fresh fetch returned empty, keeping cached creators visible')
     } else {
       rawCreatorsRef.current = fallbackFiltered
-      setCreators(fallbackFinal)
+      setCreators(injectLikers(fallbackFinal))
     }
     try {
       localStorage.setItem('cx_discover_cache', JSON.stringify({
