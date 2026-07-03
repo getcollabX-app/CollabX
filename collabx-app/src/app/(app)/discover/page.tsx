@@ -526,22 +526,30 @@ export default function DiscoverPage() {
     if (!hasHydratedFromCacheRef.current) setFetching(true)
     setFetchError(false)
 
-    // Fetch people who liked me so we can inject them into the deck
+    // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
+    let mySwipedIds = new Set<string>()
     if (user) {
-      const { data: likersData } = await supabase
-        .from('swipe_likes' as any)
-        .select('swiper_id')
-        .eq('swiped_id', user.id)
-        .eq('swipe_type', 'right')
+      const [likersResult, mySwipesResult] = await Promise.all([
+        supabase.from('swipe_likes' as any).select('swiper_id').eq('swiped_id', user.id).eq('swipe_type', 'right'),
+        supabase.from('swipe_likes' as any).select('swiped_id').eq('swiper_id', user.id),
+      ])
+      if (mySwipesResult.data) {
+        mySwipedIds = new Set((mySwipesResult.data as any[]).map((r: any) => r.swiped_id))
+      }
+      const likersData = likersResult.data
       if (likersData && (likersData as any[]).length > 0) {
-        const likerIds = (likersData as any[]).map((r: any) => r.swiper_id)
-        const { data: likerListings } = await supabase
-          .from('creator_listings')
-          .select('id, profile_id, categories, roster_price, roster_perks, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
-          .eq('visible', true)
-          .in('profile_id', likerIds)
-        if (likerListings) likerCreators = likerListings as unknown as Creator[]
+        const likerIds = (likersData as any[])
+          .map((r: any) => r.swiper_id)
+          .filter((id: string) => !mySwipedIds.has(id))
+        if (likerIds.length > 0) {
+          const { data: likerListings } = await supabase
+            .from('creator_listings')
+            .select('id, profile_id, categories, roster_price, roster_perks, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
+            .eq('visible', true)
+            .in('profile_id', likerIds)
+          if (likerListings) likerCreators = likerListings as unknown as Creator[]
+        }
       }
     }
     const injectLikers = (deck: Creator[]): Creator[] => {
@@ -550,6 +558,7 @@ export default function DiscoverPage() {
       const toInject = likerCreators.filter(c =>
         !seenIdsRef.current.has(c.profile_id) &&
         !blockedIdsRef.current.has(c.profile_id) &&
+        !mySwipedIds.has(c.profile_id) &&
         !deckIds.has(c.profile_id)
       )
       if (toInject.length === 0) return deck
@@ -609,7 +618,8 @@ export default function DiscoverPage() {
       const filtered = result.filter(c =>
         !rosterIds.has(c.profile_id) &&
         !seenIdsRef.current.has(c.profile_id) &&
-        !blockedIdsRef.current.has(c.profile_id)
+        !blockedIdsRef.current.has(c.profile_id) &&
+        !mySwipedIds.has(c.profile_id)
       )
       if (hasHydratedFromCacheRef.current && filtered.length === 0 && rawCreatorsRef.current.length > 0) {
         console.warn('Fresh fetch returned empty, keeping cached creators visible')
@@ -662,7 +672,8 @@ export default function DiscoverPage() {
     const fallbackFinal = fallbackFiltered.filter(c =>
       !rosterIds.has(c.profile_id) &&
       !seenIdsRef.current.has(c.profile_id) &&
-      !blockedIdsRef.current.has(c.profile_id)
+      !blockedIdsRef.current.has(c.profile_id) &&
+      !mySwipedIds.has(c.profile_id)
     )
     if (hasHydratedFromCacheRef.current && fallbackFinal.length === 0 && rawCreatorsRef.current.length > 0) {
       console.warn('Fresh fetch returned empty, keeping cached creators visible')
