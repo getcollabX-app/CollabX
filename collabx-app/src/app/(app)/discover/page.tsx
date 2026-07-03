@@ -404,6 +404,8 @@ function ExpandView({
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
+const TEMP_DISABLE_SEEN_FILTER = true
+
 export default function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
   const router = useRouter()
@@ -556,7 +558,7 @@ export default function DiscoverPage() {
       if (likerCreators.length === 0 || deck.length < 3) return deck
       const deckIds = new Set(deck.map(c => c.profile_id))
       const toInject = likerCreators.filter(c =>
-        !seenIdsRef.current.has(c.profile_id) &&
+        !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
         !blockedIdsRef.current.has(c.profile_id) &&
         !mySwipedIds.has(c.profile_id) &&
         !deckIds.has(c.profile_id)
@@ -617,7 +619,7 @@ export default function DiscoverPage() {
       const result = user ? mapped.filter(c => c.profile_id !== user.id) : mapped
       const filtered = result.filter(c =>
         !rosterIds.has(c.profile_id) &&
-        !seenIdsRef.current.has(c.profile_id) &&
+        !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
         !blockedIdsRef.current.has(c.profile_id) &&
         !mySwipedIds.has(c.profile_id)
       )
@@ -671,7 +673,7 @@ export default function DiscoverPage() {
     const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
     const fallbackFinal = fallbackFiltered.filter(c =>
       !rosterIds.has(c.profile_id) &&
-      !seenIdsRef.current.has(c.profile_id) &&
+      !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
       !blockedIdsRef.current.has(c.profile_id) &&
       !mySwipedIds.has(c.profile_id)
     )
@@ -749,7 +751,7 @@ export default function DiscoverPage() {
     if (rawCreatorsRef.current.length > 0) {
       setCreators(rawCreatorsRef.current.filter(c =>
         !rosterIds.has(c.profile_id) &&
-        !seenIdsRef.current.has(c.profile_id) &&
+        !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
         !blockedIdsRef.current.has(c.profile_id)
       ))
     }

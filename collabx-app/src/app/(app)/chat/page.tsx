@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef, useCallback, Suspense, useMemo } from 'react'
+import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -22,6 +22,18 @@ interface RosterCreator {
 function formatMsgTime(iso: string): string {
   const d = new Date(iso)
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function formatDayLabel(iso: string): string {
+  const d = new Date(iso)
+  const today = new Date()
+  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const diffDays = Math.round((todayDay.getTime() - msgDay.getTime()) / 86400000)
+  if (diffDays === 0) return 'Today'
+  if (diffDays === 1) return 'Yesterday'
+  if (diffDays < 7) return d.toLocaleDateString('en-US', { weekday: 'long' })
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 const STORY_ORDER: Record<StoryState, number> = { unviewed: 0, none: 1, viewed: 2 }
@@ -86,11 +98,35 @@ function MessagesPage() {
 
   const [toast, setToast] = useState<string | null>(null)
 
+  const [swipedConvId, setSwipedConvId] = useState<string | null>(null)
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+  const touchStartXRef = useRef<number>(0)
+  const touchSwipingIdRef = useRef<string | null>(null)
+
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const showToastMsg = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2500)
+  }
+
+  const handleDeleteConversation = async (convId: string) => {
+    setDeleteConfirmId(null)
+    setSwipedConvId(null)
+    await supabase.from('messages').delete().eq('conversation_id', convId)
+    await supabase.from('conversations').delete().eq('id', convId)
+    setConversations(prev => prev.filter((c: any) => c.id !== convId))
+    try {
+      const raw = localStorage.getItem('cx_chat_cache')
+      if (raw) {
+        const cache = JSON.parse(raw)
+        if (Array.isArray(cache.conversations)) {
+          cache.conversations = cache.conversations.filter((c: any) => c.id !== convId)
+          localStorage.setItem('cx_chat_cache', JSON.stringify(cache))
+        }
+      }
+    } catch {}
+    if (selectedConv?.id === convId) { setSelectedConv(null); setMobileView('list') }
   }
 
   useEffect(() => {
@@ -687,54 +723,106 @@ function MessagesPage() {
             const isBooked = isCreator && bookerIds.has(other?.id)
             const isSub = isCreator && subscriberIds.has(other?.id)
             const fanTier = isCreator ? getTier((other as any)?.lifetime_spend ?? 0) : 'Member'
+            const isSwiped = swipedConvId === conv.id
             return (
-              <div
-                key={conv.id}
-                onClick={() => selectConversation(conv)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '14px',
-                  padding: '14px 20px', cursor: 'pointer',
-                  borderBottom: '1px solid var(--border)', background: 'transparent',
-                  transition: 'background .1s',
-                }}
-              >
-                <div style={{
-                  width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
-                  background: other?.avatar_url ? 'transparent' : 'var(--card)',
-                  border: other?.avatar_url ? 'none' : '1px solid var(--border)',
-                  overflow: 'hidden',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', fontWeight: 300,
-                  color: 'var(--text-muted)',
-                }}>
-                  {other?.avatar_url ? (
-                    <img src={other.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  ) : (
-                    other?.display_name?.[0]?.toUpperCase() ?? '?'
-                  )}
+              <div key={conv.id} style={{ position: 'relative', overflow: 'hidden' }}>
+                {/* Delete button revealed on swipe */}
+                <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
+                    style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                    </svg>
+                    Delete
+                  </button>
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '15px', fontWeight: 400, color: 'var(--text)', fontFamily: 'Georgia, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px' }}>
-                      {other?.display_name ?? 'Unknown'}
-                    </span>
-                    {isBooked && (
-                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>BOOKED</span>
-                    )}
-                    {isSub && !isBooked && (
-                      <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>SUB</span>
-                    )}
-                    {fanTier !== 'Member' && (
-                      <span style={{ fontSize: '9px', fontWeight: 500, padding: '2px 7px', borderRadius: '99px', background: getTierColor(fanTier), color: getTierTextColor(fanTier), letterSpacing: '0.06em', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>
-                        {fanTier.toUpperCase()}
-                      </span>
+                {/* Row content */}
+                <div
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '14px',
+                    padding: '14px 20px', cursor: 'pointer',
+                    borderBottom: '1px solid var(--border)', background: 'var(--bg)',
+                    transform: isSwiped ? 'translateX(-80px)' : 'translateX(0)',
+                    transition: 'transform 0.2s',
+                    position: 'relative', zIndex: 1,
+                  }}
+                  onClick={() => {
+                    if (swipedConvId) { setSwipedConvId(null); return }
+                    selectConversation(conv)
+                  }}
+                  onTouchStart={(e) => {
+                    touchStartXRef.current = e.touches[0].clientX
+                    touchSwipingIdRef.current = conv.id
+                    if (swipedConvId && swipedConvId !== conv.id) setSwipedConvId(null)
+                  }}
+                  onTouchMove={(e) => {
+                    if (touchSwipingIdRef.current !== conv.id) return
+                    const dx = e.touches[0].clientX - touchStartXRef.current
+                    const base = isSwiped ? -80 : 0
+                    const clamped = Math.max(-80, Math.min(0, base + dx))
+                    const el = e.currentTarget as HTMLDivElement
+                    el.style.transform = `translateX(${clamped}px)`
+                    el.style.transition = 'none'
+                  }}
+                  onTouchEnd={(e) => {
+                    if (touchSwipingIdRef.current !== conv.id) return
+                    const dx = e.changedTouches[0].clientX - touchStartXRef.current
+                    const el = e.currentTarget as HTMLDivElement
+                    el.style.transition = 'transform 0.2s'
+                    if (dx < -40) {
+                      setSwipedConvId(conv.id)
+                      el.style.transform = 'translateX(-80px)'
+                    } else if (dx > 20 && isSwiped) {
+                      setSwipedConvId(null)
+                      el.style.transform = 'translateX(0)'
+                    } else if (isSwiped) {
+                      el.style.transform = 'translateX(-80px)'
+                    } else {
+                      el.style.transform = 'translateX(0)'
+                    }
+                    touchSwipingIdRef.current = null
+                  }}
+                >
+                  <div style={{
+                    width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
+                    background: other?.avatar_url ? 'transparent' : 'var(--card)',
+                    border: other?.avatar_url ? 'none' : '1px solid var(--border)',
+                    overflow: 'hidden',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', fontWeight: 300,
+                    color: 'var(--text-muted)',
+                  }}>
+                    {other?.avatar_url ? (
+                      <img src={other.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      other?.display_name?.[0]?.toUpperCase() ?? '?'
                     )}
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to open</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '15px', fontWeight: 400, color: 'var(--text)', fontFamily: 'Georgia, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px' }}>
+                        {other?.display_name ?? 'Unknown'}
+                      </span>
+                      {isBooked && (
+                        <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>BOOKED</span>
+                      )}
+                      {isSub && !isBooked && (
+                        <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>SUB</span>
+                      )}
+                      {fanTier !== 'Member' && (
+                        <span style={{ fontSize: '9px', fontWeight: 500, padding: '2px 7px', borderRadius: '99px', background: getTierColor(fanTier), color: getTierTextColor(fanTier), letterSpacing: '0.06em', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>
+                          {fanTier.toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to open</div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
                 </div>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
               </div>
             )
           })
@@ -837,8 +925,17 @@ function MessagesPage() {
               const prevMsg = messages[i - 1]
               const differentSender = i > 0 && (prevMsg as any)?.sender_id !== msg.sender_id
               const isStoryReply = msg.payload?.type === 'story_reply'
+              const msgDateStr = msg.created_at ? new Date(msg.created_at).toDateString() : null
+              const prevDateStr = prevMsg?.created_at ? new Date(prevMsg.created_at).toDateString() : null
+              const showDateDivider = msgDateStr && msgDateStr !== prevDateStr
               return (
-                <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
+                <Fragment key={msg.id}>
+                  {showDateDivider && (
+                    <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                      {formatDayLabel(msg.created_at)}
+                    </div>
+                  )}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
                   {isStoryReply ? (
                     <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '4px' }}>
                       <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
@@ -898,6 +995,7 @@ function MessagesPage() {
                     <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>
                   ) : null}
                 </div>
+                </Fragment>
               )
             })}
             <div ref={messagesEndRef} />
@@ -921,6 +1019,23 @@ function MessagesPage() {
                   <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
                 </svg>
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete conversation confirm */}
+      {deleteConfirmId && (
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 500, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+          onClick={() => setDeleteConfirmId(null)}
+        >
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '320px', border: '1px solid var(--border)' }}>
+            <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Delete conversation?</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>All messages will be permanently deleted. This cannot be undone.</p>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={() => handleDeleteConversation(deleteConfirmId)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Delete</button>
             </div>
           </div>
         </div>

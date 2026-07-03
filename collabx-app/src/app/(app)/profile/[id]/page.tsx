@@ -123,30 +123,21 @@ function SignupModal({ name, onClose }: { name: string; onClose: () => void }) {
 function RemoveRosterModal({ name, onConfirm, onClose }: { name: string; onConfirm: () => void; onClose: () => void }) {
   return (
     <div
-      style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
       onClick={onClose}
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '28px 24px 48px', display: 'flex', flexDirection: 'column', gap: '12px' }}
+        style={{ width: '100%', maxWidth: '320px', background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', border: '1px solid var(--border)' }}
       >
-        <div style={{ width: '40px', height: '4px', borderRadius: '2px', background: 'var(--border)', marginBottom: '4px', alignSelf: 'center' }} />
-        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: 0 }}>Remove from roster?</p>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.5 }}>
-          You'll lose access to {name}'s reels and roster content.
+        <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Remove {name}?</h3>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
+          They will be removed from your roster and the connection will end for both of you.
         </p>
-        <button
-          onClick={onConfirm}
-          style={{ width: '100%', padding: '13px', borderRadius: '12px', border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.08)', color: 'var(--red)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '4px' }}
-        >
-          Remove
-        </button>
-        <button
-          onClick={onClose}
-          style={{ width: '100%', padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
-        >
-          Keep on roster
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}>Cancel</button>
+          <button onClick={onConfirm} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Remove</button>
+        </div>
       </div>
     </div>
   )
@@ -373,11 +364,27 @@ function PublicProfilePage() {
     if (!user) return
     setShowRemoveRoster(false)
     setRosterLoading(true)
-    const { error } = await supabase.from('roster').delete().eq('fan_id', user.id).eq('creator_id', profileId)
-    if (!error) {
-      setInRoster(false)
-      setFansCount(c => Math.max(0, c - 1))
-    }
+    await Promise.allSettled([
+      supabase.from('roster').delete().eq('fan_id', user.id).eq('creator_id', profileId),
+      supabase.from('roster').delete().eq('fan_id', profileId).eq('creator_id', user.id),
+    ])
+    try {
+      const raw = localStorage.getItem('cx_chat_cache')
+      if (raw) {
+        const cache = JSON.parse(raw)
+        if (Array.isArray(cache.conversations)) {
+          cache.conversations = cache.conversations.filter((c: any) =>
+            c.participant_1 !== profileId && c.participant_2 !== profileId
+          )
+        }
+        if (Array.isArray(cache.rosterCreators)) {
+          cache.rosterCreators = cache.rosterCreators.filter((c: any) => c.creator_id !== profileId)
+        }
+        localStorage.setItem('cx_chat_cache', JSON.stringify(cache))
+      }
+    } catch {}
+    setInRoster(false)
+    setFansCount(c => Math.max(0, c - 1))
     setRosterLoading(false)
   }
 
