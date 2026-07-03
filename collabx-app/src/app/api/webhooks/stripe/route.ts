@@ -263,6 +263,22 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (type === 'likes_access') {
+    const { data: purchase } = await supabaseAdmin
+      .from('purchases')
+      .select('user_id')
+      .eq('id', purchase_id)
+      .single()
+    if (purchase?.user_id) {
+      const { error: accessErr } = await supabaseAdmin
+        .from('profiles')
+        .update({ has_likes_access: true })
+        .eq('id', purchase.user_id)
+      if (accessErr) console.error('Webhook error: failed to set has_likes_access', accessErr)
+      else console.log('has_likes_access set for:', purchase.user_id)
+    }
+  }
+
   if (type === 'content_access') {
     const { data: purchase } = await supabaseAdmin
       .from('purchases')
