@@ -12,7 +12,7 @@ import type { VideoMetadata } from '@/components/VideoEditor'
 import MediaViewer from '@/components/MediaViewer'
 import { isVideoUrl } from '@/components/MediaViewer'
 import type { MediaItem } from '@/components/MediaViewer'
-import { DollarSign, LayoutDashboard, CalendarDays, CreditCard, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
+import { DollarSign, LayoutDashboard, CalendarDays, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -163,7 +163,7 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
 
 // ─── Main page ─────────────────────────────────────────────────────────────────
 
-type ContentTab = 'grid' | 'reels' | 'tagged'
+type ContentTab = 'cards' | 'reels' | 'tagged'
 
 export default function MyProfilePage() {
   const { user, profile, loading, refreshProfile, signOut } = useAuth()
@@ -173,7 +173,7 @@ export default function MyProfilePage() {
   const [bio,          setBio]          = useState<string | null>(null)
   const [bioExpanded,  setBioExpanded]  = useState(false)
   const [cxVerified,   setCxVerified]   = useState(false)
-  const [contentTab,   setContentTab]   = useState<ContentTab>('grid')
+  const [contentTab,   setContentTab]   = useState<ContentTab>('cards')
   const avatarFileRef  = useRef<HTMLInputElement>(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
   const lastFetchRef = useRef(Date.now())
@@ -910,6 +910,7 @@ export default function MyProfilePage() {
 
   const handleMultiFiles = (section: 'cards' | 'preview' | 'vault', files: FileList, urlsRef: React.MutableRefObject<string[]>, status: SlotStatus[]) => {
     const emptyIndices = urlsRef.current.map((url, i) => (!url && status[i] !== 'uploading') ? i : -1).filter(i => i >= 0)
+    if (section === 'cards' && emptyIndices.length === 0) { showToastMsg('Maximum 6 cards'); return }
     Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
   }
 
@@ -1161,7 +1162,6 @@ export default function MyProfilePage() {
               { label: 'Earnings',        href: '/me/earnings', icon: <DollarSign size={16} strokeWidth={1.6} /> },
               { label: 'Dashboard',       href: '/me/dashboard', icon: <LayoutDashboard size={16} strokeWidth={1.6} /> },
               { label: 'Manage Bookings', href: '/me/bookings', icon: <CalendarDays size={16} strokeWidth={1.6} /> },
-              { label: 'Manage Cards',    href: '/me/cards', icon: <CreditCard size={16} strokeWidth={1.6} /> },
               { label: 'Archive',         href: '/me/archive', icon: <Archive size={16} strokeWidth={1.6} /> },
             ] as { label: string; href: string; icon: React.ReactNode }[]).map(({ label, href, icon }) => (
               <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
@@ -1384,7 +1384,7 @@ export default function MyProfilePage() {
         {/* Content tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', borderTop: '1px solid var(--border)' }}>
           {([
-            { key: 'grid' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/><rect x="14" y="3" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/><rect x="3" y="14" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/><rect x="14" y="14" width="7" height="7" rx="1" fill="currentColor" opacity="0.8"/></svg> },
+            { key: 'cards' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg> },
             { key: 'reels' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg> },
             { key: 'tagged' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> },
           ]).map(({ key, icon }) => (
@@ -1395,34 +1395,12 @@ export default function MyProfilePage() {
           ))}
         </div>
 
-        {/* Grid tab */}
-        {contentTab === 'grid' && (
+        {/* Cards tab */}
+        {contentTab === 'cards' && (
           <div>
-            <input ref={vaultMultiRef} type="file" accept={MEDIA_ACCEPT} multiple style={{ display: 'none' }}
-              onChange={e => { if (e.target.files?.length) handleMultiFiles('vault', e.target.files, vaultUrlsRef, vaultStatus); e.target.value = '' }} />
-            {renderSlots('vault', vaultUrls, vaultStatus, vaultErr, vaultUrlsRef, vaultSlotRefs, vaultMultiRef, MEDIA_ACCEPT, '1', false, (slotIdx) => {
-              const filledItems: MediaItem[] = vaultUrls
-                .map((u, si) => ({ id: String(si), url: u, type: isVideoUrl(u) ? 'video' as const : 'image' as const }))
-                .filter(it => it.url)
-              const viewerIdx = filledItems.findIndex(it => it.id === String(slotIdx))
-              if (viewerIdx >= 0) { setVaultViewerIndex(viewerIdx); setShowVaultViewer(true) }
-            })}
-
-            <div style={{ padding: '16px 16px 24px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Vault Unlock Price</p>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <div style={{ position: 'relative', flex: 1, maxWidth: '160px' }}>
-                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', pointerEvents: 'none' }}>$</span>
-                  <input type="number" min="1" step="0.01" value={unlockPrice} onChange={e => setUnlockPrice(e.target.value)} onBlur={saveUnlockPrice}
-                    style={{ width: '100%', padding: '10px 12px 10px 24px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }} />
-                </div>
-                <button onClick={saveUnlockPrice} disabled={savingPrice}
-                  style={{ padding: '10px 16px', borderRadius: '10px', border: 'none', background: priceSaved ? 'rgba(34,197,94,0.12)' : 'var(--teal)', color: priceSaved ? 'var(--green)' : '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: savingPrice ? 'not-allowed' : 'pointer', opacity: savingPrice ? 0.6 : 1, transition: 'background .2s, color .2s' }}>
-                  {priceSaved ? 'Saved' : 'Set Price'}
-                </button>
-              </div>
-            </div>
-
+            <input ref={cardMultiRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
+              onChange={e => { if (e.target.files?.length) handleMultiFiles('cards', e.target.files, cardUrlsRef, cardStatus); e.target.value = '' }} />
+            {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4', false)}
           </div>
         )}
 

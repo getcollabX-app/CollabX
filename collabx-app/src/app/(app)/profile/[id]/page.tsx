@@ -28,6 +28,7 @@ interface CreatorProfile {
   height_cm: number | null
   content_unlock_price: number | null
   exclusive_content_urls: string[] | null
+  discovery_card_urls: string[] | null
   available_now: boolean | null
 }
 
@@ -238,7 +239,7 @@ function PublicProfilePage() {
 
   const [loading, setLoading] = useState(!!profileId)
   const [notFound, setNotFound] = useState(!profileId)
-  const [activeTab, setActiveTab] = useState<'vault' | 'reels' | 'tagged'>('vault')
+  const [activeTab, setActiveTab] = useState<'cards' | 'reels' | 'tagged'>('cards')
   const [bioExpanded, setBioExpanded] = useState(false)
   const [toast, setToast] = useState('')
   const [rosterLoading, setRosterLoading] = useState(false)
@@ -607,11 +608,12 @@ function PublicProfilePage() {
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: '2px' }}>
           {([
             {
-              key: 'vault' as const,
+              key: 'cards' as const,
               icon: (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                  <rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/>
-                  <rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2"/>
+                  <line x1="2" y1="10" x2="22" y2="10"/>
+                  <line x1="6" y1="15" x2="10" y2="15"/>
                 </svg>
               ),
             },
@@ -645,48 +647,24 @@ function PublicProfilePage() {
           ))}
         </div>
 
-        {/* Vault tab */}
-        {activeTab === 'vault' && (
-          vaultUrls.length === 0 ? (
-            <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>No exclusive content yet.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
-              {vaultUrls.map((url, i) => (
-                <div
-                  key={i}
-                  onClick={() => {
-                    if (canViewVault) {
-                      setMediaViewerIndex(i)
-                      setShowMediaViewer(true)
-                    } else if (user) {
-                      setShowVaultPopup(true)
-                    } else {
-                      setShowSignup(true)
-                    }
-                  }}
-                  style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: 'pointer' }}
-                >
-                  {isVideoUrl(url) ? (
-                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--card)' }}>
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(192,132,252,0.2)"/><path d="M10 8l7 4-7 4V8z" fill="var(--teal)"/></svg>
-                    </div>
-                  ) : (
-                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: canViewVault ? 'none' : 'blur(12px) brightness(0.4)' }} />
-                  )}
-                  {!canViewVault && (
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="1.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                      {creator.content_unlock_price != null && (
-                        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>${creator.content_unlock_price}</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
+        {/* Cards tab — discovery card photos */}
+        {activeTab === 'cards' && (
+          (() => {
+            const cardPhotos = (creator.discovery_card_urls ?? []).filter(Boolean)
+            return cardPhotos.length === 0 ? (
+              <div style={{ padding: '60px 24px', textAlign: 'center' }}>
+                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>No photos yet.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
+                {cardPhotos.map((url, i) => (
+                  <div key={i} style={{ aspectRatio: '3/4', overflow: 'hidden', background: 'var(--card)' }}>
+                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  </div>
+                ))}
+              </div>
+            )
+          })()
         )}
 
         {/* Reels tab */}
@@ -812,37 +790,6 @@ function PublicProfilePage() {
           isOwnStory={false}
           onClose={() => setShowProfileStories(false)}
           onAllViewed={() => setShowProfileStories(false)}
-        />
-      )}
-
-      {showVaultPopup && creator && user && (
-        <VaultSubscriptionPopup
-          creator={creator}
-          profileId={profileId}
-          fanId={user.id}
-          loading={vaultCheckoutLoading}
-          onBuy={async () => {
-            setVaultCheckoutLoading(true)
-            try {
-              const res = await fetch('/api/checkout/vault', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ creatorId: profileId, fanId: user.id, returnPath: `/profile/${profileId}` }),
-              })
-              const json = await res.json()
-              if (json.url) window.location.href = json.url
-              else { showToast(json.error ?? 'Something went wrong'); setVaultCheckoutLoading(false) }
-            } catch { showToast('Something went wrong'); setVaultCheckoutLoading(false) }
-          }}
-          onClose={() => setShowVaultPopup(false)}
-        />
-      )}
-
-      {showMediaViewer && vaultItems.length > 0 && (
-        <MediaViewer
-          items={vaultItems}
-          initialIndex={mediaViewerIndex}
-          onClose={() => setShowMediaViewer(false)}
         />
       )}
 

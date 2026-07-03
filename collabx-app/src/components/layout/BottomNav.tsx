@@ -38,12 +38,9 @@ const FeedIcon = () => (
   </svg>
 )
 
-const CalendarIcon = () => (
+const LikesIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="4" width="18" height="18" rx="2"/>
-    <line x1="16" y1="2" x2="16" y2="6"/>
-    <line x1="8" y1="2" x2="8" y2="6"/>
-    <line x1="3" y1="10" x2="21" y2="10"/>
+    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
   </svg>
 )
 
@@ -55,15 +52,15 @@ const UserIcon = () => (
 )
 
 const NAV_ITEMS = [
-  { href: '/discover',  label: 'Discover',  icon: <CompassIcon /> },
-  { href: '/feed',      label: 'Feed',      icon: <FeedIcon /> },
-  { href: '/bookings',  label: 'Bookings',  icon: <CalendarIcon /> },
-  { href: '/chat',      label: 'Chat',      icon: <ChatIcon /> },
-  { href: '/profile',   label: 'Me',        icon: <UserIcon /> },
+  { href: '/discover',  label: 'Discover',    icon: <CompassIcon /> },
+  { href: '/likes',     label: 'Likes You',   icon: <LikesIcon /> },
+  { href: '/feed',      label: 'Feed',        icon: <FeedIcon /> },
+  { href: '/chat',      label: 'Chat',        icon: <ChatIcon /> },
+  { href: '/profile',   label: 'Me',          icon: <UserIcon /> },
 ]
 
 // Protected hrefs require auth — tapping them while logged out shows a login prompt
-const PROTECTED = new Set(['/feed', '/bookings', '/chat', '/profile'])
+const PROTECTED = new Set(['/likes', '/feed', '/chat', '/profile'])
 
 // Paths where the nav should not appear at all (auth flows, setup wizard, payment)
 const HIDDEN_PREFIXES = ['/signin', '/signup', '/creator/setup', '/studio/signup', '/payment']
@@ -74,7 +71,6 @@ export default function BottomNav() {
   const router = useRouter()
   const [showPrompt, setShowPrompt] = useState(false)
   const [showUploadWarning, setShowUploadWarning] = useState(false)
-  const [bookingDot, setBookingDot] = useState(false)
   const [chatDot, setChatDot] = useState(false)
 
   useEffect(() => {
@@ -106,27 +102,6 @@ export default function BottomNav() {
     const interval = setInterval(checkChatDot, 60000)
     return () => clearInterval(interval)
   }, [user?.id])
-
-  useEffect(() => {
-    if (!user?.id) { setBookingDot(false); return }
-    const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
-    const checkDot = async () => {
-      try {
-        let count = 0
-        if (isCreator) {
-          const { count: c } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).eq('status', 'pending')
-          count = c ?? 0
-        } else {
-          const { count: c } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('booker_id', user.id).in('status', ['awaiting_payment', 'countered'])
-          count = c ?? 0
-        }
-        setBookingDot(count > 0)
-      } catch { /* non-blocking */ }
-    }
-    checkDot()
-    const interval = setInterval(checkDot, 60000)
-    return () => clearInterval(interval)
-  }, [user?.id, profile?.user_type])
 
   const navigate = (href: string) => {
     if (window.__collabxUploading) { setShowUploadWarning(true); return }
@@ -255,9 +230,6 @@ export default function BottomNav() {
             >
               <div style={{ position: 'relative' }}>
                 {icon}
-                {href === '/bookings' && bookingDot && (
-                  <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
-                )}
                 {href === '/chat' && chatDot && (
                   <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
                 )}
