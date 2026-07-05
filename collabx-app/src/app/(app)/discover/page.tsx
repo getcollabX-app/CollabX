@@ -946,6 +946,23 @@ export default function DiscoverPage() {
       setMatchCreatorAvatar(creator.profiles.avatar_url ?? null)
       setMatchCreatorId(swipedId)
       setShowMatchOverlay(true)
+      fetch('/api/notify/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          swipedId,
+          swiperId: user.id,
+          isMatch: true,
+          matcherName: (fanProfile as any)?.display_name ?? null,
+          swipedName: creator.profiles.display_name ?? null,
+        }),
+      }).catch(() => {})
+    } else {
+      fetch('/api/notify/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ swipedId, swiperId: user.id, isMatch: false }),
+      }).catch(() => {})
     }
   }, [user, fanProfile])
 

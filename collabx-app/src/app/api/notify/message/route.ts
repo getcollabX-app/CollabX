@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendEmail, emailTemplate } from '@/lib/email'
+import { createNotification } from '@/lib/notify'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -29,16 +30,25 @@ export async function POST(req: NextRequest) {
   const recipientEmail = adminData?.user?.email
   if (!recipientEmail) return NextResponse.json({ ok: false })
 
-  await sendEmail(
-    recipientEmail,
-    'New message on CollabX',
-    emailTemplate(
-      'New message',
-      'You have a new message waiting.',
-      'Read Message',
-      'https://collabxapp.com/roster',
+  await Promise.allSettled([
+    sendEmail(
+      recipientEmail,
+      'New message on CollabX',
+      emailTemplate(
+        'New message',
+        'You have a new message waiting.',
+        'Read Message',
+        'https://collabxapp.com/roster',
+      ),
     ),
-  )
+    createNotification(supabase, {
+      userId: recipientId,
+      type: 'message',
+      title: 'New message',
+      body: 'You have a new message waiting.',
+      referenceType: 'message',
+    }),
+  ])
 
   return NextResponse.json({ ok: true })
 }

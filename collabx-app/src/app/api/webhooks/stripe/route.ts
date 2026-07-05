@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getStripe } from '@/lib/stripe'
 import { sendEmail, emailTemplate } from '@/lib/email'
+import { createNotification } from '@/lib/notify'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -100,11 +101,11 @@ export async function POST(req: NextRequest) {
     if (purchaseInsertErr) console.error('Webhook error: failed to insert purchase', purchaseInsertErr)
     else console.log('Purchase record created for token_purchase:', tokUserId)
 
-    // Confirmation email
+    // Confirmation email + in-app notification
     const { data: adminData } = await supabaseAdmin.auth.admin.getUserById(tokUserId)
     const userEmail = adminData?.user?.email
-    if (userEmail) {
-      await sendEmail(
+    await Promise.allSettled([
+      userEmail ? sendEmail(
         userEmail,
         'Tokens added to your CollabX account',
         emailTemplate(
@@ -113,8 +114,15 @@ export async function POST(req: NextRequest) {
           'Go to Feed',
           'https://collabxapp.com/feed',
         ),
-      )
-    }
+      ) : Promise.resolve(),
+      createNotification(supabaseAdmin, {
+        userId: tokUserId,
+        type: 'coins',
+        title: 'Tokens added',
+        body: `+${tokAmount} tokens added to your account`,
+        referenceType: 'token_purchase',
+      }),
+    ])
 
     return NextResponse.json({ received: true })
   }
