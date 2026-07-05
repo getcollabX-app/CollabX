@@ -1093,6 +1093,7 @@ export default function FeedPage() {
   const [notifs, setNotifs] = useState<NotifRow[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifsLoading, setNotifsLoading] = useState(false)
+  const [showPushPrompt, setShowPushPrompt] = useState(false)
 
   // ── Refs for stable callbacks
   const containerRef = useRef<HTMLDivElement>(null)
@@ -1170,6 +1171,16 @@ export default function FeedPage() {
     setShowNotifPanel(true)
     fetchNotifications()
   }, [fetchNotifications])
+
+  // Show push permission prompt once after login (dismissed state in localStorage)
+  useEffect(() => {
+    if (!user?.id) return
+    if (typeof window === 'undefined') return
+    if (Notification.permission !== 'default') return
+    if (localStorage.getItem('cx_push_dismissed')) return
+    const t = setTimeout(() => setShowPushPrompt(true), 3000)
+    return () => clearTimeout(t)
+  }, [user?.id])
 
   const notifNavTarget = (n: NotifRow): string => {
     if (n.type === 'like' || n.type === 'match') return '/likes'
@@ -2462,6 +2473,52 @@ export default function FeedPage() {
             showToast('Booking request sent!')
           }}
         />
+      )}
+
+      {/* ── Push permission prompt card ───────────────────────────────── */}
+      {showPushPrompt && (
+        <div style={{
+          position: 'fixed',
+          bottom: 'calc(80px + env(safe-area-inset-bottom))',
+          left: '16px', right: '16px',
+          zIndex: 600,
+          background: 'var(--card)',
+          border: '1px solid var(--border)',
+          borderRadius: '16px',
+          padding: '18px 20px',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', marginBottom: '14px' }}>
+            <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'rgba(155,111,232,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9B6FE8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </div>
+            <div>
+              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', color: 'var(--text)', marginBottom: '4px' }}>Turn on notifications</p>
+              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>Know when you get likes, messages, and bookings.</p>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
+              onClick={() => { localStorage.setItem('cx_push_dismissed', '1'); setShowPushPrompt(false) }}
+              style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}
+            >
+              Not now
+            </button>
+            <button
+              onClick={async () => {
+                setShowPushPrompt(false)
+                localStorage.setItem('cx_push_dismissed', '1')
+                const { registerPush } = await import('@/lib/push')
+                if (user?.id) registerPush(user.id).catch(() => {})
+              }}
+              style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}
+            >
+              Enable
+            </button>
+          </div>
+        </div>
       )}
 
       {/* ── Notification panel ─────────────────────────────────────────── */}

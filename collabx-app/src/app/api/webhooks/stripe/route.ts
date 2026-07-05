@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getStripe } from '@/lib/stripe'
 import { sendEmail, emailTemplate } from '@/lib/email'
 import { createNotification } from '@/lib/notify'
+import { sendPushToUser } from '@/lib/sendPush'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -122,6 +123,7 @@ export async function POST(req: NextRequest) {
         body: `+${tokAmount} tokens added to your account`,
         referenceType: 'token_purchase',
       }),
+      sendPushToUser(supabaseAdmin, tokUserId, { title: 'You earned coins', body: `+${tokAmount} tokens`, url: '/me/earnings' }).catch(() => {}),
     ])
 
     return NextResponse.json({ received: true })

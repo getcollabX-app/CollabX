@@ -460,7 +460,7 @@ function MessagesPage() {
     if (data) {
       setMessages(prev => prev.map((m: any) => m.id === optimistic.id ? data : m))
       const recipientId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
-      fetch('/api/notify/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientId }) }).catch(() => {})
+      fetch('/api/notify/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientId, senderName: profile?.display_name ?? null, messagePreview: content.slice(0, 50) }) }).catch(() => {})
     } else if (sendErr) {
       setMessages(prev => prev.map((m: any) => m.id === optimistic.id ? { ...m, failed: true } : m))
     }

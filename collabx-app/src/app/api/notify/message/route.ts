@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendEmail, emailTemplate } from '@/lib/email'
 import { createNotification } from '@/lib/notify'
+import { sendPushToUser } from '@/lib/sendPush'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -10,7 +11,7 @@ const supabase = createClient(
 )
 
 export async function POST(req: NextRequest) {
-  const { recipientId } = await req.json()
+  const { recipientId, senderName, messagePreview } = await req.json()
   if (!recipientId) return NextResponse.json({ ok: false })
 
   const { data: profile } = await supabase
@@ -30,6 +31,11 @@ export async function POST(req: NextRequest) {
   const recipientEmail = adminData?.user?.email
   if (!recipientEmail) return NextResponse.json({ ok: false })
 
+  const pushTitle = senderName ?? 'CollabX'
+  const pushBody = messagePreview
+    ? messagePreview.slice(0, 50)
+    : 'You have a new message waiting.'
+
   await Promise.allSettled([
     sendEmail(
       recipientEmail,
@@ -44,10 +50,11 @@ export async function POST(req: NextRequest) {
     createNotification(supabase, {
       userId: recipientId,
       type: 'message',
-      title: 'New message',
-      body: 'You have a new message waiting.',
+      title: pushTitle,
+      body: pushBody,
       referenceType: 'message',
     }),
+    sendPushToUser(supabase, recipientId, { title: pushTitle, body: pushBody, url: '/chat' }).catch(() => {}),
   ])
 
   return NextResponse.json({ ok: true })
