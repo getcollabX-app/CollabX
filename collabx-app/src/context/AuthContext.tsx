@@ -90,6 +90,14 @@ const AuthContext = createContext<AuthContextType>({
   tier: 'Member',
 })
 
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<never>((_, rej) =>
+      setTimeout(() => rej(new Error('timeout')), ms)),
+  ])
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession]       = useState<Session | null>(null)
   const [user,    setUser]          = useState<User | null>(null)
@@ -110,6 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isMounted            = useRef(true)
   const hadUserRef           = useRef(false)
   const intentionalSignOutRef = useRef(false)
+  const isRecoveringRef      = useRef(false)
+  const retryScheduledRef    = useRef(false)
   async function fetchProfile(userId: string) {
     try {
       let { data, error } = await supabase
@@ -232,26 +242,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return
       }
 
-      // Tab is now visible
       if (!isMounted.current) return
+
+      // CHANGE 4: One run at a time — visibilitychange and focus fire concurrently
+      if (isRecoveringRef.current) return
+      isRecoveringRef.current = true
 
       const hiddenDuration = hiddenAtRef_local.current ? Date.now() - hiddenAtRef_local.current : 0
       hiddenAtRef_local.current = null
 
+      let recovered = false
       try {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (!session?.user) return
-        if (!isMounted.current) return
+        // CHANGE 1: Timeout-wrapped session check — prevents indefinite hang on
+        // Supabase client corruption after backgrounding
+        const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
+        if (!session?.user || !isMounted.current) return
         setUser(session.user)
         setSession(session)
-        fetchProfile(session.user.id)
+        // CHANGE 1: Timeout-wrapped profile refresh
+        await withTimeout(fetchProfile(session.user.id), 2000)
+        recovered = true
       } catch (err) {
-        console.error('Visibility recovery failed:', err)
-        return
+        // CHANGE 2: Timeout or network failure — preserve cached state, no nulling,
+        // no redirect, no sessionExpired. Schedule one retry.
+        console.warn('Visibility recovery timed out or failed:', err)
+        if (!retryScheduledRef.current) {
+          retryScheduledRef.current = true
+          setTimeout(() => {
+            retryScheduledRef.current = false
+            if (isMounted.current) handleVisibilityChange()
+          }, 1500)
+        }
+      } finally {
+        // CHANGE 3/4: Always release the concurrency guard
+        isRecoveringRef.current = false
       }
 
       // Only force realtime reconnect after meaningful backgrounding
-      if (hiddenDuration > 30000) {
+      if (recovered && hiddenDuration > 30000) {
         try {
           supabase.realtime.disconnect()
           setTimeout(() => supabase.realtime.connect(), 500)
