@@ -7,6 +7,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
 import PWAInstallPrompt from '@/components/PWAInstallPrompt'
 import UpdateBanner from '@/components/UpdateBanner'
+import UpdateToast from '@/components/UpdateToast'
 import VersionCheck from '@/components/VersionCheck'
 
 export const metadata: Metadata = {
@@ -50,6 +51,7 @@ try {
       <body>
         <AuthProvider>
           <UpdateBanner />
+          <UpdateToast />
           <VersionCheck />
           <SideNav />
           <div className="main-content">
@@ -63,20 +65,37 @@ try {
         {/* Service worker registration */}
         <Script id="sw-register" strategy="afterInteractive">{`
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').then(reg => {
-    reg.addEventListener('updatefound', () => {
-      const newSW = reg.installing;
-      if (!newSW) return;
-      newSW.addEventListener('statechange', () => {
-        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
-          newSW.postMessage({ type: 'SKIP_WAITING' });
+  var swRegistration = null;
+  var lastUpdateCheck = 0;
+
+  navigator.serviceWorker.register('/sw.js').then(function(reg) {
+    swRegistration = reg;
+    reg.addEventListener('updatefound', function() {
+      var newWorker = reg.installing;
+      if (!newWorker) return;
+      newWorker.addEventListener('statechange', function() {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          window.dispatchEvent(new CustomEvent('sw-update-available'));
         }
       });
     });
-  }).catch(err => console.warn('SW registration failed:', err));
+  }).catch(function(err) { console.warn('SW registration failed:', err); });
 
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.__swUpdated = true;
+  var refreshing = false;
+  var previousController = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (!previousController) return;
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState !== 'visible') return;
+    var now = Date.now();
+    if (now - lastUpdateCheck < 60000) return;
+    lastUpdateCheck = now;
+    if (swRegistration) swRegistration.update().catch(function() {});
   });
 }
 `}</Script>
