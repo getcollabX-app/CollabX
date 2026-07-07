@@ -75,6 +75,8 @@ export default function LikesPage() {
     return true
   })
   const hasHydratedFromCacheRef = useRef(false)
+  const likesLastFetchRef = useRef(Date.now())
+  const fetchDataCbRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     // Mark that we've hydrated from cache so fetchData can skip the loading spinner
@@ -110,10 +112,16 @@ export default function LikesPage() {
 
       const rows = ((likesRes.data ?? []) as Array<{ swiper_id: string; swipe_type: string; created_at: string }>)
       if (rows.length === 0) {
-        setLikers([])
-        try {
-          localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: [], hasAccess, savedAt: Date.now() }))
-        } catch {}
+        // Guard: don't overwrite existing likers with an empty refetch result
+        // (empty after hydration = likely stale token; don't poison the cache either)
+        if (hasHydratedFromCacheRef.current) {
+          console.warn('[Likes] fetchData returned empty on refetch — possible stale token, keeping existing')
+        } else {
+          setLikers([])
+          try {
+            localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: [], hasAccess, savedAt: Date.now() }))
+          } catch {}
+        }
         return
       }
 
@@ -160,6 +168,46 @@ export default function LikesPage() {
   }, [user])
 
   useEffect(() => { fetchData() }, [fetchData])
+
+  // Keep cb ref up-to-date without adding it as effect dependency
+  fetchDataCbRef.current = fetchData
+
+  useEffect(() => {
+    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
+    const fetchTriggered = { current: false }
+    const runFetch = () => {
+      likesLastFetchRef.current = Date.now()
+      fetchDataCbRef.current()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+        return
+      }
+      fetchTriggered.current = false
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      fallbackTimer.current = setTimeout(() => {
+        if (!fetchTriggered.current && Date.now() - likesLastFetchRef.current > 60000) {
+          fetchTriggered.current = true
+          runFetch()
+        }
+      }, 4000)
+    }
+    const onSessionRecovered = () => {
+      if (fetchTriggered.current) return
+      if (Date.now() - likesLastFetchRef.current < 60000) return
+      fetchTriggered.current = true
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      runFetch()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('cx-session-recovered', onSessionRecovered)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('cx-session-recovered', onSessionRecovered)
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

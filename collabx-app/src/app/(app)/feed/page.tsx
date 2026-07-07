@@ -1330,16 +1330,23 @@ export default function FeedPage() {
 
         hasMoreRef.current = mapped.length === 20
         if (reset) {
-          setReels(mapped)
-          if (mapped.length > 0) {
-            try {
-              localStorage.setItem('cx_feed_cache', JSON.stringify({
-                reels: mapped,
-                hasRoster: true,
-                rosterIds: rosterIdsRef.current,
-                savedAt: Date.now(),
-              }))
-            } catch {}
+          // Guard: don't overwrite displayed reels with an empty refetch result.
+          // An empty reset on a hydrated feed means RLS returned nothing (stale token) —
+          // keep what's on screen and don't poison the cache.
+          if (mapped.length === 0 && hasHydratedFromCacheRef.current) {
+            console.warn('[Feed] fetchReels returned empty on reset — possible stale token, keeping existing content')
+          } else {
+            setReels(mapped)
+            if (mapped.length > 0) {
+              try {
+                localStorage.setItem('cx_feed_cache', JSON.stringify({
+                  reels: mapped,
+                  hasRoster: true,
+                  rosterIds: rosterIdsRef.current,
+                  savedAt: Date.now(),
+                }))
+              } catch {}
+            }
           }
         } else setReels(prev => [...prev, ...mapped])
       } catch (err) {
@@ -1715,31 +1722,59 @@ export default function FeedPage() {
     return () => clearTimeout(timeout)
   }, [feedLoading])
 
+  // ── Visibility-return refetch: sequenced after auth recovery via cx-session-recovered.
+  // A 4s fallback fires if the auth handler fails or times out (qt() protects the queries).
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
-        lastFetchRef.current = Date.now()
-        if (rosterIdsRef.current.length > 0) {
-          isFetchingRef.current = true
-          const cached = localStorage.getItem('cx_feed_cache')
-          let cacheValid = false
-          try {
-            if (cached) {
-              const p = JSON.parse(cached)
-              cacheValid = (
-                Date.now() - p.savedAt < 10 * 60 * 1000 &&
-                Array.isArray(p.reels) &&
-                p.reels.length > 0
-              )
-            }
-          } catch {}
-          if (!cacheValid) setFeedLoading(true)
-          void fetchReels(rosterIdsRef.current, 0, true)
+    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
+    const fetchTriggered = { current: false }
+
+    const runFetch = () => {
+      if (!rosterIdsRef.current.length) return
+      lastFetchRef.current = Date.now()
+      isFetchingRef.current = true
+      const cached = localStorage.getItem('cx_feed_cache')
+      let cacheValid = false
+      try {
+        if (cached) {
+          const p = JSON.parse(cached)
+          cacheValid = Date.now() - p.savedAt < 10 * 60 * 1000 && Array.isArray(p.reels) && p.reels.length > 0
         }
-      }
+      } catch {}
+      if (!cacheValid) setFeedLoading(true)
+      void fetchReels(rosterIdsRef.current, 0, true)
     }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+        return
+      }
+      // Tab became visible: reset gate, arm fallback
+      fetchTriggered.current = false
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      fallbackTimer.current = setTimeout(() => {
+        if (!fetchTriggered.current && Date.now() - lastFetchRef.current > 60000) {
+          fetchTriggered.current = true
+          runFetch()
+        }
+      }, 4000)
+    }
+
+    const onSessionRecovered = () => {
+      if (fetchTriggered.current) return
+      if (Date.now() - lastFetchRef.current < 60000) return
+      fetchTriggered.current = true
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      runFetch()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('cx-session-recovered', onSessionRecovered)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('cx-session-recovered', onSessionRecovered)
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchReels])
 

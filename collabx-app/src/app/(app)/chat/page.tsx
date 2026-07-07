@@ -80,6 +80,10 @@ function MessagesPage() {
   const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
   const rosterCreatorIdsRef = useRef(new Set<string>())
   const hasHydratedFromCacheRef = useRef(false)
+  const chatLastFetchRef = useRef(Date.now())
+  // Updated each render so visibility effect always calls the latest closures
+  const fetchConversationsCbRef = useRef<() => void>(() => {})
+  const fetchRosterStoriesCbRef = useRef<() => void>(() => {})
   const [loadingStories, setLoadingStories] = useState(() => {
     try {
       const cached = localStorage.getItem('cx_chat_cache')
@@ -164,6 +168,7 @@ function MessagesPage() {
 
   useEffect(() => {
     if (!user) return
+    chatLastFetchRef.current = Date.now()
     fetchConversations()
     fetchRosterStories()
     const subscribe = () => supabase
@@ -258,7 +263,9 @@ function MessagesPage() {
 
       const rosterData = rosterRaw as any[] | null
       if (!rosterData || rosterData.length === 0) {
-        setRosterCreators([])
+        // Guard: don't clear existing roster when refetch returns empty (possible stale token)
+        if (!hadData) setRosterCreators([])
+        else console.warn('[Chat] fetchRosterStories returned empty on refetch — possible stale token, keeping existing')
         return
       }
 
@@ -372,13 +379,19 @@ function MessagesPage() {
         return { ...conv, otherProfile: p }
       }))
 
-      setConversations(enriched)
-      if (enriched.length > 0) {
-        try {
-          const existingRaw = localStorage.getItem('cx_chat_cache')
-          const existing = existingRaw ? JSON.parse(existingRaw) : {}
-          localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
-        } catch {}
+      // Guard: don't overwrite non-empty conversations with an empty refetch result
+      // (empty after hydration = likely stale token, RLS returned nothing)
+      if (enriched.length === 0 && hasHydratedFromCacheRef.current) {
+        console.warn('[Chat] fetchConversations returned empty on refetch — possible stale token, keeping existing')
+      } else {
+        setConversations(enriched)
+        if (enriched.length > 0) {
+          try {
+            const existingRaw = localStorage.getItem('cx_chat_cache')
+            const existing = existingRaw ? JSON.parse(existingRaw) : {}
+            localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
+          } catch {}
+        }
       }
 
       const convId = searchParams.get('conv')
@@ -410,6 +423,56 @@ function MessagesPage() {
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
     if (data) setMessages(data)
   }
+
+  // Keep callback refs current every render so the visibility effect always calls
+  // the latest closures (which capture the current user/profile/state).
+  fetchConversationsCbRef.current = fetchConversations
+  fetchRosterStoriesCbRef.current = fetchRosterStories
+
+  // ── Visibility-return refetch: sequenced after auth recovery via cx-session-recovered.
+  // A 4s fallback fires if the auth handler fails (qt() protects the queries).
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(() => {
+    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
+    const fetchTriggered = { current: false }
+
+    const runFetch = () => {
+      chatLastFetchRef.current = Date.now()
+      fetchConversationsCbRef.current()
+      fetchRosterStoriesCbRef.current()
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+        return
+      }
+      fetchTriggered.current = false
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      fallbackTimer.current = setTimeout(() => {
+        if (!fetchTriggered.current && Date.now() - chatLastFetchRef.current > 60000) {
+          fetchTriggered.current = true
+          runFetch()
+        }
+      }, 4000)
+    }
+
+    const onSessionRecovered = () => {
+      if (fetchTriggered.current) return
+      if (Date.now() - chatLastFetchRef.current < 60000) return
+      fetchTriggered.current = true
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      runFetch()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('cx-session-recovered', onSessionRecovered)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('cx-session-recovered', onSessionRecovered)
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    }
+  }, [])
 
   const filteredConversations = useMemo(() => {
     if (!isCreator) return conversations

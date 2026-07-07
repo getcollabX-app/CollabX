@@ -487,7 +487,6 @@ export default function DiscoverPage() {
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
-  const [diagInfo, setDiagInfo] = useState<string | null>(null) // TEMP DEBUG
   const [exitDirection, setExitDirection] = useState(0)
 
   /*
@@ -626,14 +625,16 @@ export default function DiscoverPage() {
       } else {
         rawCreatorsRef.current = result
         setCreators(injectLikers(filtered))
+        if (result.length > 0) {
+          try {
+            localStorage.setItem('cx_discover_cache', JSON.stringify({
+              creators: result,
+              rosterIds: Array.from(rosterIds),
+              savedAt: Date.now(),
+            }))
+          } catch {}
+        }
       }
-      try {
-        localStorage.setItem('cx_discover_cache', JSON.stringify({
-          creators: result,
-          rosterIds: Array.from(rosterIds),
-          savedAt: Date.now(),
-        }))
-      } catch {}
       setFetching(false)
       return
     }
@@ -653,7 +654,6 @@ export default function DiscoverPage() {
     } catch {
       // Both RPC and fallback hung — client is corrupted, force a clean reload
       console.error('Both Discover queries hung — Supabase client likely corrupted. Forcing page reload.')
-      setDiagInfo('Client stuck — reloading page to recover...')
       setTimeout(() => window.location.reload(), 1500)
       return
     }
@@ -676,14 +676,16 @@ export default function DiscoverPage() {
     } else {
       rawCreatorsRef.current = fallbackFiltered
       setCreators(injectLikers(fallbackFinal))
+      if (fallbackFiltered.length > 0) {
+        try {
+          localStorage.setItem('cx_discover_cache', JSON.stringify({
+            creators: fallbackFiltered,
+            rosterIds: Array.from(rosterIds),
+            savedAt: Date.now(),
+          }))
+        } catch {}
+      }
     }
-    try {
-      localStorage.setItem('cx_discover_cache', JSON.stringify({
-        creators: fallbackFiltered,
-        rosterIds: Array.from(rosterIds),
-        savedAt: Date.now(),
-      }))
-    } catch {}
     setFetching(false)
   }
 
@@ -1013,13 +1015,6 @@ export default function DiscoverPage() {
   useEffect(() => {
     if (!fetching) return
     const timeout = setTimeout(() => {
-      // TEMP DEBUG — run a raw fetch to diagnose connectivity on mobile PWA
-      const diagStart = Date.now()
-      fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/profiles?select=id&limit=1`, {
-        headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '' }
-      })
-        .then(r => setDiagInfo(`Raw fetch: ${r.status} in ${Date.now() - diagStart}ms`))
-        .catch(err => setDiagInfo(`Raw fetch FAILED: ${err.message}`))
       setFetching(false)
       console.warn('Discover fetch timed out, forcing loading false')
     }, 10000)
@@ -1027,14 +1022,40 @@ export default function DiscoverPage() {
   }, [fetching])
 
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
-        lastFetchRef.current = Date.now()
-        doFetchCbRef.current()
-      }
+    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
+    const fetchTriggered = { current: false }
+    const runFetch = () => {
+      lastFetchRef.current = Date.now()
+      doFetchCbRef.current()
     }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+        return
+      }
+      fetchTriggered.current = false
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      fallbackTimer.current = setTimeout(() => {
+        if (!fetchTriggered.current && Date.now() - lastFetchRef.current > 60000) {
+          fetchTriggered.current = true
+          runFetch()
+        }
+      }, 4000)
+    }
+    const onSessionRecovered = () => {
+      if (fetchTriggered.current) return
+      if (Date.now() - lastFetchRef.current < 60000) return
+      fetchTriggered.current = true
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      runFetch()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('cx-session-recovered', onSessionRecovered)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('cx-session-recovered', onSessionRecovered)
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    }
   }, [])
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
@@ -1435,18 +1456,6 @@ export default function DiscoverPage() {
       userSelect: 'none',
     }}>
 
-      {/* TEMP DEBUG — diagnostic banner, only shown when 10s safety timeout fires */}
-      {diagInfo && (
-        <div style={{
-          position: 'fixed', top: '60px', left: '12px', right: '12px', zIndex: 9999,
-          background: 'rgba(239,68,68,0.95)', color: '#fff', padding: '10px 14px',
-          borderRadius: '10px', fontSize: '12px', fontFamily: 'monospace',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
-        }}>
-          <span>{diagInfo}</span>
-          <button onClick={() => setDiagInfo(null)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '16px', cursor: 'pointer' }}>×</button>
-        </div>
-      )}
 
       {/* Full top bar */}
       <div className="discover-container" style={{

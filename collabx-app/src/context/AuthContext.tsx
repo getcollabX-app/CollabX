@@ -253,18 +253,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       let recovered = false
       try {
-        // CHANGE 1: Timeout-wrapped session check — prevents indefinite hang on
-        // Supabase client corruption after backgrounding
         const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
         if (!session?.user || !isMounted.current) return
-        setUser(session.user)
-        setSession(session)
-        // CHANGE 1: Timeout-wrapped profile refresh
-        await withTimeout(fetchProfile(session.user.id), 2000)
+
+        let freshUser = session.user
+        let freshSession = session
+
+        // If token expires within 60 seconds or is already past expiry, refresh it
+        // before signalling pages — prevents pages fetching with an expired JWT.
+        const expiresAt = session.expires_at ?? 0
+        const nowSec = Math.floor(Date.now() / 1000)
+        if (expiresAt - nowSec < 60) {
+          const { data: refreshed, error: refreshErr } = await withTimeout(
+            supabase.auth.refreshSession(),
+            2000,
+          )
+          if (refreshErr || !refreshed.session) {
+            // Refresh failed (non-throw path) — update state but don't signal pages
+            console.warn('[AuthContext] Token refresh failed during visibility recovery:', refreshErr)
+            if (isMounted.current) { setUser(session.user); setSession(session) }
+            return
+          }
+          freshUser = refreshed.session.user
+          freshSession = refreshed.session
+        }
+
+        if (!isMounted.current) return
+        setUser(freshUser)
+        setSession(freshSession)
+        await withTimeout(fetchProfile(freshUser.id), 2000)
         recovered = true
+        // Signal pages that auth is confirmed fresh — they can now safely refetch
+        window.dispatchEvent(new CustomEvent('cx-session-recovered'))
       } catch (err) {
-        // CHANGE 2: Timeout or network failure — preserve cached state, no nulling,
-        // no redirect, no sessionExpired. Schedule one retry.
+        // Timeout or network failure — preserve cached state, no nulling, no redirect.
+        // Schedule one retry; on success it will dispatch cx-session-recovered.
         console.warn('Visibility recovery timed out or failed:', err)
         if (!retryScheduledRef.current) {
           retryScheduledRef.current = true
@@ -274,7 +297,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }, 1500)
         }
       } finally {
-        // CHANGE 3/4: Always release the concurrency guard
         isRecoveringRef.current = false
       }
 
