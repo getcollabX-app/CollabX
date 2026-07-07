@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { startCheckout } from '@/lib/checkout'
+import PushNudge from '@/components/PushNudge'
 
 type BookingStatus = 'pending' | 'awaiting_payment' | 'countered' | 'declined' | 'confirmed' | 'completed' | 'cancelled' | 'disputed'
 
@@ -171,9 +172,10 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
     <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px 0' }}>
 
-        <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 20px' }}>
+        <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 12px' }}>
           Bookings
         </h1>
+        <PushNudge userId={userId} copy="Get alerted the moment someone books you" />
 
         {paymentStatus === 'success' && (
           <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif' }}>

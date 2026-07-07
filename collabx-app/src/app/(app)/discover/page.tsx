@@ -27,6 +27,7 @@ import { supabase } from '@/lib/supabase'
 import { startCheckout } from '@/lib/checkout'
 import { getTier } from '@/lib/tiers'
 import BookingPopup, { RateEntry, normalizeRates } from '@/components/BookingPopup'
+import PushNudge from '@/components/PushNudge'
 
 type CreatorProfile = {
   id: string
@@ -1862,6 +1863,7 @@ export default function DiscoverPage() {
             >
               Keep swiping
             </button>
+            {user && <PushNudge userId={user.id} copy="Get notified when matches message you" dark />}
           </div>
         </div>
       )}

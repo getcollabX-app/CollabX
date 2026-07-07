@@ -1172,12 +1172,12 @@ export default function FeedPage() {
     fetchNotifications()
   }, [fetchNotifications])
 
-  // Show push permission prompt once after login (dismissed state in localStorage)
+  // Show push permission prompt — re-appears after 3-day snooze
   useEffect(() => {
     if (!user?.id) return
     if (typeof window === 'undefined') return
-    if (Notification.permission !== 'default') return
-    if (localStorage.getItem('cx_push_dismissed')) return
+    const { shouldShowPushPrompt } = require('@/lib/pushPrompt') as typeof import('@/lib/pushPrompt')
+    if (!shouldShowPushPrompt()) return
     const t = setTimeout(() => setShowPushPrompt(true), 3000)
     return () => clearTimeout(t)
   }, [user?.id])
@@ -2501,7 +2501,7 @@ export default function FeedPage() {
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
-              onClick={() => { localStorage.setItem('cx_push_dismissed', '1'); setShowPushPrompt(false) }}
+              onClick={() => { localStorage.setItem('cx_push_prompt_snoozed_at', Date.now().toString()); setShowPushPrompt(false) }}
               style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}
             >
               Not now
@@ -2509,7 +2509,7 @@ export default function FeedPage() {
             <button
               onClick={async () => {
                 setShowPushPrompt(false)
-                localStorage.setItem('cx_push_dismissed', '1')
+                localStorage.setItem('cx_push_prompt_snoozed_at', Date.now().toString())
                 const { registerPush } = await import('@/lib/push')
                 if (user?.id) registerPush(user.id).catch(() => {})
               }}

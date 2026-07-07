@@ -8,6 +8,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
+import PushNudge from '@/components/PushNudge'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 type StoryState = 'unviewed' | 'viewed' | 'none'
@@ -665,6 +666,8 @@ function MessagesPage() {
             ))}
           </div>
         )}
+
+        {user && <PushNudge userId={user.id} copy="Never miss a message — turn on notifications" />}
 
         {/* Conversations list */}
         {fetchError ? (

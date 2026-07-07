@@ -27,6 +27,7 @@ export default function PreferencesPage() {
   const [availableNow, setAvailableNow] = useState(false)
   const [toast, setToast] = useState('')
   const [fetching, setFetching] = useState(true)
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | null>(null)
 
   useEffect(() => {
     if (!loading && !user) router.push('/discover')
@@ -36,6 +37,12 @@ export default function PreferencesPage() {
     if (!user) return
     fetchData()
   }, [user])
+
+  useEffect(() => {
+    if (typeof Notification !== 'undefined') {
+      setNotifPermission(Notification.permission)
+    }
+  }, [])
 
   const fetchData = async () => {
     if (!user) return
@@ -104,6 +111,39 @@ export default function PreferencesPage() {
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Show a green dot on your profile</div>
             </div>
             <Toggle on={availableNow} onToggle={toggleAvailableNow} />
+          </div>
+        </div>
+
+        {/* Section 2: Notifications */}
+        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px', marginBottom: '12px' }}>
+          <p style={sectionHead}>Notifications</p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0' }}>
+            <div>
+              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Push notifications</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>
+                {notifPermission === 'granted' ? 'Notifications are enabled' : notifPermission === 'denied' ? 'Blocked — enable in browser settings' : 'Get alerts for messages, matches & bookings'}
+              </div>
+            </div>
+            {notifPermission === 'granted' ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--teal)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                On
+              </div>
+            ) : notifPermission === 'denied' ? (
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Blocked</span>
+            ) : (
+              <button
+                onClick={async () => {
+                  if (!user) return
+                  const { registerPush } = await import('@/lib/push')
+                  await registerPush(user.id)
+                  if (typeof Notification !== 'undefined') setNotifPermission(Notification.permission)
+                }}
+                style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
+              >
+                Enable
+              </button>
+            )}
           </div>
         </div>
       </div>

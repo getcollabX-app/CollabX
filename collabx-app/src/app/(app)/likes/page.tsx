@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { getTier } from '@/lib/tiers'
+import PushNudge from '@/components/PushNudge'
 
 type Liker = {
   swiper_id: string
@@ -234,6 +235,8 @@ export default function LikesPage() {
           </span>
         )}
       </div>
+
+      {!hasLikesAccess && user && <PushNudge userId={user.id} copy="Know instantly when someone likes you" />}
 
       {/* Locked state — blurred grid + paywall card */}
       {!hasLikesAccess && visibleLikers.length > 0 && (
