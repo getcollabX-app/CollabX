@@ -24,6 +24,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import { startCheckout } from '@/lib/checkout'
 import { getTier } from '@/lib/tiers'
 import BookingPopup, { RateEntry, normalizeRates } from '@/components/BookingPopup'
@@ -574,14 +575,10 @@ export default function DiscoverPage() {
     }
 
     // RPC path — race against 3s timeout so a hung client doesn't block forever
-    const rpcPromise = supabase.rpc('get_weighted_creators')
-    const rpcTimeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('RPC_TIMEOUT')), 3000)
-    )
     let rpcData: any = null
     let rpcErr: any = null
     try {
-      const result: any = await Promise.race([rpcPromise, rpcTimeout])
+      const result: any = await qt(supabase.rpc('get_weighted_creators'), 3000)
       rpcData = result.data
       rpcErr = result.error
     } catch (raceErr) {
@@ -641,20 +638,16 @@ export default function DiscoverPage() {
       return
     }
 
-    // Fallback query — also race against 6s timeout
-    const fallbackPromise = supabase
-      .from('creator_listings')
-      .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
-      .eq('visible', true)
-      .order('is_boosted', { ascending: false })
-      .order('created_at', { ascending: false })
-    const fallbackTimeout = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('FALLBACK_TIMEOUT')), 3000)
-    )
+    // Fallback query — also race against 3s timeout
     let fallbackData: any = null
     let fallbackErr: any = null
     try {
-      const fallbackResult: any = await Promise.race([fallbackPromise, fallbackTimeout])
+      const fallbackResult: any = await qt(supabase
+        .from('creator_listings')
+        .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
+        .eq('visible', true)
+        .order('is_boosted', { ascending: false })
+        .order('created_at', { ascending: false }), 3000)
       fallbackData = fallbackResult.data
       fallbackErr = fallbackResult.error
     } catch {

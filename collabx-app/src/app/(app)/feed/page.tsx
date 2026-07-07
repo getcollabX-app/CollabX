@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import Hls from 'hls.js'
 import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
@@ -1132,7 +1133,7 @@ export default function FeedPage() {
       setUnreadCount(count ?? 0)
     }
     checkUnread()
-    const channel = supabase
+    const subscribe = () => supabase
       .channel(`notif-dot:${user.id}`)
       .on('postgres_changes', {
         event: 'INSERT',
@@ -1141,7 +1142,10 @@ export default function FeedPage() {
         filter: `user_id=eq.${user.id}`,
       }, () => { checkUnread() })
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
   }, [user?.id])
 
   const fetchNotifications = useCallback(async () => {
@@ -1294,7 +1298,7 @@ export default function FeedPage() {
         return
       }
       try {
-        const { data } = await supabase
+        const { data } = await qt(supabase
           .from('reels')
           .select(
             'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, created_at,' +
@@ -1303,7 +1307,7 @@ export default function FeedPage() {
           )
           .in('creator_id', creatorIds)
           .order('created_at', { ascending: false })
-          .range(offset, offset + 19)
+          .range(offset, offset + 19))
 
         const mapped: FeedReel[] = ((data ?? []) as any[]).map(r => ({
           id: r.id,
@@ -1338,6 +1342,9 @@ export default function FeedPage() {
             } catch {}
           }
         } else setReels(prev => [...prev, ...mapped])
+      } catch (err) {
+        console.warn('[Feed] fetchReels timed out or failed — keeping existing content:', err)
+        // Existing reels remain displayed; loading flags cleared in finally
       } finally {
         isFetchingRef.current = false
         if (reset) setFeedLoading(false)
@@ -1414,7 +1421,7 @@ export default function FeedPage() {
   // ── Real-time token balance
   useEffect(() => {
     if (!user) return
-    const tokenChannel = supabase
+    const subscribe = () => supabase
       .channel('token-balance-' + user.id)
       .on(
         'postgres_changes',
@@ -1422,13 +1429,16 @@ export default function FeedPage() {
         (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
       )
       .subscribe()
-    return () => { supabase.removeChannel(tokenChannel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
   }, [user?.id])
 
   // ── Real-time likes
   useEffect(() => {
     if (!user) return
-    const likesChannel = supabase
+    const subscribe = () => supabase
       .channel('feed-likes')
       .on('postgres_changes', {
         event: '*',
@@ -1449,7 +1459,10 @@ export default function FeedPage() {
         }
       })
       .subscribe()
-    return () => { supabase.removeChannel(likesChannel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
   }, [user?.id])
 
   // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires

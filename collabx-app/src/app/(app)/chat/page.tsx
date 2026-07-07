@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment }
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
@@ -165,7 +166,7 @@ function MessagesPage() {
     if (!user) return
     fetchConversations()
     fetchRosterStories()
-    const convChannel = supabase
+    const subscribe = () => supabase
       .channel('new-conversations')
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'conversations',
@@ -176,7 +177,10 @@ function MessagesPage() {
         filter: `participant_2=eq.${user.id}`,
       }, () => { fetchConversations() })
       .subscribe()
-    return () => { supabase.removeChannel(convChannel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id])
 
@@ -187,7 +191,7 @@ function MessagesPage() {
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
-    const channel = supabase
+    const subscribe = () => supabase
       .channel(`messages:${selectedConv.id}`)
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
@@ -199,7 +203,10 @@ function MessagesPage() {
         })
       })
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
   }, [selectedConv, ghostMode])
 
   useEffect(() => {
@@ -216,7 +223,7 @@ function MessagesPage() {
 
   useEffect(() => {
     if (!user) return
-    const storiesChannel = supabase
+    const subscribe = () => supabase
       .channel('roster-stories')
       .on('postgres_changes', {
         event: 'INSERT',
@@ -232,35 +239,38 @@ function MessagesPage() {
         }
       })
       .subscribe()
-    return () => { supabase.removeChannel(storiesChannel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
   }, [user?.id])
 
   const fetchRosterStories = async () => {
     if (!user) return
-    setLoadingStories(true)
+    const hadData = rosterCreators.length > 0
+    if (!hadData) setLoadingStories(true)
     try {
-      const { data: rosterRaw } = await supabase
+      const { data: rosterRaw } = await qt(supabase
         .from('roster')
         .select('creator_id, creator:profiles!creator_id(id, display_name, avatar_url)')
         .eq('fan_id', user.id)
-        .in('status', ['trial', 'subscribed'])
+        .in('status', ['trial', 'subscribed']))
 
       const rosterData = rosterRaw as any[] | null
       if (!rosterData || rosterData.length === 0) {
         setRosterCreators([])
-        setLoadingStories(false)
         return
       }
 
       const creatorIds = rosterData.map((r: any) => r.creator_id)
       const now = new Date().toISOString()
 
-      const { data: storiesRaw } = await (supabase as any)
+      const { data: storiesRaw } = await qt((supabase as any)
         .from('stories')
         .select('id, creator_id, media_url, media_type, caption, created_at, expires_at')
         .in('creator_id', creatorIds)
         .gt('expires_at', now)
-        .eq('is_archived', false)
+        .eq('is_archived', false)) as any
 
       type StoryRow = Story & { creator_id: string }
       const storiesData = storiesRaw as StoryRow[] | null
@@ -268,11 +278,11 @@ function MessagesPage() {
 
       let viewedStoryIds = new Set<string>()
       if (storyIds.length > 0) {
-        const { data: viewsRaw } = await (supabase as any)
+        const { data: viewsRaw } = await qt((supabase as any)
           .from('story_views')
           .select('story_id')
           .eq('viewer_id', user.id)
-          .in('story_id', storyIds)
+          .in('story_id', storyIds)) as any
         viewedStoryIds = new Set((viewsRaw as { story_id: string }[] | null)?.map(v => v.story_id) ?? [])
       }
 
@@ -309,9 +319,10 @@ function MessagesPage() {
         } catch {}
       }
     } catch (e) {
-      console.error('[Chat] fetchRosterStories error:', e)
+      console.warn('[Chat] fetchRosterStories timed out or failed — keeping existing content:', e)
+    } finally {
+      setLoadingStories(false)
     }
-    setLoadingStories(false)
   }
 
   const getEffectiveState = (rc: RosterCreator): StoryState => {
@@ -344,48 +355,53 @@ function MessagesPage() {
 
   const fetchConversations = async () => {
     if (!user) return
-    const { data: convData, error: convErr } = await supabase
-      .from('conversations')
-      .select('*')
-      .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
-      .order('created_at', { ascending: false })
+    try {
+      const { data: convData, error: convErr } = await qt(supabase
+        .from('conversations')
+        .select('*')
+        .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
+        .order('created_at', { ascending: false }))
 
-    if (convErr) { setFetchError(true); setLoadingConvs(false); return }
-    if (!convData) { setLoadingConvs(false); return }
+      if (convErr) { setFetchError(true); setLoadingConvs(false); return }
+      if (!convData) { setLoadingConvs(false); return }
 
-    const enriched = await Promise.all(convData.map(async (conv) => {
-      const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
-      const { data: p } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single()
-      return { ...conv, otherProfile: p }
-    }))
+      const enriched = await Promise.all(convData.map(async (conv) => {
+        const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
+        const { data: p } = await qt(supabase
+          .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single())
+        return { ...conv, otherProfile: p }
+      }))
 
-    setConversations(enriched)
-    setLoadingConvs(false)
-    if (enriched.length > 0) {
-      try {
-        const existingRaw = localStorage.getItem('cx_chat_cache')
-        const existing = existingRaw ? JSON.parse(existingRaw) : {}
-        localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
-      } catch {}
-    }
+      setConversations(enriched)
+      if (enriched.length > 0) {
+        try {
+          const existingRaw = localStorage.getItem('cx_chat_cache')
+          const existing = existingRaw ? JSON.parse(existingRaw) : {}
+          localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
+        } catch {}
+      }
 
-    const convId = searchParams.get('conv')
-    if (convId) {
-      const match = enriched.find(c => c.id === convId)
-      if (match) { openConversation(match); return }
-    }
+      const convId = searchParams.get('conv')
+      if (convId) {
+        const match = enriched.find(c => c.id === convId)
+        if (match) { openConversation(match); return }
+      }
 
-    const creatorId = searchParams.get('creator')
-    if (creatorId) { await findOrCreateConversation(creatorId, enriched); return }
+      const creatorId = searchParams.get('creator')
+      if (creatorId) { await findOrCreateConversation(creatorId, enriched); return }
 
-    if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
-      const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
-        supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
-        supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed'),
-      ])
-      setBookerIds(new Set(bookings?.map((b: any) => b.booker_id) ?? []))
-      setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
+      if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
+        const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
+          supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
+          supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed'),
+        ])
+        setBookerIds(new Set(bookings?.map((b: any) => b.booker_id) ?? []))
+        setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
+      }
+    } catch (e) {
+      console.warn('[Chat] fetchConversations timed out or failed:', e)
+    } finally {
+      setLoadingConvs(false)
     }
   }
 

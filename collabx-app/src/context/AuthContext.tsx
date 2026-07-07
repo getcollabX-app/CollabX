@@ -282,7 +282,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (recovered && hiddenDuration > 30000) {
         try {
           supabase.realtime.disconnect()
-          setTimeout(() => supabase.realtime.connect(), 500)
+          setTimeout(() => {
+            supabase.realtime.connect()
+            window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
+          }, 500)
         } catch (err) {
           console.error('Realtime reconnect failed:', err)
         }

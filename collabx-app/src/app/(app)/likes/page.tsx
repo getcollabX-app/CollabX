@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
 import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
@@ -51,8 +52,36 @@ export default function LikesPage() {
     } catch {}
     return []
   })
-  const [hasLikesAccess, setHasLikesAccess] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [hasLikesAccess, setHasLikesAccess] = useState(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      const cached = localStorage.getItem('cx_likes_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000) return parsed.hasAccess ?? false
+      }
+    } catch {}
+    return false
+  })
+  const [loading, setLoading] = useState(() => {
+    if (typeof window === 'undefined') return true
+    try {
+      const cached = localStorage.getItem('cx_likes_cache')
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.likers)) return false
+      }
+    } catch {}
+    return true
+  })
+  const hasHydratedFromCacheRef = useRef(false)
+
+  useEffect(() => {
+    // Mark that we've hydrated from cache so fetchData can skip the loading spinner
+    hasHydratedFromCacheRef.current = !loading
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const [toast, setToast] = useState('')
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
@@ -69,58 +98,65 @@ export default function LikesPage() {
 
   const fetchData = useCallback(async () => {
     if (!user) return
-    setLoading(true)
-
-    const [likesRes, accessRes] = await Promise.all([
-      supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id),
-      supabase.from('profiles').select('has_likes_access').eq('id', user.id).single(),
-    ])
-
-    setHasLikesAccess((accessRes.data as any)?.has_likes_access ?? false)
-
-    const rows = ((likesRes.data ?? []) as Array<{ swiper_id: string; swipe_type: string; created_at: string }>)
-    if (rows.length === 0) {
-      setLikers([])
-      setLoading(false)
-      return
-    }
-
-    const swiperIds = rows.map(r => r.swiper_id)
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, display_name, avatar_url, discovery_card_urls, city, cx_verified')
-      .in('id', swiperIds)
-
-    const profileMap = new Map(((profiles ?? []) as any[]).map((p: any) => [p.id, p]))
-
-    const merged: Liker[] = rows
-      .map(r => {
-        const p = profileMap.get(r.swiper_id)
-        if (!p) return null
-        return {
-          swiper_id: r.swiper_id,
-          swipe_type: r.swipe_type as 'right' | 'up',
-          created_at: r.created_at,
-          display_name: (p as any).display_name ?? null,
-          avatar_url: (p as any).avatar_url ?? null,
-          discovery_card_urls: Array.isArray((p as any).discovery_card_urls) ? (p as any).discovery_card_urls : null,
-          city: (p as any).city ?? null,
-          cx_verified: (p as any).cx_verified ?? null,
-        }
-      })
-      .filter(Boolean) as Liker[]
-
-    merged.sort((a, b) => {
-      if (a.swipe_type === 'up' && b.swipe_type !== 'up') return -1
-      if (b.swipe_type === 'up' && a.swipe_type !== 'up') return 1
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })
-
-    setLikers(merged)
+    if (!hasHydratedFromCacheRef.current) setLoading(true)
     try {
-      localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: merged, savedAt: Date.now() }))
-    } catch {}
-    setLoading(false)
+      const [likesRes, accessRes] = await Promise.all([
+        qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id)),
+        qt(supabase.from('profiles').select('has_likes_access').eq('id', user.id).single()),
+      ])
+
+      const hasAccess = (accessRes.data as any)?.has_likes_access ?? false
+      setHasLikesAccess(hasAccess)
+
+      const rows = ((likesRes.data ?? []) as Array<{ swiper_id: string; swipe_type: string; created_at: string }>)
+      if (rows.length === 0) {
+        setLikers([])
+        try {
+          localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: [], hasAccess, savedAt: Date.now() }))
+        } catch {}
+        return
+      }
+
+      const swiperIds = rows.map(r => r.swiper_id)
+      const { data: profiles } = await qt(supabase
+        .from('profiles')
+        .select('id, display_name, avatar_url, discovery_card_urls, city, cx_verified')
+        .in('id', swiperIds))
+
+      const profileMap = new Map(((profiles ?? []) as any[]).map((p: any) => [p.id, p]))
+
+      const merged: Liker[] = rows
+        .map(r => {
+          const p = profileMap.get(r.swiper_id)
+          if (!p) return null
+          return {
+            swiper_id: r.swiper_id,
+            swipe_type: r.swipe_type as 'right' | 'up',
+            created_at: r.created_at,
+            display_name: (p as any).display_name ?? null,
+            avatar_url: (p as any).avatar_url ?? null,
+            discovery_card_urls: Array.isArray((p as any).discovery_card_urls) ? (p as any).discovery_card_urls : null,
+            city: (p as any).city ?? null,
+            cx_verified: (p as any).cx_verified ?? null,
+          }
+        })
+        .filter(Boolean) as Liker[]
+
+      merged.sort((a, b) => {
+        if (a.swipe_type === 'up' && b.swipe_type !== 'up') return -1
+        if (b.swipe_type === 'up' && a.swipe_type !== 'up') return 1
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      })
+
+      setLikers(merged)
+      try {
+        localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: merged, hasAccess, savedAt: Date.now() }))
+      } catch {}
+    } catch (err) {
+      console.warn('[Likes] fetchData timed out or failed — keeping existing content:', err)
+    } finally {
+      setLoading(false)
+    }
   }, [user])
 
   useEffect(() => { fetchData() }, [fetchData])
