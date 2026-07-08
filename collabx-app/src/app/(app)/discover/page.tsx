@@ -480,6 +480,7 @@ export default function DiscoverPage() {
   const commitGiftRef = useRef<((c: Creator) => void) | null>(null)
   const seenIdsRef = useRef<Set<string>>(new Set())
   const blockedIdsRef = useRef<Set<string>>(new Set())
+  const mySwipedIdsRef = useRef<Set<string>>(new Set())
   const lastFetchRef = useRef(Date.now())
   const doFetchCbRef = useRef<() => void>(() => {})
   const hasHydratedFromCacheRef = useRef(false)
@@ -539,6 +540,7 @@ export default function DiscoverPage() {
       ])
       if (mySwipesResult.data) {
         mySwipedIds = new Set((mySwipesResult.data as any[]).map((r: any) => r.swiped_id))
+        mySwipedIdsRef.current = mySwipedIds
       }
       const likersData = likersResult.data
       if (likersData && (likersData as any[]).length > 0) {
@@ -748,7 +750,8 @@ export default function DiscoverPage() {
       setCreators(rawCreatorsRef.current.filter(c =>
         !rosterIds.has(c.profile_id) &&
         !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
-        !blockedIdsRef.current.has(c.profile_id)
+        !blockedIdsRef.current.has(c.profile_id) &&
+        !mySwipedIdsRef.current.has(c.profile_id)
       ))
     }
   }, [rosterIds])
@@ -905,10 +908,11 @@ export default function DiscoverPage() {
     if (!user) return
     const swipedId = creator.profiles.id
 
-    await supabase.from('swipe_likes' as any).upsert(
+    const { error: swipeErr } = await supabase.from('swipe_likes' as any).upsert(
       { swiper_id: user.id, swiped_id: swipedId, swipe_type: 'right' },
       { onConflict: 'swiper_id,swiped_id' }
     )
+    if (swipeErr) throw swipeErr
 
     const { data: mutual } = await supabase
       .from('swipe_likes' as any)
@@ -927,16 +931,14 @@ export default function DiscoverPage() {
       const fanTier = getTier((fanProfile as any)?.lifetime_spend ?? 0)
       const days = fanTier === 'Obsidian' ? 36500 : (trialDays[fanTier] ?? 3)
       const expiresAt = new Date(Date.now() + days * 86400000).toISOString()
-      await Promise.allSettled([
-        supabase.from('roster').upsert(
-          { fan_id: user.id, creator_id: swipedId, status: 'trial', trial_started_at: new Date().toISOString(), expires_at: expiresAt },
-          { onConflict: 'fan_id,creator_id' }
-        ),
-        supabase.from('roster').upsert(
-          { fan_id: swipedId, creator_id: user.id, status: 'trial', trial_started_at: new Date().toISOString(), expires_at: expiresAt },
-          { onConflict: 'fan_id,creator_id' }
-        ),
-      ])
+      // Use service-role API route: direct client upserts with fan_id≠auth.uid() are
+      // blocked by RLS "Fans insert own roster" with check (auth.uid() = fan_id),
+      // so the second row (fan_id=swipedId) silently failed before this fix.
+      await fetch('/api/roster/match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fanId: user.id, creatorId: swipedId, expiresAt }),
+      }).catch(err => console.error('[Discover] roster/match failed:', err))
       setRosterIds(prev => new Set([...prev, swipedId]))
       setMatchCreatorName(creator.profiles.display_name ?? 'Creator')
       setMatchCreatorAvatar(creator.profiles.avatar_url ?? null)
@@ -982,7 +984,10 @@ export default function DiscoverPage() {
     dragXRef.current = 0
     dragYRef.current = 0
 
-    if (direction === 'right') handleSwipeLike(creator).catch(() => {})
+    if (direction === 'right') handleSwipeLike(creator).catch((err) => {
+      console.error('[Discover] swipe_likes insert failed for', creator.profile_id, ':', err)
+      showToast('Swipe didn\'t save — it will reappear')
+    })
 
     if (user) {
       const seenId = creator.profile_id

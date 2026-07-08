@@ -358,6 +358,20 @@ function MessagesPage() {
     if (!user) return
     const existing = allConvs.find(c => c.participant_1 === creatorId || c.participant_2 === creatorId)
     if (existing) { openConversation(existing); return }
+    // DB pre-check with both orderings before inserting — prevents duplicate rows
+    // when allConvs was stale or the other user created the conversation first
+    const { data: dbCheck } = await supabase
+      .from('conversations')
+      .select('*')
+      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
+      .limit(1)
+      .maybeSingle()
+    if (dbCheck) {
+      const { data: otherProfile } = await supabase
+        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
+      openConversation({ ...dbCheck, otherProfile })
+      return
+    }
     const { data: newConv } = await supabase
       .from('conversations')
       .insert({ participant_1: user.id, participant_2: creatorId })
@@ -524,36 +538,35 @@ function MessagesPage() {
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedConv || !user) return
     const content = newMessage.trim()
-    setNewMessage('')
-    const wasEmpty = messages.length === 0
 
     if (ghostMode && ghostChannel) {
+      setNewMessage('')
       const payload = { id: `ghost-${Date.now()}`, sender_id: user.id, content, created_at: new Date().toISOString() }
       setMessages(prev => [...prev, { ...payload, is_ghost: true }])
       await ghostChannel.send({ type: 'broadcast', event: 'ghost_message', payload })
       return
     }
 
-    const optimistic = { id: `opt-${Date.now()}`, conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false, created_at: new Date().toISOString() }
-    setMessages(prev => [...prev, optimistic])
-
-    if (wasEmpty) {
-      const bannerKey = `cx_msg_banner_${selectedConv.id}`
-      if (typeof window !== 'undefined' && !localStorage.getItem(bannerKey)) {
-        localStorage.setItem(bannerKey, '1')
-        setShowFirstMsgBanner(true)
-      }
-    }
-
+    // No phantom bubble — append only on confirmed DB insert
+    const wasEmpty = messages.length === 0
     const { data, error: sendErr } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
     }).select().single()
     if (data) {
-      setMessages(prev => prev.map((m: any) => m.id === optimistic.id ? data : m))
+      setNewMessage('')
+      setMessages(prev => [...prev, data])
+      if (wasEmpty) {
+        const bannerKey = `cx_msg_banner_${selectedConv.id}`
+        if (typeof window !== 'undefined' && !localStorage.getItem(bannerKey)) {
+          localStorage.setItem(bannerKey, '1')
+          setShowFirstMsgBanner(true)
+        }
+      }
       const recipientId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
       fetch('/api/notify/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientId, senderName: profile?.display_name ?? null, messagePreview: content.slice(0, 50) }) }).catch(() => {})
     } else if (sendErr) {
-      setMessages(prev => prev.map((m: any) => m.id === optimistic.id ? { ...m, failed: true } : m))
+      // Text stays in input so the user can retry without retyping
+      showToastMsg('Message failed to send — tap to retry')
     }
   }
 

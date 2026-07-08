@@ -60,6 +60,7 @@ export default function StoryViewer({
   const [muted, setMuted] = useState(true)
   const [replyText, setReplyText] = useState('')
   const [replySent, setReplySent] = useState(false)
+  const [replyErr, setReplyErr] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null)
   const suppressClickRef = useRef(false)
@@ -195,7 +196,7 @@ export default function StoryViewer({
   const sendReply = async () => {
     if (!replyText.trim() || !user) return
     const content = replyText.trim()
-    setReplyText('')
+    setReplyErr(false)
 
     const { data: existingConvs } = await supabase
       .from('conversations')
@@ -211,11 +212,11 @@ export default function StoryViewer({
         .from('conversations')
         .insert({ participant_1: user.id, participant_2: creatorId })
         .select('id').single()
-      if (!newConv) return
+      if (!newConv) { setReplyErr(true); return }
       convId = newConv.id
     }
 
-    await supabase.from('messages').insert({
+    const { error: msgErr } = await supabase.from('messages').insert({
       conversation_id: convId,
       sender_id: user.id,
       content,
@@ -223,6 +224,12 @@ export default function StoryViewer({
       payload: { type: 'story_reply', story_id: currentStory.id, story_thumbnail_url: currentStory.media_url },
     })
 
+    if (msgErr) {
+      setReplyErr(true)
+      return
+    }
+
+    setReplyText('')
     setReplySent(true)
     setTimeout(() => setReplySent(false), 1500)
 
@@ -611,6 +618,27 @@ export default function StoryViewer({
               </svg>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Send error */}
+      {replyErr && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 'calc(env(safe-area-inset-bottom) + 128px)',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 11,
+            background: 'rgba(239,68,68,0.85)',
+            borderRadius: '20px',
+            padding: '8px 16px',
+            pointerEvents: 'auto',
+            cursor: 'pointer',
+          }}
+          onClick={() => setReplyErr(false)}
+        >
+          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Failed to send — tap to dismiss</span>
         </div>
       )}
 

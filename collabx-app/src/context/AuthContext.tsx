@@ -178,50 +178,83 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!isMounted.current) return
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          hadUserRef.current = true
-          if (event === 'INITIAL_SESSION') {
+
+        if (event === 'INITIAL_SESSION') {
+          if (session?.user) {
+            hadUserRef.current = true
+
+            // Refresh stale token before surfacing user to the app.
+            // Pages gate on user+loading, so holding setUser until after refresh
+            // ensures their initial queries always use a valid JWT.
+            const nowSec = Math.floor(Date.now() / 1000)
+            let activeSession = session
+            let tokenWasRefreshed = false
+
+            if ((session.expires_at ?? 0) - nowSec < 60) {
+              try {
+                const { data: refreshed } = await withTimeout(supabase.auth.refreshSession(), 3000)
+                if (refreshed?.session && isMounted.current) {
+                  activeSession = refreshed.session
+                  tokenWasRefreshed = true
+                }
+              } catch {
+                console.warn('[AuthContext] Cold-start token refresh timed out — proceeding with stale session')
+              }
+            }
+
+            if (!isMounted.current) { clearTimeout(loadingTimeout); return }
+            setSession(activeSession)
+            setUser(activeSession.user)
+
             let hitCache = false
             try {
               const raw = localStorage.getItem('cx_auth_profile')
               if (raw) {
                 const cached = JSON.parse(raw)
-                if (
-                  cached.userId === session.user.id &&
-                  cached.profile
-                ) {
-                  if (isMounted.current) {
-                    setProfile(cached.profile as Profile)
-                    setTier(getTier((cached.profile as any).lifetime_spend ?? 0))
-                  }
+                if (cached.userId === activeSession.user.id && cached.profile) {
+                  setProfile(cached.profile as Profile)
+                  setTier(getTier((cached.profile as any).lifetime_spend ?? 0))
                   hitCache = true
                 }
               }
             } catch {}
+
             if (hitCache) {
               clearTimeout(loadingTimeout)
               setLoading(false)
-              fetchProfile(session.user.id)
+              if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
+              fetchProfile(activeSession.user.id)
             } else {
-              await fetchProfile(session.user.id)
+              await fetchProfile(activeSession.user.id)
+              if (!isMounted.current) { clearTimeout(loadingTimeout); return }
+              clearTimeout(loadingTimeout)
+              setLoading(false)
+              if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
             }
           } else {
-            await fetchProfile(session.user.id)
+            // Cold start with no session — clear state and unblock
+            setSession(null)
+            setUser(null)
+            setProfile(null)
+            setTier('Member')
+            clearTimeout(loadingTimeout)
+            setLoading(false)
           }
         } else {
-          setProfile(null)
-          setTier('Member')
-          // Show expired banner when session drops mid-session (not on page load or deliberate sign-out)
-          if (hadUserRef.current && event !== 'INITIAL_SESSION' && !intentionalSignOutRef.current) {
-            setSessionExpired(true)
+          // SIGNED_IN, TOKEN_REFRESHED, SIGNED_OUT, PASSWORD_RECOVERY, etc.
+          setSession(session)
+          setUser(session?.user ?? null)
+          if (session?.user) {
+            hadUserRef.current = true
+            await fetchProfile(session.user.id)
+          } else {
+            setProfile(null)
+            setTier('Member')
+            if (hadUserRef.current && !intentionalSignOutRef.current) {
+              setSessionExpired(true)
+            }
+            hadUserRef.current = false
           }
-          hadUserRef.current = false
-        }
-        if (event === 'INITIAL_SESSION') {
-          clearTimeout(loadingTimeout)
-          setLoading(false)
         }
       }
     )

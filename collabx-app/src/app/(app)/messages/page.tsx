@@ -91,6 +91,20 @@ function MessagesPage() {
       openConversation(existing)
       return
     }
+    // DB pre-check with both orderings before inserting — prevents duplicate rows
+    // when allConvs was stale or the other user created the conversation first
+    const { data: dbCheck } = await supabase
+      .from('conversations')
+      .select('*')
+      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
+      .limit(1)
+      .maybeSingle()
+    if (dbCheck) {
+      const { data: otherProfile } = await supabase
+        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
+      openConversation({ ...dbCheck, otherProfile })
+      return
+    }
     const { data: newConv } = await supabase
       .from('conversations')
       .insert({ participant_1: user.id, participant_2: creatorId })
