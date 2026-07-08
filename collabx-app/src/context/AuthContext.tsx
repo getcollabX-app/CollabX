@@ -256,35 +256,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
         if (!session?.user || !isMounted.current) return
 
-        let freshUser = session.user
-        let freshSession = session
-
-        // If token expires within 60 seconds or is already past expiry, refresh it
-        // before signalling pages — prevents pages fetching with an expired JWT.
         const expiresAt = session.expires_at ?? 0
         const nowSec = Math.floor(Date.now() / 1000)
-        if (expiresAt - nowSec < 60) {
+
+        if (expiresAt - nowSec >= 60) {
+          // Token is fresh — update state and dispatch immediately.
+          // Pages can refetch right away; fetchProfile finishes in the background.
+          setUser(session.user)
+          setSession(session)
+          recovered = true
+          window.dispatchEvent(new CustomEvent('cx-session-recovered'))
+          void withTimeout(fetchProfile(session.user.id), 2000)
+            .catch(e => console.warn('[AuthContext] fetchProfile (fast path):', e))
+        } else {
+          // Token expired/near-expiry — must refresh before pages refetch.
           const { data: refreshed, error: refreshErr } = await withTimeout(
             supabase.auth.refreshSession(),
             2000,
           )
           if (refreshErr || !refreshed.session) {
-            // Refresh failed (non-throw path) — update state but don't signal pages
             console.warn('[AuthContext] Token refresh failed during visibility recovery:', refreshErr)
             if (isMounted.current) { setUser(session.user); setSession(session) }
             return
           }
-          freshUser = refreshed.session.user
-          freshSession = refreshed.session
+          if (!isMounted.current) return
+          setUser(refreshed.session.user)
+          setSession(refreshed.session)
+          recovered = true
+          window.dispatchEvent(new CustomEvent('cx-session-recovered'))
+          void withTimeout(fetchProfile(refreshed.session.user.id), 2000)
+            .catch(e => console.warn('[AuthContext] fetchProfile (slow path):', e))
         }
-
-        if (!isMounted.current) return
-        setUser(freshUser)
-        setSession(freshSession)
-        await withTimeout(fetchProfile(freshUser.id), 2000)
-        recovered = true
-        // Signal pages that auth is confirmed fresh — they can now safely refetch
-        window.dispatchEvent(new CustomEvent('cx-session-recovered'))
       } catch (err) {
         // Timeout or network failure — preserve cached state, no nulling, no redirect.
         // Schedule one retry; on success it will dispatch cx-session-recovered.

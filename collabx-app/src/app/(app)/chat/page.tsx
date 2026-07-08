@@ -77,7 +77,18 @@ function MessagesPage() {
   const [subscriberIds, setSubscriberIds] = useState<Set<string>>(new Set())
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
 
-  const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
+  const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>(() => {
+    try {
+      const cached = localStorage.getItem('cx_chat_cache')
+      if (cached) {
+        const p = JSON.parse(cached)
+        if (Date.now() - p.savedAt < 10 * 60 * 1000 && Array.isArray(p.rosterCreators) && p.rosterCreators.length > 0) {
+          return p.rosterCreators as RosterCreator[]
+        }
+      }
+    } catch {}
+    return []
+  })
   const rosterCreatorIdsRef = useRef(new Set<string>())
   const hasHydratedFromCacheRef = useRef(false)
   const chatLastFetchRef = useRef(Date.now())
