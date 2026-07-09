@@ -70,7 +70,6 @@ function MessagesPage() {
   const [fetchError, setFetchError] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
-  const [showFirstMsgBanner, setShowFirstMsgBanner] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const [bookerIds, setBookerIds] = useState<Set<string>>(new Set())
@@ -351,7 +350,6 @@ function MessagesPage() {
   const openConversation = (conv: any) => {
     setSelectedConv(conv)
     setMobileView('chat')
-    setShowFirstMsgBanner(false)
   }
 
   const findOrCreateConversation = async (creatorId: string, allConvs: any[]) => {
@@ -548,20 +546,12 @@ function MessagesPage() {
     }
 
     // No phantom bubble — append only on confirmed DB insert
-    const wasEmpty = messages.length === 0
     const { data, error: sendErr } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
     }).select().single()
     if (data) {
       setNewMessage('')
       setMessages(prev => [...prev, data])
-      if (wasEmpty) {
-        const bannerKey = `cx_msg_banner_${selectedConv.id}`
-        if (typeof window !== 'undefined' && !localStorage.getItem(bannerKey)) {
-          localStorage.setItem(bannerKey, '1')
-          setShowFirstMsgBanner(true)
-        }
-      }
       const recipientId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
       fetch('/api/notify/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientId, senderName: profile?.display_name ?? null, messagePreview: content.slice(0, 50) }) }).catch(() => {})
     } else if (sendErr) {
@@ -586,7 +576,6 @@ function MessagesPage() {
     setMessages([])
     setGhostMode(false)
     setMobileView('chat')
-    setShowFirstMsgBanner(false)
     setShowTyping(true)
     setTimeout(() => setShowTyping(false), 2200)
   }
@@ -1006,12 +995,6 @@ function MessagesPage() {
             </div>
           )}
 
-          {showFirstMsgBanner && (
-            <div style={{ margin: '8px 16px', padding: '8px 10px 8px 14px', flexShrink: 0, borderLeft: '3px solid var(--teal)', background: 'rgba(13,148,136,0.06)', borderRadius: '0 8px 8px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5 }}>Creators prioritize messages from subscribers and bookers</span>
-              <button onClick={() => setShowFirstMsgBanner(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '16px', padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
-            </div>
-          )}
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {messages.length === 0 && (
