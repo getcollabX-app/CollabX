@@ -72,16 +72,22 @@ export default function BottomNav() {
   const [showPrompt, setShowPrompt] = useState(false)
   const [showUploadWarning, setShowUploadWarning] = useState(false)
   const [chatDot, setChatDot] = useState(false)
+  // TEMP DIAG
+  const [diagVp, setDiagVp] = useState<{ vvp: number | null; inner: number; client: number } | null>(null) // TEMP DIAG
 
   useEffect(() => {
     const handlePageShow = (e: PageTransitionEvent) => {
       // TEMP DIAG — capture viewport dimensions on every pageshow (incl. Stripe return)
+      const vvp = window.visualViewport?.height ?? null
+      const inner = window.innerHeight
+      const client = document.documentElement.clientHeight
       console.log('[BottomNav] pageshow persisted=' + e.persisted,
-        'visualViewport.height=' + (window.visualViewport?.height ?? 'n/a'),
-        'innerHeight=' + window.innerHeight,
-        'clientHeight=' + document.documentElement.clientHeight,
+        'visualViewport.height=' + (vvp ?? 'n/a'),
+        'innerHeight=' + inner,
+        'clientHeight=' + client,
       ) // TEMP DIAG
       if (e.persisted) {
+        setDiagVp({ vvp, inner, client }) // TEMP DIAG
         // Force reflow to fix iOS fixed-position glitch after bfcache restore
         document.body.style.display = 'none'
         void document.body.offsetHeight
@@ -119,6 +125,32 @@ export default function BottomNav() {
 
   return (
     <>
+      {/* TEMP DIAG — viewport overlay on bfcache restore */}
+      {diagVp && (
+        <div
+          onClick={() => setDiagVp(null)}
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
+            background: 'rgba(0,0,0,0.82)',
+            padding: '10px 14px 12px',
+            cursor: 'pointer',
+          }}
+        >
+          <pre style={{
+            margin: 0, fontFamily: 'monospace', fontSize: '11px',
+            color: '#4ade80', lineHeight: 1.6, whiteSpace: 'pre',
+          }}>{[
+            `[TEMP DIAG] pageshow persisted=true`,
+            `vvp.h   = ${diagVp.vvp ?? 'n/a'}`,
+            `inner   = ${diagVp.inner}`,
+            `client  = ${diagVp.client}`,
+            `inner-vvp  = ${diagVp.vvp != null ? diagVp.inner - diagVp.vvp : 'n/a'}`,
+            `client-vvp = ${diagVp.vvp != null ? diagVp.client - diagVp.vvp : 'n/a'}`,
+            `tap to dismiss`,
+          ].join('\n')}</pre>
+        </div>
+      )}
+
       {/* Upload warning modal */}
       {showUploadWarning && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
