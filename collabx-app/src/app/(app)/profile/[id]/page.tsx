@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams, usePathname } from 'next/navigat
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import { cardImageUrl } from '@/lib/cardImageUrl'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
@@ -666,7 +667,7 @@ function PublicProfilePage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
                 {cardPhotos.map((url, i) => (
                   <div key={i} style={{ aspectRatio: '3/4', overflow: 'hidden', background: 'var(--card)' }}>
-                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={cardImageUrl(url, 600)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   </div>
                 ))}
               </div>

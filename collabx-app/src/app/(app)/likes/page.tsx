@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
+import { cardImageUrl } from '@/lib/cardImageUrl'
 import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
 import { getTier } from '@/lib/tiers'
@@ -517,7 +518,7 @@ type LikerCardProps = {
 }
 
 function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
-  const img = liker.discovery_card_urls?.[0] ?? liker.avatar_url
+  const img = cardImageUrl(liker.discovery_card_urls?.[0] ?? liker.avatar_url)
   const isGift = liker.swipe_type === 'up'
 
   return (

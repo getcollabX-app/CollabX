@@ -25,10 +25,9 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
-import { startCheckout } from '@/lib/checkout'
 import { goExternal } from '@/lib/externalRedirect'
+import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
 import { getTier } from '@/lib/tiers'
-import BookingPopup, { RateEntry, normalizeRates } from '@/components/BookingPopup'
 import PushNudge from '@/components/PushNudge'
 
 type CreatorProfile = {
@@ -96,22 +95,25 @@ function calculateAge(dob: string | null): number | null {
 }
 
 // ─── Photo layer (card background) ───────────────────────────────────────────
-function PhotoLayer({ creator, photoUrl }: { creator: Creator; photoUrl?: string | null }) {
+function PhotoLayer({ creator, photoUrl, isTop }: { creator: Creator; photoUrl?: string | null; isTop?: boolean }) {
   const p = creator.profiles
-  const url = photoUrl !== undefined ? photoUrl : p.avatar_url
+  const rawUrl = photoUrl !== undefined ? photoUrl : p.avatar_url
+  const url = rawUrl ? cardImageUrl(rawUrl) : rawUrl
   if (url) {
     return (
       <img
         src={url}
         alt=""
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
         draggable={false}
+        loading={isTop ? 'eager' : 'lazy'}
+        {...({ fetchpriority: isTop ? 'high' : 'auto' } as Record<string, string>)}
       />
     )
   }
   return (
     <div style={{
-      position: 'absolute', inset: 0,
+      position: 'absolute', inset: 0, zIndex: 1,
       background: 'linear-gradient(160deg, color-mix(in srgb, var(--card) 100%, black 0%), color-mix(in srgb, var(--card) 80%, black 20%))',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
@@ -121,287 +123,6 @@ function PhotoLayer({ creator, photoUrl }: { creator: Creator; photoUrl?: string
       }}>
         {p.display_name?.[0]?.toUpperCase() ?? '?'}
       </span>
-    </div>
-  )
-}
-
-// ─── Expand View (booking flow) ───────────────────────────────────────────────
-function ExpandView({
-  creator,
-  user,
-  isOnRoster,
-  onClose,
-  onAddToRoster,
-  onSignupRequired,
-  onBlock,
-  viewerUserType,
-}: {
-  creator: Creator
-  user: any
-  isOnRoster: boolean
-  onClose: () => void
-  onAddToRoster: () => void
-  onSignupRequired: (title: string) => void
-  onBlock: () => void
-  viewerUserType: string
-}) {
-  const router = useRouter()
-  const p = creator.profiles
-
-  const [showBookingPopup, setShowBookingPopup] = useState(false)
-  const [listingData, setListingData] = useState<{
-    agencyRates: RateEntry[] | null
-    fanRates: RateEntry[] | null
-    creatorRates: RateEntry[] | null
-    bookingAudience: string | null
-  } | null>(null)
-  const [msgTooltip, setMsgTooltip] = useState(false)
-
-  useEffect(() => {
-    supabase
-      .from('creator_listings')
-      .select('agency_rates, fan_rates, creator_rates, booking_audience')
-      .eq('profile_id', p.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) setListingData({
-          agencyRates: normalizeRates((data as any).agency_rates),
-          fanRates: normalizeRates((data as any).fan_rates),
-          creatorRates: normalizeRates((data as any).creator_rates),
-          bookingAudience: (data as any).booking_audience ?? null,
-        })
-      }, () => {})
-  }, [p.id])
-
-  const perks = creator.roster_perks
-    ? creator.roster_perks.split('\n').filter(Boolean)
-    : ['Exclusive content', 'Priority messaging', '3-day free trial']
-
-  const handleMessage = () => {
-    if (!user) { onSignupRequired(`Sign up to message ${p.display_name ?? 'this creator'}`); return }
-    if (isOnRoster) {
-      router.push(`/chat?creator=${p.id}`)
-    } else {
-      setMsgTooltip(true)
-      setTimeout(() => setMsgTooltip(false), 2500)
-    }
-  }
-
-  const handleUnlock = async () => {
-    if (!user) { onSignupRequired(`Sign up to unlock ${p.display_name ?? 'this creator'}'s exclusive content`); return }
-    try {
-      await startCheckout({
-        type: 'content_access',
-        referenceId: p.id,
-        amountCents: Math.round((p.subscription_price ?? 9.99) * 100),
-        description: `Vault — ${p.display_name ?? 'Creator'}`,
-        returnPath: '/discover',
-        userId: user.id,
-      })
-    } catch (e: any) {
-      alert(e.message ?? 'Failed to start checkout')
-    }
-  }
-
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 200,
-      background: 'var(--bg)',
-      display: 'flex', flexDirection: 'column',
-      animation: 'slideUpFull 0.3s cubic-bezier(0.34,1.56,0.64,1)',
-    }}>
-      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '16px 16px 0' }}>
-          <button onClick={onClose} style={{
-            background: 'var(--card)', border: '1px solid var(--border)',
-            borderRadius: '50%', width: '36px', height: '36px',
-            cursor: 'pointer', color: 'var(--text)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '20px', fontWeight: 300, lineHeight: 1,
-          }}>×</button>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 16px 24px' }}>
-          <div style={{
-            width: '72px', height: '72px', borderRadius: '50%',
-            background: 'var(--card)', border: '2px solid var(--border)',
-            overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            marginBottom: '12px', flexShrink: 0,
-          }}>
-            {p.avatar_url ? (
-              <img src={p.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '26px', fontWeight: 300, color: 'var(--text-muted)' }}>
-                {p.display_name?.[0]?.toUpperCase() ?? '?'}
-              </span>
-            )}
-          </div>
-          <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', margin: '0 0 6px', textAlign: 'center' }}>
-            {p.display_name ?? 'Creator'}
-          </h2>
-          {p.city && (
-            <span style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
-              {p.city}
-            </span>
-          )}
-        </div>
-
-        <div style={{ margin: '0 16px 20px', padding: '16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: perks.length ? '10px' : '14px' }}>
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', color: 'var(--text)' }}>Roster</span>
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', color: 'var(--teal)', fontWeight: 500 }}>
-              {creator.roster_price != null ? `$${creator.roster_price}/mo` : 'Free'}
-            </span>
-          </div>
-          {perks.length > 0 && (
-            <ul style={{ margin: '0 0 14px', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {perks.map((perk, i) => (
-                <li key={i} style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: 'var(--green)', fontSize: '11px' }}>✓</span>
-                  {perk}
-                </li>
-              ))}
-            </ul>
-          )}
-          {isOnRoster ? (
-            <div style={{ padding: '10px', borderRadius: '10px', background: 'rgba(13,148,136,0.08)', border: '1px solid rgba(13,148,136,0.2)', textAlign: 'center', fontSize: '13px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>
-              ✓ On your roster
-            </div>
-          ) : (
-            <>
-              <button onClick={onAddToRoster} style={{
-                width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
-                background: 'var(--teal)', color: '#fff',
-                fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
-              }}>
-                Add to Roster
-              </button>
-              <p style={{ textAlign: 'center', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '8px 0 0' }}>
-                3-day free trial · cancel anytime
-              </p>
-            </>
-          )}
-        </div>
-
-        {(p.base_rate || (p.rates && p.rates.length > 0)) && (
-          <div style={{ margin: '0 16px 20px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
-              Rates
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {p.base_rate && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--card)', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{creator.content_type ?? 'Session'}</span>
-                  <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${p.base_rate.toLocaleString()}</span>
-                </div>
-              )}
-              {p.rates?.map((rate, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--card)', borderRadius: '10px', border: '1px solid var(--border)' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{rate.label ?? rate.unit}</span>
-                  <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>${rate.amount.toLocaleString()}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div style={{ margin: '0 16px 24px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
-            Content
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-            {[...Array(6)].map((_, i) => (
-              <div key={i} style={{ aspectRatio: '1', borderRadius: '12px', overflow: 'hidden', background: 'var(--card)', border: '1px solid var(--border)', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {p.avatar_url && (
-                  <img src={p.avatar_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(14px) brightness(0.55)', transform: 'scale(1.15)' }} />
-                )}
-                <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '18px' }}>🔒</span>
-                  <button onClick={handleUnlock} style={{
-                    padding: '4px 10px', borderRadius: '20px', border: 'none',
-                    background: 'var(--teal)', color: '#fff',
-                    fontSize: '10px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer',
-                  }}>
-                    Unlock
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ padding: '12px 16px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', gap: '10px' }}>
-        <div style={{ flex: 1, position: 'relative' }}>
-          <button onClick={handleMessage} style={{
-            width: '100%', padding: '13px', borderRadius: '12px',
-            border: '1px solid var(--border)', background: 'var(--card)',
-            color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif',
-            fontWeight: 500, fontSize: '14px', cursor: 'pointer',
-          }}>
-            Message
-          </button>
-          {msgTooltip && (
-            <div style={{
-              position: 'absolute', bottom: 'calc(100% + 6px)', left: '50%', transform: 'translateX(-50%)',
-              background: 'var(--text)', color: 'var(--bg)',
-              padding: '6px 12px', borderRadius: '8px',
-              fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap',
-              pointerEvents: 'none',
-            }}>
-              Add to Roster to message
-            </div>
-          )}
-        </div>
-        <button
-          onClick={() => {
-            if (!user) { onSignupRequired(`Sign up to book ${p.display_name ?? 'this creator'}`); return }
-            setShowBookingPopup(true)
-          }}
-          style={{
-            flex: 1, padding: '13px', borderRadius: '12px', border: 'none',
-            background: 'var(--teal)', color: '#fff',
-            fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
-          }}
-        >
-          Book
-        </button>
-      </div>
-
-      {showBookingPopup && (
-        <BookingPopup
-          creatorId={p.id}
-          creatorName={p.display_name ?? 'Creator'}
-          availableNow={!!p.available_now}
-          agencyRates={listingData?.agencyRates ?? null}
-          fanRates={listingData?.fanRates ?? null}
-          creatorRates={listingData?.creatorRates ?? null}
-          bookingAudience={listingData?.bookingAudience ?? null}
-          viewerUserType={viewerUserType}
-          onClose={() => setShowBookingPopup(false)}
-          onSuccess={() => setShowBookingPopup(false)}
-        />
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }}>
-        <button
-          onClick={onBlock}
-          style={{
-            background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)',
-            fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif',
-            cursor: 'pointer', padding: '8px', marginTop: '8px',
-          }}
-        >
-          Block this creator
-        </button>
-      </div>
-
-      <style>{`
-        @keyframes slideUpFull {
-          from { transform: translateY(100%); }
-          to   { transform: translateY(0); }
-        }
-      `}</style>
     </div>
   )
 }
@@ -435,7 +156,6 @@ export default function DiscoverPage() {
   const [fetchError, setFetchError] = useState(false)
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null)
   const [setupBannerDismissed, setSetupBannerDismissed] = useState(false)
-  const [expanded, setExpanded] = useState<Creator | null>(null)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
   const [toast, setToast] = useState<string | null>(null)
   const [msgTooltip, setMsgTooltip] = useState(false)
@@ -492,6 +212,7 @@ export default function DiscoverPage() {
   const lastFetchRef = useRef(Date.now())
   const doFetchCbRef = useRef<() => void>(() => {})
   const hasHydratedFromCacheRef = useRef(false)
+  const transformProbed = useRef(false)
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
@@ -828,13 +549,34 @@ export default function DiscoverPage() {
       })
   }, [user, fanProfile])
 
+  // Probe transform support once on first creator load
+  useEffect(() => {
+    if (transformProbed.current || creators.length === 0) return
+    const sampleUrl = creators.find(c => c.profiles.discovery_card_urls?.[0])?.profiles.discovery_card_urls?.[0]
+      ?? creators.find(c => c.profiles.avatar_url)?.profiles.avatar_url
+    if (sampleUrl && sampleUrl.includes('/storage/v1/object/public/')) {
+      transformProbed.current = true
+      probeTransformSupport(sampleUrl)
+    }
+  }, [creators])
+
   // Preload next card images after each swipe
   useEffect(() => {
     const next = creators[currentIndex + 1]
     if (!next) return
-    const img1 = new Image(); img1.src = next.profiles?.avatar_url ?? ''
-    const img2 = new Image(); img2.src = next.profiles?.discovery_card_urls?.[0] ?? ''
+    const av = next.profiles?.avatar_url
+    if (av) { const i = new Image(); i.src = cardImageUrl(av) }
+    const cardUrl = next.profiles?.discovery_card_urls?.[0]
+    if (cardUrl) { const i = new Image(); i.src = cardImageUrl(cardUrl) }
   }, [currentIndex, creators])
+
+  // Preload next photo within the current card on photoIndex change
+  useEffect(() => {
+    const images = creators[currentIndex]?.profiles.discovery_card_urls
+    if (!images) return
+    const nextUrl = images[photoIndex + 1]
+    if (nextUrl) { const i = new Image(); i.src = cardImageUrl(nextUrl) }
+  }, [photoIndex, currentIndex, creators])
 
   tokenBalanceRef.current = tokenBalance
 
@@ -1017,7 +759,6 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (expanded) { if (e.key === 'Escape') setExpanded(null); return }
       if (e.key === 'ArrowRight') commitSwipe('right')
       else if (e.key === 'ArrowLeft') commitSwipe('left')
       else if (e.key === 'ArrowUp') { e.preventDefault(); isRevealedRef.current = true; setIsRevealed(true) }
@@ -1025,7 +766,7 @@ export default function DiscoverPage() {
     }
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
-  }, [commitSwipe, expanded])
+  }, [commitSwipe])
 
   useEffect(() => {
     if (!fetching) return
@@ -1233,9 +974,10 @@ export default function DiscoverPage() {
             pointerEvents: isTop ? 'auto' : 'none',
             zIndex: isTop ? 30 : offset === 1 ? 20 : 10,
             boxShadow: '0 -4px 32px rgba(0,0,0,0.14)',
+            background: '#16101e',
           }}
         >
-          <PhotoLayer creator={c} photoUrl={cardPhotoUrl} />
+          <PhotoLayer creator={c} photoUrl={cardPhotoUrl} isTop={isTop} />
 
           {/* Gradient overlay — all cards */}
           <div style={{
@@ -1297,25 +1039,10 @@ export default function DiscoverPage() {
                 pointerEvents: isRevealed ? 'none' : 'auto',
                 transition: 'opacity 0.25s',
               }}>
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '20px', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '40px', marginBottom: '12px' }}>
                   <button
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); commitSwipe('left') }}
-                    style={{
-                      width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer',
-                      background: 'rgba(255,255,255,0.12)',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      backdropFilter: 'blur(8px)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
-                      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                    </svg>
-                  </button>
-                  <button
-                    onPointerDown={e => e.stopPropagation()}
-                    onClick={e => { e.stopPropagation(); setExpanded(c) }}
                     style={{
                       width: '52px', height: '52px', borderRadius: '50%', cursor: 'pointer',
                       background: 'rgba(255,255,255,0.12)',
@@ -1324,22 +1051,22 @@ export default function DiscoverPage() {
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
                   >
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
+                      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
                   </button>
                   <button
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); commitSwipe('right') }}
                     style={{
-                      width: '44px', height: '44px', borderRadius: '50%', cursor: 'pointer',
+                      width: '52px', height: '52px', borderRadius: '50%', cursor: 'pointer',
                       background: 'rgba(255,255,255,0.12)',
                       border: '1px solid rgba(255,255,255,0.2)',
                       backdropFilter: 'blur(8px)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12"/>
                     </svg>
                   </button>
@@ -1662,9 +1389,9 @@ export default function DiscoverPage() {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '10px', position: 'relative' }}>
+                <div style={{ position: 'relative' }}>
                   <button onClick={handleMessage} style={{
-                    flex: 1, padding: '14px', borderRadius: '12px',
+                    width: '100%', padding: '14px', borderRadius: '12px',
                     border: '1px solid var(--border)', background: 'var(--card)',
                     color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif',
                     fontSize: '13px', cursor: 'pointer',
@@ -1682,19 +1409,6 @@ export default function DiscoverPage() {
                       Add to Roster to message
                     </div>
                   )}
-                  <button
-                    onClick={() => {
-                      if (!user) { setSignupModal(`Sign up to book a session with ${current.profiles.display_name ?? 'this creator'}`); return }
-                      setExpanded(current)
-                    }}
-                    style={{
-                      flex: 2, padding: '14px', borderRadius: '12px', border: 'none',
-                      background: 'var(--teal)', color: '#fff',
-                      fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', cursor: 'pointer',
-                    }}
-                  >
-                    Book Now
-                  </button>
                 </div>
               </div>
             )}
@@ -1793,29 +1507,6 @@ export default function DiscoverPage() {
             </button>
           </div>
         </div>
-      )}
-
-      {expanded && (
-        <ExpandView
-          creator={expanded}
-          user={user}
-          isOnRoster={rosterIds.has(expanded.profiles.id)}
-          onClose={() => setExpanded(null)}
-          onAddToRoster={() => insertRoster(expanded.profiles.id)}
-          onSignupRequired={setSignupModal}
-          onBlock={() => {
-            const blockedId = expanded.profile_id
-            supabase.from('blocked_users' as any).upsert(
-              { blocker_id: user!.id, blocked_id: blockedId },
-              { onConflict: 'blocker_id,blocked_id' }
-            ).then(() => {})
-            blockedIdsRef.current.add(blockedId)
-            setExpanded(null)
-            setCreators(prev => prev.filter(c => c.profile_id !== blockedId))
-            showToast('Creator blocked')
-          }}
-          viewerUserType={fanProfile?.user_type ?? 'user'}
-        />
       )}
 
       {toast && <Toast message={toast} />}
