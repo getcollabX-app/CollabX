@@ -43,6 +43,12 @@ const IMAGE_DURATION = 5000
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
+// TEMP DIAG
+const logToken = (op: string, sess: { expires_at?: number; user?: { id?: string } } | null) => {
+  const ttl = (sess?.expires_at ?? 0) - Math.floor(Date.now() / 1000)
+  console.log(`[TOKEN] op=${op} ttl=${ttl} uid=${!!sess?.user?.id}`)
+}
+
 export default function StoryViewer({
   stories,
   creatorName,
@@ -54,13 +60,13 @@ export default function StoryViewer({
   onAddStory,
 }: StoryViewerProps) {
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, session } = useAuth()
   const [currentIdx, setCurrentIdx] = useState(0)
   const [progress, setProgress] = useState(0)
   const [muted, setMuted] = useState(true)
   const [replyText, setReplyText] = useState('')
   const [replySent, setReplySent] = useState(false)
-  const [replyErr, setReplyErr] = useState(false)
+  const [replyErr, setReplyErr] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null)
   const suppressClickRef = useRef(false)
@@ -196,7 +202,8 @@ export default function StoryViewer({
   const sendReply = async () => {
     if (!replyText.trim() || !user) return
     const content = replyText.trim()
-    setReplyErr(false)
+    logToken('story_reply', session) // TEMP DIAG
+    setReplyErr(null)
 
     const { data: existingConvs } = await supabase
       .from('conversations')
@@ -212,7 +219,7 @@ export default function StoryViewer({
         .from('conversations')
         .insert({ participant_1: user.id, participant_2: creatorId })
         .select('id').single()
-      if (!newConv) { setReplyErr(true); return }
+      if (!newConv) { setReplyErr('conv-create-failed'); return }
       convId = newConv.id
     }
 
@@ -225,7 +232,8 @@ export default function StoryViewer({
     })
 
     if (msgErr) {
-      setReplyErr(true)
+      console.error('[StoryViewer] sendReply msgErr:', msgErr.code, msgErr.message, msgErr.details) // TEMP DIAG
+      setReplyErr(`${msgErr.code ?? '?'}: ${msgErr.message ?? '?'}`) // TEMP DIAG
       return
     }
 
@@ -636,9 +644,9 @@ export default function StoryViewer({
             pointerEvents: 'auto',
             cursor: 'pointer',
           }}
-          onClick={() => setReplyErr(false)}
+          onClick={() => setReplyErr(null)}
         >
-          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Failed to send — tap to dismiss</span>
+          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Failed to send — {replyErr} — tap to dismiss</span>{/* TEMP DIAG */}
         </div>
       )}
 

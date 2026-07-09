@@ -1048,9 +1048,17 @@ function UploadPanel({
 
 // ── Main Feed Page ─────────────────────────────────────────────────────────────
 
+// TEMP DIAG
+const logToken = (op: string, sess: { expires_at?: number; user?: { id?: string } } | null) => {
+  const ttl = (sess?.expires_at ?? 0) - Math.floor(Date.now() / 1000)
+  console.log(`[TOKEN] op=${op} ttl=${ttl} uid=${!!sess?.user?.id}`)
+}
+
 export default function FeedPage() {
   const router = useRouter()
-  const { user, profile, loading: authLoading } = useAuth()
+  const { user, profile, loading: authLoading, session } = useAuth()
+  const feedSessionRef = useRef(session) // TEMP DIAG
+  feedSessionRef.current = session // TEMP DIAG
   const isCreator =
     profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -1297,6 +1305,7 @@ export default function FeedPage() {
         else setLoadingMore(false)
         return
       }
+      logToken('feed_fetch', feedSessionRef.current) // TEMP DIAG
       try {
         const { data } = await qt(supabase
           .from('reels')
@@ -1350,8 +1359,8 @@ export default function FeedPage() {
           }
         } else setReels(prev => [...prev, ...mapped])
       } catch (err) {
-        console.warn('[Feed] fetchReels timed out or failed — keeping existing content:', err)
-        // Existing reels remain displayed; loading flags cleared in finally
+        const fe = err as any // TEMP DIAG
+        console.warn('[Feed] fetchReels failed — code:', fe?.code, 'message:', fe?.message, 'details:', fe?.details, 'raw:', fe) // TEMP DIAG
       } finally {
         isFetchingRef.current = false
         if (reset) setFeedLoading(false)

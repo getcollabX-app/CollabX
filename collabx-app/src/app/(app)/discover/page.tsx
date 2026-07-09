@@ -406,10 +406,17 @@ function ExpandView({
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
+
+// TEMP DIAG
+const logToken = (op: string, sess: { expires_at?: number; user?: { id?: string } } | null) => {
+  const ttl = (sess?.expires_at ?? 0) - Math.floor(Date.now() / 1000)
+  console.log(`[TOKEN] op=${op} ttl=${ttl} uid=${!!sess?.user?.id}`)
+}
+
 const TEMP_DISABLE_SEEN_FILTER = true
 
 export default function DiscoverPage() {
-  const { user, profile: fanProfile } = useAuth()
+  const { user, profile: fanProfile, session } = useAuth()
   const router = useRouter()
 
   const [creators, setCreators] = useState<Creator[]>([])
@@ -906,6 +913,7 @@ export default function DiscoverPage() {
 
   const handleSwipeLike = useCallback(async (creator: Creator) => {
     if (!user) return
+    logToken('swipe', session) // TEMP DIAG
     const swipedId = creator.profiles.id
 
     const { error: swipeErr } = await supabase.from('swipe_likes' as any).upsert(
@@ -962,7 +970,7 @@ export default function DiscoverPage() {
         body: JSON.stringify({ swipedId, swiperId: user.id, isMatch: false }),
       }).catch(() => {})
     }
-  }, [user, fanProfile])
+  }, [user, fanProfile, session]) // TEMP DIAG: session added for logToken
 
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
     if (isExiting) return
@@ -985,8 +993,9 @@ export default function DiscoverPage() {
     dragYRef.current = 0
 
     if (direction === 'right') handleSwipeLike(creator).catch((err) => {
-      console.error('[Discover] swipe_likes insert failed for', creator.profile_id, ':', err)
-      showToast('Swipe didn\'t save — it will reappear')
+      const ec = (err as any)?.code, em = (err as any)?.message, ed = (err as any)?.details // TEMP DIAG
+      console.error('[Discover] swipe_likes insert failed for', creator.profile_id, '— code:', ec, 'message:', em, 'details:', ed) // TEMP DIAG
+      showToast(`Swipe didn't save — ${ec ?? '?'}: ${em ?? '?'}`) // TEMP DIAG
     })
 
     if (user) {

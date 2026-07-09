@@ -75,6 +75,12 @@ export default function BottomNav() {
 
   useEffect(() => {
     const handlePageShow = (e: PageTransitionEvent) => {
+      // TEMP DIAG — capture viewport dimensions on every pageshow (incl. Stripe return)
+      console.log('[BottomNav] pageshow persisted=' + e.persisted,
+        'visualViewport.height=' + (window.visualViewport?.height ?? 'n/a'),
+        'innerHeight=' + window.innerHeight,
+        'clientHeight=' + document.documentElement.clientHeight,
+      ) // TEMP DIAG
       if (e.persisted) {
         // Force reflow to fix iOS fixed-position glitch after bfcache restore
         document.body.style.display = 'none'
