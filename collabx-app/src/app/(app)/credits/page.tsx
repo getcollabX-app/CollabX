@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { goExternal } from '@/lib/externalRedirect'
 
 type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
 
@@ -110,7 +111,7 @@ export default function CreditsPage() {
       })
       const json = await res.json()
       if (json.url) {
-        window.location.href = json.url
+        goExternal(json.url)
       } else {
         showToast(json.error ?? 'Checkout failed')
         setBuyingCustom(false)
@@ -132,7 +133,7 @@ export default function CreditsPage() {
       })
       const json = await res.json()
       if (json.url) {
-        window.location.href = json.url
+        goExternal(json.url)
       } else {
         showToast(json.error ?? 'Checkout failed')
         setBuyingTokenId(null)

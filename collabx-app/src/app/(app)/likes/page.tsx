@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
 import { getTier } from '@/lib/tiers'
@@ -287,7 +288,7 @@ export default function LikesPage() {
         }),
       })
       const json = await res.json()
-      if (json.url) { window.location.href = json.url }
+      if (json.url) { goExternal(json.url) }
       else { showToast(json.error ?? 'Checkout failed'); setCheckoutLoading(false) }
     } catch { showToast('Something went wrong'); setCheckoutLoading(false) }
   }

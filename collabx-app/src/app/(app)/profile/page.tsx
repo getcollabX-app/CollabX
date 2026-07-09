@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { goExternal } from '@/lib/externalRedirect'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
@@ -453,7 +454,7 @@ export default function MyProfilePage() {
       })
       const json = await res.json()
       if (json.url) {
-        window.location.href = json.url
+        goExternal(json.url)
       } else {
         showToastMsg(json.error ?? 'Checkout failed')
         setBuyingTokenId(null)
@@ -1776,7 +1777,7 @@ function TokenShopSheet({
       })
       const json = await res.json()
       if (json.url) {
-        window.location.href = json.url
+        goExternal(json.url)
       } else {
         setBuyingCustom(false)
       }

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import Hls from 'hls.js'
@@ -256,7 +257,7 @@ function TokenPopup({
       })
       const json = await res.json()
       if (json.url) {
-        window.location.href = json.url
+        goExternal(json.url)
       } else {
         onToast(json.error ?? 'Checkout failed')
         setBuyingCustom(false)
@@ -1285,7 +1286,7 @@ export default function FeedPage() {
       })
       const json = await res.json()
       if (json.url) {
-        window.location.href = json.url
+        goExternal(json.url)
       } else {
         showToast(json.error ?? 'Checkout failed')
         setBuyingTokenId(null)

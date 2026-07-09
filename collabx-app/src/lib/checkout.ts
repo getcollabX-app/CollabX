@@ -1,3 +1,5 @@
+import { goExternal } from './externalRedirect'
+
 export async function startCheckout({
   type,
   referenceId,
@@ -22,5 +24,5 @@ export async function startCheckout({
   })
   const json = await res.json()
   if (!res.ok || !json.url) throw new Error(json.error ?? 'Checkout failed')
-  window.location.href = json.url
+  goExternal(json.url)
 }

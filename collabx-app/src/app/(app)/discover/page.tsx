@@ -26,6 +26,7 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { startCheckout } from '@/lib/checkout'
+import { goExternal } from '@/lib/externalRedirect'
 import { getTier } from '@/lib/tiers'
 import BookingPopup, { RateEntry, normalizeRates } from '@/components/BookingPopup'
 import PushNudge from '@/components/PushNudge'
@@ -2006,7 +2007,7 @@ export default function DiscoverPage() {
                         body: JSON.stringify({ packageId: pkg.id, userId: user!.id, returnPath: '/discover' }),
                       })
                       const json = await res.json()
-                      if (json.url) { window.location.href = json.url }
+                      if (json.url) { goExternal(json.url) }
                       else { showToast(json.error ?? 'Checkout failed'); setBuyingGiftPkgId(null) }
                     } catch { showToast('Something went wrong'); setBuyingGiftPkgId(null) }
                   }}
