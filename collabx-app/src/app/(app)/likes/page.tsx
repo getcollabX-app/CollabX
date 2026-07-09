@@ -52,17 +52,18 @@ export default function LikesPage() {
     } catch {}
     return []
   })
-  const [hasLikesAccess, setHasLikesAccess] = useState(() => {
-    if (typeof window === 'undefined') return false
+  const [likesAccessUntil, setLikesAccessUntil] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null
     try {
       const cached = localStorage.getItem('cx_likes_cache')
       if (cached) {
         const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000) return parsed.hasAccess ?? false
+        if (Date.now() - parsed.savedAt < 10 * 60 * 1000) return parsed.likesAccessUntil ?? null
       }
     } catch {}
-    return false
+    return null
   })
+  const hasLikesAccess = !!likesAccessUntil && new Date(likesAccessUntil) > new Date()
   const [loading, setLoading] = useState(() => {
     if (typeof window === 'undefined') return true
     try {
@@ -104,11 +105,11 @@ export default function LikesPage() {
     try {
       const [likesRes, accessRes] = await Promise.all([
         qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id)),
-        qt(supabase.from('profiles').select('has_likes_access').eq('id', user.id).single()),
+        qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single()),
       ])
 
-      const hasAccess = (accessRes.data as any)?.has_likes_access ?? false
-      setHasLikesAccess(hasAccess)
+      const accessUntil: string | null = (accessRes.data as any)?.likes_access_until ?? null
+      setLikesAccessUntil(accessUntil)
 
       const rows = ((likesRes.data ?? []) as Array<{ swiper_id: string; swipe_type: string; created_at: string }>)
       if (rows.length === 0) {
@@ -119,7 +120,7 @@ export default function LikesPage() {
         } else {
           setLikers([])
           try {
-            localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: [], hasAccess, savedAt: Date.now() }))
+            localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: [], likesAccessUntil: accessUntil, savedAt: Date.now() }))
           } catch {}
         }
         return
@@ -158,7 +159,7 @@ export default function LikesPage() {
 
       setLikers(merged)
       try {
-        localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: merged, hasAccess, savedAt: Date.now() }))
+        localStorage.setItem('cx_likes_cache', JSON.stringify({ likers: merged, likesAccessUntil: accessUntil, savedAt: Date.now() }))
       } catch {}
     } catch (err) {
       console.warn('[Likes] fetchData timed out or failed — keeping existing content:', err)
@@ -215,7 +216,7 @@ export default function LikesPage() {
     const payment = params.get('payment')
     if (!payment) return
     if (payment === 'success') {
-      setHasLikesAccess(true)
+      setLikesAccessUntil(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString())
       showToast('Likes unlocked!')
       fetchData()
     } else if (payment === 'cancelled') {
@@ -321,6 +322,12 @@ export default function LikesPage() {
       </div>
 
       {!hasLikesAccess && user && <PushNudge userId={user.id} copy="Know instantly when someone likes you" />}
+
+      {hasLikesAccess && likesAccessUntil && (
+        <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '0 16px 4px', margin: 0 }}>
+          Access until {new Date(likesAccessUntil).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+        </p>
+      )}
 
       {/* Locked state — blurred grid + paywall card */}
       {!hasLikesAccess && visibleLikers.length > 0 && (

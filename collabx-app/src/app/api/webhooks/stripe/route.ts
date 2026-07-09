@@ -280,12 +280,13 @@ export async function POST(req: NextRequest) {
       .eq('id', purchase_id)
       .single()
     if (purchase?.user_id) {
+      const likesAccessUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
       const { error: accessErr } = await supabaseAdmin
         .from('profiles')
-        .update({ has_likes_access: true })
+        .update({ has_likes_access: true, likes_access_until: likesAccessUntil })
         .eq('id', purchase.user_id)
-      if (accessErr) console.error('Webhook error: failed to set has_likes_access', accessErr)
-      else console.log('has_likes_access set for:', purchase.user_id)
+      if (accessErr) console.error('Webhook error: failed to set likes_access_until', accessErr)
+      else console.log('likes_access_until set for:', purchase.user_id, 'until:', likesAccessUntil)
     }
   }
 
