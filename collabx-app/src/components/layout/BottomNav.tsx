@@ -75,6 +75,11 @@ export default function BottomNav() {
   // TEMP DIAG
   const [diagVp, setDiagVp] = useState<{ vvp: number | null; inner: number; client: number } | null>(null) // TEMP DIAG
 
+  // Clear the bfcache-reload guard on every fresh page load so it can never loop
+  useEffect(() => {
+    sessionStorage.removeItem('cx_bfcache_reload_guard')
+  }, [])
+
   useEffect(() => {
     const handlePageShow = (e: PageTransitionEvent) => {
       // TEMP DIAG — capture viewport dimensions on every pageshow (incl. Stripe return)
@@ -88,10 +93,16 @@ export default function BottomNav() {
       ) // TEMP DIAG
       if (e.persisted) {
         setDiagVp({ vvp, inner, client }) // TEMP DIAG
-        // Force reflow to fix iOS fixed-position glitch after bfcache restore
-        document.body.style.display = 'none'
-        void document.body.offsetHeight
-        document.body.style.display = ''
+        // Corrupt bfcache geometry: iOS restores stale window metrics after an
+        // external redirect (e.g. Stripe). Reload once to get correct dimensions.
+        if (inner < window.screen.height * 0.6) {
+          if (!sessionStorage.getItem('cx_bfcache_reload_guard')) {
+            sessionStorage.setItem('cx_bfcache_reload_guard', '1')
+            window.location.reload()
+            return
+          }
+        }
+        // Geometry looks sane — nothing to do
       }
     }
     window.addEventListener('pageshow', handlePageShow)

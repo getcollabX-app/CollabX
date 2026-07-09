@@ -570,6 +570,31 @@ function MessagesPage() {
     else if (sendErr) setMessages(prev => prev.map((m: any) => m.id === msg.id ? { ...m, failed: true } : m))
   }
 
+  const handleStoryReplyTap = async (msg: any) => {
+    const storyId = msg.payload?.story_id
+    const reelId = msg.payload?.reel_id
+    const creatorId = selectedConv?.participant_1 === user?.id
+      ? selectedConv?.participant_2
+      : selectedConv?.participant_1
+    if (reelId) { router.push('/feed'); return }
+    if (!storyId || !creatorId) { if (creatorId) router.push(`/profile/${creatorId}`); return }
+    const { data: story } = await supabase
+      .from('stories')
+      .select('id, media_url, media_type, caption, created_at, expires_at')
+      .eq('id', storyId)
+      .maybeSingle()
+    if (story && new Date((story as any).expires_at) > new Date()) {
+      setStoryViewerData({
+        stories: [story as Story],
+        name: selectedConv?.otherProfile?.display_name ?? '?',
+        avatar: selectedConv?.otherProfile?.avatar_url ?? null,
+        creatorId,
+      })
+    } else {
+      router.push(`/profile/${creatorId}`)
+    }
+  }
+
   const selectConversation = (conv: any) => {
     if (ghostMode) endGhostSession()
     setSelectedConv(conv)
@@ -1026,30 +1051,31 @@ function MessagesPage() {
                   )}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
                   {isStoryReply ? (
-                    <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '4px' }}>
+                    <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '6px' }}>
                       <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
-                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', flexDirection: isMine ? 'row-reverse' : 'row' }}>
-                        {msg.payload?.story_thumbnail_url && (
-                          <div style={{ width: '54px', flexShrink: 0, aspectRatio: '9/16', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border)' }}>
-                            {msg.payload.story_thumbnail_url.match(/\.(mp4|mov|webm)/i)
-                              ? <video src={msg.payload.story_thumbnail_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted playsInline />
-                              : <img src={msg.payload.story_thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            }
-                          </div>
-                        )}
-                        {msg.content ? (
-                          <div style={{
-                            padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
-                            background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                            color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
-                            borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                            border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                            fontFamily: 'Space Grotesk, sans-serif',
-                          }}>
-                            {msg.content}
-                          </div>
-                        ) : null}
-                      </div>
+                      {msg.payload?.story_thumbnail_url && (
+                        <div
+                          onClick={() => handleStoryReplyTap(msg)}
+                          style={{ width: '120px', flexShrink: 0, aspectRatio: '9/16', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer' }}
+                        >
+                          {msg.payload.story_thumbnail_url.match(/\.(mp4|mov|webm)/i)
+                            ? <video src={msg.payload.story_thumbnail_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted playsInline />
+                            : <img src={msg.payload.story_thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          }
+                        </div>
+                      )}
+                      {msg.content ? (
+                        <div style={{
+                          padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
+                          background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
+                          color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
+                          borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                          border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
+                          fontFamily: 'Space Grotesk, sans-serif',
+                        }}>
+                          {msg.content}
+                        </div>
+                      ) : null}
                     </div>
                   ) : (
                     <div style={{
