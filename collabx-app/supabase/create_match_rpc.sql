@@ -64,6 +64,11 @@ begin
     raise exception 'not authenticated';
   end if;
 
+  -- Prevent self-match
+  if me = other_id then
+    raise exception 'self-match not allowed';
+  end if;
+
   -- Verify mutual likes exist in both directions
   if not exists (
     select 1 from swipe_likes
