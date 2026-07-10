@@ -728,7 +728,7 @@ export default function DiscoverPage() {
     if (direction === 'right') handleSwipeLike(creator).catch((err) => {
       const ec = (err as any)?.code, em = (err as any)?.message, ed = (err as any)?.details // TEMP DIAG
       console.error('[Discover] swipe_likes insert failed for', creator.profile_id, '— code:', ec, 'message:', em, 'details:', ed) // TEMP DIAG
-      showToast(`Swipe didn't save — ${ec ?? '?'}: ${em ?? '?'}`) // TEMP DIAG
+      showToast(`swipe_likes: ${ec ?? '?'} ${em ?? '?'}`) // TEMP DIAG
     })
 
     if (user) {
@@ -737,7 +737,10 @@ export default function DiscoverPage() {
       supabase.from('seen_creators' as any).upsert(
         { user_id: user.id, creator_id: seenId, seen_at: new Date().toISOString() },
         { onConflict: 'user_id,creator_id' }
-      ).then(() => {})
+      ).then(() => {}, (err: any) => { // TEMP DIAG
+        console.error('[Discover] seen_creators upsert failed:', err?.code, err?.message) // TEMP DIAG
+        showToast(`seen_creators: ${err?.code ?? '?'} ${err?.message ?? '?'}`) // TEMP DIAG
+      })
     }
 
     setTimeout(() => {
