@@ -477,13 +477,14 @@ export default function DiscoverPage() {
   useEffect(() => {
     if (rawCreatorsRef.current.length > 0) {
       setCreators(rawCreatorsRef.current.filter(c =>
+        c.profile_id !== user?.id &&
         !rosterIds.has(c.profile_id) &&
         !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
         !blockedIdsRef.current.has(c.profile_id) &&
         !mySwipedIdsRef.current.has(c.profile_id)
       ))
     }
-  }, [rosterIds])
+  }, [rosterIds, user])
 
   useEffect(() => {
     if (!user) return
@@ -635,6 +636,7 @@ export default function DiscoverPage() {
 
   const insertRoster = useCallback(async (creatorProfileId: string) => {
     if (!user) { router.push('/signup'); return }
+    if (creatorProfileId === user.id) return
     const trialDays: Record<string, number> = { Member: 3, Gold: 7, Platinum: 14, Black: 30 }
     const fanTier = getTier((fanProfile as any)?.lifetime_spend ?? 0)
     const days = fanTier === 'Obsidian' ? 36500 : (trialDays[fanTier] ?? 3)

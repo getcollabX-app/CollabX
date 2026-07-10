@@ -346,6 +346,7 @@ function PublicProfilePage() {
 
   const handleAddRoster = async () => {
     if (!user) { setShowSignup(true); return }
+    if (profileId === user.id) return
     if (rosterLoading) return
     setRosterLoading(true)
     const { error } = await supabase.from('roster').insert({
