@@ -135,7 +135,7 @@ const logToken = (op: string, sess: { expires_at?: number; user?: { id?: string 
   console.log(`[TOKEN] op=${op} ttl=${ttl} uid=${!!sess?.user?.id}`)
 }
 
-const TEMP_DISABLE_SEEN_FILTER = true
+const TEMP_DISABLE_SEEN_FILTER = false
 
 export default function DiscoverPage() {
   const { user, profile: fanProfile, session } = useAuth()
@@ -145,7 +145,7 @@ export default function DiscoverPage() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [fetching, setFetching] = useState(() => {
     try {
-      const cached = localStorage.getItem('cx_discover_cache')
+      const cached = localStorage.getItem('cx_discover_cache_v2')
       if (cached) {
         const parsed = JSON.parse(cached)
         if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) return false
@@ -290,6 +290,8 @@ export default function DiscoverPage() {
       if (likerCreators.length === 0 || deck.length < 3) return deck
       const deckIds = new Set(deck.map(c => c.profile_id))
       const toInject = likerCreators.filter(c =>
+        c.profile_id !== user?.id &&
+        !rosterIds.has(c.profile_id) &&
         !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
         !blockedIdsRef.current.has(c.profile_id) &&
         !mySwipedIds.has(c.profile_id) &&
@@ -358,7 +360,7 @@ export default function DiscoverPage() {
         setCreators(injectLikers(filtered))
         if (result.length > 0) {
           try {
-            localStorage.setItem('cx_discover_cache', JSON.stringify({
+            localStorage.setItem('cx_discover_cache_v2', JSON.stringify({
               creators: result,
               rosterIds: Array.from(rosterIds),
               savedAt: Date.now(),
@@ -409,7 +411,7 @@ export default function DiscoverPage() {
       setCreators(injectLikers(fallbackFinal))
       if (fallbackFiltered.length > 0) {
         try {
-          localStorage.setItem('cx_discover_cache', JSON.stringify({
+          localStorage.setItem('cx_discover_cache_v2', JSON.stringify({
             creators: fallbackFiltered,
             rosterIds: Array.from(rosterIds),
             savedAt: Date.now(),
@@ -422,13 +424,15 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     try {
-      const cached = localStorage.getItem('cx_discover_cache')
+      const cached = localStorage.getItem('cx_discover_cache_v2_v2')
       if (cached) {
         const parsed = JSON.parse(cached)
         const ageMs = Date.now() - parsed.savedAt
         if (ageMs < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) {
-          rawCreatorsRef.current = parsed.creators
-          setCreators(parsed.creators)
+          const cachedRosterIds = new Set((parsed.rosterIds ?? []) as string[])
+          const hydrated = (parsed.creators as Creator[]).filter((c: any) => !cachedRosterIds.has(c.profile_id))
+          rawCreatorsRef.current = hydrated
+          setCreators(hydrated)
           setFetching(false)
           hasHydratedFromCacheRef.current = true
         }

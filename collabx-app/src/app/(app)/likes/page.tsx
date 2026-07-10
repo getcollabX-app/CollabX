@@ -283,7 +283,7 @@ export default function LikesPage() {
     } catch { showToast('Something went wrong'); setCheckoutLoading(false) }
   }
 
-  const visibleLikers = likers.filter(l => !dismissed.has(l.swiper_id))
+  const visibleLikers = likers.filter(l => !dismissed.has(l.swiper_id) && l.swiper_id !== user?.id)
 
   if (loading && likers.length === 0) {
     return (
