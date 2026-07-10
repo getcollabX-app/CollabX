@@ -33,9 +33,19 @@
 --   status           text        NOT NULL check (status in ('trial','subscribed','expired'))
 --   trial_started_at timestamptz NULL
 --   subscribed_at    timestamptz NULL
---   expires_at       timestamptz NOT NULL default (now() + interval '3 days')
+--   expires_at       timestamptz NULL  ← was NOT NULL; PREREQUISITE ALTER below drops that constraint
 --   created_at       timestamptz NOT NULL default now()
 --   UNIQUE (fan_id, creator_id)
+
+-- ─── PREREQUISITE (run once before or alongside the function below) ───────────
+-- expires_at was NOT NULL with a 3-day default. Matches are permanent so NULL
+-- means "no expiry". Run this ALTER before the first execution of create_match:
+--
+--   ALTER TABLE public.roster ALTER COLUMN expires_at DROP NOT NULL;
+--
+-- The DEFAULT (now() + interval '3 days') is left in place; subscription flows
+-- that set expires_at explicitly are unaffected. Only new match-created rows
+-- will carry NULL.
 
 -- ─── SECURITY DEFINER function ────────────────────────────────────────────────
 
@@ -46,9 +56,8 @@ security definer
 set search_path = public
 as $$
 declare
-  me        uuid := auth.uid();
-  now_ts    timestamptz := now();
-  expires_ts timestamptz := now() + interval '3 days';
+  me      uuid        := auth.uid();
+  now_ts  timestamptz := now();
 begin
   -- Caller must be authenticated
   if me is null then
@@ -71,13 +80,13 @@ begin
     values (least(me, other_id), greatest(me, other_id))
     on conflict do nothing;
 
-  -- Bilateral roster rows — mirrors exact column set used in /api/roster/match
+  -- Bilateral roster rows — expires_at NULL = permanent (match-granted access)
   insert into roster (fan_id, creator_id, status, trial_started_at, expires_at)
-    values (me, other_id, 'trial', now_ts, expires_ts)
+    values (me, other_id, 'trial', now_ts, null)
     on conflict (fan_id, creator_id) do nothing;
 
   insert into roster (fan_id, creator_id, status, trial_started_at, expires_at)
-    values (other_id, me, 'trial', now_ts, expires_ts)
+    values (other_id, me, 'trial', now_ts, null)
     on conflict (fan_id, creator_id) do nothing;
 end;
 $$;
@@ -114,7 +123,7 @@ select
   m.profile_b,
   'trial',
   coalesce(r_existing.trial_started_at, m.created_at),
-  coalesce(r_existing.expires_at,       m.created_at + interval '3 days')
+  null
 from matches m
 left join roster r_ab      on r_ab.fan_id = m.profile_a and r_ab.creator_id = m.profile_b
 left join roster r_existing on r_existing.fan_id = m.profile_b and r_existing.creator_id = m.profile_a
@@ -127,7 +136,7 @@ select
   m.profile_a,
   'trial',
   coalesce(r_existing.trial_started_at, m.created_at),
-  coalesce(r_existing.expires_at,       m.created_at + interval '3 days')
+  null
 from matches m
 left join roster r_ba      on r_ba.fan_id = m.profile_b and r_ba.creator_id = m.profile_a
 left join roster r_existing on r_existing.fan_id = m.profile_a and r_existing.creator_id = m.profile_b
