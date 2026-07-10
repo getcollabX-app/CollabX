@@ -667,7 +667,7 @@ function PublicProfilePage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
                 {cardPhotos.map((url, i) => (
                   <div key={i} style={{ aspectRatio: '3/4', overflow: 'hidden', background: 'var(--card)' }}>
-                    <img src={cardImageUrl(url, 600)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={cardImageUrl(url, 600, 'cover')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   </div>
                 ))}
               </div>

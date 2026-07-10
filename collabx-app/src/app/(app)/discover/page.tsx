@@ -98,7 +98,7 @@ function calculateAge(dob: string | null): number | null {
 function PhotoLayer({ creator, photoUrl, isTop }: { creator: Creator; photoUrl?: string | null; isTop?: boolean }) {
   const p = creator.profiles
   const rawUrl = photoUrl !== undefined ? photoUrl : p.avatar_url
-  const url = rawUrl ? cardImageUrl(rawUrl) : rawUrl
+  const url = rawUrl ? cardImageUrl(rawUrl, 800, 'cover') : rawUrl
   if (url) {
     return (
       <img
@@ -565,9 +565,9 @@ export default function DiscoverPage() {
     const next = creators[currentIndex + 1]
     if (!next) return
     const av = next.profiles?.avatar_url
-    if (av) { const i = new Image(); i.src = cardImageUrl(av) }
+    if (av) { const i = new Image(); i.src = cardImageUrl(av, 800, 'cover') }
     const cardUrl = next.profiles?.discovery_card_urls?.[0]
-    if (cardUrl) { const i = new Image(); i.src = cardImageUrl(cardUrl) }
+    if (cardUrl) { const i = new Image(); i.src = cardImageUrl(cardUrl, 800, 'cover') }
   }, [currentIndex, creators])
 
   // Preload next photo within the current card on photoIndex change
@@ -575,7 +575,7 @@ export default function DiscoverPage() {
     const images = creators[currentIndex]?.profiles.discovery_card_urls
     if (!images) return
     const nextUrl = images[photoIndex + 1]
-    if (nextUrl) { const i = new Image(); i.src = cardImageUrl(nextUrl) }
+    if (nextUrl) { const i = new Image(); i.src = cardImageUrl(nextUrl, 800, 'cover') }
   }, [photoIndex, currentIndex, creators])
 
   tokenBalanceRef.current = tokenBalance
@@ -673,23 +673,13 @@ export default function DiscoverPage() {
       .maybeSingle()
 
     if (mutual) {
-      const [profileA, profileB] = [user.id, swipedId].sort()
-      await supabase.from('matches' as any).upsert(
-        { profile_a: profileA, profile_b: profileB },
-        { onConflict: 'profile_a,profile_b' }
-      )
-      const trialDays: Record<string, number> = { Member: 3, Gold: 7, Platinum: 14, Black: 30 }
-      const fanTier = getTier((fanProfile as any)?.lifetime_spend ?? 0)
-      const days = fanTier === 'Obsidian' ? 36500 : (trialDays[fanTier] ?? 3)
-      const expiresAt = new Date(Date.now() + days * 86400000).toISOString()
-      // Use service-role API route: direct client upserts with fan_id≠auth.uid() are
-      // blocked by RLS "Fans insert own roster" with check (auth.uid() = fan_id),
-      // so the second row (fan_id=swipedId) silently failed before this fix.
-      await fetch('/api/roster/match', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fanId: user.id, creatorId: swipedId, expiresAt }),
-      }).catch(err => console.error('[Discover] roster/match failed:', err))
+      const { error: matchErr } = await supabase.rpc('create_match', { other_id: swipedId })
+      if (matchErr) {
+        const ec = (matchErr as any)?.code, em = matchErr?.message
+        console.error('[Discover] create_match RPC failed:', ec, em) // TEMP DIAG
+        showToast(`Match didn't save — ${ec ?? '?'}: ${em ?? '?'}`) // TEMP DIAG
+        return
+      }
       setRosterIds(prev => new Set([...prev, swipedId]))
       setMatchCreatorName(creator.profiles.display_name ?? 'Creator')
       setMatchCreatorAvatar(creator.profiles.avatar_url ?? null)
@@ -713,7 +703,7 @@ export default function DiscoverPage() {
         body: JSON.stringify({ swipedId, swiperId: user.id, isMatch: false }),
       }).catch(() => {})
     }
-  }, [user, fanProfile, session]) // TEMP DIAG: session added for logToken
+  }, [user, session]) // TEMP DIAG: session added for logToken
 
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
     if (isExiting) return

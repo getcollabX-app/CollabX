@@ -7,7 +7,6 @@ import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl } from '@/lib/cardImageUrl'
 import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
-import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
 
 type Liker = {
@@ -232,37 +231,27 @@ export default function LikesPage() {
     if (!user) return
     const swipedId = liker.swiper_id
 
-    await supabase.from('swipe_likes' as any).upsert(
+    const { error: swipeErr } = await supabase.from('swipe_likes' as any).upsert(
       { swiper_id: user.id, swiped_id: swipedId, swipe_type: 'right' },
       { onConflict: 'swiper_id,swiped_id' }
     )
+    if (swipeErr) {
+      showToast(`Like didn't save — ${(swipeErr as any)?.code ?? '?'}: ${swipeErr.message ?? '?'}`) // TEMP DIAG
+      return
+    }
 
-    const [profileA, profileB] = [user.id, swipedId].sort()
-    await supabase.from('matches' as any).upsert(
-      { profile_a: profileA, profile_b: profileB },
-      { onConflict: 'profile_a,profile_b' }
-    )
-    const trialDays: Record<string, number> = { Member: 3, Gold: 7, Platinum: 14, Black: 30 }
-    const fanTier = getTier((myProfile as any)?.lifetime_spend ?? 0)
-    const days = fanTier === 'Obsidian' ? 36500 : (trialDays[fanTier] ?? 3)
-    const expiresAt = new Date(Date.now() + days * 86400000).toISOString()
-    await Promise.allSettled([
-      supabase.from('roster').upsert(
-        { fan_id: user.id, creator_id: swipedId, status: 'trial', trial_started_at: new Date().toISOString(), expires_at: expiresAt },
-        { onConflict: 'fan_id,creator_id' }
-      ),
-      supabase.from('roster').upsert(
-        { fan_id: swipedId, creator_id: user.id, status: 'trial', trial_started_at: new Date().toISOString(), expires_at: expiresAt },
-        { onConflict: 'fan_id,creator_id' }
-      ),
-    ])
+    const { error: matchErr } = await supabase.rpc('create_match', { other_id: swipedId })
+    if (matchErr) {
+      showToast(`Match didn't save — ${(matchErr as any)?.code ?? '?'}: ${matchErr.message ?? '?'}`) // TEMP DIAG
+      return
+    }
 
     setDismissed(prev => new Set([...prev, swipedId]))
     setMatchName(liker.display_name ?? 'Creator')
     setMatchAvatar(liker.avatar_url ?? null)
     setMatchId(swipedId)
     setShowMatchOverlay(true)
-  }, [user, myProfile])
+  }, [user, showToast])
 
   const handlePass = useCallback(async (liker: Liker) => {
     if (!user) return
@@ -518,7 +507,7 @@ type LikerCardProps = {
 }
 
 function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
-  const img = cardImageUrl(liker.discovery_card_urls?.[0] ?? liker.avatar_url)
+  const img = cardImageUrl(liker.discovery_card_urls?.[0] ?? liker.avatar_url, 800, 'cover')
   const isGift = liker.swipe_type === 'up'
 
   return (
