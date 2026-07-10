@@ -50,9 +50,6 @@ try {
 ` }} />
       </head>
       <body>
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 99999, background: '#FF0000', color: '#fff', fontWeight: 'bold', fontSize: '20px', textAlign: 'center', padding: '10px 0', fontFamily: 'monospace' }}>
-          DEPLOY TEST BANNER v1 — July 9
-        </div>
         <AuthProvider>
           <UpdateBanner />
           <UpdateToast />
