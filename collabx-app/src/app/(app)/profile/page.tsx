@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import { goExternal } from '@/lib/externalRedirect'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -773,6 +774,7 @@ export default function MyProfilePage() {
   const fetchAllData = async () => {
     if (!user || !profile) return
     lastFetchRef.current = Date.now()
+    returnTimer.mark('refetch-start', { page: 'profile' }) // TEMP TIMING
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
 
     try {
@@ -841,6 +843,8 @@ export default function MyProfilePage() {
       } catch {}
     } catch (e) {
       console.warn('[MyProfile] fetchAllData timed out or failed — keeping existing state:', e)
+    } finally {
+      returnTimer.mark('refetch-done', { page: 'profile' }) // TEMP TIMING
     }
   }
 
@@ -893,6 +897,7 @@ export default function MyProfilePage() {
       if (Date.now() - lastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      returnTimer.mark('listener-fired', { page: 'profile', uploading: window.__collabxUploading ?? false }) // TEMP TIMING
       runFetch()
     }
 

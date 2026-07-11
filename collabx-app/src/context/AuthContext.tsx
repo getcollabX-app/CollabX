@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
+import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 
 /** Shown while auth resolves on protected pages. */
 export function AuthLoadingScreen() {
@@ -280,6 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // CHANGE 4: One run at a time — visibilitychange and focus fire concurrently
       if (isRecoveringRef.current) return
       isRecoveringRef.current = true
+      returnTimer.reset(); returnTimer.mark('visible') // TEMP TIMING
 
       const hiddenDuration = hiddenAtRef_local.current ? Date.now() - hiddenAtRef_local.current : 0
       hiddenAtRef_local.current = null
@@ -291,6 +293,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const expiresAt = session.expires_at ?? 0
         const nowSec = Math.floor(Date.now() / 1000)
+        returnTimer.mark('session-checked', { ttl: expiresAt - nowSec }) // TEMP TIMING
 
         if (expiresAt - nowSec >= 60) {
           // Token is fresh — update state and dispatch immediately.
@@ -298,6 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(session.user)
           setSession(session)
           recovered = true
+          returnTimer.mark('recovered-dispatched') // TEMP TIMING
           window.dispatchEvent(new CustomEvent('cx-session-recovered'))
           void withTimeout(fetchProfile(session.user.id), 2000)
             .catch(e => console.warn('[AuthContext] fetchProfile (fast path):', e))
@@ -316,6 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(refreshed.session.user)
           setSession(refreshed.session)
           recovered = true
+          returnTimer.mark('recovered-dispatched', { path: 'slow' }) // TEMP TIMING
           window.dispatchEvent(new CustomEvent('cx-session-recovered'))
           void withTimeout(fetchProfile(refreshed.session.user.id), 2000)
             .catch(e => console.warn('[AuthContext] fetchProfile (slow path):', e))

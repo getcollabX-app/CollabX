@@ -6,6 +6,7 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
+import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import Hls from 'hls.js'
 import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
@@ -1298,6 +1299,7 @@ export default function FeedPage() {
         else setLoadingMore(false)
         return
       }
+      returnTimer.mark('refetch-start', { page: 'feed', reset }) // TEMP TIMING
       try {
         const { data } = await qt(supabase
           .from('reels')
@@ -1354,6 +1356,7 @@ export default function FeedPage() {
         const fe = err as any
         console.warn('[Feed] fetchReels failed — code:', fe?.code, 'message:', fe?.message, 'details:', fe?.details, 'raw:', fe)
       } finally {
+        returnTimer.mark('refetch-done', { page: 'feed', reset }) // TEMP TIMING
         isFetchingRef.current = false
         if (reset) setFeedLoading(false)
         else setLoadingMore(false)
@@ -1766,6 +1769,7 @@ export default function FeedPage() {
       if (Date.now() - lastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      returnTimer.mark('listener-fired', { page: 'feed', fetching: isFetchingRef.current }) // TEMP TIMING
       runFetch()
     }
 
