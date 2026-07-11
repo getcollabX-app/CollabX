@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import { goExternal } from '@/lib/externalRedirect'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -774,69 +775,73 @@ export default function MyProfilePage() {
     lastFetchRef.current = Date.now()
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
 
-    const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
-      supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single(),
-      Promise.all([
-        supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
-        supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']),
-        supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']),
-        supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
-        supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id),
-        supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'),
-      ]),
-    ])
-
-    const profileData = profileRes.data as any
-    setTokenBalance((tokensRes.data as any)?.balance ?? 0)
-
-    if (creatorUser) {
-      setFansCount((fansRes as any).count ?? 0)
-      setFollowingCount((followingRes as any).count ?? 0)
-      setReelsCount((reelsRes as any).count ?? 0)
-      setReelsList((reelsRes.data as any[]) ?? [])
-      setHasStories(((storiesRes as any).count ?? 0) > 0)
-      setRtagsCount((reelTagsRes as any).count ?? 0)
-      if (profileData) {
-        const hydrate = (
-          raw: unknown,
-          ref: React.MutableRefObject<string[]>,
-          setUrls: React.Dispatch<React.SetStateAction<string[]>>,
-          setStatus: React.Dispatch<React.SetStateAction<SlotStatus[]>>,
-        ) => {
-          if (!Array.isArray(raw)) return
-          const arr = [...(raw as string[])]
-          while (arr.length < 6) arr.push('')
-          ref.current = arr
-          setUrls(arr)
-          setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
-        }
-        hydrate(profileData.discovery_card_urls,   cardUrlsRef,    setCardUrls,    setCardStatus)
-        hydrate(profileData.preview_content_urls,  previewUrlsRef, setPreviewUrls, setPreviewStatus)
-        hydrate(profileData.exclusive_content_urls,vaultUrlsRef,   setVaultUrls,   setVaultStatus)
-        setPostsCount(Array.isArray(profileData.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0)
-        if (profileData.content_unlock_price) setUnlockPrice(String(profileData.content_unlock_price))
-      }
-    } else {
-      setRosterCount((followingRes as any).count ?? 0)
-      setLikesCount((likesRes as any).count ?? 0)
-    }
-
     try {
-      localStorage.setItem('cx_profile_cache', JSON.stringify({
-        userType: profile.user_type,
-        tokenBalance: (tokensRes.data as any)?.balance ?? 0,
-        fansCount: (fansRes as any).count ?? 0,
-        followingCount: (followingRes as any).count ?? 0,
-        reelsCount: (reelsRes as any).count ?? 0,
-        reelsList: (reelsRes.data as any[]) ?? [],
-        hasStories: ((storiesRes as any).count ?? 0) > 0,
-        rtagsCount: (reelTagsRes as any).count ?? 0,
-        rosterCount: (followingRes as any).count ?? 0,
-        likesCount: (likesRes as any).count ?? 0,
-        savedAt: Date.now(),
-      }))
-    } catch {}
+      const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
+        qt(supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single()),
+        Promise.all([
+          qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle()),
+          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed'])),
+          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed'])),
+          qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false })),
+          qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false)),
+          qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id)),
+          qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel')),
+        ]),
+      ])
+
+      const profileData = profileRes.data as any
+      if (tokensRes.data !== null) setTokenBalance((tokensRes.data as any)?.balance ?? 0)
+
+      if (creatorUser) {
+        if ((fansRes as any).count !== null) setFansCount((fansRes as any).count ?? 0)
+        if ((followingRes as any).count !== null) setFollowingCount((followingRes as any).count ?? 0)
+        if ((reelsRes as any).count !== null) setReelsCount((reelsRes as any).count ?? 0)
+        if (reelsRes.data !== null) setReelsList((reelsRes.data as any[]) ?? [])
+        if ((storiesRes as any).count !== null) setHasStories(((storiesRes as any).count ?? 0) > 0)
+        if ((reelTagsRes as any).count !== null) setRtagsCount((reelTagsRes as any).count ?? 0)
+        if (profileData) {
+          const hydrate = (
+            raw: unknown,
+            ref: React.MutableRefObject<string[]>,
+            setUrls: React.Dispatch<React.SetStateAction<string[]>>,
+            setStatus: React.Dispatch<React.SetStateAction<SlotStatus[]>>,
+          ) => {
+            if (!Array.isArray(raw)) return
+            const arr = [...(raw as string[])]
+            while (arr.length < 6) arr.push('')
+            ref.current = arr
+            setUrls(arr)
+            setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+          }
+          hydrate(profileData.discovery_card_urls,   cardUrlsRef,    setCardUrls,    setCardStatus)
+          hydrate(profileData.preview_content_urls,  previewUrlsRef, setPreviewUrls, setPreviewStatus)
+          hydrate(profileData.exclusive_content_urls,vaultUrlsRef,   setVaultUrls,   setVaultStatus)
+          setPostsCount(Array.isArray(profileData.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0)
+          if (profileData.content_unlock_price) setUnlockPrice(String(profileData.content_unlock_price))
+        }
+      } else {
+        if ((followingRes as any).count !== null) setRosterCount((followingRes as any).count ?? 0)
+        if ((likesRes as any).count !== null) setLikesCount((likesRes as any).count ?? 0)
+      }
+
+      try {
+        localStorage.setItem('cx_profile_cache', JSON.stringify({
+          userType: profile.user_type,
+          tokenBalance: (tokensRes.data as any)?.balance ?? 0,
+          fansCount: (fansRes as any).count ?? 0,
+          followingCount: (followingRes as any).count ?? 0,
+          reelsCount: (reelsRes as any).count ?? 0,
+          reelsList: (reelsRes.data as any[]) ?? [],
+          hasStories: ((storiesRes as any).count ?? 0) > 0,
+          rtagsCount: (reelTagsRes as any).count ?? 0,
+          rosterCount: (followingRes as any).count ?? 0,
+          likesCount: (likesRes as any).count ?? 0,
+          savedAt: Date.now(),
+        }))
+      } catch {}
+    } catch (e) {
+      console.warn('[MyProfile] fetchAllData timed out or failed — keeping existing state:', e)
+    }
   }
 
   const loadFansList = async () => {
@@ -860,14 +865,44 @@ export default function MyProfilePage() {
   fetchAllDataRef.current = fetchAllData
 
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
-        lastFetchRef.current = Date.now()
-        fetchAllDataRef.current()
-      }
+    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
+    const fetchTriggered = { current: false }
+
+    const runFetch = () => {
+      lastFetchRef.current = Date.now()
+      fetchAllDataRef.current()
     }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+        return
+      }
+      fetchTriggered.current = false
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      fallbackTimer.current = setTimeout(() => {
+        if (!fetchTriggered.current && Date.now() - lastFetchRef.current > 60000) {
+          fetchTriggered.current = true
+          runFetch()
+        }
+      }, 4000)
+    }
+
+    const onSessionRecovered = () => {
+      if (fetchTriggered.current) return
+      if (Date.now() - lastFetchRef.current < 60000) return
+      fetchTriggered.current = true
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      runFetch()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('cx-session-recovered', onSessionRecovered)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('cx-session-recovered', onSessionRecovered)
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    }
   }, [])
 
   const removeFromRoster = async (creatorId: string) => {

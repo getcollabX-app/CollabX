@@ -43,11 +43,6 @@ const IMAGE_DURATION = 5000
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
-// TEMP DIAG
-const logToken = (op: string, sess: { expires_at?: number; user?: { id?: string } } | null) => {
-  const ttl = (sess?.expires_at ?? 0) - Math.floor(Date.now() / 1000)
-  console.log(`[TOKEN] op=${op} ttl=${ttl} uid=${!!sess?.user?.id}`)
-}
 
 export default function StoryViewer({
   stories,
@@ -202,7 +197,6 @@ export default function StoryViewer({
   const sendReply = async () => {
     if (!replyText.trim() || !user) return
     const content = replyText.trim()
-    logToken('story_reply', session) // TEMP DIAG
     setReplyErr(null)
 
     const { data: existingConvs } = await supabase
@@ -232,8 +226,8 @@ export default function StoryViewer({
     })
 
     if (msgErr) {
-      console.error('[StoryViewer] sendReply msgErr:', msgErr.code, msgErr.message, msgErr.details) // TEMP DIAG
-      setReplyErr(`${msgErr.code ?? '?'}: ${msgErr.message ?? '?'}`) // TEMP DIAG
+      console.error('[StoryViewer] sendReply msgErr:', msgErr.code, msgErr.message, msgErr.details)
+      setReplyErr('send-failed')
       return
     }
 
@@ -646,7 +640,7 @@ export default function StoryViewer({
           }}
           onClick={() => setReplyErr(null)}
         >
-          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Failed to send — {replyErr} — tap to dismiss</span>{/* TEMP DIAG */}
+          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Failed to send — tap to dismiss</span>
         </div>
       )}
 

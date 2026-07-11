@@ -236,13 +236,15 @@ export default function LikesPage() {
       { onConflict: 'swiper_id,swiped_id' }
     )
     if (swipeErr) {
-      showToast(`Like didn't save — ${(swipeErr as any)?.code ?? '?'}: ${swipeErr.message ?? '?'}`) // TEMP DIAG
+      console.error('[Likes] swipe_likes failed:', (swipeErr as any)?.code, swipeErr.message)
+      showToast("Like didn't save — try again")
       return
     }
 
     const { error: matchErr } = await supabase.rpc('create_match', { other_id: swipedId })
     if (matchErr) {
-      showToast(`Match didn't save — ${(matchErr as any)?.code ?? '?'}: ${matchErr.message ?? '?'}`) // TEMP DIAG
+      console.error('[Likes] create_match failed:', (matchErr as any)?.code, matchErr.message)
+      showToast("Match didn't save — try again")
       return
     }
 

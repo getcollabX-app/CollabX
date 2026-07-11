@@ -129,16 +129,12 @@ function PhotoLayer({ creator, photoUrl, isTop }: { creator: Creator; photoUrl?:
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-// TEMP DIAG
-const logToken = (op: string, sess: { expires_at?: number; user?: { id?: string } } | null) => {
-  const ttl = (sess?.expires_at ?? 0) - Math.floor(Date.now() / 1000)
-  console.log(`[TOKEN] op=${op} ttl=${ttl} uid=${!!sess?.user?.id}`)
-}
+
 
 const TEMP_DISABLE_SEEN_FILTER = false
 
 export default function DiscoverPage() {
-  const { user, profile: fanProfile, session } = useAuth()
+  const { user, profile: fanProfile } = useAuth()
   const router = useRouter()
 
   const [creators, setCreators] = useState<Creator[]>([])
@@ -662,7 +658,6 @@ export default function DiscoverPage() {
 
   const handleSwipeLike = useCallback(async (creator: Creator) => {
     if (!user) return
-    logToken('swipe', session) // TEMP DIAG
     const swipedId = creator.profiles.id
 
     const { error: swipeErr } = await supabase.from('swipe_likes' as any).upsert(
@@ -682,8 +677,8 @@ export default function DiscoverPage() {
       const { error: matchErr } = await supabase.rpc('create_match', { other_id: swipedId })
       if (matchErr) {
         const ec = (matchErr as any)?.code, em = matchErr?.message
-        console.error('[Discover] create_match RPC failed:', ec, em) // TEMP DIAG
-        showToast(`Match didn't save — ${ec ?? '?'}: ${em ?? '?'}`) // TEMP DIAG
+        console.error('[Discover] create_match RPC failed:', ec, em)
+        showToast("Match didn't save — try again")
         return
       }
       setRosterIds(prev => new Set([...prev, swipedId]))
@@ -709,7 +704,7 @@ export default function DiscoverPage() {
         body: JSON.stringify({ swipedId, swiperId: user.id, isMatch: false }),
       }).catch(() => {})
     }
-  }, [user, session]) // TEMP DIAG: session added for logToken
+  }, [user])
 
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
     if (isExiting) return
@@ -732,9 +727,9 @@ export default function DiscoverPage() {
     dragYRef.current = 0
 
     if (direction === 'right') handleSwipeLike(creator).catch((err) => {
-      const ec = (err as any)?.code, em = (err as any)?.message, ed = (err as any)?.details // TEMP DIAG
-      console.error('[Discover] swipe_likes insert failed for', creator.profile_id, '— code:', ec, 'message:', em, 'details:', ed) // TEMP DIAG
-      showToast(`swipe_likes: ${ec ?? '?'} ${em ?? '?'}`) // TEMP DIAG
+      const ec = (err as any)?.code, em = (err as any)?.message, ed = (err as any)?.details
+      console.error('[Discover] swipe_likes insert failed for', creator.profile_id, '— code:', ec, 'message:', em, 'details:', ed)
+      showToast("Swipe didn't save — try again")
     })
 
     if (user) {
@@ -743,9 +738,8 @@ export default function DiscoverPage() {
       supabase.from('seen_creators' as any).upsert(
         { user_id: user.id, creator_id: seenId, seen_at: new Date().toISOString() },
         { onConflict: 'user_id,creator_id' }
-      ).then(() => {}, (err: any) => { // TEMP DIAG
-        console.error('[Discover] seen_creators upsert failed:', err?.code, err?.message) // TEMP DIAG
-        showToast(`seen_creators: ${err?.code ?? '?'} ${err?.message ?? '?'}`) // TEMP DIAG
+      ).then(() => {}, (err: any) => {
+        console.error('[Discover] seen_creators upsert failed:', err?.code, err?.message)
       })
     }
 
