@@ -262,8 +262,6 @@ function MessagesPage() {
 
   const fetchRosterStories = async () => {
     if (!user) return
-    const hadData = rosterCreators.length > 0
-    if (!hadData) setLoadingStories(true)
     try {
       const { data: rosterRaw } = await qt(supabase
         .from('roster')
@@ -274,7 +272,7 @@ function MessagesPage() {
       const rosterData = rosterRaw as any[] | null
       if (!rosterData || rosterData.length === 0) {
         // Guard: don't clear existing roster when refetch returns empty (possible stale token)
-        if (!hadData) setRosterCreators([])
+        if (rosterCreators.length === 0) setRosterCreators([])
         else console.warn('[Chat] fetchRosterStories returned empty on refetch — possible stale token, keeping existing')
         return
       }

@@ -1736,15 +1736,7 @@ export default function FeedPage() {
       if (!rosterIdsRef.current.length) return
       lastFetchRef.current = Date.now()
       isFetchingRef.current = true
-      const cached = localStorage.getItem('cx_feed_cache')
-      let cacheValid = false
-      try {
-        if (cached) {
-          const p = JSON.parse(cached)
-          cacheValid = Date.now() - p.savedAt < 10 * 60 * 1000 && Array.isArray(p.reels) && p.reels.length > 0
-        }
-      } catch {}
-      if (!cacheValid) setFeedLoading(true)
+      if (reelsLengthRef.current === 0) setFeedLoading(true)
       void fetchReels(rosterIdsRef.current, 0, true)
     }
 

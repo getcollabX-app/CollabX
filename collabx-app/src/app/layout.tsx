@@ -7,7 +7,6 @@ import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
 import PWAInstallPrompt from '@/components/PWAInstallPrompt'
 import BFCacheHandler from '@/components/BFCacheHandler'
-import ReturnTimingOverlay from '@/components/ReturnTimingOverlay'
 import UpdateBanner from '@/components/UpdateBanner'
 import UpdateToast from '@/components/UpdateToast'
 import VersionCheck from '@/components/VersionCheck'
@@ -61,7 +60,6 @@ try {
           </div>
           <BottomNav />
           <BFCacheHandler />
-          <ReturnTimingOverlay />
           <PWAInstallPrompt />
         </AuthProvider>
         <Analytics />

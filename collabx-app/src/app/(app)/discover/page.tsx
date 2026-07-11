@@ -252,7 +252,7 @@ export default function DiscoverPage() {
     }
 
     lastFetchRef.current = Date.now()
-    if (!hasHydratedFromCacheRef.current) setFetching(true)
+    if (creators.length === 0) setFetching(true)
     setFetchError(false)
 
     // Fetch who liked me + who I already swiped in parallel for deck injection

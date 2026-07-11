@@ -165,6 +165,7 @@ export default function LikesPage() {
     } catch (err) {
       console.warn('[Likes] fetchData timed out or failed — keeping existing content:', err)
     } finally {
+      hasHydratedFromCacheRef.current = true
       setLoading(false)
     }
   }, [user])

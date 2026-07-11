@@ -1,6 +1,4 @@
-// TEMP TIMING — measures tab-return → refetch chain; remove when lag is resolved
-
-type Mark = { stage: string; delta: number; meta: Record<string, unknown> | null }
+// TEMP TIMING — measures tab-return → refetch chain; console-only
 
 const _raw: { stage: string; t: number; meta: Record<string, unknown> | null }[] = []
 
@@ -8,7 +6,7 @@ export const returnTimer = {
   mark(stage: string, meta?: Record<string, unknown> | null) {
     if (typeof window === 'undefined') return
     _raw.push({ stage, t: performance.now(), meta: meta ?? null })
-    if (stage === 'refetch-done') _fire()
+    if (stage === 'refetch-done') _log()
   },
 
   reset() {
@@ -16,19 +14,19 @@ export const returnTimer = {
   },
 }
 
-function _fire() {
+function _log() {
   const visible = _raw.find(m => m.stage === 'visible')
-  if (!visible) return // not a return-triggered refetch — skip
+  if (!visible) return
   const v = visible.t
   const d = _raw.find(m => m.stage === 'recovered-dispatched')?.t
   const r = _raw.find(m => m.stage === 'refetch-done')?.t
-  const marks: Mark[] = _raw.map(m => ({ stage: m.stage, delta: +(m.t - v).toFixed(1), meta: m.meta }))
-  window.dispatchEvent(new CustomEvent('cx-return-timing', {
-    detail: {
-      marks,
-      visToDispatched: d != null ? +((d - v).toFixed(1)) : null,
-      dispToRefetch:   d != null && r != null ? +((r - d).toFixed(1)) : null,
-      visToRefetch:    r != null ? +((r - v).toFixed(1)) : null,
-    },
-  }))
+  console.group('[CX TIMING] tab-return chain')
+  for (const m of _raw) {
+    const metas = m.meta ? ' ' + Object.entries(m.meta).map(([k, val]) => `${k}=${val}`).join(' ') : ''
+    console.log(`  +${(m.t - v).toFixed(1)}ms  ${m.stage}${metas}`)
+  }
+  if (d != null) console.log(`  vis→dispatched: ${(d - v).toFixed(1)}ms`)
+  if (d != null && r != null) console.log(`  dispatched→done: ${(r - d).toFixed(1)}ms`)
+  if (r != null) console.log(`  vis→done total: ${(r - v).toFixed(1)}ms`)
+  console.groupEnd()
 }

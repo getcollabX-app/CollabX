@@ -298,13 +298,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (expiresAt - nowSec >= 60) {
           // Token is fresh — update state and dispatch immediately.
           // Pages can refetch right away; fetchProfile finishes in the background.
+          // Realtime reconnect (if needed) chains after fetchProfile — never concurrent.
           setUser(session.user)
           setSession(session)
           recovered = true
           returnTimer.mark('recovered-dispatched') // TEMP TIMING
           window.dispatchEvent(new CustomEvent('cx-session-recovered'))
-          void withTimeout(fetchProfile(session.user.id), 2000)
-            .catch(e => console.warn('[AuthContext] fetchProfile (fast path):', e))
+          void withTimeout(fetchProfile(session.user.id), 3000)
+            .catch(e => console.warn('[AuthContext] fetchProfile (fast path, silent):', e))
+            .finally(() => {
+              if (recovered && hiddenDuration > 30000) {
+                try {
+                  supabase.realtime.disconnect()
+                  setTimeout(() => { supabase.realtime.connect(); window.dispatchEvent(new CustomEvent('cx-realtime-reconnected')) }, 500)
+                } catch (e) { console.error('Realtime reconnect failed:', e) }
+              }
+            })
         } else {
           // Token expired/near-expiry — must refresh before pages refetch.
           const { data: refreshed, error: refreshErr } = await withTimeout(
@@ -322,8 +331,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           recovered = true
           returnTimer.mark('recovered-dispatched', { path: 'slow' }) // TEMP TIMING
           window.dispatchEvent(new CustomEvent('cx-session-recovered'))
-          void withTimeout(fetchProfile(refreshed.session.user.id), 2000)
-            .catch(e => console.warn('[AuthContext] fetchProfile (slow path):', e))
+          void withTimeout(fetchProfile(refreshed.session.user.id), 3000)
+            .catch(e => console.warn('[AuthContext] fetchProfile (slow path, silent):', e))
+            .finally(() => {
+              if (recovered && hiddenDuration > 30000) {
+                try {
+                  supabase.realtime.disconnect()
+                  setTimeout(() => { supabase.realtime.connect(); window.dispatchEvent(new CustomEvent('cx-realtime-reconnected')) }, 500)
+                } catch (e) { console.error('Realtime reconnect failed:', e) }
+              }
+            })
         }
       } catch (err) {
         // Timeout or network failure — preserve cached state, no nulling, no redirect.
@@ -340,18 +357,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isRecoveringRef.current = false
       }
 
-      // Only force realtime reconnect after meaningful backgrounding
-      if (recovered && hiddenDuration > 30000) {
-        try {
-          supabase.realtime.disconnect()
-          setTimeout(() => {
-            supabase.realtime.connect()
-            window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
-          }, 500)
-        } catch (err) {
-          console.error('Realtime reconnect failed:', err)
-        }
-      }
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
