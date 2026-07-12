@@ -300,9 +300,9 @@ export default function ManageCardsPage() {
             style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,0.4)' }}
           />
           <div style={{
-            position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 90,
+            position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, zIndex: 90,
             background: 'var(--card)', borderRadius: '20px 20px 0 0',
-            padding: '12px 0 calc(24px + env(safe-area-inset-bottom))',
+            padding: '12px 0 24px',
             boxShadow: '0 -8px 32px rgba(0,0,0,0.3)',
           }}>
             <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 16px' }} />
@@ -339,7 +339,7 @@ export default function ManageCardsPage() {
       {/* Toast */}
       {toast && (
         <div style={{
-          position: 'fixed', bottom: 'calc(80px + env(safe-area-inset-bottom))', left: '50%',
+          position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%',
           transform: 'translateX(-50%)', zIndex: 200,
           background: 'rgba(30,30,40,0.95)', color: '#fff',
           padding: '10px 20px', borderRadius: '20px',

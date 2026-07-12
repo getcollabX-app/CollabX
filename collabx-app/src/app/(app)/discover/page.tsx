@@ -29,6 +29,7 @@ import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
 import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
+import VerifiedBadge from '@/components/VerifiedBadge'
 
 type CreatorProfile = {
   id: string
@@ -63,7 +64,7 @@ type Creator = {
 function Toast({ message }: { message: string }) {
   return (
     <div style={{
-      position: 'fixed', bottom: '80px', left: '50%', transform: 'translateX(-50%)',
+      position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)',
       background: 'var(--teal)', color: '#fff',
       padding: '10px 20px', borderRadius: '24px',
       fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500,
@@ -334,7 +335,7 @@ export default function DiscoverPage() {
           rates: row.rates,
           subscription_price: null,
           available_now: row.available_now,
-          cx_verified: null,
+          cx_verified: row.cx_verified ?? null,
           discovery_card_urls: Array.isArray(row.discovery_card_urls) ? row.discovery_card_urls : null,
           gender: null,
           date_of_birth: null,
@@ -420,13 +421,17 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     try {
-      const cached = localStorage.getItem('cx_discover_cache_v2_v2')
+      const cached = localStorage.getItem('cx_discover_cache_v2')
       if (cached) {
         const parsed = JSON.parse(cached)
         const ageMs = Date.now() - parsed.savedAt
         if (ageMs < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) {
           const cachedRosterIds = new Set((parsed.rosterIds ?? []) as string[])
-          const hydrated = (parsed.creators as Creator[]).filter((c: any) => !cachedRosterIds.has(c.profile_id))
+          let selfId: string | undefined
+          try { selfId = JSON.parse(localStorage.getItem('cx_auth_profile') ?? 'null')?.userId } catch {}
+          const hydrated = (parsed.creators as Creator[]).filter((c: any) =>
+            !cachedRosterIds.has(c.profile_id) && (!selfId || c.profile_id !== selfId)
+          )
           rawCreatorsRef.current = hydrated
           setCreators(hydrated)
           setFetching(false)
@@ -1065,9 +1070,12 @@ export default function DiscoverPage() {
                   </button>
                 </div>
                 <div style={{ width: '100%', marginBottom: '4px' }}>
-                  <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 2px', lineHeight: 1.2 }}>
-                    {c.profiles.display_name ?? 'Creator'}
-                  </h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
+                    <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: 0, lineHeight: 1.2 }}>
+                      {c.profiles.display_name ?? 'Creator'}
+                    </h2>
+                    {c.profiles.cx_verified && <VerifiedBadge />}
+                  </div>
                   {c.profiles.city && (
                     <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif', display: 'block', marginBottom: '4px' }}>
                       {c.profiles.city}

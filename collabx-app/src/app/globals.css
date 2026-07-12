@@ -264,6 +264,11 @@ html.dark .card-lift:hover {
   }
 }
 
+/* Desktop gate — shown on non-mobile viewports */
+@media (min-width: 768px) {
+  .desktop-gate { display: flex !important; }
+}
+
 /* Logged-in: side-nav is visible at ≥1024px — offset content and fixed containers */
 @media (min-width: 1024px) {
   .bottom-nav { display: none !important; }

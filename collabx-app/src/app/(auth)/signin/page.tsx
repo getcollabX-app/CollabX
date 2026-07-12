@@ -108,12 +108,12 @@ function SigninForm() {
 
           <button
             onClick={handleSignin}
-            disabled={loading}
+            disabled={loading || !email.trim() || !password}
             style={{
               width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
-              fontWeight: 600, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+              fontWeight: 600, border: 'none', cursor: loading || !email.trim() || !password ? 'not-allowed' : 'pointer',
               background: 'var(--teal)', color: '#fff',
-              opacity: loading ? 0.6 : 1, marginBottom: '16px',
+              opacity: loading || !email.trim() || !password ? 0.6 : 1, marginBottom: '16px',
               fontFamily: 'Space Grotesk, sans-serif',
               transition: 'opacity .15s',
             }}

@@ -77,7 +77,10 @@ export default function BrowsePage() {
       .order('boost_expires_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
     if (error) console.error('Creator listings query failed:', error)
-    if (data) setCreators(data)
+    if (data) {
+      const userId = (await supabase.auth.getUser()).data.user?.id
+      setCreators(userId ? data.filter((c: any) => c.profile_id !== userId) : data)
+    }
     setLoadingCreators(false)
   }
 
@@ -123,7 +126,7 @@ export default function BrowsePage() {
 
   return (
     <div className="page-root" style={{ background: 'var(--bg)' }}>
-      <div style={{ paddingBottom: '80px' }}>
+      <div style={{ paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px' }}>
 
           <div style={{ marginBottom: '20px' }}>

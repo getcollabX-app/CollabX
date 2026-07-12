@@ -351,7 +351,7 @@ export default function ManageBookingsPage() {
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)' }}>Manage Bookings</span>
       </div>
 
-      <div style={{ maxWidth: '480px', margin: '0 auto', padding: '80px 16px calc(40px + env(safe-area-inset-bottom))' }}>
+      <div style={{ maxWidth: '480px', margin: '0 auto', padding: 'calc(80px) 16px calc(var(--bottom-nav-h) + 20px)' }}>
 
         <BookingSection
           title="Agencies"
@@ -414,7 +414,7 @@ export default function ManageBookingsPage() {
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: '90px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
       )}
     </div>
   )

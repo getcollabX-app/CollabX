@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams, usePathname } from 'next/navigat
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import VerifiedBadge from '@/components/VerifiedBadge'
 import { cardImageUrl } from '@/lib/cardImageUrl'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -516,13 +517,7 @@ function PublicProfilePage() {
           {/* Name + verified */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{creator.display_name ?? 'Creator'}</span>
-            {creator.cx_verified && (
-              <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#8B0045', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-                  <path d="M1 3.5L3.5 6L8 1" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            )}
+            {creator.cx_verified && <VerifiedBadge />}
           </div>
 
           {/* Age + height */}

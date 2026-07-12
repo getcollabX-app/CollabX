@@ -192,12 +192,12 @@ export default function ResetPasswordPage() {
 
               <button
                 onClick={handleSubmit}
-                disabled={loading}
+                disabled={loading || !password || !confirm}
                 style={{
                   width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
-                  fontWeight: 600, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+                  fontWeight: 600, border: 'none', cursor: loading || !password || !confirm ? 'not-allowed' : 'pointer',
                   background: 'var(--teal)', color: '#fff',
-                  opacity: loading ? 0.6 : 1,
+                  opacity: loading || !password || !confirm ? 0.6 : 1,
                   fontFamily: 'Space Grotesk, sans-serif',
                   transition: 'opacity .15s',
                 }}

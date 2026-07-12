@@ -194,13 +194,13 @@ function SignupForm() {
 
           <button
             onClick={handleSignup}
-            disabled={!isCreator || loading || !ageConfirmed}
+            disabled={!isCreator || loading || !ageConfirmed || !displayName.trim() || !email.trim() || !password}
             style={{
               width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
               fontWeight: 600, border: 'none',
-              cursor: !isCreator || loading || !ageConfirmed ? 'not-allowed' : 'pointer',
+              cursor: !isCreator || loading || !ageConfirmed || !displayName.trim() || !email.trim() || !password ? 'not-allowed' : 'pointer',
               background: 'var(--teal)', color: '#fff',
-              opacity: !isCreator || loading || !ageConfirmed ? 0.4 : 1,
+              opacity: !isCreator || loading || !ageConfirmed || !displayName.trim() || !email.trim() || !password ? 0.4 : 1,
               fontFamily: 'Space Grotesk, sans-serif',
               transition: 'opacity .15s',
             }}

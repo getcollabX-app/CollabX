@@ -1114,7 +1114,7 @@ export default function MyProfilePage() {
   )
 
   const toastEl = toast ? (
-    <div style={{ position: 'fixed', bottom: 'calc(80px + env(safe-area-inset-bottom) + 12px)', left: '50%', transform: 'translateX(-50%)', zIndex: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '10px 20px', fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}>
+    <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', zIndex: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '10px 20px', fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}>
       {toast}
     </div>
   ) : null
@@ -1153,7 +1153,8 @@ export default function MyProfilePage() {
                 style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
               {maEmailSent && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>Confirmation email sent</p>}
               <button onClick={async () => { if (!maEmail.trim()) return; await supabase.auth.updateUser({ email: maEmail.trim() }); setMaEmailSent(true) }}
-                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>Save</button>
+                disabled={!maEmail.trim()}
+                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: !maEmail.trim() ? 'not-allowed' : 'pointer', opacity: !maEmail.trim() ? 0.5 : 1 }}>Save</button>
             </div>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
               <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Password</p>
@@ -1172,7 +1173,8 @@ export default function MyProfilePage() {
                   if (error) setMaError(error.message)
                   else { setMaPasswordSaved(true); setMaPassword(''); setMaPasswordConfirm('') }
                 }}
-                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}>Save</button>
+                disabled={!maPassword || maPassword !== maPasswordConfirm}
+                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: !maPassword || maPassword !== maPasswordConfirm ? 'not-allowed' : 'pointer', opacity: !maPassword || maPassword !== maPasswordConfirm ? 0.5 : 1 }}>Save</button>
             </div>
             <div style={{ height: '1px', background: 'var(--border)', margin: '8px 0' }} />
             <div style={{ padding: '16px 20px' }}>

@@ -6,6 +6,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
 import PWAInstallPrompt from '@/components/PWAInstallPrompt'
+import DesktopGate from '@/components/DesktopGate'
 import BFCacheHandler from '@/components/BFCacheHandler'
 import UpdateBanner from '@/components/UpdateBanner'
 import UpdateToast from '@/components/UpdateToast'
@@ -51,6 +52,7 @@ try {
       </head>
       <body>
         <AuthProvider>
+          <DesktopGate />
           <UpdateBanner />
           <UpdateToast />
           <VersionCheck />

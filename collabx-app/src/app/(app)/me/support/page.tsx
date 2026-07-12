@@ -178,7 +178,7 @@ export default function SupportPage() {
       </div>
 
       {/* Input bar */}
-      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, padding: '10px 14px', paddingBottom: 'calc(10px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, padding: '10px 14px', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', gap: '8px' }}>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '99px', padding: '2px 2px 2px 16px' }}>
           <input
             type="text"

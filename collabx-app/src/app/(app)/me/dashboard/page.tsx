@@ -168,7 +168,7 @@ export default function CreatorDashboardPage() {
   const txnTypeLabel: Record<string, string> = { purchase: 'Token Purchase', gift: 'Gift Received', tip: 'Tip', reward: 'Reward' }
 
   return (
-    <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: '100px' }}>
+    <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '1px solid var(--border)' }}>
         <button onClick={() => router.back()} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px', display: 'flex', alignItems: 'center' }}>

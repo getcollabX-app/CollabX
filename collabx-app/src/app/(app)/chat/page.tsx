@@ -953,7 +953,7 @@ function MessagesPage() {
           onClick={() => setSearchOpen(true)}
           style={{
             position: 'fixed',
-            bottom: 'calc(80px + env(safe-area-inset-bottom))',
+            bottom: 'calc(var(--bottom-nav-h) + 20px)',
             right: '20px',
             width: '48px', height: '48px', borderRadius: '50%',
             background: 'var(--card)', border: '1px solid var(--border)',
@@ -1157,7 +1157,7 @@ function MessagesPage() {
       {/* Toast */}
       {toast && (
         <div style={{
-          position: 'fixed', bottom: 'calc(90px + env(safe-area-inset-bottom))', left: '50%',
+          position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%',
           transform: 'translateX(-50%)',
           background: 'rgba(30,30,30,0.92)', color: '#fff',
           padding: '10px 18px', borderRadius: '20px',

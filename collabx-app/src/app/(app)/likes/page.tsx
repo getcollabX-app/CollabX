@@ -8,6 +8,7 @@ import { cardImageUrl } from '@/lib/cardImageUrl'
 import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
 import PushNudge from '@/components/PushNudge'
+import VerifiedBadge from '@/components/VerifiedBadge'
 
 type Liker = {
   swiper_id: string
@@ -427,7 +428,7 @@ export default function LikesPage() {
       {toast && (
         <div style={{
           position: 'fixed',
-          bottom: 'calc(80px + env(safe-area-inset-bottom) + 12px)',
+          bottom: 'calc(var(--bottom-nav-h) + 20px)',
           left: '50%', transform: 'translateX(-50%)',
           background: 'rgba(34,197,94,0.9)', color: '#fff',
           padding: '10px 20px', borderRadius: '99px',
@@ -567,12 +568,16 @@ function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
         padding: locked ? '24px 10px 10px' : '28px 10px 10px',
         zIndex: 2,
       }}>
-        <div style={{
-          fontSize: '13px', fontWeight: 600, color: '#fff',
-          fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        }}>
-          {locked ? '•••••' : (liker.display_name ?? 'Creator')}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px', overflow: 'hidden' }}>
+          <div style={{
+            fontSize: '13px', fontWeight: 600, color: '#fff',
+            fontFamily: 'Space Grotesk, sans-serif',
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            flex: 1, minWidth: 0,
+          }}>
+            {locked ? '•••••' : (liker.display_name ?? 'Creator')}
+          </div>
+          {!locked && liker.cx_verified && <VerifiedBadge size={16} />}
         </div>
         {!locked && liker.city && (
           <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '8px' }}>

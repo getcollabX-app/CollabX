@@ -25,7 +25,10 @@ export default function AvailableNowPage() {
       .select('*, profile:profiles(*)')
       .eq('visible', true)
       .eq('accept_bookings', true)
-    if (data) setCreators(data)
+    if (data) {
+      const userId = (await supabase.auth.getUser()).data.user?.id
+      setCreators(userId ? data.filter((c: any) => c.profile_id !== userId) : data)
+    }
     setLoadingCreators(false)
   }
 
@@ -52,7 +55,7 @@ export default function AvailableNowPage() {
   if (loading) return <AuthLoadingScreen />
 
   return (
-    <div style={{ background: '#0A0908', paddingBottom: '80px' }}>
+    <div style={{ background: '#0A0908', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
       <div style={{ maxWidth: '680px', margin: '0 auto', padding: '28px 20px' }}>
 
         {/* Header */}
