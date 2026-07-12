@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, rebuildClient } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
@@ -121,6 +121,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const intentionalSignOutRef = useRef(false)
   const isRecoveringRef      = useRef(false)
   const retryScheduledRef    = useRef(false)
+  const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const authSubRef           = useRef<{ unsubscribe: () => void } | null>(null)
   async function fetchProfile(userId: string) {
     try {
       let { data, error } = await supabase
@@ -172,98 +174,113 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isMounted.current = true
 
     // Hard fallback: unblock the UI after 8s if INITIAL_SESSION never fires.
-    const loadingTimeout = setTimeout(() => {
+    loadingTimerRef.current = setTimeout(() => {
       if (isMounted.current) setLoading(false)
+      loadingTimerRef.current = null
     }, 8000)
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (!isMounted.current) return
+    function clearLoadingTimer() {
+      if (loadingTimerRef.current) { clearTimeout(loadingTimerRef.current); loadingTimerRef.current = null }
+    }
 
-        if (event === 'INITIAL_SESSION') {
-          if (session?.user) {
-            hadUserRef.current = true
+    // Extracted so subscribeToAuth() can re-register it on a rebuilt client.
+    // All references inside are stable: refs, stable state setters, module-level utils.
+    async function handleAuthChange(event: string, session: any) {
+      if (!isMounted.current) return
 
-            // Refresh stale token before surfacing user to the app.
-            // Pages gate on user+loading, so holding setUser until after refresh
-            // ensures their initial queries always use a valid JWT.
-            const nowSec = Math.floor(Date.now() / 1000)
-            let activeSession = session
-            let tokenWasRefreshed = false
+      if (event === 'INITIAL_SESSION') {
+        if (session?.user) {
+          hadUserRef.current = true
 
-            if ((session.expires_at ?? 0) - nowSec < 60) {
-              try {
-                const { data: refreshed } = await withTimeout(supabase.auth.refreshSession(), 3000)
-                if (refreshed?.session && isMounted.current) {
-                  activeSession = refreshed.session
-                  tokenWasRefreshed = true
-                }
-              } catch {
-                console.warn('[AuthContext] Cold-start token refresh timed out — proceeding with stale session')
-              }
-            }
+          // Refresh stale token before surfacing user to the app.
+          const nowSec = Math.floor(Date.now() / 1000)
+          let activeSession = session
+          let tokenWasRefreshed = false
 
-            if (!isMounted.current) { clearTimeout(loadingTimeout); return }
-            setSession(activeSession)
-            setUser(activeSession.user)
-
-            let hitCache = false
+          if ((session.expires_at ?? 0) - nowSec < 60) {
             try {
-              const raw = localStorage.getItem('cx_auth_profile')
-              if (raw) {
-                const cached = JSON.parse(raw)
-                if (cached.userId === activeSession.user.id && cached.profile) {
-                  setProfile(cached.profile as Profile)
-                  setTier(getTier((cached.profile as any).lifetime_spend ?? 0))
-                  hitCache = true
-                }
+              const { data: refreshed } = await withTimeout(supabase.auth.refreshSession(), 3000)
+              if (refreshed?.session && isMounted.current) {
+                activeSession = refreshed.session
+                tokenWasRefreshed = true
               }
-            } catch {}
-
-            if (hitCache) {
-              clearTimeout(loadingTimeout)
-              setLoading(false)
-              if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
-              fetchProfile(activeSession.user.id)
-            } else {
-              await fetchProfile(activeSession.user.id)
-              if (!isMounted.current) { clearTimeout(loadingTimeout); return }
-              clearTimeout(loadingTimeout)
-              setLoading(false)
-              if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
+            } catch {
+              console.warn('[AuthContext] Cold-start token refresh timed out — proceeding with stale session')
             }
-          } else {
-            // Cold start with no session — clear state and unblock
-            setSession(null)
-            setUser(null)
-            setProfile(null)
-            setTier('Member')
-            clearTimeout(loadingTimeout)
+          }
+
+          if (!isMounted.current) { clearLoadingTimer(); return }
+          setSession(activeSession)
+          setUser(activeSession.user)
+
+          let hitCache = false
+          try {
+            const raw = localStorage.getItem('cx_auth_profile')
+            if (raw) {
+              const cached = JSON.parse(raw)
+              if (cached.userId === activeSession.user.id && cached.profile) {
+                setProfile(cached.profile as Profile)
+                setTier(getTier((cached.profile as any).lifetime_spend ?? 0))
+                hitCache = true
+              }
+            }
+          } catch {}
+
+          if (hitCache) {
+            clearLoadingTimer()
             setLoading(false)
+            if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
+            fetchProfile(activeSession.user.id)
+          } else {
+            await fetchProfile(activeSession.user.id)
+            if (!isMounted.current) { clearLoadingTimer(); return }
+            clearLoadingTimer()
+            setLoading(false)
+            if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
           }
         } else {
-          // SIGNED_IN, TOKEN_REFRESHED, SIGNED_OUT, PASSWORD_RECOVERY, etc.
-          setSession(session)
-          setUser(session?.user ?? null)
-          if (session?.user) {
-            hadUserRef.current = true
-            await fetchProfile(session.user.id)
-          } else {
-            setProfile(null)
-            setTier('Member')
-            if (hadUserRef.current && !intentionalSignOutRef.current) {
-              setSessionExpired(true)
-            }
-            hadUserRef.current = false
+          // Cold start with no session — clear state and unblock
+          setSession(null)
+          setUser(null)
+          setProfile(null)
+          setTier('Member')
+          clearLoadingTimer()
+          setLoading(false)
+        }
+      } else {
+        // SIGNED_IN, TOKEN_REFRESHED, SIGNED_OUT, PASSWORD_RECOVERY, etc.
+        setSession(session)
+        setUser(session?.user ?? null)
+        if (session?.user) {
+          hadUserRef.current = true
+          await fetchProfile(session.user.id)
+        } else {
+          setProfile(null)
+          setTier('Member')
+          if (hadUserRef.current && !intentionalSignOutRef.current) {
+            setSessionExpired(true)
           }
+          hadUserRef.current = false
         }
       }
-    )
+    }
+
+    // Re-registers the auth listener on whichever client is currently live.
+    // Called once at mount and again whenever 'cx-client-rebuilt' fires.
+    function subscribeToAuth() {
+      authSubRef.current?.unsubscribe()
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(handleAuthChange as any)
+      authSubRef.current = subscription
+    }
+
+    subscribeToAuth()
+    window.addEventListener('cx-client-rebuilt', subscribeToAuth)
 
     return () => {
       isMounted.current = false
-      clearTimeout(loadingTimeout)
-      subscription.unsubscribe()
+      clearLoadingTimer()
+      authSubRef.current?.unsubscribe()
+      window.removeEventListener('cx-client-rebuilt', subscribeToAuth)
     }
   }, [])
 
@@ -285,6 +302,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const hiddenDuration = hiddenAtRef_local.current ? Date.now() - hiddenAtRef_local.current : 0
       hiddenAtRef_local.current = null
+
+      if (hiddenDuration > 30000) {
+        try { rebuildClient() } catch {}
+      }
 
       let recovered = false
       try {
@@ -308,10 +329,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .catch(e => console.warn('[AuthContext] fetchProfile (fast path, silent):', e))
             .finally(() => {
               if (recovered && hiddenDuration > 30000) {
-                try {
-                  supabase.realtime.disconnect()
-                  setTimeout(() => { supabase.realtime.connect(); window.dispatchEvent(new CustomEvent('cx-realtime-reconnected')) }, 500)
-                } catch (e) { console.error('Realtime reconnect failed:', e) }
+                window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
               }
             })
         } else {
@@ -335,10 +353,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .catch(e => console.warn('[AuthContext] fetchProfile (slow path, silent):', e))
             .finally(() => {
               if (recovered && hiddenDuration > 30000) {
-                try {
-                  supabase.realtime.disconnect()
-                  setTimeout(() => { supabase.realtime.connect(); window.dispatchEvent(new CustomEvent('cx-realtime-reconnected')) }, 500)
-                } catch (e) { console.error('Realtime reconnect failed:', e) }
+                window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
               }
             })
         }

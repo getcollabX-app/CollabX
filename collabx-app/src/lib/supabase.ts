@@ -1,30 +1,62 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { Profile } from '@/types'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: true,
-    flowType: 'pkce',
-    storage: typeof window !== 'undefined' ? localStorage : undefined,
-    storageKey: 'collabx-auth',
+function makeClient(): SupabaseClient {
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+      storage: typeof window !== 'undefined' ? localStorage : undefined,
+      storageKey: 'collabx-auth',
+    },
+    realtime: {
+      heartbeatIntervalMs: 15000,
+      reconnectAfterMs: (tries: number) => Math.min(tries * 1000, 10000),
+      timeout: 20000,
+    },
+  })
+}
+
+// Mutable reference — always points to the live client.
+let _client = makeClient()
+
+// Stable Proxy — exported name never changes so zero consumer files need updating.
+// Every property access is forwarded to _client at call time; methods are bound so
+// `this` inside supabase-js internals resolves to the current client instance.
+export const supabase = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    const val = (_client as any)[prop]
+    return typeof val === 'function' ? val.bind(_client) : val
   },
-  realtime: {
-    heartbeatIntervalMs: 15000,
-    reconnectAfterMs: (tries: number) => Math.min(tries * 1000, 10000),
-    timeout: 20000,
+  set(_target, prop, value) {
+    ;(_client as any)[prop] = value
+    return true
   },
 })
 
+// Swap the live client — called by AuthContext on return from long suspension.
+// The new client reads the persisted session from localStorage automatically.
+// Callers must listen for 'cx-client-rebuilt' to re-register auth listeners.
+export function rebuildClient(): void {
+  if (typeof window === 'undefined') return
+  const old = _client
+  _client = makeClient()
+  // Best-effort teardown: remove old channels, disconnect old realtime.
+  try {
+    old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} })
+    old.realtime.disconnect()
+  } catch {}
+  window.dispatchEvent(new CustomEvent('cx-client-rebuilt'))
+}
+
 export async function isClientHealthy(): Promise<boolean> {
   try {
-    const timeoutId = setTimeout(() => {}, 5000)
     const { error } = await supabase.auth.getSession()
-    clearTimeout(timeoutId)
     if (error) return false
     return true
   } catch {
