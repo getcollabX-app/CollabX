@@ -59,20 +59,29 @@ function MessagesPage() {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
 
-    const channel = supabase
-      .channel(`messages:${selectedConv.id}`)
-      .on('postgres_changes', {
-        event: 'INSERT', schema: 'public', table: 'messages',
-        filter: `conversation_id=eq.${selectedConv.id}`,
-      }, payload => {
-        setMessages(prev => {
-          if (prev.some(m => m.id === payload.new.id)) return prev
-          return [...prev, payload.new]
+    function subscribe() {
+      return supabase
+        .channel(`messages:${selectedConv.id}`)
+        .on('postgres_changes', {
+          event: 'INSERT', schema: 'public', table: 'messages',
+          filter: `conversation_id=eq.${selectedConv.id}`,
+        }, payload => {
+          setMessages(prev => {
+            if (prev.some(m => m.id === payload.new.id)) return prev
+            return [...prev, payload.new]
+          })
         })
-      })
-      .subscribe()
+        .subscribe()
+    }
 
-    return () => { supabase.removeChannel(channel) }
+    let ch = subscribe()
+    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    window.addEventListener('cx-realtime-reconnected', onReconnect)
+
+    return () => {
+      supabase.removeChannel(ch)
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+    }
   }, [selectedConv, ghostMode])
 
   const openConversation = (conv: any) => {
