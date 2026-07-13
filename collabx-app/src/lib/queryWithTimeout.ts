@@ -1,5 +1,5 @@
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
-import { reportQtTimeout } from '@/lib/supabase' // TEMP TIMING FIX 2
+import { reportQtTimeout, getClientGeneration } from '@/lib/supabase' // TEMP TIMING FIX 2
 
 // Overloaded for ergonomic labelling at call sites:
 //   qt(builder)                 — ms=6000, no label
@@ -11,6 +11,7 @@ export async function qt<T>(
   msOrOp?: number | string,
   op?: string,
 ): Promise<T> {
+  const callGen = getClientGeneration()  // TEMP TIMING FIX 2a: capture gen at call time
   const ms = typeof msOrOp === 'number' ? msOrOp : 6000
   const label = (typeof msOrOp === 'string' ? msOrOp : op) ?? 'unknown'
   return Promise.race([
@@ -18,7 +19,7 @@ export async function qt<T>(
     new Promise<never>((_, rej) =>
       setTimeout(() => {
         returnTimer.mark('qt-timeout', { op: label, ms }) // TEMP TIMING
-        reportQtTimeout(label) // TEMP TIMING FIX 2
+        reportQtTimeout(label, callGen) // TEMP TIMING FIX 2
         rej(new Error('query-timeout'))
       }, ms)),
   ])

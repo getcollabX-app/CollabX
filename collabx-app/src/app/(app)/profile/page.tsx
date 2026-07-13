@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
+import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import { goExternal } from '@/lib/externalRedirect'
@@ -895,7 +895,7 @@ export default function MyProfilePage() {
 
     const onSessionRecovered = () => {
       if (fetchTriggered.current) return
-      if (Date.now() - lastFetchRef.current < 60000) return
+      if (!consumeThawReplay() && Date.now() - lastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
       returnTimer.mark('listener-fired', { page: 'profile', uploading: window.__collabxUploading ?? false }) // TEMP TIMING

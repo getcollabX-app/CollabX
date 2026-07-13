@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
+import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
@@ -20,13 +20,24 @@ function MessagesPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [conversations, setConversations] = useState<any[]>([])
+  const [conversations, setConversations] = useState<any[]>(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('cx_messages_cache') ?? 'null')
+      if (Array.isArray(p?.conversations) && p.conversations.length > 0) return p.conversations
+    } catch {}
+    return []
+  })
   const [selectedConv, setSelectedConv] = useState<any>(null)
   const [messages, setMessages] = useState<any[]>([])
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
-  const [loadingConvs, setLoadingConvs] = useState(true)
+  const [loadingConvs, setLoadingConvs] = useState(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('cx_messages_cache') ?? 'null')
+      return !(Array.isArray(p?.conversations) && p.conversations.length > 0)
+    } catch { return true }
+  })
   const [fetchError, setFetchError] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
@@ -38,6 +49,8 @@ function MessagesPage() {
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
   const channelStateRef = useRef<string>('initial') // TEMP TIMING
+  const messagesLastFetchRef = useRef(Date.now())
+  const fetchConvsCbRef = useRef<() => void>(() => {})
 
   useEffect(() => { returnTimer.mark('nav-mount', { page: 'messages' }) }, []) // TEMP TIMING
 
@@ -136,6 +149,7 @@ function MessagesPage() {
 
   const fetchConversations = async () => {
     if (!user) return
+    messagesLastFetchRef.current = Date.now()
     returnTimer.mark('nav-refetch-start', { page: 'messages', gen: getClientGeneration() }) // TEMP TIMING
     const { data: convData, error: convErr } = await supabase
       .from('conversations')
@@ -155,6 +169,7 @@ function MessagesPage() {
 
     setConversations(enriched)
     setLoadingConvs(false)
+    try { localStorage.setItem('cx_messages_cache', JSON.stringify({ conversations: enriched, savedAt: Date.now() })) } catch {}
     returnTimer.mark('nav-refetch-done', { page: 'messages', gen: getClientGeneration(), channelState: channelStateRef.current }) // TEMP TIMING
 
     // ?conv=id — open specific conversation
@@ -180,6 +195,46 @@ function MessagesPage() {
       setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
     }
   }
+
+  fetchConvsCbRef.current = fetchConversations
+
+  // ── Visibility-return refetch: thaw-aware ─────────────────────────────────
+  useEffect(() => {
+    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
+    const fetchTriggered = { current: false }
+    const runFetch = () => {
+      messagesLastFetchRef.current = Date.now()
+      fetchConvsCbRef.current()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+        return
+      }
+      fetchTriggered.current = false
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      fallbackTimer.current = setTimeout(() => {
+        if (!fetchTriggered.current && Date.now() - messagesLastFetchRef.current > 60000) {
+          fetchTriggered.current = true
+          runFetch()
+        }
+      }, 4000)
+    }
+    const onSessionRecovered = () => {
+      if (fetchTriggered.current) return
+      if (!consumeThawReplay() && Date.now() - messagesLastFetchRef.current < 60000) return
+      fetchTriggered.current = true
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      runFetch()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('cx-session-recovered', onSessionRecovered)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('cx-session-recovered', onSessionRecovered)
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    }
+  }, [])
 
   const fetchMessages = async (convId: string) => {
     const { data } = await supabase

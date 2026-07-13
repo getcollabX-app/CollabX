@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, consumeThawReplay } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl } from '@/lib/cardImageUrl'
 import { qt } from '@/lib/queryWithTimeout'
@@ -199,7 +199,7 @@ export default function LikesPage() {
     }
     const onSessionRecovered = () => {
       if (fetchTriggered.current) return
-      if (Date.now() - likesLastFetchRef.current < 60000) return
+      if (!consumeThawReplay() && Date.now() - likesLastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
       runFetch()

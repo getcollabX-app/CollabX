@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
+import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
@@ -1783,7 +1783,7 @@ export default function FeedPage() {
 
     const onSessionRecovered = () => {
       if (fetchTriggered.current) return
-      if (Date.now() - lastFetchRef.current < 60000) return
+      if (!consumeThawReplay() && Date.now() - lastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
       returnTimer.mark('listener-fired', { page: 'feed', fetching: isFetchingRef.current }) // TEMP TIMING

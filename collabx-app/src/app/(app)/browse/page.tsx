@@ -45,7 +45,13 @@ function fuzzyCities(input: string) {
 export default function BrowsePage() {
   const { user } = useAuth()
   const router = useRouter()
-  const [creators, setCreators] = useState<any[]>([])
+  const [creators, setCreators] = useState<any[]>(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('cx_browse_cache') ?? 'null')
+      if (Array.isArray(p?.creators) && p.creators.length > 0) return p.creators
+    } catch {}
+    return []
+  })
   const [filtered, setFiltered] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [city, setCity] = useState('All Cities')
@@ -53,7 +59,12 @@ export default function BrowsePage() {
   const [showCityDropdown, setShowCityDropdown] = useState(false)
   const [typeFilter, setTypeFilter] = useState('')
   const [travelFilter, setTravelFilter] = useState('')
-  const [loadingCreators, setLoadingCreators] = useState(true)
+  const [loadingCreators, setLoadingCreators] = useState(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem('cx_browse_cache') ?? 'null')
+      return !(Array.isArray(p?.creators) && p.creators.length > 0)
+    } catch { return true }
+  })
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const cityRef = useRef<HTMLDivElement>(null)
 
@@ -79,7 +90,9 @@ export default function BrowsePage() {
     if (error) console.error('Creator listings query failed:', error)
     if (data) {
       const userId = (await supabase.auth.getUser()).data.user?.id
-      setCreators(userId ? data.filter((c: any) => c.profile_id !== userId) : data)
+      const filtered = userId ? data.filter((c: any) => c.profile_id !== userId) : data
+      setCreators(filtered)
+      try { localStorage.setItem('cx_browse_cache', JSON.stringify({ creators: filtered, savedAt: Date.now() })) } catch {}
     }
     setLoadingCreators(false)
   }

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
+import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
@@ -506,7 +506,7 @@ function MessagesPage() {
 
     const onSessionRecovered = () => {
       if (fetchTriggered.current) return
-      if (Date.now() - chatLastFetchRef.current < 60000) return
+      if (!consumeThawReplay() && Date.now() - chatLastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
       returnTimer.mark('nav-refetch-start', { page: 'chat', gen: getClientGeneration() }) // TEMP TIMING
