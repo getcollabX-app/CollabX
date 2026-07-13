@@ -274,7 +274,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     subscribeToAuth()
-    window.addEventListener('cx-client-rebuilt', subscribeToAuth)
+    window.addEventListener('cx-client-rebuilt', () => {
+      subscribeToAuth()
+      returnTimer.mark('auth-relistened') // TEMP TIMING
+    })
 
     return () => {
       isMounted.current = false
@@ -329,6 +332,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .catch(e => console.warn('[AuthContext] fetchProfile (fast path, silent):', e))
             .finally(() => {
               if (recovered && hiddenDuration > 30000) {
+                returnTimer.mark('realtime-reconnected-dispatched') // TEMP TIMING
                 window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
               }
             })
@@ -353,6 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .catch(e => console.warn('[AuthContext] fetchProfile (slow path, silent):', e))
             .finally(() => {
               if (recovered && hiddenDuration > 30000) {
+                returnTimer.mark('realtime-reconnected-dispatched') // TEMP TIMING
                 window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
               }
             })

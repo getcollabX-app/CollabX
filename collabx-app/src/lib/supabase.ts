@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { Profile } from '@/types'
+import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -67,12 +68,14 @@ export const supabase = new Proxy({} as SupabaseClient, {
 // Callers must listen for 'cx-client-rebuilt' to re-register auth listeners.
 export function rebuildClient(): void {
   if (typeof window === 'undefined') return
+  returnTimer.mark('rebuild-start') // TEMP TIMING
   const old = _client
   _client = makeClient()
   clientGeneration++
   // Dispatch FIRST so auth listeners re-register on the new client immediately.
   // Old-client teardown is fire-and-forget — we never block the new client on it.
   window.dispatchEvent(new CustomEvent('cx-client-rebuilt'))
+  returnTimer.mark('rebuild-swapped') // TEMP TIMING
   setTimeout(() => {
     try { old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} }) } catch {}
     try { old.realtime.disconnect() } catch {}

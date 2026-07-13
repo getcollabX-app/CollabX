@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase, getClientGeneration } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
+import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
@@ -36,6 +37,9 @@ function MessagesPage() {
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+  const channelStateRef = useRef<string>('initial') // TEMP TIMING
+
+  useEffect(() => { returnTimer.mark('nav-mount', { page: 'messages' }) }, []) // TEMP TIMING
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -76,6 +80,7 @@ function MessagesPage() {
 
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }
@@ -131,6 +136,7 @@ function MessagesPage() {
 
   const fetchConversations = async () => {
     if (!user) return
+    returnTimer.mark('nav-refetch-start', { page: 'messages', gen: getClientGeneration() }) // TEMP TIMING
     const { data: convData, error: convErr } = await supabase
       .from('conversations')
       .select('*')
@@ -149,6 +155,7 @@ function MessagesPage() {
 
     setConversations(enriched)
     setLoadingConvs(false)
+    returnTimer.mark('nav-refetch-done', { page: 'messages', gen: getClientGeneration(), channelState: channelStateRef.current }) // TEMP TIMING
 
     // ?conv=id — open specific conversation
     const convId = searchParams.get('conv')

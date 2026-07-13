@@ -1114,6 +1114,9 @@ export default function FeedPage() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [coinAnimations, setCoinAnimations] = useState<Array<{id: number; x: number; y: number}>>([])
   const coinIdRef = useRef(0)
+  const channelStateRef = useRef<string>('initial') // TEMP TIMING
+
+  useEffect(() => { returnTimer.mark('nav-mount', { page: 'feed' }) }, []) // TEMP TIMING
 
   useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
 
@@ -1147,6 +1150,7 @@ export default function FeedPage() {
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }
@@ -1306,7 +1310,7 @@ export default function FeedPage() {
         else setLoadingMore(false)
         return
       }
-      returnTimer.mark('refetch-start', { page: 'feed', reset }) // TEMP TIMING
+      returnTimer.mark('nav-refetch-start', { page: 'feed', gen: getClientGeneration(), reset }) // TEMP TIMING
       try {
         const { data } = await qt(supabase
           .from('reels')
@@ -1363,7 +1367,7 @@ export default function FeedPage() {
         const fe = err as any
         console.warn('[Feed] fetchReels failed — code:', fe?.code, 'message:', fe?.message, 'details:', fe?.details, 'raw:', fe)
       } finally {
-        returnTimer.mark('refetch-done', { page: 'feed', reset }) // TEMP TIMING
+        returnTimer.mark('nav-refetch-done', { page: 'feed', gen: getClientGeneration(), channelState: channelStateRef.current, reset }) // TEMP TIMING
         isFetchingRef.current = false
         if (reset) setFeedLoading(false)
         else setLoadingMore(false)
@@ -1449,6 +1453,7 @@ export default function FeedPage() {
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }
@@ -1485,6 +1490,7 @@ export default function FeedPage() {
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }

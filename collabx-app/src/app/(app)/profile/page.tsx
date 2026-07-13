@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import { goExternal } from '@/lib/externalRedirect'
@@ -88,6 +88,7 @@ async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Prom
 function DarkToggle() {
   const [dark, setDark] = useState(true)
   useEffect(() => { setDark(document.documentElement.classList.contains('dark')) }, [])
+  useEffect(() => { returnTimer.mark('nav-mount', { page: 'profile' }) }, []) // TEMP TIMING
   const toggle = () => {
     const next = !dark
     setDark(next)
@@ -774,7 +775,7 @@ export default function MyProfilePage() {
   const fetchAllData = async () => {
     if (!user || !profile) return
     lastFetchRef.current = Date.now()
-    returnTimer.mark('refetch-start', { page: 'profile' }) // TEMP TIMING
+    returnTimer.mark('nav-refetch-start', { page: 'profile', gen: getClientGeneration() }) // TEMP TIMING
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
 
     try {
@@ -844,7 +845,7 @@ export default function MyProfilePage() {
     } catch (e) {
       console.warn('[MyProfile] fetchAllData timed out or failed — keeping existing state:', e)
     } finally {
-      returnTimer.mark('refetch-done', { page: 'profile' }) // TEMP TIMING
+      returnTimer.mark('nav-refetch-done', { page: 'profile', gen: getClientGeneration() }) // TEMP TIMING
     }
   }
 

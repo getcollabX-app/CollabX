@@ -1,32 +1,99 @@
-// TEMP TIMING — measures tab-return → refetch chain; console-only
+// TEMP TIMING — return + rebuild timing; console + on-screen overlay
 
-const _raw: { stage: string; t: number; meta: Record<string, unknown> | null }[] = []
+interface Mark { stage: string; t: number; meta: Record<string, unknown> | null }
+
+const _raw: Mark[] = []
+let _resetAt = 0
+
+// ── On-screen overlay (persists across navigations; tap header to dismiss) ────
+let _overlay: HTMLDivElement | null = null
+
+function _ensureOverlay(): HTMLDivElement | null {
+  if (typeof document === 'undefined') return null
+  if (_overlay && document.body.contains(_overlay)) return _overlay
+  const ov = document.createElement('div')
+  ov.id = 'cx-timing-overlay'
+  ov.style.cssText =
+    'position:fixed;top:0;left:0;right:0;z-index:99999;' +
+    'background:rgba(0,0,0,0.88);color:#4ade80;font:11px/1.6 monospace;' +
+    'padding:0 8px 4px;max-height:45vh;overflow-y:auto;' +
+    'pointer-events:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch;'
+  const header = document.createElement('div')
+  header.style.cssText =
+    'color:#94a3b8;border-bottom:1px solid #1e293b;padding:3px 0 2px;' +
+    'cursor:pointer;user-select:none;-webkit-user-select:none;'
+  header.textContent = '// CX TIMING  tap to dismiss'
+  header.addEventListener('click', () => { ov.remove(); _overlay = null })
+  ov.appendChild(header)
+  document.body.appendChild(ov)
+  _overlay = ov
+  return ov
+}
+
+function _appendLine(text: string, color?: string) {
+  if (typeof window === 'undefined') return
+  const ov = _ensureOverlay()
+  if (!ov) return
+  const el = document.createElement('div')
+  el.textContent = text
+  if (color) el.style.color = color
+  ov.appendChild(el)
+  ov.scrollTop = ov.scrollHeight
+}
+
+// ── Public API ────────────────────────────────────────────────────────────────
 
 export const returnTimer = {
   mark(stage: string, meta?: Record<string, unknown> | null) {
     if (typeof window === 'undefined') return
-    _raw.push({ stage, t: performance.now(), meta: meta ?? null })
-    if (stage === 'refetch-done') _log()
+    const now = performance.now()
+    _raw.push({ stage, t: now, meta: meta ?? null })
+
+    const base = _resetAt || now
+    const rel = `+${(now - base).toFixed(0)}ms`
+    const metas = meta
+      ? ' ' + Object.entries(meta).map(([k, v]) => `${k}=${v}`).join(' ')
+      : ''
+
+    const isRebuild = stage.startsWith('rebuild') ||
+      stage === 'auth-relistened' ||
+      stage === 'realtime-reconnected-dispatched'
+    const isTimeout = stage.includes('timeout')
+    const color = isTimeout ? '#f87171' : isRebuild ? '#fb923c' : undefined
+
+    _appendLine(`${rel} ${stage}${metas}`, color)
+
+    if (stage === 'nav-refetch-done' || stage === 'refetch-done') _logConsole()
   },
 
   reset() {
     _raw.length = 0
+    _resetAt = typeof window !== 'undefined' ? performance.now() : 0
+    _appendLine('─── return ───', '#64748b')
   },
 }
 
-function _log() {
-  const visible = _raw.find(m => m.stage === 'visible')
-  if (!visible) return
-  const v = visible.t
-  const d = _raw.find(m => m.stage === 'recovered-dispatched')?.t
-  const r = _raw.find(m => m.stage === 'refetch-done')?.t
-  console.group('[CX TIMING] tab-return chain')
+// ── Console summary (fires on refetch-done) ───────────────────────────────────
+
+function _logConsole() {
+  const anchor = _raw.find(m => m.stage === 'visible' || m.stage === 'rebuild-start')
+  if (!anchor) return
+  const v = anchor.t
+  const d = _raw.find(m =>
+    m.stage === 'recovered-dispatched' || m.stage === 'rebuild-swapped',
+  )?.t
+  const r = _raw.find(m =>
+    m.stage === 'nav-refetch-done' || m.stage === 'refetch-done',
+  )?.t
+  console.group('[CX TIMING] return chain')
   for (const m of _raw) {
-    const metas = m.meta ? ' ' + Object.entries(m.meta).map(([k, val]) => `${k}=${val}`).join(' ') : ''
+    const metas = m.meta
+      ? ' ' + Object.entries(m.meta).map(([k, val]) => `${k}=${val}`).join(' ')
+      : ''
     console.log(`  +${(m.t - v).toFixed(1)}ms  ${m.stage}${metas}`)
   }
-  if (d != null) console.log(`  vis→dispatched: ${(d - v).toFixed(1)}ms`)
-  if (d != null && r != null) console.log(`  dispatched→done: ${(r - d).toFixed(1)}ms`)
-  if (r != null) console.log(`  vis→done total: ${(r - v).toFixed(1)}ms`)
+  if (d != null) console.log(`  anchor→swapped: ${(d - v).toFixed(1)}ms`)
+  if (d != null && r != null) console.log(`  swapped→done: ${(r - d).toFixed(1)}ms`)
+  if (r != null) console.log(`  total: ${(r - v).toFixed(1)}ms`)
   console.groupEnd()
 }

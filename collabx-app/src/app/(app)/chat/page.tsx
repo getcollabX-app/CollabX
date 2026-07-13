@@ -7,6 +7,7 @@ import { supabase, getClientGeneration } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
+import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import PushNudge from '@/components/PushNudge'
@@ -91,6 +92,7 @@ function MessagesPage() {
   const rosterCreatorIdsRef = useRef(new Set<string>())
   const hasHydratedFromCacheRef = useRef(false)
   const chatLastFetchRef = useRef(Date.now())
+  const channelStateRef = useRef<string>('initial') // TEMP TIMING
   // Updated each render so visibility effect always calls the latest closures
   const fetchConversationsCbRef = useRef<() => void>(() => {})
   const fetchRosterStoriesCbRef = useRef<() => void>(() => {})
@@ -145,6 +147,8 @@ function MessagesPage() {
     if (selectedConv?.id === convId) { setSelectedConv(null); setMobileView('list') }
   }
 
+  useEffect(() => { returnTimer.mark('nav-mount', { page: 'chat' }) }, []) // TEMP TIMING
+
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
   }, [user, loading])
@@ -194,6 +198,7 @@ function MessagesPage() {
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }
@@ -226,6 +231,7 @@ function MessagesPage() {
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }
@@ -268,6 +274,7 @@ function MessagesPage() {
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
     const onReconnect = () => {
+      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
       ch = subscribe(); chGen = getClientGeneration()
     }
@@ -454,6 +461,7 @@ function MessagesPage() {
       console.warn('[Chat] fetchConversations timed out or failed:', e)
     } finally {
       setLoadingConvs(false)
+      returnTimer.mark('nav-refetch-done', { page: 'chat', gen: getClientGeneration(), channelState: channelStateRef.current }) // TEMP TIMING
     }
   }
 
@@ -501,6 +509,7 @@ function MessagesPage() {
       if (Date.now() - chatLastFetchRef.current < 60000) return
       fetchTriggered.current = true
       if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+      returnTimer.mark('nav-refetch-start', { page: 'chat', gen: getClientGeneration() }) // TEMP TIMING
       runFetch()
     }
 
