@@ -1,6 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { Profile } from '@/types'
-import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -28,82 +27,6 @@ let _client = makeClient()
 // Monotonically increasing — bumped on every rebuild so stale channel refs can be detected.
 let clientGeneration = 0
 export function getClientGeneration(): number { return clientGeneration }
-
-// ── Thaw state machine ────────────────────────────────────────────────────────
-// 3+ qt-timeouts from the same generation within 10 s → iOS network thaw, not
-// a stuck client.  Probe the network; replay failed refetches on success.
-// Only rebuild if TWO probe rounds both fail.
-let _qtTimeouts = 0
-let _qtWindowStart = 0
-let _thawState: 'idle' | 'wait' | 'probing' = 'idle'
-let _thawRound = 0
-let _thawReplayAt = 0
-let _thawTimer: ReturnType<typeof setTimeout> | null = null
-
-function _enterThawWait(): void {
-  _thawState = 'wait'
-  _thawRound++
-  returnTimer.mark('thaw-wait', { round: _thawRound }) // TEMP TIMING
-  _thawTimer = setTimeout(() => { void _startProbe() }, 1500)
-}
-
-async function _startProbe(): Promise<void> {
-  if (_thawState !== 'wait') return
-  _thawState = 'probing'
-  returnTimer.mark('thaw-probe', { round: _thawRound }) // TEMP TIMING
-  try {
-    const ctrl = new AbortController()
-    const tid = setTimeout(() => ctrl.abort(), 2000)
-    const res = await fetch(`${supabaseUrl}/rest/v1/`, {
-      method: 'HEAD',
-      headers: { apikey: supabaseAnonKey },
-      signal: ctrl.signal,
-    })
-    clearTimeout(tid)
-    if (res.ok || res.status < 500) {
-      returnTimer.mark('thaw-probe-ok', { round: _thawRound }) // TEMP TIMING
-      _thawState = 'idle'
-      _thawRound = 0
-      _qtTimeouts = 0; _qtWindowStart = 0
-      _thawReplayAt = Date.now()
-      window.dispatchEvent(new CustomEvent('cx-session-recovered'))
-    } else {
-      throw new Error(`probe ${res.status}`)
-    }
-  } catch {
-    returnTimer.mark('thaw-probe-fail', { round: _thawRound }) // TEMP TIMING
-    _thawState = 'idle'
-    if (_thawRound >= 2) {
-      returnTimer.mark('thaw-rebuild', { round: _thawRound }) // TEMP TIMING
-      _thawRound = 0; _qtTimeouts = 0; _qtWindowStart = 0
-      try { rebuildClient() } catch {}
-    } else {
-      _enterThawWait()
-    }
-  }
-}
-
-// Returns true for all handlers that fire within 2 s of a successful thaw probe,
-// allowing them to bypass the 60 s recency guard in their cx-session-recovered handler.
-export function consumeThawReplay(): boolean {
-  return Date.now() - _thawReplayAt < 2000
-}
-
-export function reportQtTimeout(op: string, callGen: number): void {
-  if (typeof window === 'undefined') return
-  if (callGen !== clientGeneration) return  // cross-gen timeout: ignore
-  const now = Date.now()
-  if (_qtWindowStart === 0 || now - _qtWindowStart > 10000) {
-    _qtTimeouts = 1
-    _qtWindowStart = now
-  } else {
-    _qtTimeouts++
-  }
-  returnTimer.mark('qt-burst', { count: _qtTimeouts, op, gen: clientGeneration }) // TEMP TIMING
-  if (_qtTimeouts >= 3 && _thawState === 'idle') {
-    _enterThawWait()
-  }
-}
 
 // Stable Proxy — exported name never changes so zero consumer files need updating.
 // Every property access is forwarded to _client at call time; methods are bound so
@@ -141,20 +64,11 @@ export const supabase = new Proxy({} as SupabaseClient, {
 
 // Swap the live client — called by AuthContext on return from long suspension.
 // The new client reads the persisted session from localStorage automatically.
-// Callers must listen for 'cx-client-rebuilt' to re-register auth listeners.
 export function rebuildClient(): void {
   if (typeof window === 'undefined') return
-  _qtTimeouts = 0; _qtWindowStart = 0  // reset burst counter
-  _thawState = 'idle'; _thawRound = 0; _thawReplayAt = 0
-  if (_thawTimer) { clearTimeout(_thawTimer); _thawTimer = null }
-  returnTimer.mark('rebuild-start') // TEMP TIMING
   const old = _client
   _client = makeClient()
   clientGeneration++
-  // Dispatch FIRST so auth listeners re-register on the new client immediately.
-  // Old-client teardown is fire-and-forget — we never block the new client on it.
-  window.dispatchEvent(new CustomEvent('cx-client-rebuilt'))
-  returnTimer.mark('rebuild-swapped') // TEMP TIMING
   setTimeout(() => {
     try { old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} }) } catch {}
     try { old.realtime.disconnect() } catch {}

@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { usePageData } from '@/lib/pageData'
 
 function timeAgo(ts: string) {
   const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000)
@@ -23,137 +24,78 @@ const STATUS_DOT: Record<string, string> = {
 export default function CreatorDashboardPage() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
-
-  const [fetching, setFetching] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_dashboard_cache')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && parsed.totalEarned !== undefined) return false
-      }
-    } catch {}
-    return true
-  })
-  const hasHydratedFromCacheRef = useRef(false)
-  const [totalEarned, setTotalEarned] = useState(0)
-  const [inEscrow, setInEscrow] = useState(0)
-  const [totalBookings, setTotalBookings] = useState(0)
-  const [rosterSize, setRosterSize] = useState(0)
-  const [statusCounts, setStatusCounts] = useState({ pending: 0, confirmed: 0, completed: 0, cancelled: 0 })
-  const [isBoosted, setIsBoosted] = useState(false)
-  const [boostExpiresAt, setBoostExpiresAt] = useState<string | null>(null)
-  const [recentBookings, setRecentBookings] = useState<any[]>([])
-  const [recentTxns, setRecentTxns] = useState<any[]>([])
-  const [boosting, setBoosting] = useState(false)
+  const [boosting] = useState(false)
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+
+  const { data: dashData, status: dashStatus } = usePageData<{
+    totalEarned: number; inEscrow: number; totalBookings: number; rosterSize: number
+    statusCounts: { pending: number; confirmed: number; completed: number; cancelled: number }
+    isBoosted: boolean; boostExpiresAt: string | null
+    recentBookings: any[]; recentTxns: any[]
+  }>('cx_dashboard_cache', async () => {
+    if (!user) return null
+    const [txnRes, bookingRes, rosterRes, listingRes] = await Promise.allSettled([
+      supabase.from('token_transactions' as any).select('amount').eq('to_user_id', user.id).in('type', ['purchase', 'gift']),
+      supabase.from('bookings').select('status, amount_cents, payment_status').eq('creator_id', user.id),
+      supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']),
+      supabase.from('creator_listings').select('is_boosted, boost_expires_at').eq('profile_id', user.id).maybeSingle(),
+    ])
+    let totalEarned = 0, inEscrow = 0, totalBookings = 0, rosterSize = 0
+    let statusCounts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
+    let isBoosted = false, boostExpiresAt: string | null = null
+    if (txnRes.status === 'fulfilled' && txnRes.value.data) {
+      totalEarned = Math.round((txnRes.value.data as any[]).reduce((s, r) => s + (r.amount ?? 0), 0) / 100 * 100) / 100
+    }
+    if (bookingRes.status === 'fulfilled' && bookingRes.value.data) {
+      const bookings = bookingRes.value.data as any[]
+      totalBookings = bookings.length
+      inEscrow = Math.round(bookings.filter(b => b.payment_status === 'partial').reduce((s, b) => s + ((b.amount_cents ?? 0) * 0.8), 0)) / 100
+      const counts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
+      bookings.forEach(b => { if (b.status in counts) (counts as any)[b.status]++ })
+      statusCounts = counts
+    }
+    if (rosterRes.status === 'fulfilled') rosterSize = (rosterRes.value as any).count ?? 0
+    if (listingRes.status === 'fulfilled' && listingRes.value.data) {
+      const d = listingRes.value.data as any
+      isBoosted = d.is_boosted ?? false
+      boostExpiresAt = d.boost_expires_at ?? null
+    }
+    const [booksDetail, txnsDetail] = await Promise.allSettled([
+      supabase.from('bookings').select('id, status, amount_cents, shoot_date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }).limit(5),
+      supabase.from('token_transactions' as any).select('id, type, amount, created_at').eq('to_user_id', user.id).order('created_at', { ascending: false }).limit(5),
+    ])
+    let recentBookings: any[] = [], recentTxns: any[] = []
+    if (booksDetail.status === 'fulfilled' && booksDetail.value.data) {
+      const rows = booksDetail.value.data as any[]
+      const bookerIds = [...new Set(rows.map(r => r.booker_id).filter(Boolean))]
+      let profileMap: Record<string, any> = {}
+      if (bookerIds.length) {
+        const { data: profiles } = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', bookerIds)
+        if (profiles) profileMap = Object.fromEntries((profiles as any[]).map(p => [p.id, p]))
+      }
+      recentBookings = rows.map(r => ({ ...r, booker: profileMap[r.booker_id] ?? null }))
+    }
+    if (txnsDetail.status === 'fulfilled' && txnsDetail.value.data) recentTxns = txnsDetail.value.data as any[]
+    return { totalEarned, inEscrow, totalBookings, rosterSize, statusCounts, isBoosted, boostExpiresAt, recentBookings, recentTxns }
+  })
+
+  const totalEarned = dashData?.totalEarned ?? 0
+  const inEscrow = dashData?.inEscrow ?? 0
+  const totalBookings = dashData?.totalBookings ?? 0
+  const rosterSize = dashData?.rosterSize ?? 0
+  const statusCounts = dashData?.statusCounts ?? { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
+  const isBoosted = dashData?.isBoosted ?? false
+  const boostExpiresAt = dashData?.boostExpiresAt ?? null
+  const recentBookings = dashData?.recentBookings ?? []
+  const recentTxns = dashData?.recentTxns ?? []
 
   useEffect(() => {
     if (!loading && !user) router.replace('/signin')
     if (!loading && user && profile && !isCreator) router.replace('/profile')
   }, [user, loading, profile, isCreator, router])
 
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_dashboard_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000) {
-          setTotalEarned(p.totalEarned ?? 0)
-          setInEscrow(p.inEscrow ?? 0)
-          setTotalBookings(p.totalBookings ?? 0)
-          setRosterSize(p.rosterSize ?? 0)
-          setStatusCounts(p.statusCounts ?? { pending: 0, confirmed: 0, completed: 0, cancelled: 0 })
-          setIsBoosted(p.isBoosted ?? false)
-          setBoostExpiresAt(p.boostExpiresAt ?? null)
-          if (Array.isArray(p.recentBookings) && p.recentBookings.length > 0) setRecentBookings(p.recentBookings)
-          if (Array.isArray(p.recentTxns) && p.recentTxns.length > 0) setRecentTxns(p.recentTxns)
-          setFetching(false)
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
-
-  useEffect(() => {
-    if (!user || !isCreator) return
-    ;(async () => {
-      let _totalEarned = 0, _inEscrow = 0, _totalBookings = 0, _rosterSize = 0
-      let _statusCounts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
-      let _isBoosted = false, _boostExpiresAt: string | null = null
-      let _recentBookings: any[] = [], _recentTxns: any[] = []
-
-      const [txnRes, bookingRes, rosterRes, listingRes] = await Promise.allSettled([
-        supabase.from('token_transactions' as any).select('amount').eq('to_user_id', user.id).in('type', ['purchase', 'gift']),
-        supabase.from('bookings').select('status, amount_cents, payment_status').eq('creator_id', user.id),
-        supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']),
-        supabase.from('creator_listings').select('is_boosted, boost_expires_at').eq('profile_id', user.id).maybeSingle(),
-      ])
-
-      if (txnRes.status === 'fulfilled' && txnRes.value.data) {
-        const total = (txnRes.value.data as any[]).reduce((s, r) => s + (r.amount ?? 0), 0)
-        _totalEarned = Math.round(total / 100 * 100) / 100
-        setTotalEarned(_totalEarned)
-      }
-      if (bookingRes.status === 'fulfilled' && bookingRes.value.data) {
-        const bookings = bookingRes.value.data as any[]
-        _totalBookings = bookings.length
-        setTotalBookings(_totalBookings)
-        const escrow = bookings.filter(b => b.payment_status === 'partial').reduce((s, b) => s + ((b.amount_cents ?? 0) * 0.8), 0)
-        _inEscrow = Math.round(escrow) / 100
-        setInEscrow(_inEscrow)
-        const counts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
-        bookings.forEach(b => { if (b.status in counts) (counts as any)[b.status]++ })
-        _statusCounts = counts
-        setStatusCounts(counts)
-      }
-      if (rosterRes.status === 'fulfilled') {
-        _rosterSize = (rosterRes.value as any).count ?? 0
-        setRosterSize(_rosterSize)
-      }
-      if (listingRes.status === 'fulfilled' && listingRes.value.data) {
-        const d = listingRes.value.data as any
-        _isBoosted = d.is_boosted ?? false
-        _boostExpiresAt = d.boost_expires_at ?? null
-        setIsBoosted(_isBoosted)
-        setBoostExpiresAt(_boostExpiresAt)
-      }
-
-      const [booksDetail, txnsDetail] = await Promise.allSettled([
-        supabase.from('bookings').select('id, status, amount_cents, shoot_date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }).limit(5),
-        supabase.from('token_transactions' as any).select('id, type, amount, created_at').eq('to_user_id', user.id).order('created_at', { ascending: false }).limit(5),
-      ])
-
-      if (booksDetail.status === 'fulfilled' && booksDetail.value.data) {
-        const rows = booksDetail.value.data as any[]
-        const bookerIds = [...new Set(rows.map(r => r.booker_id).filter(Boolean))]
-        let profileMap: Record<string, any> = {}
-        if (bookerIds.length) {
-          const { data: profiles } = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', bookerIds)
-          if (profiles) profileMap = Object.fromEntries((profiles as any[]).map(p => [p.id, p]))
-        }
-        _recentBookings = rows.map(r => ({ ...r, booker: profileMap[r.booker_id] ?? null }))
-        setRecentBookings(_recentBookings)
-      }
-      if (txnsDetail.status === 'fulfilled' && txnsDetail.value.data) {
-        _recentTxns = txnsDetail.value.data as any[]
-        setRecentTxns(_recentTxns)
-      }
-
-      setFetching(false)
-      try {
-        localStorage.setItem('cx_dashboard_cache', JSON.stringify({
-          totalEarned: _totalEarned, inEscrow: _inEscrow, totalBookings: _totalBookings,
-          rosterSize: _rosterSize, statusCounts: _statusCounts, isBoosted: _isBoosted,
-          boostExpiresAt: _boostExpiresAt, recentBookings: _recentBookings, recentTxns: _recentTxns,
-          savedAt: Date.now(),
-        }))
-      } catch {}
-    })()
-  }, [user, isCreator])
-
-  if (loading || fetching) return <AuthLoadingScreen />
+  if (loading || dashStatus === 'loading') return <AuthLoadingScreen />
   if (!user || !profile || !isCreator) return null
 
   const boostActive = isBoosted && !!boostExpiresAt && new Date(boostExpiresAt) > new Date()

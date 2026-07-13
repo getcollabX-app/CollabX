@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { usePageData } from '@/lib/pageData'
 
 type PayoutMethod = 'cashapp' | 'venmo' | 'zelle' | 'wire' | 'paypal'
 
@@ -47,10 +48,6 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { 
 export default function EarningsPage() {
   const router = useRouter()
   const { user, loading } = useAuth()
-  const [balance, setBalance] = useState(0)
-  const [totalEarned, setTotalEarned] = useState(0)
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [toast, setToast] = useState('')
   const [showWithdraw, setShowWithdraw] = useState(false)
@@ -62,64 +59,60 @@ export default function EarningsPage() {
   const [success, setSuccess] = useState(false)
   const txOffset = useRef(0)
   const historyRef = useRef<HTMLDivElement>(null)
-  const hasHydratedFromCacheRef = useRef(false)
 
-  useEffect(() => {
-    if (!loading && !user) router.push('/discover')
-  }, [user, loading, router])
-
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_earnings_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000) {
-          setBalance(p.balance ?? 0)
-          setTotalEarned(p.totalEarned ?? 0)
-          if (Array.isArray(p.transactions)) setTransactions(p.transactions)
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
-
-  useEffect(() => {
-    if (user) fetchData()
-  }, [user?.id])
-
-  const fetchData = async () => {
-    if (!user) return
-    const [tokRes, savedRes, txRes] = await Promise.all([
+  const { data: earningsData, status: earningsStatus, reload: reloadEarnings } = usePageData<{
+    balance: number
+    totalEarned: number
+    transactions: Transaction[]
+    hasMore: boolean
+  }>('cx_earnings_cache', async () => {
+    if (!user) return null
+    const [tokRes, txRes] = await Promise.all([
       supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
-      supabase.from('profiles').select('payout_method').eq('id', user.id).single(),
       supabase.from('token_transactions')
         .select('id, created_at, amount, type, reference_type, from_user_id')
         .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
         .order('created_at', { ascending: false })
         .limit(21),
     ])
-    setBalance((tokRes.data as any)?.balance ?? 0)
-    setTotalEarned((tokRes.data as any)?.total_earned ?? 0)
-    if ((savedRes.data as any)?.payout_method) {
-      const pm = (savedRes.data as any).payout_method as PayoutData
-      setPayoutData(pm)
-      setSelectedMethod(pm.method ?? 'cashapp')
-    }
     const txns = (txRes.data ?? []) as Transaction[]
-    setHasMore(txns.length > 20)
-    const displayTxns = txns.slice(0, 20)
-    setTransactions(displayTxns)
-    txOffset.current = Math.min(txns.length, 20)
-    try {
-      localStorage.setItem('cx_earnings_cache', JSON.stringify({
-        balance: (tokRes.data as any)?.balance ?? 0,
-        totalEarned: (tokRes.data as any)?.total_earned ?? 0,
-        transactions: displayTxns,
-        savedAt: Date.now(),
-      }))
-    } catch {}
-  }
+    return {
+      balance: (tokRes.data as any)?.balance ?? 0,
+      totalEarned: (tokRes.data as any)?.total_earned ?? 0,
+      transactions: txns.slice(0, 20),
+      hasMore: txns.length > 20,
+    }
+  })
+
+  const [balance, setBalance] = useState(earningsData?.balance ?? 0)
+  const [totalEarned, setTotalEarned] = useState(earningsData?.totalEarned ?? 0)
+  const [transactions, setTransactions] = useState<Transaction[]>(earningsData?.transactions ?? [])
+  const [hasMore, setHasMore] = useState(earningsData?.hasMore ?? false)
+
+  useEffect(() => {
+    if (earningsData) {
+      setBalance(earningsData.balance)
+      setTotalEarned(earningsData.totalEarned)
+      setTransactions(earningsData.transactions)
+      setHasMore(earningsData.hasMore)
+      txOffset.current = earningsData.transactions.length
+    }
+  }, [earningsData])
+
+  useEffect(() => {
+    if (!user) return
+    supabase.from('profiles').select('payout_method').eq('id', user.id).single().then(({ data }) => {
+      if ((data as any)?.payout_method) {
+        const pm = (data as any).payout_method as PayoutData
+        setPayoutData(pm)
+        setSelectedMethod(pm.method ?? 'cashapp')
+      }
+    })
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!loading && !user) router.push('/discover')
+  }, [user, loading, router])
 
   const loadMore = async () => {
     if (!user || loadingMore) return
@@ -166,7 +159,7 @@ export default function EarningsPage() {
       setBalance(b => b - cents)
       setSuccess(true)
       setShowWithdraw(false)
-      await fetchData()
+      reloadEarnings()
     } catch {
       showToast('Something went wrong')
     }

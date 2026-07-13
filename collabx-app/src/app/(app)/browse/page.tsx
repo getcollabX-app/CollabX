@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { usePageData } from '@/lib/pageData'
 
 const CITY_DATA = [
   { name: 'All Cities', aliases: ['all'] },
@@ -45,13 +46,21 @@ function fuzzyCities(input: string) {
 export default function BrowsePage() {
   const { user } = useAuth()
   const router = useRouter()
-  const [creators, setCreators] = useState<any[]>(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem('cx_browse_cache') ?? 'null')
-      if (Array.isArray(p?.creators) && p.creators.length > 0) return p.creators
-    } catch {}
-    return []
+
+  const { data: creatorsData, status: creatorsStatus } = usePageData<any[]>('cx_browse_cache', async () => {
+    fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
+    const { data, error } = await supabase.from('creator_listings').select('*, profile:profiles(*)').eq('visible', true)
+      .order('is_boosted', { ascending: false })
+      .order('boost_expires_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+    if (error || !data) return null
+    const userId = (await supabase.auth.getUser()).data.user?.id
+    return userId ? data.filter((c: any) => c.profile_id !== userId) : data
   })
+
+  const creators = creatorsData ?? []
+  const loadingCreators = creatorsStatus === 'loading'
+
   const [filtered, setFiltered] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [city, setCity] = useState('All Cities')
@@ -59,17 +68,10 @@ export default function BrowsePage() {
   const [showCityDropdown, setShowCityDropdown] = useState(false)
   const [typeFilter, setTypeFilter] = useState('')
   const [travelFilter, setTravelFilter] = useState('')
-  const [loadingCreators, setLoadingCreators] = useState(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem('cx_browse_cache') ?? 'null')
-      return !(Array.isArray(p?.creators) && p.creators.length > 0)
-    } catch { return true }
-  })
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
   const cityRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { fetchCreators() }, [])
-  useEffect(() => { applyFilters() }, [search, city, typeFilter, travelFilter, creators])
+  useEffect(() => { applyFilters() }, [search, city, typeFilter, travelFilter, creatorsData])
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -80,22 +82,6 @@ export default function BrowsePage() {
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [])
-
-  const fetchCreators = async () => {
-    fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
-    const { data, error } = await supabase.from('creator_listings').select('*, profile:profiles(*)').eq('visible', true)
-      .order('is_boosted', { ascending: false })
-      .order('boost_expires_at', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false })
-    if (error) console.error('Creator listings query failed:', error)
-    if (data) {
-      const userId = (await supabase.auth.getUser()).data.user?.id
-      const filtered = userId ? data.filter((c: any) => c.profile_id !== userId) : data
-      setCreators(filtered)
-      try { localStorage.setItem('cx_browse_cache', JSON.stringify({ creators: filtered, savedAt: Date.now() })) } catch {}
-    }
-    setLoadingCreators(false)
-  }
 
   const applyFilters = () => {
     let result = [...creators]

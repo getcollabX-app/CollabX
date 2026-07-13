@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { usePageData } from '@/lib/pageData'
 import { startCheckout } from '@/lib/checkout'
 import PushNudge from '@/components/PushNudge'
 
@@ -736,48 +737,55 @@ function BookingsContent() {
   const [bookings, setBookings]         = useState<Booking[]>([])
   const [profiles, setProfiles]         = useState<Record<string, Profile>>({})
   const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
-  const [fetching, setFetching]         = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_bookings_cache')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.bookings) && parsed.bookings.length > 0) return false
-      }
-    } catch {}
-    return true
-  })
-  const [fetchError, setFetchError]     = useState(false)
-  const lastFetchRef = useRef(Date.now())
-  const fetchAllRef = useRef<() => void>(() => {})
-  const hasHydratedFromCacheRef = useRef(false)
 
   const paymentStatus = searchParams.get('payment')
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
+  const { data: bookingsCache, status: bookingsStatus, reload: reloadBookings } = usePageData<{
+    bookings: Booking[]; profiles: Record<string, Profile>; rosterFanIds: string[]
+  }>('cx_bookings_cache', async () => {
+    if (!user) return null
+    const { data: bData, error: bErr } = await supabase
+      .from('bookings')
+      .select('*')
+      .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
+      .order('shoot_date', { ascending: false })
+    if (bErr) return null
+    let allBookings = (bData ?? []) as Booking[]
+    const toPromote = allBookings.filter(b => b.status === 'awaiting_payment' && b.payment_status === 'paid')
+    if (toPromote.length > 0) {
+      await supabase.from('bookings').update({ status: 'confirmed' }).in('id', toPromote.map(b => b.id))
+      allBookings = allBookings.map(b => toPromote.some(p => p.id === b.id) ? { ...b, status: 'confirmed' as BookingStatus } : b)
+    }
+    let profilesMap: Record<string, Profile> = {}
+    const ids = new Set<string>()
+    allBookings.forEach(b => {
+      if (b.booker_id !== user.id) ids.add(b.booker_id)
+      if (b.creator_id !== user.id) ids.add(b.creator_id)
+    })
+    if (ids.size > 0) {
+      const { data: pData } = await supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids])
+      pData?.forEach((p: Profile) => { profilesMap[p.id] = p })
+    }
+    let rosterIds: string[] = []
+    if (isCreator) {
+      const { data: rData } = await supabase.from('roster').select('fan_id').eq('creator_id', user.id).in('status', ['trial', 'subscribed'])
+      rosterIds = rData?.map((r: any) => r.fan_id) ?? []
+    }
+    return { bookings: allBookings, profiles: profilesMap, rosterFanIds: rosterIds }
+  })
+
+  useEffect(() => {
+    if (bookingsCache) {
+      setBookings(bookingsCache.bookings)
+      setProfiles(bookingsCache.profiles)
+      setRosterFanIds(new Set(bookingsCache.rosterFanIds))
+    }
+  }, [bookingsCache])
+
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
   }, [user, loading])
-
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_bookings_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.bookings) && p.bookings.length > 0) {
-          setBookings(p.bookings)
-          if (p.profiles) setProfiles(p.profiles as Record<string, Profile>)
-          setFetching(false)
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
-
-  useEffect(() => {
-    if (user && !loading) fetchAll()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, loading])
 
   useEffect(() => {
     if (!user) return
@@ -813,93 +821,13 @@ function BookingsContent() {
     }
   }, [user?.id])
 
-  const fetchAll = async () => {
-    if (!user) return
-    lastFetchRef.current = Date.now()
-
-    const { data: bData, error: bErr } = await supabase
-      .from('bookings')
-      .select('*')
-      .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
-      .order('shoot_date', { ascending: false })
-
-    if (bErr) { setFetchError(true); setFetching(false); return }
-
-    let allBookings = (bData ?? []) as Booking[]
-
-    // Auto-promote paid awaiting_payment → confirmed
-    const toPromote = allBookings.filter(b => b.status === 'awaiting_payment' && b.payment_status === 'paid')
-    if (toPromote.length > 0) {
-      await supabase.from('bookings').update({ status: 'confirmed' }).in('id', toPromote.map(b => b.id))
-      allBookings = allBookings.map(b => toPromote.some(p => p.id === b.id) ? { ...b, status: 'confirmed' as BookingStatus } : b)
-    }
-
-    setBookings(allBookings)
-
-    let profilesMap: Record<string, Profile> = {}
-    const ids = new Set<string>()
-    allBookings.forEach(b => {
-      if (b.booker_id !== user.id)  ids.add(b.booker_id)
-      if (b.creator_id !== user.id) ids.add(b.creator_id)
-    })
-
-    if (ids.size > 0) {
-      const { data: pData } = await supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids])
-      pData?.forEach((p: Profile) => { profilesMap[p.id] = p })
-      setProfiles(profilesMap)
-    }
-
-    if (isCreator) {
-      const { data: rData } = await supabase.from('roster').select('fan_id').eq('creator_id', user.id).in('status', ['trial', 'subscribed'])
-      setRosterFanIds(new Set(rData?.map((r: any) => r.fan_id) ?? []))
-    }
-
-    setFetching(false)
-    if (allBookings.length > 0) {
-      try {
-        localStorage.setItem('cx_bookings_cache', JSON.stringify({ bookings: allBookings, profiles: profilesMap, savedAt: Date.now() }))
-      } catch {}
-    }
-  }
-
   useEffect(() => {
     const handlePopState = () => { if (!document.referrer) router.replace('/discover') }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [router])
 
-  fetchAllRef.current = fetchAll
-
-  useEffect(() => {
-    if (!fetching) return
-    const timeout = setTimeout(() => {
-      setFetching(false)
-      console.warn('Bookings fetch timed out, forcing loading false')
-    }, 10000)
-    return () => clearTimeout(timeout)
-  }, [fetching])
-
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastFetchRef.current > 60000) {
-        lastFetchRef.current = Date.now()
-        fetchAllRef.current()
-      }
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [])
-
-  if (loading || fetching) return <AuthLoadingScreen />
-
-  if (fetchError) return (
-    <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
-      <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={() => { setFetchError(false); fetchAll() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
-      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Back to Discover</button>
-    </div>
-  )
+  if (loading || bookingsStatus === 'loading') return <AuthLoadingScreen />
 
   if (isCreator) {
     return (
@@ -909,7 +837,7 @@ function BookingsContent() {
         rosterFanIds={rosterFanIds}
         paymentStatus={paymentStatus}
         userId={user!.id}
-        refetch={fetchAll}
+        refetch={reloadBookings}
       />
     )
   }
@@ -920,7 +848,7 @@ function BookingsContent() {
       profiles={profiles}
       paymentStatus={paymentStatus}
       userId={user!.id}
-      refetch={fetchAll}
+      refetch={reloadBookings}
     />
   )
 }

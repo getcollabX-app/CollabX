@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useEffect, useRef, type RefObject } from 'react'
+import { useState, useEffect, useRef, type RefObject, type MutableRefObject, type Dispatch, type SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
-import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
+import { usePageData } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -88,7 +88,6 @@ async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Prom
 function DarkToggle() {
   const [dark, setDark] = useState(true)
   useEffect(() => { setDark(document.documentElement.classList.contains('dark')) }, [])
-  useEffect(() => { returnTimer.mark('nav-mount', { page: 'profile' }) }, []) // TEMP TIMING
   const toggle = () => {
     const next = !dark
     setDark(next)
@@ -180,9 +179,6 @@ export default function MyProfilePage() {
   const [contentTab,   setContentTab]   = useState<ContentTab>('cards')
   const avatarFileRef  = useRef<HTMLInputElement>(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
-  const lastFetchRef = useRef(Date.now())
-  const fetchAllDataRef = useRef<() => void>(() => {})
-  const hasHydratedFromCacheRef = useRef(false)
 
   // Sheets & toast
   const [showAvatarSheet,    setShowAvatarSheet]    = useState(false)
@@ -357,35 +353,64 @@ export default function MyProfilePage() {
     }
   }, [profile])
 
-  useEffect(() => {
+  const { data: profileCache } = usePageData<{
+    tokenBalance: number; fansCount: number; followingCount: number; reelsCount: number
+    reelsList: { id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]
+    hasStories: boolean; rtagsCount: number; rosterCount: number; likesCount: number
+    cardUrls: string[]; previewUrls: string[]; vaultUrls: string[]; postsCount: number; unlockPrice: string
+  }>('cx_profile_cache', async () => {
+    if (!user || !profile) return null
+    const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
     try {
-      const cached = localStorage.getItem('cx_profile_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000) {
-          setTokenBalance(p.tokenBalance ?? 0)
-          if (p.userType === 'creator' || p.userType === 'verified_creator') {
-            setFansCount(p.fansCount ?? 0)
-            setFollowingCount(p.followingCount ?? 0)
-            setReelsCount(p.reelsCount ?? 0)
-            if (Array.isArray(p.reelsList)) setReelsList(p.reelsList)
-            setHasStories(p.hasStories ?? false)
-            setRtagsCount(p.rtagsCount ?? 0)
-          } else {
-            setRosterCount(p.rosterCount ?? 0)
-            setLikesCount(p.likesCount ?? 0)
-          }
-          hasHydratedFromCacheRef.current = true
-        }
+      const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
+        qt(supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single(), 'profile.profile'),
+        Promise.all([
+          qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
+          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 'profile.fans'),
+          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 'profile.following'),
+          qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
+          qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
+          qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
+          qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
+        ]),
+      ])
+      const profileData = profileRes.data as any
+      const tokenBalance = (tokensRes.data as any)?.balance ?? 0
+      const toArr = (raw: unknown) => { const arr = Array.isArray(raw) ? [...(raw as string[])] : []; while (arr.length < 6) arr.push(''); return arr }
+      const cUrls = creatorUser && profileData ? toArr(profileData.discovery_card_urls) : Array(6).fill('')
+      const pUrls = creatorUser && profileData ? toArr(profileData.preview_content_urls) : Array(6).fill('')
+      const vUrls = creatorUser && profileData ? toArr(profileData.exclusive_content_urls) : Array(6).fill('')
+      const postsCount = creatorUser && Array.isArray(profileData?.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0
+      const unlockPrice = (creatorUser && profileData?.content_unlock_price) ? String(profileData.content_unlock_price) : '9.99'
+      return {
+        tokenBalance, fansCount: (fansRes as any).count ?? 0, followingCount: (followingRes as any).count ?? 0,
+        reelsCount: (reelsRes as any).count ?? 0, reelsList: (reelsRes.data as any[]) ?? [],
+        hasStories: ((storiesRes as any).count ?? 0) > 0, rtagsCount: (reelTagsRes as any).count ?? 0,
+        rosterCount: (followingRes as any).count ?? 0, likesCount: (likesRes as any).count ?? 0,
+        cardUrls: cUrls, previewUrls: pUrls, vaultUrls: vUrls, postsCount, unlockPrice,
       }
-    } catch {}
-  }, [])
+    } catch { return null }
+  })
 
   useEffect(() => {
-    if (user && !loading && profile) fetchAllData()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, profile?.user_type, loading])
+    if (!profileCache) return
+    const d = profileCache
+    setTokenBalance(d.tokenBalance)
+    const creatorUser = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+    if (creatorUser) {
+      setFansCount(d.fansCount); setFollowingCount(d.followingCount); setReelsCount(d.reelsCount)
+      setReelsList(d.reelsList); setHasStories(d.hasStories); setRtagsCount(d.rtagsCount)
+      const hydrate = (arr: string[], ref: MutableRefObject<string[]>, setUrls: Dispatch<SetStateAction<string[]>>, setStatus: Dispatch<SetStateAction<SlotStatus[]>>) => {
+        ref.current = arr; setUrls(arr); setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+      }
+      hydrate(d.cardUrls, cardUrlsRef, setCardUrls, setCardStatus)
+      hydrate(d.previewUrls, previewUrlsRef, setPreviewUrls, setPreviewStatus)
+      hydrate(d.vaultUrls, vaultUrlsRef, setVaultUrls, setVaultStatus)
+      setPostsCount(d.postsCount); setUnlockPrice(d.unlockPrice)
+    } else {
+      setRosterCount(d.rosterCount); setLikesCount(d.likesCount)
+    }
+  }, [profileCache])
 
   useEffect(() => {
     if (!user) return
@@ -772,82 +797,6 @@ export default function MyProfilePage() {
     }
   }
 
-  const fetchAllData = async () => {
-    if (!user || !profile) return
-    lastFetchRef.current = Date.now()
-    returnTimer.mark('nav-refetch-start', { page: 'profile', gen: getClientGeneration() }) // TEMP TIMING
-    const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
-
-    try {
-      const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
-        qt(supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single(), 'profile.profile'),
-        Promise.all([
-          qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
-          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 'profile.fans'),
-          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 'profile.following'),
-          qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
-          qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
-          qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
-          qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
-        ]),
-      ])
-
-      const profileData = profileRes.data as any
-      if (tokensRes.data !== null) setTokenBalance((tokensRes.data as any)?.balance ?? 0)
-
-      if (creatorUser) {
-        if ((fansRes as any).count !== null) setFansCount((fansRes as any).count ?? 0)
-        if ((followingRes as any).count !== null) setFollowingCount((followingRes as any).count ?? 0)
-        if ((reelsRes as any).count !== null) setReelsCount((reelsRes as any).count ?? 0)
-        if (reelsRes.data !== null) setReelsList((reelsRes.data as any[]) ?? [])
-        if ((storiesRes as any).count !== null) setHasStories(((storiesRes as any).count ?? 0) > 0)
-        if ((reelTagsRes as any).count !== null) setRtagsCount((reelTagsRes as any).count ?? 0)
-        if (profileData) {
-          const hydrate = (
-            raw: unknown,
-            ref: React.MutableRefObject<string[]>,
-            setUrls: React.Dispatch<React.SetStateAction<string[]>>,
-            setStatus: React.Dispatch<React.SetStateAction<SlotStatus[]>>,
-          ) => {
-            if (!Array.isArray(raw)) return
-            const arr = [...(raw as string[])]
-            while (arr.length < 6) arr.push('')
-            ref.current = arr
-            setUrls(arr)
-            setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
-          }
-          hydrate(profileData.discovery_card_urls,   cardUrlsRef,    setCardUrls,    setCardStatus)
-          hydrate(profileData.preview_content_urls,  previewUrlsRef, setPreviewUrls, setPreviewStatus)
-          hydrate(profileData.exclusive_content_urls,vaultUrlsRef,   setVaultUrls,   setVaultStatus)
-          setPostsCount(Array.isArray(profileData.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0)
-          if (profileData.content_unlock_price) setUnlockPrice(String(profileData.content_unlock_price))
-        }
-      } else {
-        if ((followingRes as any).count !== null) setRosterCount((followingRes as any).count ?? 0)
-        if ((likesRes as any).count !== null) setLikesCount((likesRes as any).count ?? 0)
-      }
-
-      try {
-        localStorage.setItem('cx_profile_cache', JSON.stringify({
-          userType: profile.user_type,
-          tokenBalance: (tokensRes.data as any)?.balance ?? 0,
-          fansCount: (fansRes as any).count ?? 0,
-          followingCount: (followingRes as any).count ?? 0,
-          reelsCount: (reelsRes as any).count ?? 0,
-          reelsList: (reelsRes.data as any[]) ?? [],
-          hasStories: ((storiesRes as any).count ?? 0) > 0,
-          rtagsCount: (reelTagsRes as any).count ?? 0,
-          rosterCount: (followingRes as any).count ?? 0,
-          likesCount: (likesRes as any).count ?? 0,
-          savedAt: Date.now(),
-        }))
-      } catch {}
-    } catch (e) {
-      console.warn('[MyProfile] fetchAllData timed out or failed — keeping existing state:', e)
-    } finally {
-      returnTimer.mark('nav-refetch-done', { page: 'profile', gen: getClientGeneration() }) // TEMP TIMING
-    }
-  }
 
   const loadFansList = async () => {
     if (!user) return
@@ -867,49 +816,6 @@ export default function MyProfilePage() {
     setRosterList(data ?? [])
   }
 
-  fetchAllDataRef.current = fetchAllData
-
-  useEffect(() => {
-    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
-    const fetchTriggered = { current: false }
-
-    const runFetch = () => {
-      lastFetchRef.current = Date.now()
-      fetchAllDataRef.current()
-    }
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-        return
-      }
-      fetchTriggered.current = false
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      fallbackTimer.current = setTimeout(() => {
-        if (!fetchTriggered.current && Date.now() - lastFetchRef.current > 60000) {
-          fetchTriggered.current = true
-          runFetch()
-        }
-      }, 4000)
-    }
-
-    const onSessionRecovered = () => {
-      if (fetchTriggered.current) return
-      if (!consumeThawReplay() && Date.now() - lastFetchRef.current < 60000) return
-      fetchTriggered.current = true
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      returnTimer.mark('listener-fired', { page: 'profile', uploading: window.__collabxUploading ?? false }) // TEMP TIMING
-      runFetch()
-    }
-
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('cx-session-recovered', onSessionRecovered)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('cx-session-recovered', onSessionRecovered)
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-    }
-  }, [])
 
   const removeFromRoster = async (creatorId: string) => {
     if (!user) return
@@ -950,7 +856,7 @@ export default function MyProfilePage() {
     }
   }
 
-  const handleMultiFiles = (section: 'cards' | 'preview' | 'vault', files: FileList, urlsRef: React.MutableRefObject<string[]>, status: SlotStatus[]) => {
+  const handleMultiFiles = (section: 'cards' | 'preview' | 'vault', files: FileList, urlsRef: MutableRefObject<string[]>, status: SlotStatus[]) => {
     const emptyIndices = urlsRef.current.map((url, i) => (!url && status[i] !== 'uploading') ? i : -1).filter(i => i >= 0)
     if (section === 'cards' && emptyIndices.length === 0) { showToastMsg('Maximum 6 cards'); return }
     Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
@@ -990,7 +896,7 @@ export default function MyProfilePage() {
     urls: string[],
     statuses: SlotStatus[],
     errors: string[],
-    urlsRef: React.MutableRefObject<string[]>,
+    urlsRef: MutableRefObject<string[]>,
     slotRefs: React.MutableRefObject<(HTMLInputElement | null)[]>,
     multiRef: React.RefObject<HTMLInputElement | null>,
     accept: string,

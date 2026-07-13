@@ -3,11 +3,11 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { usePageData } from '@/lib/pageData'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
-import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import PushNudge from '@/components/PushNudge'
@@ -58,17 +58,6 @@ function MessagesPage() {
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
-  const [loadingConvs, setLoadingConvs] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_chat_cache')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.conversations) && parsed.conversations.length > 0) return false
-      }
-    } catch {}
-    return true
-  })
-  const [fetchError, setFetchError] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -77,35 +66,9 @@ function MessagesPage() {
   const [subscriberIds, setSubscriberIds] = useState<Set<string>>(new Set())
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
 
-  const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>(() => {
-    try {
-      const cached = localStorage.getItem('cx_chat_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        if (Date.now() - p.savedAt < 10 * 60 * 1000 && Array.isArray(p.rosterCreators) && p.rosterCreators.length > 0) {
-          return p.rosterCreators as RosterCreator[]
-        }
-      }
-    } catch {}
-    return []
-  })
+  const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
   const rosterCreatorIdsRef = useRef(new Set<string>())
-  const hasHydratedFromCacheRef = useRef(false)
-  const chatLastFetchRef = useRef(Date.now())
-  const channelStateRef = useRef<string>('initial') // TEMP TIMING
-  // Updated each render so visibility effect always calls the latest closures
-  const fetchConversationsCbRef = useRef<() => void>(() => {})
-  const fetchRosterStoriesCbRef = useRef<() => void>(() => {})
-  const [loadingStories, setLoadingStories] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_chat_cache')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.rosterCreators) && parsed.rosterCreators.length > 0) return false
-      }
-    } catch {}
-    return true
-  })
+  const [loadingStories, setLoadingStories] = useState(true)
   const [viewedInSession, setViewedInSession] = useState<Set<string>>(new Set())
   const [creatorStories, setCreatorStories] = useState<Record<string, Story[]>>({})
   const [storyViewerData, setStoryViewerData] = useState<{ stories: Story[]; name: string; avatar: string | null; creatorId: string } | null>(null)
@@ -147,7 +110,49 @@ function MessagesPage() {
     if (selectedConv?.id === convId) { setSelectedConv(null); setMobileView('list') }
   }
 
-  useEffect(() => { returnTimer.mark('nav-mount', { page: 'chat' }) }, []) // TEMP TIMING
+  const { data: convsCache, status: convsStatus, reload: reloadConvs } = usePageData<any[]>('cx_chat_convs', async () => {
+    if (!user) return null
+    const { data: convData, error: convErr } = await qt(supabase
+      .from('conversations')
+      .select('*')
+      .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
+      .order('created_at', { ascending: false }), 'chat.convs')
+    if (convErr || !convData) return null
+    const enriched = await Promise.all(convData.map(async (conv) => {
+      const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
+      const { data: p } = await qt(supabase
+        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 'chat.profile')
+      return { ...conv, otherProfile: p }
+    }))
+    if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
+      const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
+        supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
+        supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed'),
+      ])
+      setBookerIds(new Set(bookings?.map((b: any) => b.booker_id) ?? []))
+      setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
+    }
+    return enriched
+  })
+
+  useEffect(() => {
+    if (convsCache) {
+      setConversations(convsCache)
+      const convId = searchParams.get('conv')
+      if (convId) { const match = convsCache.find((c: any) => c.id === convId); if (match) openConversation(match) }
+    }
+  }, [convsCache])
+
+  const loadingConvs = convsStatus === 'loading' && conversations.length === 0
+
+  const { data: rosterCache } = usePageData<RosterCreator[]>('cx_chat_roster', async () => {
+    if (!user) return null
+    return fetchRosterStoriesData()
+  })
+
+  useEffect(() => {
+    if (rosterCache) { setRosterCreators(rosterCache); setLoadingStories(false) }
+  }, [rosterCache])
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -160,51 +165,27 @@ function MessagesPage() {
   }, [router])
 
   useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_chat_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000) {
-          if (Array.isArray(p.conversations) && p.conversations.length > 0) {
-            setConversations(p.conversations)
-            setLoadingConvs(false)
-          }
-          if (Array.isArray(p.rosterCreators) && p.rosterCreators.length > 0) {
-            setRosterCreators(p.rosterCreators)
-            setLoadingStories(false)
-          }
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
-
-  useEffect(() => {
     if (!user) return
-    chatLastFetchRef.current = Date.now()
-    fetchConversations()
-    fetchRosterStories()
     const subscribe = () => supabase
       .channel('new-conversations')
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'conversations',
         filter: `participant_1=eq.${user.id}`,
-      }, () => { fetchConversations() })
+      }, () => { reloadConvs() })
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'conversations',
         filter: `participant_2=eq.${user.id}`,
-      }, () => { fetchConversations() })
+      }, () => { reloadConvs() })
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
+      else { ch = subscribe(); chGen = getClientGeneration() }
+      reloadConvs()
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -230,14 +211,13 @@ function MessagesPage() {
       })
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
+      else { ch = subscribe(); chGen = getClientGeneration() }
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [selectedConv, ghostMode])
@@ -273,59 +253,44 @@ function MessagesPage() {
       })
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
+      else { ch = subscribe(); chGen = getClientGeneration() }
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [user?.id])
 
-  const fetchRosterStories = async () => {
-    if (!user) return
+  const fetchRosterStoriesData = async (): Promise<RosterCreator[] | null> => {
+    if (!user) return null
     try {
       const { data: rosterRaw } = await qt(supabase
         .from('roster')
         .select('creator_id, creator:profiles!creator_id(id, display_name, avatar_url)')
         .eq('fan_id', user.id)
         .in('status', ['trial', 'subscribed']), 'chat.roster')
-
       const rosterData = rosterRaw as any[] | null
-      if (!rosterData || rosterData.length === 0) {
-        // Guard: don't clear existing roster when refetch returns empty (possible stale token)
-        if (rosterCreators.length === 0) setRosterCreators([])
-        else console.warn('[Chat] fetchRosterStories returned empty on refetch — possible stale token, keeping existing')
-        return
-      }
-
+      if (!rosterData || rosterData.length === 0) return []
       const creatorIds = rosterData.map((r: any) => r.creator_id)
       const now = new Date().toISOString()
-
       const { data: storiesRaw } = await qt((supabase as any)
         .from('stories')
         .select('id, creator_id, media_url, media_type, caption, created_at, expires_at')
         .in('creator_id', creatorIds)
         .gt('expires_at', now)
         .eq('is_archived', false), 'chat.stories') as any
-
       type StoryRow = Story & { creator_id: string }
       const storiesData = storiesRaw as StoryRow[] | null
       const storyIds = storiesData?.map((s: StoryRow) => s.id) ?? []
-
       let viewedStoryIds = new Set<string>()
       if (storyIds.length > 0) {
         const { data: viewsRaw } = await qt((supabase as any)
-          .from('story_views')
-          .select('story_id')
-          .eq('viewer_id', user.id)
-          .in('story_id', storyIds), 'chat.story-views') as any
+          .from('story_views').select('story_id').eq('viewer_id', user.id).in('story_id', storyIds), 'chat.story-views') as any
         viewedStoryIds = new Set((viewsRaw as { story_id: string }[] | null)?.map(v => v.story_id) ?? [])
       }
-
       const creatorStoriesMap: Record<string, Story[]> = {}
       for (const s of storiesData ?? []) {
         const { creator_id: cid, ...storyFields } = s
@@ -333,36 +298,16 @@ function MessagesPage() {
         creatorStoriesMap[cid].push(storyFields as Story)
       }
       setCreatorStories(creatorStoriesMap)
-
       const creators: RosterCreator[] = rosterData.map((r: any) => {
         const cProf = r.creator as any
         const myStoryIds: string[] = (creatorStoriesMap[r.creator_id] ?? []).map((s: Story) => s.id)
         let storyState: StoryState = 'none'
-        if (myStoryIds.length > 0) {
-          storyState = myStoryIds.every(id => viewedStoryIds.has(id)) ? 'viewed' : 'unviewed'
-        }
-        return {
-          creator_id: r.creator_id,
-          display_name: cProf?.display_name ?? null,
-          avatar_url: cProf?.avatar_url ?? null,
-          storyState,
-        }
+        if (myStoryIds.length > 0) storyState = myStoryIds.every(id => viewedStoryIds.has(id)) ? 'viewed' : 'unviewed'
+        return { creator_id: r.creator_id, display_name: cProf?.display_name ?? null, avatar_url: cProf?.avatar_url ?? null, storyState }
       })
-
       creators.sort((a, b) => STORY_ORDER[a.storyState] - STORY_ORDER[b.storyState])
-      setRosterCreators(creators)
-      if (creators.length > 0) {
-        try {
-          const existingRaw = localStorage.getItem('cx_chat_cache')
-          const existing = existingRaw ? JSON.parse(existingRaw) : {}
-          localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, rosterCreators: creators, savedAt: Date.now() }))
-        } catch {}
-      }
-    } catch (e) {
-      console.warn('[Chat] fetchRosterStories timed out or failed — keeping existing content:', e)
-    } finally {
-      setLoadingStories(false)
-    }
+      return creators
+    } catch { return null }
   }
 
   const getEffectiveState = (rc: RosterCreator): StoryState => {
@@ -406,121 +351,19 @@ function MessagesPage() {
     }
   }
 
-  const fetchConversations = async () => {
-    if (!user) return
-    try {
-      const { data: convData, error: convErr } = await qt(supabase
-        .from('conversations')
-        .select('*')
-        .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
-        .order('created_at', { ascending: false }), 'chat.convs')
-
-      if (convErr) { setFetchError(true); setLoadingConvs(false); return }
-      if (!convData) { setLoadingConvs(false); return }
-
-      const enriched = await Promise.all(convData.map(async (conv) => {
-        const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
-        const { data: p } = await qt(supabase
-          .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 'chat.profile')
-        return { ...conv, otherProfile: p }
-      }))
-
-      // Guard: don't overwrite non-empty conversations with an empty refetch result
-      // (empty after hydration = likely stale token, RLS returned nothing)
-      if (enriched.length === 0 && hasHydratedFromCacheRef.current) {
-        console.warn('[Chat] fetchConversations returned empty on refetch — possible stale token, keeping existing')
-      } else {
-        setConversations(enriched)
-        if (enriched.length > 0) {
-          try {
-            const existingRaw = localStorage.getItem('cx_chat_cache')
-            const existing = existingRaw ? JSON.parse(existingRaw) : {}
-            localStorage.setItem('cx_chat_cache', JSON.stringify({ ...existing, conversations: enriched, savedAt: Date.now() }))
-          } catch {}
-        }
-      }
-
-      const convId = searchParams.get('conv')
-      if (convId) {
-        const match = enriched.find(c => c.id === convId)
-        if (match) { openConversation(match); return }
-      }
-
-      const creatorId = searchParams.get('creator')
-      if (creatorId) { await findOrCreateConversation(creatorId, enriched); return }
-
-      if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
-        const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
-          supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
-          supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed'),
-        ])
-        setBookerIds(new Set(bookings?.map((b: any) => b.booker_id) ?? []))
-        setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
-      }
-    } catch (e) {
-      console.warn('[Chat] fetchConversations timed out or failed:', e)
-    } finally {
-      setLoadingConvs(false)
-      returnTimer.mark('nav-refetch-done', { page: 'chat', gen: getClientGeneration(), channelState: channelStateRef.current }) // TEMP TIMING
-    }
-  }
-
   const fetchMessages = async (convId: string) => {
     const { data } = await supabase
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
     if (data) setMessages(data)
   }
 
-  // Keep callback refs current every render so the visibility effect always calls
-  // the latest closures (which capture the current user/profile/state).
-  fetchConversationsCbRef.current = fetchConversations
-  fetchRosterStoriesCbRef.current = fetchRosterStories
-
-  // ── Visibility-return refetch: sequenced after auth recovery via cx-session-recovered.
-  // A 4s fallback fires if the auth handler fails (qt() protects the queries).
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
-    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
-    const fetchTriggered = { current: false }
-
-    const runFetch = () => {
-      chatLastFetchRef.current = Date.now()
-      fetchConversationsCbRef.current()
-      fetchRosterStoriesCbRef.current()
+    const creatorId = searchParams.get('creator')
+    if (creatorId && conversations.length > 0) {
+      findOrCreateConversation(creatorId, conversations)
     }
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-        return
-      }
-      fetchTriggered.current = false
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      fallbackTimer.current = setTimeout(() => {
-        if (!fetchTriggered.current && Date.now() - chatLastFetchRef.current > 60000) {
-          fetchTriggered.current = true
-          runFetch()
-        }
-      }, 4000)
-    }
-
-    const onSessionRecovered = () => {
-      if (fetchTriggered.current) return
-      if (!consumeThawReplay() && Date.now() - chatLastFetchRef.current < 60000) return
-      fetchTriggered.current = true
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      returnTimer.mark('nav-refetch-start', { page: 'chat', gen: getClientGeneration() }) // TEMP TIMING
-      runFetch()
-    }
-
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('cx-session-recovered', onSessionRecovered)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('cx-session-recovered', onSessionRecovered)
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-    }
-  }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations.length > 0 ? searchParams.get('creator') : null])
 
   const filteredConversations = useMemo(() => {
     if (!isCreator) return conversations
@@ -812,21 +655,7 @@ function MessagesPage() {
         {user && <PushNudge userId={user.id} copy="Never miss a message — turn on notifications" />}
 
         {/* Conversations list */}
-        {fetchError ? (
-          <div style={{ textAlign: 'center', padding: '60px 24px' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
-            <button
-              onClick={() => { setFetchError(false); fetchConversations() }}
-              style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', display: 'block', margin: '0 auto 12px', fontFamily: 'Space Grotesk, sans-serif' }}
-            >
-              Retry
-            </button>
-            <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
-              ← Back to Discover
-            </button>
-          </div>
-        ) : loadingConvs ? (
+        {loadingConvs ? (
           <div style={{ padding: '8px 0' }}>
             {[...Array(5)].map((_, i) => (
               <div key={i} style={{ display: 'flex', gap: '14px', alignItems: 'center', padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>

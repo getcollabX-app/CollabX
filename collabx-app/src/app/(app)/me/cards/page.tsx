@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { usePageData } from '@/lib/pageData'
 
 type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
 
@@ -65,63 +66,35 @@ export default function ManageCardsPage() {
   const [cardUrls, setCardUrls] = useState<string[]>(Array(6).fill(''))
   const [cardStatus, setCardStatus] = useState<SlotStatus[]>(Array(6).fill('idle' as SlotStatus))
   const [cardErr, setCardErr] = useState<string[]>(Array(6).fill(''))
-  const [pageLoading, setPageLoading] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_cards_cache')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.cardUrls) && parsed.cardUrls.length > 0) return false
-      }
-    } catch {}
-    return true
-  })
   const [toast, setToast] = useState<string | null>(null)
   const [optionsSlot, setOptionsSlot] = useState<number | null>(null)
   const cardUrlsRef = useRef<string[]>(Array(6).fill(''))
   const fileInputRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
-  const hasHydratedFromCacheRef = useRef(false)
 
-  useEffect(() => {
-    if (!loading && !user) router.push('/signin')
-  }, [user, loading, router])
-
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_cards_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.cardUrls)) {
-          const arr = [...p.cardUrls]
-          while (arr.length < 6) arr.push('')
-          cardUrlsRef.current = arr
-          setCardUrls(arr)
-          setCardStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
-          setPageLoading(false)
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
-
-  useEffect(() => {
-    if (user) fetchCards()
-  }, [user?.id])
-
-  const fetchCards = async () => {
-    if (!user) return
+  const { data: cardsData, status: cardsStatus } = usePageData<string[]>('cx_cards_cache', async () => {
+    if (!user) return null
     const { data } = await supabase.from('profiles').select('discovery_card_urls').eq('id', user.id).single()
     const raw = (data as any)?.discovery_card_urls ?? []
     const arr = Array.isArray(raw) ? [...raw] : []
     while (arr.length < 6) arr.push('')
-    cardUrlsRef.current = arr
-    setCardUrls([...arr])
-    setCardStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
-    setPageLoading(false)
-    try {
-      localStorage.setItem('cx_cards_cache', JSON.stringify({ cardUrls: arr, savedAt: Date.now() }))
-    } catch {}
-  }
+    return arr
+  })
+
+  const pageLoading = cardsStatus === 'loading'
+
+  useEffect(() => {
+    if (cardsData) {
+      const arr = [...cardsData]
+      while (arr.length < 6) arr.push('')
+      cardUrlsRef.current = arr
+      setCardUrls(arr)
+      setCardStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
+    }
+  }, [cardsData])
+
+  useEffect(() => {
+    if (!loading && !user) router.push('/signin')
+  }, [user, loading, router])
 
   const showToastMsg = (msg: string) => {
     setToast(msg)

@@ -25,6 +25,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { usePageData } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
 import { getTier } from '@/lib/tiers'
@@ -140,17 +141,7 @@ export default function DiscoverPage() {
 
   const [creators, setCreators] = useState<Creator[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [fetching, setFetching] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_discover_cache_v2')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) return false
-      }
-    } catch {}
-    return true
-  })
-  const [fetchError, setFetchError] = useState(false)
+  const [fetchError] = useState(false)
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null)
   const [setupBannerDismissed, setSetupBannerDismissed] = useState(false)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
@@ -206,9 +197,6 @@ export default function DiscoverPage() {
   const seenIdsRef = useRef<Set<string>>(new Set())
   const blockedIdsRef = useRef<Set<string>>(new Set())
   const mySwipedIdsRef = useRef<Set<string>>(new Set())
-  const lastFetchRef = useRef(Date.now())
-  const doFetchCbRef = useRef<() => void>(() => {})
-  const hasHydratedFromCacheRef = useRef(false)
   const transformProbed = useRef(false)
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
@@ -238,24 +226,7 @@ export default function DiscoverPage() {
    *     RANDOM()
    * $$;
    */
-  const doFetch = async () => {
-    // Proactive reload if page was hidden for 60s+ — skip wasted query wait entirely
-    const lastHiddenKey = 'cx_last_hidden_at'
-    const lastHidden = localStorage.getItem(lastHiddenKey)
-    if (lastHidden) {
-      const hiddenMs = Date.now() - parseInt(lastHidden, 10)
-      localStorage.removeItem(lastHiddenKey)
-      if (hiddenMs > 60000) {
-        console.warn('Page was hidden for', hiddenMs, 'ms — client may be stale, reloading proactively')
-        window.location.reload()
-        return
-      }
-    }
-
-    lastFetchRef.current = Date.now()
-    if (creators.length === 0) setFetching(true)
-    setFetchError(false)
-
+  const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>('cx_discover_cache_v2', async () => {
     // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
     let mySwipedIds = new Set<string>()
@@ -350,23 +321,8 @@ export default function DiscoverPage() {
         !blockedIdsRef.current.has(c.profile_id) &&
         !mySwipedIds.has(c.profile_id)
       )
-      if (hasHydratedFromCacheRef.current && filtered.length === 0 && rawCreatorsRef.current.length > 0) {
-        console.warn('Fresh fetch returned empty, keeping cached creators visible')
-      } else {
-        rawCreatorsRef.current = result
-        setCreators(injectLikers(filtered))
-        if (result.length > 0) {
-          try {
-            localStorage.setItem('cx_discover_cache_v2', JSON.stringify({
-              creators: result,
-              rosterIds: Array.from(rosterIds),
-              savedAt: Date.now(),
-            }))
-          } catch {}
-        }
-      }
-      setFetching(false)
-      return
+      rawCreatorsRef.current = result
+      return injectLikers(filtered)
     }
 
     // Fallback query — also race against 3s timeout
@@ -388,12 +344,7 @@ export default function DiscoverPage() {
       return
     }
 
-    if (fallbackErr) {
-      console.error('[Discover] fallback query error:', fallbackErr)
-      setFetchError(true)
-      setFetching(false)
-      return
-    }
+    if (fallbackErr) return null
     const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
     const fallbackFinal = fallbackFiltered.filter(c =>
       !rosterIds.has(c.profile_id) &&
@@ -401,57 +352,15 @@ export default function DiscoverPage() {
       !blockedIdsRef.current.has(c.profile_id) &&
       !mySwipedIds.has(c.profile_id)
     )
-    if (hasHydratedFromCacheRef.current && fallbackFinal.length === 0 && rawCreatorsRef.current.length > 0) {
-      console.warn('Fresh fetch returned empty, keeping cached creators visible')
-    } else {
-      rawCreatorsRef.current = fallbackFiltered
-      setCreators(injectLikers(fallbackFinal))
-      if (fallbackFiltered.length > 0) {
-        try {
-          localStorage.setItem('cx_discover_cache_v2', JSON.stringify({
-            creators: fallbackFiltered,
-            rosterIds: Array.from(rosterIds),
-            savedAt: Date.now(),
-          }))
-        } catch {}
-      }
-    }
-    setFetching(false)
-  }
+    rawCreatorsRef.current = fallbackFiltered
+    return injectLikers(fallbackFinal)
+  })
 
   useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_discover_cache_v2')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        const ageMs = Date.now() - parsed.savedAt
-        if (ageMs < 10 * 60 * 1000 && Array.isArray(parsed.creators) && parsed.creators.length > 0) {
-          const cachedRosterIds = new Set((parsed.rosterIds ?? []) as string[])
-          let selfId: string | undefined
-          try { selfId = JSON.parse(localStorage.getItem('cx_auth_profile') ?? 'null')?.userId } catch {}
-          const hydrated = (parsed.creators as Creator[]).filter((c: any) =>
-            !cachedRosterIds.has(c.profile_id) && (!selfId || c.profile_id !== selfId)
-          )
-          rawCreatorsRef.current = hydrated
-          setCreators(hydrated)
-          setFetching(false)
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
+    if (discoveryData) setCreators(discoveryData)
+  }, [discoveryData])
 
-  useEffect(() => { doFetch() }, [])
-
-  useEffect(() => {
-    const recordHidden = () => {
-      if (document.visibilityState === 'hidden') {
-        localStorage.setItem('cx_last_hidden_at', String(Date.now()))
-      }
-    }
-    document.addEventListener('visibilitychange', recordHidden)
-    return () => document.removeEventListener('visibilitychange', recordHidden)
-  }, [])
+  const fetching = discoveryStatus === 'loading' && creators.length === 0
 
   useEffect(() => {
     ;(supabase as any)
@@ -637,7 +546,6 @@ export default function DiscoverPage() {
     }, 2000)
   }
   commitGiftRef.current = doGift
-  doFetchCbRef.current = doFetch
 
   const insertRoster = useCallback(async (creatorProfileId: string) => {
     if (!user) { router.push('/signup'); return }
@@ -766,51 +674,6 @@ export default function DiscoverPage() {
     return () => window.removeEventListener('keydown', handle)
   }, [commitSwipe])
 
-  useEffect(() => {
-    if (!fetching) return
-    const timeout = setTimeout(() => {
-      setFetching(false)
-      console.warn('Discover fetch timed out, forcing loading false')
-    }, 10000)
-    return () => clearTimeout(timeout)
-  }, [fetching])
-
-  useEffect(() => {
-    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
-    const fetchTriggered = { current: false }
-    const runFetch = () => {
-      lastFetchRef.current = Date.now()
-      doFetchCbRef.current()
-    }
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-        return
-      }
-      fetchTriggered.current = false
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      fallbackTimer.current = setTimeout(() => {
-        if (!fetchTriggered.current && Date.now() - lastFetchRef.current > 60000) {
-          fetchTriggered.current = true
-          runFetch()
-        }
-      }, 4000)
-    }
-    const onSessionRecovered = () => {
-      if (fetchTriggered.current) return
-      if (Date.now() - lastFetchRef.current < 60000) return
-      fetchTriggered.current = true
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      runFetch()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('cx-session-recovered', onSessionRecovered)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('cx-session-recovered', onSessionRecovered)
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-    }
-  }, [])
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (isExiting || !creators[currentIndex]) return
@@ -1174,7 +1037,7 @@ export default function DiscoverPage() {
       <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={doFetch} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+      <button onClick={reloadDiscover} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
     </div>
   )
 
@@ -1287,7 +1150,7 @@ export default function DiscoverPage() {
               setIsRevealed(false)
               setIsExiting(false)
               setExitDirection(0)
-              doFetch()
+              reloadDiscover()
             }}
             style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
           >

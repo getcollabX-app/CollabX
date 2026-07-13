@@ -3,10 +3,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
-import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
+import { usePageData } from '@/lib/pageData'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import Hls from 'hls.js'
@@ -1063,16 +1063,6 @@ export default function FeedPage() {
   const [likeDelta, setLikeDelta] = useState<Record<string, number>>({})
   const [tokenBalance, setTokenBalance] = useState(0)
   const [hasRoster, setHasRoster] = useState(false)
-  const [feedLoading, setFeedLoading] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cx_feed_cache')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Date.now() - parsed.savedAt < 10 * 60 * 1000 && Array.isArray(parsed.reels) && parsed.reels.length > 0) return false
-      }
-    } catch {}
-    return true
-  })
   const [loadingMore, setLoadingMore] = useState(false)
 
   // ── Optimistic UI
@@ -1105,18 +1095,13 @@ export default function FeedPage() {
   const hlsInstancesRef = useRef<(Hls | null)[]>([])
   const rosterIdsRef = useRef<string[]>([])
   const reelsLengthRef = useRef(0)
-  const hasHydratedFromCacheRef = useRef(false)
   const hasMoreRef = useRef(true)
   const isFetchingRef = useRef(false)
-  const lastFetchRef = useRef(Date.now())
   const pendingTipsRef = useRef<Record<string, number>>({})
   const tipTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [coinAnimations, setCoinAnimations] = useState<Array<{id: number; x: number; y: number}>>([])
   const coinIdRef = useRef(0)
-  const channelStateRef = useRef<string>('initial') // TEMP TIMING
-
-  useEffect(() => { returnTimer.mark('nav-mount', { page: 'feed' }) }, []) // TEMP TIMING
 
   useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
 
@@ -1149,14 +1134,13 @@ export default function FeedPage() {
       }, () => { checkUnread() })
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
+      else { ch = subscribe(); chGen = getClientGeneration() }
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [user?.id])
@@ -1240,11 +1224,7 @@ export default function FeedPage() {
         music_volume: metadata.musicVolume,
       } as any)
       showToast('Reel published!')
-      if (rosterIdsRef.current.length) {
-        setFeedLoading(true)
-        isFetchingRef.current = true
-        void fetchReels(rosterIdsRef.current, 0, true)
-      }
+      reloadFeed()
     } catch (e: any) {
       showToast(e?.message ?? 'Upload failed')
     }
@@ -1301,16 +1281,76 @@ export default function FeedPage() {
     }
   }, [buyingTokenId, user, showToast])
 
-  // ── Fetch reels page (offset = 0 means reset)
+  // ── usePageData: initial load + cx-return refetch
+  const { data: feedData, status: feedStatus, reload: reloadFeed } = usePageData<{
+    reels: FeedReel[]
+    hasRoster: boolean
+    rosterIds: string[]
+  }>('cx_feed_cache', async () => {
+    if (authLoading || !user) return null
+    const { data: rosterData } = await supabase
+      .from('roster')
+      .select('creator_id')
+      .eq('fan_id', user.id)
+      .in('status', ['trial', 'subscribed'])
+
+    const creatorIds: string[] = ((rosterData ?? []) as any[]).map(r => r.creator_id)
+    if (!creatorIds.length) return { reels: [], hasRoster: false, rosterIds: [] }
+
+    const [reelsRes, tokRes, likesRes] = await Promise.all([
+      qt(supabase
+        .from('reels')
+        .select(
+          'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, created_at,' +
+            ' filter_name, text_overlays, speed, original_volume, music_title,' +
+            ' profiles!creator_id(display_name, avatar_url, cx_verified)',
+        )
+        .in('creator_id', creatorIds)
+        .order('created_at', { ascending: false })
+        .range(0, 19), 'feed.reels'),
+      supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
+      supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500),
+    ])
+
+    const mapped: FeedReel[] = ((reelsRes.data ?? []) as any[]).map(r => ({
+      id: r.id,
+      creator_id: r.creator_id,
+      video_url: r.video_url ?? null,
+      thumbnail_url: r.thumbnail_url ?? null,
+      caption: r.caption ?? null,
+      token_count: r.token_count ?? 0,
+      like_count: r.like_count ?? 0,
+      created_at: r.created_at,
+      display_name: r.profiles?.display_name ?? null,
+      avatar_url: r.profiles?.avatar_url ?? null,
+      cx_verified: r.profiles?.cx_verified ?? null,
+      filter_name: r.filter_name ?? null,
+      text_overlays: r.text_overlays ?? null,
+      speed: r.speed ?? null,
+      original_volume: r.original_volume ?? null,
+      music_title: r.music_title ?? null,
+    }))
+
+    hasMoreRef.current = mapped.length === 20
+    setTokenBalance((tokRes.data as any)?.balance ?? 0)
+    setLikedIds(new Set(((likesRes.data ?? []) as any[]).map((l: any) => l.reference_id)))
+
+    return { reels: mapped, hasRoster: true, rosterIds: creatorIds }
+  })
+
+  useEffect(() => {
+    if (!feedData) return
+    setReels(feedData.reels)
+    setHasRoster(feedData.hasRoster)
+    rosterIdsRef.current = feedData.rosterIds
+  }, [feedData])
+
+  const feedLoading = feedStatus === 'loading' && reels.length === 0
+
+  // ── Fetch additional reels pages (load more only)
   const fetchReels = useCallback(
-    async (creatorIds: string[], offset: number, reset: boolean) => {
-      if (!creatorIds.length) {
-        isFetchingRef.current = false
-        if (reset) setFeedLoading(false)
-        else setLoadingMore(false)
-        return
-      }
-      returnTimer.mark('nav-refetch-start', { page: 'feed', gen: getClientGeneration(), reset }) // TEMP TIMING
+    async (creatorIds: string[], offset: number) => {
+      if (!creatorIds.length) { isFetchingRef.current = false; setLoadingMore(false); return }
       try {
         const { data } = await qt(supabase
           .from('reels')
@@ -1343,102 +1383,17 @@ export default function FeedPage() {
         }))
 
         hasMoreRef.current = mapped.length === 20
-        if (reset) {
-          // Guard: don't overwrite displayed reels with an empty refetch result.
-          // An empty reset on a hydrated feed means RLS returned nothing (stale token) —
-          // keep what's on screen and don't poison the cache.
-          if (mapped.length === 0 && hasHydratedFromCacheRef.current) {
-            console.warn('[Feed] fetchReels returned empty on reset — possible stale token, keeping existing content')
-          } else {
-            setReels(mapped)
-            if (mapped.length > 0) {
-              try {
-                localStorage.setItem('cx_feed_cache', JSON.stringify({
-                  reels: mapped,
-                  hasRoster: true,
-                  rosterIds: rosterIdsRef.current,
-                  savedAt: Date.now(),
-                }))
-              } catch {}
-            }
-          }
-        } else setReels(prev => [...prev, ...mapped])
+        setReels(prev => [...prev, ...mapped])
       } catch (err) {
         const fe = err as any
         console.warn('[Feed] fetchReels failed — code:', fe?.code, 'message:', fe?.message, 'details:', fe?.details, 'raw:', fe)
       } finally {
-        returnTimer.mark('nav-refetch-done', { page: 'feed', gen: getClientGeneration(), channelState: channelStateRef.current, reset }) // TEMP TIMING
         isFetchingRef.current = false
-        if (reset) setFeedLoading(false)
-        else setLoadingMore(false)
+        setLoadingMore(false)
       }
     },
     [],
   )
-
-  useEffect(() => {
-    try {
-      const cached = localStorage.getItem('cx_feed_cache')
-      if (cached) {
-        const p = JSON.parse(cached)
-        const ageMs = Date.now() - p.savedAt
-        if (ageMs < 10 * 60 * 1000 && Array.isArray(p.reels) && p.reels.length > 0) {
-          setReels(p.reels)
-          setHasRoster(p.hasRoster ?? true)
-          if (Array.isArray(p.rosterIds)) rosterIdsRef.current = p.rosterIds
-          setFeedLoading(false)
-          hasHydratedFromCacheRef.current = true
-        }
-      }
-    } catch {}
-  }, [])
-
-  // ── Initial load: roster → reels + token balance + liked IDs
-  useEffect(() => {
-    if (authLoading || !user) return
-
-    const init = async () => {
-      lastFetchRef.current = Date.now()
-      if (!hasHydratedFromCacheRef.current) setFeedLoading(true)
-      try {
-        const { data: rosterData } = await supabase
-          .from('roster')
-          .select('creator_id')
-          .eq('fan_id', user.id)
-          .in('status', ['trial', 'subscribed'])
-
-        const creatorIds: string[] = ((rosterData ?? []) as any[]).map(r => r.creator_id)
-        rosterIdsRef.current = creatorIds
-
-        if (!creatorIds.length) {
-          setHasRoster(false)
-          setFeedLoading(false)
-          return
-        }
-        setHasRoster(true)
-
-        isFetchingRef.current = true
-        const [, tokRes, likesRes] = await Promise.all([
-          fetchReels(creatorIds, 0, true),
-          supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
-          supabase
-            .from('likes')
-            .select('reference_id')
-            .eq('user_id', user.id)
-            .eq('reference_type', 'reel')
-            .limit(500),
-        ])
-
-        setTokenBalance((tokRes.data as any)?.balance ?? 0)
-        setLikedIds(new Set(((likesRes.data ?? []) as any[]).map((l: any) => l.reference_id)))
-      } catch {
-        setFeedLoading(false)
-      }
-    }
-
-    void init()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.id])
 
   // ── Real-time token balance
   useEffect(() => {
@@ -1452,14 +1407,13 @@ export default function FeedPage() {
       )
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
+      else { ch = subscribe(); chGen = getClientGeneration() }
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [user?.id])
@@ -1489,14 +1443,13 @@ export default function FeedPage() {
       })
       .subscribe()
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
+      else { ch = subscribe(); chGen = getClientGeneration() }
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [user?.id])
@@ -1573,7 +1526,7 @@ export default function FeedPage() {
     ) {
       isFetchingRef.current = true
       setLoadingMore(true)
-      void fetchReels(rosterIdsRef.current, reelsLengthRef.current, false)
+      void fetchReels(rosterIdsRef.current, reelsLengthRef.current)
     }
   }, [fetchReels])
 
@@ -1741,64 +1694,6 @@ export default function FeedPage() {
         },
       )
   }, [])
-
-  useEffect(() => {
-    if (!feedLoading) return
-    const timeout = setTimeout(() => {
-      setFeedLoading(false)
-      console.warn('Feed fetch timed out, forcing loading false')
-    }, 10000)
-    return () => clearTimeout(timeout)
-  }, [feedLoading])
-
-  // ── Visibility-return refetch: sequenced after auth recovery via cx-session-recovered.
-  // A 4s fallback fires if the auth handler fails or times out (qt() protects the queries).
-  useEffect(() => {
-    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
-    const fetchTriggered = { current: false }
-
-    const runFetch = () => {
-      if (!rosterIdsRef.current.length) return
-      lastFetchRef.current = Date.now()
-      isFetchingRef.current = true
-      if (reelsLengthRef.current === 0) setFeedLoading(true)
-      void fetchReels(rosterIdsRef.current, 0, true)
-    }
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-        return
-      }
-      // Tab became visible: reset gate, arm fallback
-      fetchTriggered.current = false
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      fallbackTimer.current = setTimeout(() => {
-        if (!fetchTriggered.current && Date.now() - lastFetchRef.current > 60000) {
-          fetchTriggered.current = true
-          runFetch()
-        }
-      }, 4000)
-    }
-
-    const onSessionRecovered = () => {
-      if (fetchTriggered.current) return
-      if (!consumeThawReplay() && Date.now() - lastFetchRef.current < 60000) return
-      fetchTriggered.current = true
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      returnTimer.mark('listener-fired', { page: 'feed', fetching: isFetchingRef.current }) // TEMP TIMING
-      runFetch()
-    }
-
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('cx-session-recovered', onSessionRecovered)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('cx-session-recovered', onSessionRecovered)
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchReels])
 
   // ── Auth / loading gates ───────────────────────────────────────────────────
 
@@ -2486,13 +2381,7 @@ export default function FeedPage() {
         <UploadPanel
           userId={user.id}
           onClose={() => setShowUpload(false)}
-          onRefresh={() => {
-            if (rosterIdsRef.current.length) {
-              setFeedLoading(true)
-              isFetchingRef.current = true
-              void fetchReels(rosterIdsRef.current, 0, true)
-            }
-          }}
+          onRefresh={() => { reloadFeed() }}
           onToast={showToast}
           onOpenEditor={handleOpenEditor}
         />

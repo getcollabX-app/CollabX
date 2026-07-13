@@ -3,10 +3,10 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration, consumeThawReplay } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
+import { usePageData } from '@/lib/pageData'
 
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 
@@ -20,24 +20,29 @@ function MessagesPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [conversations, setConversations] = useState<any[]>(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem('cx_messages_cache') ?? 'null')
-      if (Array.isArray(p?.conversations) && p.conversations.length > 0) return p.conversations
-    } catch {}
-    return []
+  const { data: convsCached, status: convsStatus, reload: reloadConvs } = usePageData<any[]>('cx_messages_cache', async () => {
+    if (!user) return null
+    const { data: convData, error } = await supabase
+      .from('conversations').select('*')
+      .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
+      .order('created_at', { ascending: false })
+    if (error || !convData) return null
+    return await Promise.all(convData.map(async conv => {
+      const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
+      const { data: p } = await supabase
+        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single()
+      return { ...conv, otherProfile: p }
+    }))
   })
+  const [conversations, setConversations] = useState<any[]>(convsCached ?? [])
+  useEffect(() => { if (convsCached && convsCached.length > 0) setConversations(convsCached) }, [convsCached])
+  const loadingConvs = convsStatus === 'loading' && conversations.length === 0
+
   const [selectedConv, setSelectedConv] = useState<any>(null)
   const [messages, setMessages] = useState<any[]>([])
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
   const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
-  const [loadingConvs, setLoadingConvs] = useState(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem('cx_messages_cache') ?? 'null')
-      return !(Array.isArray(p?.conversations) && p.conversations.length > 0)
-    } catch { return true }
-  })
   const [fetchError, setFetchError] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
@@ -48,11 +53,6 @@ function MessagesPage() {
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
-  const channelStateRef = useRef<string>('initial') // TEMP TIMING
-  const messagesLastFetchRef = useRef(Date.now())
-  const fetchConvsCbRef = useRef<() => void>(() => {})
-
-  useEffect(() => { returnTimer.mark('nav-mount', { page: 'messages' }) }, []) // TEMP TIMING
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
@@ -64,9 +64,30 @@ function MessagesPage() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [router])
 
+  // URL param handling: open specific conv or create one — runs once when conversations load
+  const urlHandledRef = useRef(false)
   useEffect(() => {
-    if (user) fetchConversations()
-  }, [user])
+    if (!user || conversations.length === 0 || urlHandledRef.current) return
+    urlHandledRef.current = true
+    const convId = searchParams.get('conv')
+    if (convId) {
+      const match = conversations.find((c: any) => c.id === convId)
+      if (match) { openConversation(match); return }
+    }
+    const creatorId = searchParams.get('creator')
+    if (creatorId) { void findOrCreateConversation(creatorId, conversations) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, conversations.length])
+
+  // Creator inbox categorisation: load once when user + conversations available
+  useEffect(() => {
+    if (!user || !isCreator) return
+    supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled')
+      .then(({ data }) => { if (data) setBookerIds(new Set(data.map((b: any) => b.booker_id))) })
+    supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed')
+      .then(({ data }) => { if (data) setSubscriberIds(new Set(data.map((r: any) => r.fan_id))) })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, isCreator])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -92,15 +113,18 @@ function MessagesPage() {
     }
 
     let ch = subscribe(), chGen = getClientGeneration()
-    const onReconnect = () => {
-      channelStateRef.current = chGen !== getClientGeneration() ? 'discarded' : 'reused' // TEMP TIMING
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-      ch = subscribe(); chGen = getClientGeneration()
+    const onReturn = () => {
+      if (chGen !== getClientGeneration()) {
+        ch = subscribe(); chGen = getClientGeneration()
+      } else {
+        supabase.removeChannel(ch)
+        ch = subscribe(); chGen = getClientGeneration()
+      }
     }
-    window.addEventListener('cx-realtime-reconnected', onReconnect)
+    window.addEventListener('cx-return', onReturn)
 
     return () => {
-      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      window.removeEventListener('cx-return', onReturn)
       if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [selectedConv, ghostMode])
@@ -147,94 +171,6 @@ function MessagesPage() {
     }
   }
 
-  const fetchConversations = async () => {
-    if (!user) return
-    messagesLastFetchRef.current = Date.now()
-    returnTimer.mark('nav-refetch-start', { page: 'messages', gen: getClientGeneration() }) // TEMP TIMING
-    const { data: convData, error: convErr } = await supabase
-      .from('conversations')
-      .select('*')
-      .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
-      .order('created_at', { ascending: false })
-
-    if (convErr) { setFetchError(true); setLoadingConvs(false); return }
-    if (!convData) { setLoadingConvs(false); return }
-
-    const enriched = await Promise.all(convData.map(async (conv) => {
-      const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
-      const { data: p } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single()
-      return { ...conv, otherProfile: p }
-    }))
-
-    setConversations(enriched)
-    setLoadingConvs(false)
-    try { localStorage.setItem('cx_messages_cache', JSON.stringify({ conversations: enriched, savedAt: Date.now() })) } catch {}
-    returnTimer.mark('nav-refetch-done', { page: 'messages', gen: getClientGeneration(), channelState: channelStateRef.current }) // TEMP TIMING
-
-    // ?conv=id — open specific conversation
-    const convId = searchParams.get('conv')
-    if (convId) {
-      const match = enriched.find(c => c.id === convId)
-      if (match) { openConversation(match); return }
-    }
-
-    // ?creator=profileId — find or create conversation with that creator
-    const creatorId = searchParams.get('creator')
-    if (creatorId) {
-      await findOrCreateConversation(creatorId, enriched)
-      return
-    }
-
-    if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
-      const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
-        supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
-        supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed'),
-      ])
-      setBookerIds(new Set(bookings?.map((b: any) => b.booker_id) ?? []))
-      setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
-    }
-  }
-
-  fetchConvsCbRef.current = fetchConversations
-
-  // ── Visibility-return refetch: thaw-aware ─────────────────────────────────
-  useEffect(() => {
-    const fallbackTimer = { current: null as ReturnType<typeof setTimeout> | null }
-    const fetchTriggered = { current: false }
-    const runFetch = () => {
-      messagesLastFetchRef.current = Date.now()
-      fetchConvsCbRef.current()
-    }
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-        return
-      }
-      fetchTriggered.current = false
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      fallbackTimer.current = setTimeout(() => {
-        if (!fetchTriggered.current && Date.now() - messagesLastFetchRef.current > 60000) {
-          fetchTriggered.current = true
-          runFetch()
-        }
-      }, 4000)
-    }
-    const onSessionRecovered = () => {
-      if (fetchTriggered.current) return
-      if (!consumeThawReplay() && Date.now() - messagesLastFetchRef.current < 60000) return
-      fetchTriggered.current = true
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-      runFetch()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('cx-session-recovered', onSessionRecovered)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('cx-session-recovered', onSessionRecovered)
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-    }
-  }, [])
 
   const fetchMessages = async (convId: string) => {
     const { data } = await supabase
@@ -349,7 +285,7 @@ function MessagesPage() {
     <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={() => { setFetchError(false); fetchConversations() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
+      <button onClick={() => { setFetchError(false); reloadConvs() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</button>
       <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>← Back to Discover</button>
     </div>
   )

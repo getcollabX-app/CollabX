@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import { supabase, rebuildClient } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
-import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
 
 /** Shown while auth resolves on protected pages. */
 export function AuthLoadingScreen() {
@@ -119,10 +118,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isMounted            = useRef(true)
   const hadUserRef           = useRef(false)
   const intentionalSignOutRef = useRef(false)
-  const isRecoveringRef      = useRef(false)
-  const retryScheduledRef    = useRef(false)
-  const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
   const authSubRef           = useRef<{ unsubscribe: () => void } | null>(null)
+  const subscribeToAuthRef   = useRef<() => void>(() => {})
+  const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
+
   async function fetchProfile(userId: string) {
     try {
       let { data, error } = await supabase
@@ -132,7 +131,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .single()
 
       if (!data || error) {
-        // Row doesn't exist yet — create it from auth metadata
         const { data: { user: authUser } } = await supabase.auth.getUser()
         await supabase.from('profiles').upsert({
           id: userId,
@@ -140,7 +138,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           user_type: authUser?.user_metadata?.user_type || 'user',
         } as any, { onConflict: 'id', ignoreDuplicates: false })
 
-        // Retry fetch
         const { data: retryData } = await supabase
           .from('profiles')
           .select('*')
@@ -183,8 +180,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (loadingTimerRef.current) { clearTimeout(loadingTimerRef.current); loadingTimerRef.current = null }
     }
 
-    // Extracted so subscribeToAuth() can re-register it on a rebuilt client.
-    // All references inside are stable: refs, stable state setters, module-level utils.
     async function handleAuthChange(event: string, session: any) {
       if (!isMounted.current) return
 
@@ -192,17 +187,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user) {
           hadUserRef.current = true
 
-          // Refresh stale token before surfacing user to the app.
           const nowSec = Math.floor(Date.now() / 1000)
           let activeSession = session
-          let tokenWasRefreshed = false
 
           if ((session.expires_at ?? 0) - nowSec < 60) {
             try {
               const { data: refreshed } = await withTimeout(supabase.auth.refreshSession(), 3000)
               if (refreshed?.session && isMounted.current) {
                 activeSession = refreshed.session
-                tokenWasRefreshed = true
               }
             } catch {
               console.warn('[AuthContext] Cold-start token refresh timed out — proceeding with stale session')
@@ -229,17 +221,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (hitCache) {
             clearLoadingTimer()
             setLoading(false)
-            if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
             fetchProfile(activeSession.user.id)
           } else {
             await fetchProfile(activeSession.user.id)
             if (!isMounted.current) { clearLoadingTimer(); return }
             clearLoadingTimer()
             setLoading(false)
-            if (tokenWasRefreshed) window.dispatchEvent(new CustomEvent('cx-session-recovered'))
           }
         } else {
-          // Cold start with no session — clear state and unblock
           setSession(null)
           setUser(null)
           setProfile(null)
@@ -248,7 +237,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setLoading(false)
         }
       } else {
-        // SIGNED_IN, TOKEN_REFRESHED, SIGNED_OUT, PASSWORD_RECOVERY, etc.
         setSession(session)
         setUser(session?.user ?? null)
         if (session?.user) {
@@ -265,149 +253,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // Re-registers the auth listener on whichever client is currently live.
-    // Called once at mount and again whenever 'cx-client-rebuilt' fires.
     function subscribeToAuth() {
       authSubRef.current?.unsubscribe()
       const { data: { subscription } } = supabase.auth.onAuthStateChange(handleAuthChange as any)
       authSubRef.current = subscription
     }
 
+    subscribeToAuthRef.current = subscribeToAuth
     subscribeToAuth()
-    window.addEventListener('cx-client-rebuilt', () => {
-      subscribeToAuth()
-      returnTimer.mark('auth-relistened') // TEMP TIMING
-    })
 
     return () => {
       isMounted.current = false
       clearLoadingTimer()
       authSubRef.current?.unsubscribe()
-      window.removeEventListener('cx-client-rebuilt', subscribeToAuth)
     }
   }, [])
 
+  // ONE return law: single visibilitychange handler for the entire app.
+  // Refreshes token if near-expiry, rebuilds client if hidden >30s, then
+  // dispatches 'cx-return' — the only return event pages and channels listen to.
   useEffect(() => {
-    const hiddenAtRef_local = { current: null as number | null }
+    const hiddenAtRef = { current: null as number | null }
+    let isRecovering = false
 
-    // FIX 1: handleVisible is the async recovery path. It is called from BOTH
-    // visibilitychange→visible AND window focus events. Critically, focus events
-    // can fire while document.visibilityState is still 'hidden' on iOS/Android —
-    // if we let those reach the hidden-branch they overwrite hiddenAt with the
-    // current time, making hiddenDuration appear ~0ms and rebuild never fires.
-    // Solution: only set hiddenAt from visibilitychange (via handleVisibilityChange
-    // below). handleVisible guards against visibilityState !== 'visible' and against
-    // having no prior hiddenAt (focus with no prior hidden = nothing to recover).
-    const handleVisible = async (fromRetry = false) => {
-      // Guard: called from focus but tab is still 'hidden' — ignore completely.
-      if (document.visibilityState !== 'visible') return
-      // Guard: no prior hidden event and not a retry — spurious focus, ignore.
-      if (!hiddenAtRef_local.current && !fromRetry) return
-      if (!isMounted.current) return
-
-      // One run at a time — visibilitychange and focus can fire concurrently.
-      if (isRecoveringRef.current) return
-      isRecoveringRef.current = true
-
-      const hiddenDuration = hiddenAtRef_local.current
-        ? Date.now() - hiddenAtRef_local.current
-        : 0
-      hiddenAtRef_local.current = null  // clear after reading
-
-      returnTimer.reset(); returnTimer.mark('visible') // TEMP TIMING
-      returnTimer.mark('hidden-dur', { ms: Math.round(hiddenDuration) }) // TEMP TIMING
-
-      if (hiddenDuration > 30000) {
-        try { rebuildClient() } catch {}
-      }
-
-      let recovered = false
-      try {
-        const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
-        if (!session?.user || !isMounted.current) return
-
-        const expiresAt = session.expires_at ?? 0
-        const nowSec = Math.floor(Date.now() / 1000)
-        returnTimer.mark('session-checked', { ttl: expiresAt - nowSec }) // TEMP TIMING
-
-        if (expiresAt - nowSec >= 60) {
-          // Token is fresh — update state and dispatch immediately.
-          // Pages can refetch right away; fetchProfile finishes in the background.
-          // Realtime reconnect (if needed) chains after fetchProfile — never concurrent.
-          setUser(session.user)
-          setSession(session)
-          recovered = true
-          returnTimer.mark('recovered-dispatched') // TEMP TIMING
-          window.dispatchEvent(new CustomEvent('cx-session-recovered'))
-          void withTimeout(fetchProfile(session.user.id), 3000)
-            .catch(e => console.warn('[AuthContext] fetchProfile (fast path, silent):', e))
-            .finally(() => {
-              if (recovered && hiddenDuration > 30000) {
-                returnTimer.mark('realtime-reconnected-dispatched') // TEMP TIMING
-                window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
-              }
-            })
-        } else {
-          // Token expired/near-expiry — must refresh before pages refetch.
-          const { data: refreshed, error: refreshErr } = await withTimeout(
-            supabase.auth.refreshSession(),
-            2000,
-          )
-          if (refreshErr || !refreshed.session) {
-            console.warn('[AuthContext] Token refresh failed during visibility recovery:', refreshErr)
-            if (isMounted.current) { setUser(session.user); setSession(session) }
-            return
-          }
-          if (!isMounted.current) return
-          setUser(refreshed.session.user)
-          setSession(refreshed.session)
-          recovered = true
-          returnTimer.mark('recovered-dispatched', { path: 'slow' }) // TEMP TIMING
-          window.dispatchEvent(new CustomEvent('cx-session-recovered'))
-          void withTimeout(fetchProfile(refreshed.session.user.id), 3000)
-            .catch(e => console.warn('[AuthContext] fetchProfile (slow path, silent):', e))
-            .finally(() => {
-              if (recovered && hiddenDuration > 30000) {
-                returnTimer.mark('realtime-reconnected-dispatched') // TEMP TIMING
-                window.dispatchEvent(new CustomEvent('cx-realtime-reconnected'))
-              }
-            })
-        }
-      } catch (err) {
-        // Timeout or network failure — preserve cached state, no nulling, no redirect.
-        // Schedule one retry; on success it will dispatch cx-session-recovered.
-        console.warn('Visibility recovery timed out or failed:', err)
-        if (!retryScheduledRef.current) {
-          retryScheduledRef.current = true
-          setTimeout(() => {
-            retryScheduledRef.current = false
-            if (isMounted.current) void handleVisible(true)
-          }, 1500)
-        }
-      } finally {
-        isRecoveringRef.current = false
-      }
-    }
-
-    // Route visibilitychange: only set hiddenAt here (never from focus).
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        hiddenAtRef_local.current = Date.now()
-      } else {
-        void handleVisible()
+        hiddenAtRef.current = Date.now()
+        return
       }
-    }
+      if (!hiddenAtRef.current) return
+      const hiddenDuration = Date.now() - hiddenAtRef.current
+      hiddenAtRef.current = null
+      if (isRecovering) return
+      isRecovering = true
 
-    // Focus listener: recovery only — never sets hiddenAt.
-    const onFocus = () => void handleVisible()
+      const doRecovery = async () => {
+        try {
+          const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
+          if (session?.user) {
+            const nowSec = Math.floor(Date.now() / 1000)
+            if ((session.expires_at ?? 0) - nowSec < 60) {
+              try { await withTimeout(supabase.auth.refreshSession(), 2000) } catch {}
+            }
+            if (isMounted.current) { setUser(session.user); setSession(session) }
+          }
+          if (hiddenDuration > 30000) {
+            try { rebuildClient(); subscribeToAuthRef.current() } catch {}
+          }
+        } catch {} finally {
+          isRecovering = false
+          window.dispatchEvent(new CustomEvent('cx-return'))
+        }
+      }
+
+      void doRecovery()
+    }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('focus', onFocus)
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('focus', onFocus)
-    }
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [])
 
   const signOut = async () => {
