@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, createManagedChannel } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
 import { startCheckout } from '@/lib/checkout'
 import PushNudge from '@/components/PushNudge'
@@ -789,36 +789,27 @@ function BookingsContent() {
 
   useEffect(() => {
     if (!user) return
-    const creatorChannel = supabase
-      .channel('user-bookings-creator-' + user.id)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'bookings',
+    const h1 = createManagedChannel('user-bookings-creator-' + user.id, (ch) => {
+      ch.on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'bookings',
         filter: `creator_id=eq.${user.id}`,
-      }, (payload) => {
+      }, (payload: any) => {
         setBookings(prev => prev.map(b =>
           b.id === (payload.new as any).id ? { ...b, ...(payload.new as any) } : b
         ))
-      })
-      .subscribe()
-    const fanChannel = supabase
-      .channel('user-bookings-fan-' + user.id)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'bookings',
+      }).subscribe()
+    })
+    const h2 = createManagedChannel('user-bookings-fan-' + user.id, (ch) => {
+      ch.on('postgres_changes', {
+        event: 'UPDATE', schema: 'public', table: 'bookings',
         filter: `booker_id=eq.${user.id}`,
-      }, (payload) => {
+      }, (payload: any) => {
         setBookings(prev => prev.map(b =>
           b.id === (payload.new as any).id ? { ...b, ...(payload.new as any) } : b
         ))
-      })
-      .subscribe()
-    return () => {
-      supabase.removeChannel(creatorChannel)
-      supabase.removeChannel(fanChannel)
-    }
+      }).subscribe()
+    })
+    return () => { h1.unregister(); h2.unregister() }
   }, [user?.id])
 
   useEffect(() => {

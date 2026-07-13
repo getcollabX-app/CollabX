@@ -28,31 +28,64 @@ let _client = makeClient()
 let clientGeneration = 0
 export function getClientGeneration(): number { return clientGeneration }
 
+// ── Managed channel registry ───────────────────────────────────────────────────
+// Every channel created via createManagedChannel is registered here.
+// rebuildClient() tears down all old channels and recreates them on the new client
+// by re-running each configFn — consumers never touch raw channel objects.
+
+type ChannelConfigFn = (ch: any) => void
+
+interface ManagedEntry {
+  name: string
+  options?: any
+  configFn: ChannelConfigFn
+  channel: any
+}
+
+const channelRegistry: ManagedEntry[] = []
+
+export interface ChannelHandle {
+  /** Remove from registry and tear down the channel. Call on component unmount. */
+  unregister(): void
+  /** Forward a send() to the current live channel (broadcast channels). */
+  send(payload: any): Promise<any>
+}
+
+/**
+ * Create a realtime channel that survives client rebuilds.
+ * configFn receives the fresh channel and must call .on(...).subscribe() on it.
+ * On rebuild the registry calls configFn again on the new channel automatically.
+ * Call handle.unregister() on unmount to remove from registry and close the channel.
+ */
+export function createManagedChannel(
+  name: string,
+  configFn: ChannelConfigFn,
+  options?: any,
+): ChannelHandle {
+  const ch = options
+    ? (_client as any).channel(name, options)
+    : (_client as any).channel(name)
+  ;(ch as any).__cx_gen = clientGeneration
+  configFn(ch)
+  const entry: ManagedEntry = { name, options, configFn, channel: ch }
+  channelRegistry.push(entry)
+  return {
+    unregister() {
+      const idx = channelRegistry.indexOf(entry)
+      if (idx !== -1) channelRegistry.splice(idx, 1)
+      try { _client.removeChannel(entry.channel) } catch {}
+    },
+    send(payload: any) {
+      return (entry.channel as any).send(payload)
+    },
+  }
+}
+
 // Stable Proxy — exported name never changes so zero consumer files need updating.
 // Every property access is forwarded to _client at call time; methods are bound so
 // `this` inside supabase-js internals resolves to the current client instance.
 export const supabase = new Proxy({} as SupabaseClient, {
   get(_target, prop) {
-    // Stamp every channel created through the proxy with the current generation so
-    // removeChannel can cheaply detect cross-generation (stale) channel objects.
-    if (prop === 'channel') {
-      return function(...args: any[]) {
-        const ch = (_client as any).channel.apply(_client, args)
-        ;(ch as any).__cx_gen = clientGeneration
-        return ch
-      }
-    }
-    // Belt-and-suspenders: if any call site missed the FIX 2 gen check and passes
-    // a stale channel, swallow it here instead of forwarding to the new client.
-    if (prop === 'removeChannel') {
-      return function(ch: any) {
-        if (ch && (ch as any).__cx_gen !== undefined && (ch as any).__cx_gen !== clientGeneration) {
-          console.warn('[supabase] removeChannel: stale gen', (ch as any).__cx_gen, '(current:', clientGeneration, ') — ignored')
-          return Promise.resolve()
-        }
-        return (_client as any).removeChannel.call(_client, ch)
-      }
-    }
     const val = (_client as any)[prop]
     return typeof val === 'function' ? val.bind(_client) : val
   },
@@ -63,12 +96,25 @@ export const supabase = new Proxy({} as SupabaseClient, {
 })
 
 // Swap the live client — called by AuthContext on return from long suspension.
-// The new client reads the persisted session from localStorage automatically.
+// Order: swap reference → recreate registry channels → (caller re-registers auth) → cx-return
 export function rebuildClient(): void {
   if (typeof window === 'undefined') return
   const old = _client
   _client = makeClient()
   clientGeneration++
+
+  // Recreate every registered channel on the new client (best-effort teardown of old).
+  channelRegistry.forEach(entry => {
+    try { old.removeChannel(entry.channel) } catch {}
+    const newCh = entry.options
+      ? (_client as any).channel(entry.name, entry.options)
+      : (_client as any).channel(entry.name)
+    ;(newCh as any).__cx_gen = clientGeneration
+    entry.channel = newCh
+    entry.configFn(newCh)
+  })
+
+  // Fully disconnect old client after handing off registry channels.
   setTimeout(() => {
     try { old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} }) } catch {}
     try { old.realtime.disconnect() } catch {}

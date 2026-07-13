@@ -3,10 +3,9 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
+import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -57,7 +56,8 @@ function MessagesPage() {
   const [messages, setMessages] = useState<any[]>([])
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
-  const [ghostChannel, setGhostChannel] = useState<RealtimeChannel | null>(null)
+  const [ghostChannel, setGhostChannel] = useState<ChannelHandle | null>(null)
+  const ghostHandleRef = useRef<ChannelHandle | null>(null)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   const [showTyping, setShowTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -166,9 +166,8 @@ function MessagesPage() {
 
   useEffect(() => {
     if (!user) return
-    const subscribe = () => supabase
-      .channel('new-conversations')
-      .on('postgres_changes', {
+    const handle = createManagedChannel('new-conversations', (ch) => {
+      ch.on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'conversations',
         filter: `participant_1=eq.${user.id}`,
       }, () => { reloadConvs() })
@@ -177,17 +176,8 @@ function MessagesPage() {
         filter: `participant_2=eq.${user.id}`,
       }, () => { reloadConvs() })
       .subscribe()
-    let ch = subscribe(), chGen = getClientGeneration()
-    const onReturn = () => {
-      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
-      else { ch = subscribe(); chGen = getClientGeneration() }
-      reloadConvs()
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => {
-      window.removeEventListener('cx-return', onReturn)
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-    }
+    })
+    return () => handle.unregister()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id])
 
@@ -198,28 +188,18 @@ function MessagesPage() {
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
-    const subscribe = () => supabase
-      .channel(`messages:${selectedConv.id}`)
-      .on('postgres_changes', {
+    const handle = createManagedChannel(`messages:${selectedConv.id}`, (ch) => {
+      ch.on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
         filter: `conversation_id=eq.${selectedConv.id}`,
-      }, payload => {
+      }, (payload: any) => {
         setMessages(prev => {
           if (prev.some((m: any) => m.id === payload.new.id)) return prev
           return [...prev, payload.new]
         })
-      })
-      .subscribe()
-    let ch = subscribe(), chGen = getClientGeneration()
-    const onReturn = () => {
-      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
-      else { ch = subscribe(); chGen = getClientGeneration() }
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => {
-      window.removeEventListener('cx-return', onReturn)
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-    }
+      }).subscribe()
+    })
+    return () => handle.unregister()
   }, [selectedConv, ghostMode])
 
   useEffect(() => {
@@ -236,13 +216,10 @@ function MessagesPage() {
 
   useEffect(() => {
     if (!user) return
-    const subscribe = () => supabase
-      .channel('roster-stories')
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'stories',
-      }, (payload) => {
+    const handle = createManagedChannel('roster-stories', (ch) => {
+      ch.on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'stories',
+      }, (payload: any) => {
         const newStory = payload.new as any
         if (rosterCreatorIdsRef.current.has(newStory.creator_id)) {
           setCreatorStories(prev => ({
@@ -250,18 +227,9 @@ function MessagesPage() {
             [newStory.creator_id]: [...(prev[newStory.creator_id] ?? []), newStory],
           }))
         }
-      })
-      .subscribe()
-    let ch = subscribe(), chGen = getClientGeneration()
-    const onReturn = () => {
-      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
-      else { ch = subscribe(); chGen = getClientGeneration() }
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => {
-      window.removeEventListener('cx-return', onReturn)
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-    }
+      }).subscribe()
+    })
+    return () => handle.unregister()
   }, [user?.id])
 
   const fetchRosterStoriesData = async (): Promise<RosterCreator[] | null> => {
@@ -383,21 +351,30 @@ function MessagesPage() {
     if (!selectedConv || !user) return
     setMessages([])
     setGhostMode(true)
-    const ch = supabase.channel(`ghost:${selectedConv.id}`, { config: { broadcast: { self: false } } })
-    ch.on('broadcast', { event: 'ghost_message' }, ({ payload }) => {
-      setMessages(prev => [...prev, { id: payload.id, sender_id: payload.sender_id, content: payload.content, is_ghost: true, created_at: payload.created_at }])
-    })
-    ch.on('broadcast', { event: 'ghost_end' }, () => {
-      setMessages([]); setGhostMode(false); setGhostChannel(null); ch.unsubscribe()
-    })
-    ch.subscribe()
-    setGhostChannel(ch)
+    const handle = createManagedChannel(`ghost:${selectedConv.id}`,
+      (ch) => {
+        ch.on('broadcast', { event: 'ghost_message' }, ({ payload }: any) => {
+          setMessages(prev => [...prev, { id: payload.id, sender_id: payload.sender_id, content: payload.content, is_ghost: true, created_at: payload.created_at }])
+        })
+        ch.on('broadcast', { event: 'ghost_end' }, () => {
+          setMessages([]); setGhostMode(false)
+          ghostHandleRef.current?.unregister()
+          ghostHandleRef.current = null
+          setGhostChannel(null)
+        })
+        ch.subscribe()
+      },
+      { config: { broadcast: { self: false } } },
+    )
+    ghostHandleRef.current = handle
+    setGhostChannel(handle)
   }, [selectedConv, user])
 
   const endGhostSession = useCallback(async () => {
     if (!ghostChannel) return
     await ghostChannel.send({ type: 'broadcast', event: 'ghost_end', payload: {} })
-    ghostChannel.unsubscribe()
+    ghostChannel.unregister()
+    ghostHandleRef.current = null
     setGhostChannel(null); setGhostMode(false); setMessages([])
   }, [ghostChannel])
 

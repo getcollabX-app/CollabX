@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
+import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
@@ -1124,25 +1124,13 @@ export default function FeedPage() {
       setUnreadCount(count ?? 0)
     }
     checkUnread()
-    const subscribe = () => supabase
-      .channel(`notif-dot:${user.id}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
+    const handle = createManagedChannel(`notif-dot:${user.id}`, (ch) => {
+      ch.on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'notifications',
         filter: `user_id=eq.${user.id}`,
-      }, () => { checkUnread() })
-      .subscribe()
-    let ch = subscribe(), chGen = getClientGeneration()
-    const onReturn = () => {
-      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
-      else { ch = subscribe(); chGen = getClientGeneration() }
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => {
-      window.removeEventListener('cx-return', onReturn)
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-    }
+      }, () => { checkUnread() }).subscribe()
+    })
+    return () => handle.unregister()
   }, [user?.id])
 
   const fetchNotifications = useCallback(async () => {
@@ -1398,37 +1386,23 @@ export default function FeedPage() {
   // ── Real-time token balance
   useEffect(() => {
     if (!user) return
-    const subscribe = () => supabase
-      .channel('token-balance-' + user.id)
-      .on(
-        'postgres_changes',
+    const handle = createManagedChannel('token-balance-' + user.id, (ch) => {
+      ch.on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `user_id=eq.${user.id}` },
-        (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
-      )
-      .subscribe()
-    let ch = subscribe(), chGen = getClientGeneration()
-    const onReturn = () => {
-      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
-      else { ch = subscribe(); chGen = getClientGeneration() }
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => {
-      window.removeEventListener('cx-return', onReturn)
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-    }
+        (payload: any) => { setTokenBalance((payload.new as any).balance ?? 0) },
+      ).subscribe()
+    })
+    return () => handle.unregister()
   }, [user?.id])
 
   // ── Real-time likes
   useEffect(() => {
     if (!user) return
-    const subscribe = () => supabase
-      .channel('feed-likes')
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'likes',
+    const handle = createManagedChannel('feed-likes', (ch) => {
+      ch.on('postgres_changes', {
+        event: '*', schema: 'public', table: 'likes',
         filter: 'reference_type=eq.reel',
-      }, (payload) => {
+      }, (payload: any) => {
         const reelId = (payload.new as any)?.reference_id || (payload.old as any)?.reference_id
         if (!reelId) return
         setReels(prev => prev.map(r => {
@@ -1440,18 +1414,9 @@ export default function FeedPage() {
         if (eventUserId === user.id) {
           setLikeDelta(prev => { const next = { ...prev }; delete next[reelId]; return next })
         }
-      })
-      .subscribe()
-    let ch = subscribe(), chGen = getClientGeneration()
-    const onReturn = () => {
-      if (chGen === getClientGeneration()) { supabase.removeChannel(ch); ch = subscribe(); chGen = getClientGeneration() }
-      else { ch = subscribe(); chGen = getClientGeneration() }
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => {
-      window.removeEventListener('cx-return', onReturn)
-      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
-    }
+      }).subscribe()
+    })
+    return () => handle.unregister()
   }, [user?.id])
 
   // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires

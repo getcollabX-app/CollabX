@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, type RefObject, type MutableRefObject, type Dispatch, type SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
@@ -414,15 +414,13 @@ export default function MyProfilePage() {
 
   useEffect(() => {
     if (!user) return
-    const tokenChannel = supabase
-      .channel('token-balance-' + user.id)
-      .on(
-        'postgres_changes',
+    const handle = createManagedChannel('token-balance-' + user.id, (ch) => {
+      ch.on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `user_id=eq.${user.id}` },
-        (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
-      )
-      .subscribe()
-    return () => { supabase.removeChannel(tokenChannel) }
+        (payload: any) => { setTokenBalance((payload.new as any).balance ?? 0) },
+      ).subscribe()
+    })
+    return () => handle.unregister()
   }, [user?.id])
 
   useEffect(() => { window.__collabxUploading = isUploading }, [isUploading])

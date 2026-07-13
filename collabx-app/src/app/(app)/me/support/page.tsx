@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase, getClientGeneration } from '@/lib/supabase'
-import type { RealtimeChannel } from '@supabase/supabase-js'
+import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 
 // Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
 const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
@@ -24,7 +23,7 @@ export default function SupportPage() {
   const [sending, setSending] = useState(false)
   const [convLoading, setConvLoading] = useState(true)
 
-  const channelRef = useRef<{ channel: RealtimeChannel; gen: number } | null>(null)
+  const channelRef = useRef<ChannelHandle | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -67,30 +66,25 @@ export default function SupportPage() {
       setMessages(msgs ?? [])
       setConvLoading(false)
 
-      const channel = supabase
-        .channel(`support:${id}`)
-        .on(
+      channelRef.current = createManagedChannel(`support:${id}`, (ch) => {
+        ch.on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}` },
-          payload => {
+          (payload: any) => {
             setMessages(prev => {
               if (prev.some((m: any) => m.id === payload.new.id)) return prev
               return [...prev, payload.new]
             })
           },
-        )
-        .subscribe()
-      channelRef.current = { channel, gen: getClientGeneration() }
+        ).subscribe()
+      })
     }
 
     void init()
 
     return () => {
-      if (channelRef.current) {
-        if (channelRef.current.gen === getClientGeneration()) {
-          void supabase.removeChannel(channelRef.current.channel)
-        }
-      }
+      channelRef.current?.unregister()
+      channelRef.current = null
     }
   }, [user])
 

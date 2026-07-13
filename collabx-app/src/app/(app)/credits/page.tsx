@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 
 type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
@@ -83,15 +83,13 @@ export default function CreditsPage() {
         setTokenBalance(data?.balance ?? 0)
       }, () => {})
 
-    const tokenChannel = supabase
-      .channel('token-balance-' + user.id)
-      .on(
-        'postgres_changes',
+    const handle = createManagedChannel('token-balance-' + user.id, (ch) => {
+      ch.on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'tokens', filter: `user_id=eq.${user.id}` },
-        (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
-      )
-      .subscribe()
-    return () => { supabase.removeChannel(tokenChannel) }
+        (payload: any) => { setTokenBalance((payload.new as any).balance ?? 0) },
+      ).subscribe()
+    })
+    return () => handle.unregister()
   }, [user?.id])
 
   const parsedCustom = parseInt(customAmt, 10)
