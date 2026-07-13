@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
 // Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
@@ -24,7 +24,7 @@ export default function SupportPage() {
   const [sending, setSending] = useState(false)
   const [convLoading, setConvLoading] = useState(true)
 
-  const channelRef = useRef<RealtimeChannel | null>(null)
+  const channelRef = useRef<{ channel: RealtimeChannel; gen: number } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -80,14 +80,16 @@ export default function SupportPage() {
           },
         )
         .subscribe()
-      channelRef.current = channel
+      channelRef.current = { channel, gen: getClientGeneration() }
     }
 
     void init()
 
     return () => {
       if (channelRef.current) {
-        void supabase.removeChannel(channelRef.current)
+        if (channelRef.current.gen === getClientGeneration()) {
+          void supabase.removeChannel(channelRef.current.channel)
+        }
       }
     }
   }, [user])

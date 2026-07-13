@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
@@ -192,10 +192,16 @@ function MessagesPage() {
         filter: `participant_2=eq.${user.id}`,
       }, () => { fetchConversations() })
       .subscribe()
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
-    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
+    return () => {
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id])
 
@@ -218,10 +224,16 @@ function MessagesPage() {
         })
       })
       .subscribe()
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
-    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
+    return () => {
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+    }
   }, [selectedConv, ghostMode])
 
   useEffect(() => {
@@ -254,10 +266,16 @@ function MessagesPage() {
         }
       })
       .subscribe()
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
-    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
+    return () => {
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+    }
   }, [user?.id])
 
   const fetchRosterStories = async () => {

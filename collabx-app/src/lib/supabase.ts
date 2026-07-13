@@ -24,12 +24,35 @@ function makeClient(): SupabaseClient {
 
 // Mutable reference — always points to the live client.
 let _client = makeClient()
+// Monotonically increasing — bumped on every rebuild so stale channel refs can be detected.
+let clientGeneration = 0
+export function getClientGeneration(): number { return clientGeneration }
 
 // Stable Proxy — exported name never changes so zero consumer files need updating.
 // Every property access is forwarded to _client at call time; methods are bound so
 // `this` inside supabase-js internals resolves to the current client instance.
 export const supabase = new Proxy({} as SupabaseClient, {
   get(_target, prop) {
+    // Stamp every channel created through the proxy with the current generation so
+    // removeChannel can cheaply detect cross-generation (stale) channel objects.
+    if (prop === 'channel') {
+      return function(...args: any[]) {
+        const ch = (_client as any).channel.apply(_client, args)
+        ;(ch as any).__cx_gen = clientGeneration
+        return ch
+      }
+    }
+    // Belt-and-suspenders: if any call site missed the FIX 2 gen check and passes
+    // a stale channel, swallow it here instead of forwarding to the new client.
+    if (prop === 'removeChannel') {
+      return function(ch: any) {
+        if (ch && (ch as any).__cx_gen !== undefined && (ch as any).__cx_gen !== clientGeneration) {
+          console.warn('[supabase] removeChannel: stale gen', (ch as any).__cx_gen, '(current:', clientGeneration, ') — ignored')
+          return Promise.resolve()
+        }
+        return (_client as any).removeChannel.call(_client, ch)
+      }
+    }
     const val = (_client as any)[prop]
     return typeof val === 'function' ? val.bind(_client) : val
   },
@@ -46,12 +69,14 @@ export function rebuildClient(): void {
   if (typeof window === 'undefined') return
   const old = _client
   _client = makeClient()
-  // Best-effort teardown: remove old channels, disconnect old realtime.
-  try {
-    old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} })
-    old.realtime.disconnect()
-  } catch {}
+  clientGeneration++
+  // Dispatch FIRST so auth listeners re-register on the new client immediately.
+  // Old-client teardown is fire-and-forget — we never block the new client on it.
   window.dispatchEvent(new CustomEvent('cx-client-rebuilt'))
+  setTimeout(() => {
+    try { old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} }) } catch {}
+    try { old.realtime.disconnect() } catch {}
+  }, 0)
 }
 
 export async function isClientHealthy(): Promise<boolean> {

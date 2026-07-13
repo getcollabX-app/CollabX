@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import { returnTimer } from '@/lib/returnTimer' // TEMP TIMING
@@ -1145,10 +1145,16 @@ export default function FeedPage() {
         filter: `user_id=eq.${user.id}`,
       }, () => { checkUnread() })
       .subscribe()
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
-    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
+    return () => {
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+    }
   }, [user?.id])
 
   const fetchNotifications = useCallback(async () => {
@@ -1441,10 +1447,16 @@ export default function FeedPage() {
         (payload) => { setTokenBalance((payload.new as any).balance ?? 0) },
       )
       .subscribe()
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
-    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
+    return () => {
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+    }
   }, [user?.id])
 
   // ── Real-time likes
@@ -1471,10 +1483,16 @@ export default function FeedPage() {
         }
       })
       .subscribe()
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
-    return () => { window.removeEventListener('cx-realtime-reconnected', onReconnect); supabase.removeChannel(ch) }
+    return () => {
+      window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+    }
   }, [user?.id])
 
   // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires

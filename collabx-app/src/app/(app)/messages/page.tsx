@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { supabase, getClientGeneration } from '@/lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 
@@ -74,13 +74,16 @@ function MessagesPage() {
         .subscribe()
     }
 
-    let ch = subscribe()
-    const onReconnect = () => { supabase.removeChannel(ch); ch = subscribe() }
+    let ch = subscribe(), chGen = getClientGeneration()
+    const onReconnect = () => {
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
+      ch = subscribe(); chGen = getClientGeneration()
+    }
     window.addEventListener('cx-realtime-reconnected', onReconnect)
 
     return () => {
-      supabase.removeChannel(ch)
       window.removeEventListener('cx-realtime-reconnected', onReconnect)
+      if (chGen === getClientGeneration()) supabase.removeChannel(ch)
     }
   }, [selectedConv, ghostMode])
 
