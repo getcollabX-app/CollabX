@@ -29,6 +29,32 @@ let _client = makeClient()
 let clientGeneration = 0
 export function getClientGeneration(): number { return clientGeneration }
 
+// ── qt-timeout belt trigger ───────────────────────────────────────────────────
+// If 3+ qt-timeouts hit within 10 s on the same generation, the client is
+// almost certainly stuck on initializePromise. Trigger an emergency rebuild
+// regardless of hidden-duration (FIX 2 — death-rattle detector).
+let _qtTimeouts = 0
+let _qtWindowStart = 0
+let _qtRebuildScheduled = false
+
+export function reportQtTimeout(op: string): void {
+  if (typeof window === 'undefined') return
+  const now = Date.now()
+  if (_qtWindowStart === 0 || now - _qtWindowStart > 10000) {
+    _qtTimeouts = 1
+    _qtWindowStart = now
+    _qtRebuildScheduled = false
+  } else {
+    _qtTimeouts++
+  }
+  returnTimer.mark('qt-burst', { count: _qtTimeouts, op, gen: clientGeneration }) // TEMP TIMING
+  if (_qtTimeouts >= 3 && !_qtRebuildScheduled) {
+    _qtRebuildScheduled = true
+    console.warn('[supabase] 3 qt-timeouts in 10s (gen', clientGeneration, ') — emergency rebuild')
+    try { rebuildClient() } catch {}
+  }
+}
+
 // Stable Proxy — exported name never changes so zero consumer files need updating.
 // Every property access is forwarded to _client at call time; methods are bound so
 // `this` inside supabase-js internals resolves to the current client instance.
@@ -68,6 +94,7 @@ export const supabase = new Proxy({} as SupabaseClient, {
 // Callers must listen for 'cx-client-rebuilt' to re-register auth listeners.
 export function rebuildClient(): void {
   if (typeof window === 'undefined') return
+  _qtTimeouts = 0; _qtWindowStart = 0; _qtRebuildScheduled = false  // reset burst counter
   returnTimer.mark('rebuild-start') // TEMP TIMING
   const old = _client
   _client = makeClient()

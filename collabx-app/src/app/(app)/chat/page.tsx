@@ -292,7 +292,7 @@ function MessagesPage() {
         .from('roster')
         .select('creator_id, creator:profiles!creator_id(id, display_name, avatar_url)')
         .eq('fan_id', user.id)
-        .in('status', ['trial', 'subscribed']))
+        .in('status', ['trial', 'subscribed']), 'chat.roster')
 
       const rosterData = rosterRaw as any[] | null
       if (!rosterData || rosterData.length === 0) {
@@ -310,7 +310,7 @@ function MessagesPage() {
         .select('id, creator_id, media_url, media_type, caption, created_at, expires_at')
         .in('creator_id', creatorIds)
         .gt('expires_at', now)
-        .eq('is_archived', false)) as any
+        .eq('is_archived', false), 'chat.stories') as any
 
       type StoryRow = Story & { creator_id: string }
       const storiesData = storiesRaw as StoryRow[] | null
@@ -322,7 +322,7 @@ function MessagesPage() {
           .from('story_views')
           .select('story_id')
           .eq('viewer_id', user.id)
-          .in('story_id', storyIds)) as any
+          .in('story_id', storyIds), 'chat.story-views') as any
         viewedStoryIds = new Set((viewsRaw as { story_id: string }[] | null)?.map(v => v.story_id) ?? [])
       }
 
@@ -413,7 +413,7 @@ function MessagesPage() {
         .from('conversations')
         .select('*')
         .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
-        .order('created_at', { ascending: false }))
+        .order('created_at', { ascending: false }), 'chat.convs')
 
       if (convErr) { setFetchError(true); setLoadingConvs(false); return }
       if (!convData) { setLoadingConvs(false); return }
@@ -421,7 +421,7 @@ function MessagesPage() {
       const enriched = await Promise.all(convData.map(async (conv) => {
         const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
         const { data: p } = await qt(supabase
-          .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single())
+          .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 'chat.profile')
         return { ...conv, otherProfile: p }
       }))
 

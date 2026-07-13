@@ -307,7 +307,7 @@ export default function DiscoverPage() {
     let rpcData: any = null
     let rpcErr: any = null
     try {
-      const result: any = await qt(supabase.rpc('get_weighted_creators'), 3000)
+      const result: any = await qt(supabase.rpc('get_weighted_creators'), 3000, 'discover.creators')
       rpcData = result.data
       rpcErr = result.error
     } catch (raceErr) {
@@ -378,7 +378,7 @@ export default function DiscoverPage() {
         .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
         .eq('visible', true)
         .order('is_boosted', { ascending: false })
-        .order('created_at', { ascending: false }), 3000)
+        .order('created_at', { ascending: false }), 3000, 'discover.fallback')
       fallbackData = fallbackResult.data
       fallbackErr = fallbackResult.error
     } catch {

@@ -106,8 +106,8 @@ export default function LikesPage() {
     if (!hasHydratedFromCacheRef.current) setLoading(true)
     try {
       const [likesRes, accessRes] = await Promise.all([
-        qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id)),
-        qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single()),
+        qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id), 'likes.swipes'),
+        qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single(), 'likes.access'),
       ])
 
       const accessUntil: string | null = (accessRes.data as any)?.likes_access_until ?? null
@@ -132,7 +132,7 @@ export default function LikesPage() {
       const { data: profiles } = await qt(supabase
         .from('profiles')
         .select('id, display_name, avatar_url, discovery_card_urls, city, cx_verified')
-        .in('id', swiperIds))
+        .in('id', swiperIds), 'likes.profiles')
 
       const profileMap = new Map(((profiles ?? []) as any[]).map((p: any) => [p.id, p]))
 

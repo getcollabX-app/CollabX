@@ -1321,7 +1321,7 @@ export default function FeedPage() {
           )
           .in('creator_id', creatorIds)
           .order('created_at', { ascending: false })
-          .range(offset, offset + 19))
+          .range(offset, offset + 19), 'feed.reels')
 
         const mapped: FeedReel[] = ((data ?? []) as any[]).map(r => ({
           id: r.id,

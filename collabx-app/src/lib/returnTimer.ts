@@ -4,6 +4,8 @@ interface Mark { stage: string; t: number; meta: Record<string, unknown> | null 
 
 const _raw: Mark[] = []
 let _resetAt = 0
+// Monotonic from first mark ever — overlay always shows elapsed since session start.
+let _sessionStart = 0
 
 // ── On-screen overlay (persists across navigations; tap header to dismiss) ────
 let _overlay: HTMLDivElement | null = null
@@ -47,10 +49,11 @@ export const returnTimer = {
   mark(stage: string, meta?: Record<string, unknown> | null) {
     if (typeof window === 'undefined') return
     const now = performance.now()
+    if (!_sessionStart) _sessionStart = now  // monotonic anchor — set once, never changed
     _raw.push({ stage, t: now, meta: meta ?? null })
 
-    const base = _resetAt || now
-    const rel = `+${(now - base).toFixed(0)}ms`
+    // Overlay always shows time since session start (monotonic, never resets).
+    const overlayRel = `+${((now - _sessionStart) / 1000).toFixed(2)}s`
     const metas = meta
       ? ' ' + Object.entries(meta).map(([k, v]) => `${k}=${v}`).join(' ')
       : ''
@@ -61,7 +64,7 @@ export const returnTimer = {
     const isTimeout = stage.includes('timeout')
     const color = isTimeout ? '#f87171' : isRebuild ? '#fb923c' : undefined
 
-    _appendLine(`${rel} ${stage}${metas}`, color)
+    _appendLine(`${overlayRel} ${stage}${metas}`, color)
 
     if (stage === 'nav-refetch-done' || stage === 'refetch-done') _logConsole()
   },
@@ -69,11 +72,13 @@ export const returnTimer = {
   reset() {
     _raw.length = 0
     _resetAt = typeof window !== 'undefined' ? performance.now() : 0
+    // Overlay: separator line only — never clears the history (persists across returns)
     _appendLine('─── return ───', '#64748b')
   },
 }
 
 // ── Console summary (fires on refetch-done) ───────────────────────────────────
+// Console uses reset-relative timing (shows deltas within the return sequence).
 
 function _logConsole() {
   const anchor = _raw.find(m => m.stage === 'visible' || m.stage === 'rebuild-start')

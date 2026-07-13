@@ -290,21 +290,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const hiddenAtRef_local = { current: null as number | null }
 
-    const handleVisibilityChange = async () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAtRef_local.current = Date.now()
-        return
-      }
-
+    // FIX 1: handleVisible is the async recovery path. It is called from BOTH
+    // visibilitychange→visible AND window focus events. Critically, focus events
+    // can fire while document.visibilityState is still 'hidden' on iOS/Android —
+    // if we let those reach the hidden-branch they overwrite hiddenAt with the
+    // current time, making hiddenDuration appear ~0ms and rebuild never fires.
+    // Solution: only set hiddenAt from visibilitychange (via handleVisibilityChange
+    // below). handleVisible guards against visibilityState !== 'visible' and against
+    // having no prior hiddenAt (focus with no prior hidden = nothing to recover).
+    const handleVisible = async (fromRetry = false) => {
+      // Guard: called from focus but tab is still 'hidden' — ignore completely.
+      if (document.visibilityState !== 'visible') return
+      // Guard: no prior hidden event and not a retry — spurious focus, ignore.
+      if (!hiddenAtRef_local.current && !fromRetry) return
       if (!isMounted.current) return
 
-      // CHANGE 4: One run at a time — visibilitychange and focus fire concurrently
+      // One run at a time — visibilitychange and focus can fire concurrently.
       if (isRecoveringRef.current) return
       isRecoveringRef.current = true
-      returnTimer.reset(); returnTimer.mark('visible') // TEMP TIMING
 
-      const hiddenDuration = hiddenAtRef_local.current ? Date.now() - hiddenAtRef_local.current : 0
-      hiddenAtRef_local.current = null
+      const hiddenDuration = hiddenAtRef_local.current
+        ? Date.now() - hiddenAtRef_local.current
+        : 0
+      hiddenAtRef_local.current = null  // clear after reading
+
+      returnTimer.reset(); returnTimer.mark('visible') // TEMP TIMING
+      returnTimer.mark('hidden-dur', { ms: Math.round(hiddenDuration) }) // TEMP TIMING
 
       if (hiddenDuration > 30000) {
         try { rebuildClient() } catch {}
@@ -370,21 +381,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           retryScheduledRef.current = true
           setTimeout(() => {
             retryScheduledRef.current = false
-            if (isMounted.current) handleVisibilityChange()
+            if (isMounted.current) void handleVisible(true)
           }, 1500)
         }
       } finally {
         isRecoveringRef.current = false
       }
-
     }
 
+    // Route visibilitychange: only set hiddenAt here (never from focus).
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef_local.current = Date.now()
+      } else {
+        void handleVisible()
+      }
+    }
+
+    // Focus listener: recovery only — never sets hiddenAt.
+    const onFocus = () => void handleVisible()
+
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('focus', handleVisibilityChange)
+    window.addEventListener('focus', onFocus)
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('focus', handleVisibilityChange)
+      window.removeEventListener('focus', onFocus)
     }
   }, [])
 
