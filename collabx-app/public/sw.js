@@ -1,4 +1,4 @@
-const CACHE_NAME = 'collabx-v4'
+const CACHE_NAME = 'collabx-v6'
 
 const PRECACHE = [
   '/manifest.json',
@@ -35,6 +35,21 @@ self.addEventListener('fetch', e => {
 
   // Pass through non-GET and cross-origin
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
+
+  // Network-first for navigation requests (HTML documents) — guarantees fresh
+  // JS bundle references on every load; falls back to cached shell when offline
+  if (request.mode === 'navigate') {
+    e.respondWith(
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone()
+          caches.open(CACHE_NAME).then((c) => c.put(request, copy))
+          return res
+        })
+        .catch(() => caches.match(request).then(r => r || caches.match('/')))
+    )
+    return
+  }
 
   // Network-first for API routes
   if (url.pathname.startsWith('/api/')) {
