@@ -270,11 +270,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   // ONE return law: single visibilitychange handler for the entire app.
-  // Refreshes token if near-expiry, rebuilds client if hidden >30s, then
-  // dispatches 'cx-return' — the only return event pages and channels listen to.
+  // Dispatches 'cx-return' immediately so pages wake up fast, then does auth
+  // recovery and client rebuild asynchronously if needed.
   useEffect(() => {
     const hiddenAtRef = { current: null as number | null }
     let isRecovering = false
+    const REBUILD_THRESHOLD_MS = 5 * 60 * 1000
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
@@ -287,6 +288,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isRecovering) return
       isRecovering = true
 
+      // Wake the app immediately. Dependent pages can refresh right away,
+      // while auth recovery continues in the background.
+      window.dispatchEvent(new CustomEvent('cx-return'))
+
       const doRecovery = async () => {
         try {
           const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
@@ -297,12 +302,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
             if (isMounted.current) { setUser(session.user); setSession(session) }
           }
-          if (hiddenDuration > 30000) {
+          if (hiddenDuration > REBUILD_THRESHOLD_MS) {
             try { rebuildClient(); subscribeToAuthRef.current() } catch {}
           }
-        } catch {} finally {
+        } catch {
+          // Ignore recovery failures here; the app should remain responsive.
+        } finally {
           isRecovering = false
-          window.dispatchEvent(new CustomEvent('cx-return'))
         }
       }
 
