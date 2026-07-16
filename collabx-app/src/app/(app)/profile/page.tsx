@@ -16,6 +16,7 @@ import MediaViewer from '@/components/MediaViewer'
 import { isVideoUrl } from '@/components/MediaViewer'
 import type { MediaItem } from '@/components/MediaViewer'
 import { DollarSign, LayoutDashboard, CalendarDays, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
+import VerifiedBadge from '@/components/VerifiedBadge'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -164,9 +165,72 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
   )
 }
 
+// ─── Saved Reels Grid ──────────────────────────────────────────────────────────
+
+function SavedReelsGrid({ userId }: { userId: string }) {
+  const [savedReels, setSavedReels] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(true)
+    ;(supabase as any)
+      .from('saved_reels')
+      .select('reel_id, reels:reel_id(id, video_url, thumbnail_url, caption)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .then(({ data }: any) => {
+        setSavedReels((data ?? []).map((r: any) => r.reels).filter(Boolean))
+        setLoading(false)
+      }, () => { setLoading(false) })
+  }, [userId])
+
+  if (loading) {
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="skeleton" style={{ aspectRatio: '1' }} />
+        ))}
+      </div>
+    )
+  }
+
+  if (savedReels.length === 0) {
+    return (
+      <div style={{ padding: '48px 20px', textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
+          No saved reels yet
+        </p>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          Tap the bookmark icon on any reel to save it here.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
+      {savedReels.map((reel: any) => (
+        <div key={reel.id} style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>
+          </div>
+          {reel.thumbnail_url && (
+            <img
+              src={reel.thumbnail_url}
+              alt=""
+              loading="lazy"
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ─── Main page ─────────────────────────────────────────────────────────────────
 
-type ContentTab = 'cards' | 'reels' | 'tagged'
+type ContentTab = 'reels' | 'cards' | 'saved'
 
 export default function MyProfilePage() {
   const { user, profile, loading, refreshProfile, signOut } = useAuth()
@@ -176,7 +240,7 @@ export default function MyProfilePage() {
   const [bio,          setBio]          = useState<string | null>(null)
   const [bioExpanded,  setBioExpanded]  = useState(false)
   const [cxVerified,   setCxVerified]   = useState(false)
-  const [contentTab,   setContentTab]   = useState<ContentTab>('cards')
+  const [contentTab,   setContentTab]   = useState<ContentTab>('reels')
   const avatarFileRef  = useRef<HTMLInputElement>(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
 
@@ -199,6 +263,8 @@ export default function MyProfilePage() {
   const [likesCount,    setLikesCount]    = useState(0)
   const [postsCount,    setPostsCount]    = useState(0)
   const [reelsCount,    setReelsCount]    = useState(0)
+  const [likesTotal,    setLikesTotal]    = useState(0)
+  const [viewsTotal,    setViewsTotal]    = useState(0)
   const [reelsList,     setReelsList]     = useState<{ id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]>([])
   const [reelFile,       setReelFile]       = useState<File | null>(null)
   const [reelPreviewUrl, setReelPreviewUrl] = useState<string | null>(null)
@@ -358,6 +424,7 @@ export default function MyProfilePage() {
     reelsList: { id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]
     hasStories: boolean; rtagsCount: number; rosterCount: number; likesCount: number
     cardUrls: string[]; previewUrls: string[]; vaultUrls: string[]; postsCount: number; unlockPrice: string
+    likesTotal: number; viewsTotal: number
   }>('cx_profile_cache', async () => {
     if (!user || !profile) return null
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
@@ -368,7 +435,7 @@ export default function MyProfilePage() {
           qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
           qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 'profile.fans'),
           qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 'profile.following'),
-          qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
+          qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
           qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
           qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
           qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
@@ -382,12 +449,16 @@ export default function MyProfilePage() {
       const vUrls = creatorUser && profileData ? toArr(profileData.exclusive_content_urls) : Array(6).fill('')
       const postsCount = creatorUser && Array.isArray(profileData?.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0
       const unlockPrice = (creatorUser && profileData?.content_unlock_price) ? String(profileData.content_unlock_price) : '9.99'
+      const reelRows = (reelsRes.data as any[]) ?? []
+      const likesTotal = reelRows.reduce((s: number, r: any) => s + (r.like_count ?? 0), 0)
+      const viewsTotal = reelRows.reduce((s: number, r: any) => s + (r.views ?? 0), 0)
       return {
         tokenBalance, fansCount: (fansRes as any).count ?? 0, followingCount: (followingRes as any).count ?? 0,
-        reelsCount: (reelsRes as any).count ?? 0, reelsList: (reelsRes.data as any[]) ?? [],
+        reelsCount: (reelsRes as any).count ?? 0, reelsList: reelRows,
         hasStories: ((storiesRes as any).count ?? 0) > 0, rtagsCount: (reelTagsRes as any).count ?? 0,
         rosterCount: (followingRes as any).count ?? 0, likesCount: (likesRes as any).count ?? 0,
         cardUrls: cUrls, previewUrls: pUrls, vaultUrls: vUrls, postsCount, unlockPrice,
+        likesTotal, viewsTotal,
       }
     } catch { return null }
   })
@@ -400,6 +471,7 @@ export default function MyProfilePage() {
     if (creatorUser) {
       setFansCount(d.fansCount); setFollowingCount(d.followingCount); setReelsCount(d.reelsCount)
       setReelsList(d.reelsList); setHasStories(d.hasStories); setRtagsCount(d.rtagsCount)
+      setLikesTotal(d.likesTotal ?? 0); setViewsTotal(d.viewsTotal ?? 0)
       const hydrate = (arr: string[], ref: MutableRefObject<string[]>, setUrls: Dispatch<SetStateAction<string[]>>, setStatus: Dispatch<SetStateAction<SlotStatus[]>>) => {
         ref.current = arr; setUrls(arr); setStatus(arr.map(u => (u ? 'done' : 'idle') as SlotStatus))
       }
@@ -856,7 +928,7 @@ export default function MyProfilePage() {
 
   const handleMultiFiles = (section: 'cards' | 'preview' | 'vault', files: FileList, urlsRef: MutableRefObject<string[]>, status: SlotStatus[]) => {
     const emptyIndices = urlsRef.current.map((url, i) => (!url && status[i] !== 'uploading') ? i : -1).filter(i => i >= 0)
-    if (section === 'cards' && emptyIndices.length === 0) { showToastMsg('Maximum 6 cards'); return }
+    if (section === 'cards' && emptyIndices.length === 0) { showToastMsg('Delete a card first (max 6)'); return }
     Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
   }
 
@@ -1281,30 +1353,24 @@ export default function MyProfilePage() {
             {/* Stats */}
             <div style={{ flex: 1, display: 'flex', justifyContent: 'space-around', paddingTop: '8px' }}>
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{postsCount}</div>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{reelsCount}</div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Posts</div>
               </div>
-              <button onClick={() => { loadFansList(); setShowFansSheet(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{fansCount}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Fans</div>
-              </button>
-              <button onClick={() => { loadFollowingList(); setShowFollowingSheet(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'center' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{followingCount}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Following</div>
-              </button>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{likesTotal}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Likes</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{viewsTotal}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Views</div>
+              </div>
             </div>
           </div>
 
           {/* Name + verified */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
             <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: 0 }}>{profile.display_name ?? 'Creator'}</h1>
-            {cxVerified && (
-              <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#8B0045', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg width="9" height="7" viewBox="0 0 9 7" fill="none">
-                  <path d="M1 3.5L3.5 6L8 1" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            )}
+            {cxVerified && <VerifiedBadge size={20} />}
           </div>
 
           {/* Bio */}
@@ -1332,9 +1398,9 @@ export default function MyProfilePage() {
         {/* Content tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', borderTop: '1px solid var(--border)' }}>
           {([
-            { key: 'cards' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg> },
             { key: 'reels' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg> },
-            { key: 'tagged' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> },
+            { key: 'cards' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg> },
+            { key: 'saved' as ContentTab, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> },
           ]).map(({ key, icon }) => (
             <button key={key} onClick={() => setContentTab(key)}
               style={{ flex: 1, padding: '10px 4px', background: 'none', border: 'none', cursor: 'pointer', color: contentTab === key ? 'var(--teal)' : 'var(--text-muted)', borderBottom: `2px solid ${contentTab === key ? 'var(--teal)' : 'transparent'}`, marginBottom: '-1px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'color .15s, border-color .15s' }}>
@@ -1445,16 +1511,9 @@ export default function MyProfilePage() {
           </>
         )}
 
-        {/* Tagged tab */}
-        {contentTab === 'tagged' && (
-          <div style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
-              {rtagsCount > 0 ? `${rtagsCount} tag${rtagsCount !== 1 ? 's' : ''}` : 'No tags yet'}
-            </p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-              {rtagsCount > 0 ? 'Tagged content coming soon.' : 'Content you are tagged in appears here.'}
-            </p>
-          </div>
+        {/* Saved tab */}
+        {contentTab === 'saved' && (
+          <SavedReelsGrid userId={user!.id} />
         )}
 
       </div>

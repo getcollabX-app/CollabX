@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
+import VerifiedBadge from '@/components/VerifiedBadge'
 
 const CITY_DATA = [
   { name: 'All Cities', aliases: ['all'] },
@@ -307,7 +308,7 @@ export default function BrowsePage() {
                         </div>
                         <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>
                           {isBoosted && <span style={{ background: 'rgba(245,158,11,0.15)', backdropFilter: 'blur(8px)', color: '#F59E0B', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(245,158,11,0.3)', fontFamily: 'Space Grotesk, sans-serif' }}>⚡ Boosted</span>}
-                          {isVerified && <span style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', color: '#fff', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.2)', fontFamily: 'Space Grotesk, sans-serif' }}>Verified</span>}
+                          {isVerified && <VerifiedBadge size={14} />}
                           {creator.accept_bookings && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 5px rgba(74,222,128,0.7)', display: 'inline-block', flexShrink: 0 }} />}
                         </div>
                         <button onClick={e => { e.stopPropagation(); toggleFav(creator.id) }} style={{ position: 'absolute', top: '8px', right: '8px', width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(0,0,0,0.45)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', cursor: 'pointer', color: isFav ? '#F87171' : '#fff' }}>

@@ -9,6 +9,7 @@ import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import { REEL_GIFT_COST } from '@/lib/coins'
 import Hls from 'hls.js'
 import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
 import type { VideoMetadata, TextOverlay } from '@/components/VideoEditor'
@@ -1070,6 +1071,7 @@ export default function FeedPage() {
   const [tipAnim, setTipAnim] = useState<Record<string, number>>({})
   const [tapAnim, setTapAnim] = useState<Record<string, { playing: boolean; key: number }>>({})
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set())
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
 
   // ── Panels
   const [toast, setToast] = useState<string | null>(null)
@@ -1541,8 +1543,8 @@ export default function FeedPage() {
       if (!user) return
       if (tokenBalance <= 0) { setShowTokenPopup(true); return }
 
-      setTokenBalance(b => Math.max(0, b - 1))
-      setSessionTips(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+      setTokenBalance(b => Math.max(0, b - REEL_GIFT_COST))
+      setSessionTips(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + REEL_GIFT_COST }))
       setTipAnim(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
       const coinId = ++coinIdRef.current
       const coinX = (Math.random() * 60) - 30
@@ -1550,7 +1552,7 @@ export default function FeedPage() {
       setCoinAnimations(prev => [...prev, { id: coinId, x: coinX, y: coinY }])
       setTimeout(() => setCoinAnimations(prev => prev.filter(c => c.id !== coinId)), 1200)
 
-      pendingTipsRef.current[reel.id] = (pendingTipsRef.current[reel.id] ?? 0) + 1
+      pendingTipsRef.current[reel.id] = (pendingTipsRef.current[reel.id] ?? 0) + REEL_GIFT_COST
       clearTimeout(tipTimerRef.current[reel.id])
       tipTimerRef.current[reel.id] = setTimeout(async () => {
         const amount = pendingTipsRef.current[reel.id] ?? 0
@@ -1605,6 +1607,22 @@ export default function FeedPage() {
     },
     [user, tokenBalance],
   )
+
+  // ── Save / bookmark reel
+  const handleSave = useCallback(async (reel: FeedReel) => {
+    if (!user) return
+    const isSaved = savedIds.has(reel.id)
+    setSavedIds(prev => {
+      const next = new Set(prev)
+      if (isSaved) next.delete(reel.id); else next.add(reel.id)
+      return next
+    })
+    if (isSaved) {
+      await (supabase as any).from('saved_reels').delete().eq('user_id', user.id).eq('reel_id', reel.id).then(() => {}, () => {})
+    } else {
+      await (supabase as any).from('saved_reels').upsert({ user_id: user.id, reel_id: reel.id }, { onConflict: 'user_id,reel_id' }).then(() => {}, () => {})
+    }
+  }, [user, savedIds])
 
   // ── Video tap → play/pause toggle
   const handleVideoTap = useCallback(
@@ -2261,6 +2279,27 @@ export default function FeedPage() {
                     style={{ objectFit: 'cover', display: 'block', borderRadius: '50%' }}
                     alt=""
                   />
+                </button>
+
+                {/* Bookmark / Save */}
+                <button
+                  onClick={() => handleSave(reel)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                  aria-label={savedIds.has(reel.id) ? 'Unsave' : 'Save'}
+                >
+                  <svg
+                    width="26"
+                    height="26"
+                    viewBox="0 0 24 24"
+                    fill={savedIds.has(reel.id) ? '#fff' : 'none'}
+                    stroke="#fff"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
+                  >
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                  </svg>
                 </button>
               </div>
 

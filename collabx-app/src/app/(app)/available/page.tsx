@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import VerifiedBadge from '@/components/VerifiedBadge'
 
 export default function AvailableNowPage() {
   const { user, loading } = useAuth()
@@ -137,11 +138,7 @@ export default function AvailableNowPage() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '14px', fontWeight: 600, color: '#F2EDE6', marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                       {p?.display_name ?? 'Creator'}
-                      {p?.user_type === 'verified_creator' && (
-                        <span style={{ fontSize: '10px', fontWeight: 600, color: '#FFFFFF', background: 'rgba(255,255,255,0.1)', padding: '1px 7px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.15)' }}>
-                          Verified
-                        </span>
-                      )}
+                      {p?.user_type === 'verified_creator' && <VerifiedBadge size={16} />}
                     </div>
                     <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)' }}>
                       {p?.location ?? p?.city ?? 'Location not set'}

@@ -28,6 +28,7 @@ import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
+import { UPSWIPE_COST, COIN_PACKAGES } from '@/lib/coins'
 import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
 import VerifiedBadge from '@/components/VerifiedBadge'
@@ -158,10 +159,9 @@ export default function DiscoverPage() {
   const [matchCreatorId, setMatchCreatorId] = useState('')
   const [showInsufficientTokensModal, setShowInsufficientTokensModal] = useState(false)
   const [buyingGiftPkgId, setBuyingGiftPkgId] = useState<string | null>(null)
-  const [giftTokenPkgs, setGiftTokenPkgs] = useState<Array<{id: string; token_amount: number; price_cents: number; label: string | null}>>([
-    { id: 'pkg-sm-1', token_amount: 150, price_cents: 1999, label: null },
-    { id: 'pkg-sm-2', token_amount: 250, price_cents: 2999, label: null },
-  ])
+  const [giftTokenPkgs, setGiftTokenPkgs] = useState<Array<{id: string; token_amount: number; price_cents: number; label: string | null}>>(
+    COIN_PACKAGES.map(p => ({ ...p }))
+  )
   const [bioExpanded, setBioExpanded] = useState(false)
 
   // Filter state
@@ -506,7 +506,7 @@ export default function DiscoverPage() {
       if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s ease' }
       return
     }
-    const GIFT_TOKENS = 213
+    const GIFT_TOKENS = UPSWIPE_COST
     if (tokenBalanceRef.current < GIFT_TOKENS) {
       setShowInsufficientTokensModal(true)
       if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
@@ -1462,7 +1462,7 @@ export default function DiscoverPage() {
               {giftCreatorName}
             </p>
             <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.75)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
-              213 tokens gifted
+              {UPSWIPE_COST} tokens gifted
             </p>
           </div>
           <style>{`@keyframes giftIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }`}</style>
@@ -1545,7 +1545,7 @@ export default function DiscoverPage() {
               Not enough tokens
             </p>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5 }}>
-              You need 213 tokens to send this gift.<br />You have {tokenBalance}.
+              You need {UPSWIPE_COST} tokens to send this gift.<br />You have {tokenBalance}.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {giftTokenPkgs.map(pkg => (

@@ -46,12 +46,15 @@ export default function LikesPage() {
 
   const { data: likesCache, status: likesStatus, reload: reloadLikes } = usePageData<{ likers: Liker[]; likesAccessUntil: string | null }>('cx_likes_cache', async () => {
     if (!user) return null
-    const [likesRes, accessRes] = await Promise.all([
+    const [likesRes, accessRes, mySwipesRes] = await Promise.all([
       qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id), 'likes.swipes'),
       qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single(), 'likes.access'),
+      qt(supabase.from('swipe_likes' as any).select('swiped_id').eq('swiper_id', user.id).eq('swipe_type', 'right'), 'likes.myswipes'),
     ])
     const accessUntil: string | null = (accessRes.data as any)?.likes_access_until ?? null
+    const matchedIds = new Set(((mySwipesRes.data ?? []) as any[]).map((s: any) => s.swiped_id))
     const rows = ((likesRes.data ?? []) as Array<{ swiper_id: string; swipe_type: string; created_at: string }>)
+      .filter(r => !matchedIds.has(r.swiper_id))
     if (rows.length === 0) return { likers: [], likesAccessUntil: accessUntil }
 
     const swiperIds = rows.map(r => r.swiper_id)
@@ -193,7 +196,7 @@ export default function LikesPage() {
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px' }}>Likes You</span>
         {visibleLikers.length > 0 && (
           <span style={{
-            background: '#ef4444', color: '#fff', borderRadius: '99px',
+            background: '#9B5CF6', color: '#fff', borderRadius: '99px',
             padding: '2px 8px', fontSize: '11px', fontWeight: 600,
             fontFamily: 'Space Grotesk, sans-serif',
           }}>
@@ -210,61 +213,86 @@ export default function LikesPage() {
         </p>
       )}
 
-      {/* Locked state — blurred grid + paywall card */}
-      {!hasLikesAccess && visibleLikers.length > 0 && (
-        <div style={{ position: 'relative' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '0 12px' }}>
-            {visibleLikers.map(liker => (
-              <LikerCard key={liker.swiper_id} liker={liker} locked />
-            ))}
-          </div>
-
-          <div style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 10, padding: '16px',
-          }}>
-            <div style={{
-              background: 'var(--card)', border: '1px solid var(--border)',
-              borderRadius: '20px', padding: '28px 24px',
-              maxWidth: '280px', width: '100%', textAlign: 'center',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
-            }}>
-              <div style={{
-                width: '52px', height: '52px', borderRadius: '50%',
-                background: 'rgba(239,68,68,0.1)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                margin: '0 auto 16px',
-              }}>
-                <HeartIcon fill="#ef4444" />
+      {/* Locked state — upswipers visible + gold, regular likers blurred + paywall card */}
+      {!hasLikesAccess && visibleLikers.length > 0 && (() => {
+        const upLikers = visibleLikers.filter(l => l.swipe_type === 'up')
+        const regularLikers = visibleLikers.filter(l => l.swipe_type !== 'up')
+        return (
+          <div>
+            {/* Upswipers — unblurred, gold ring, always visible */}
+            {upLikers.length > 0 && (
+              <div style={{ padding: '0 12px 8px' }}>
+                <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', margin: '0 0 8px' }}>
+                  ★ Gifted you
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {upLikers.map(liker => (
+                    <LikerCard key={liker.swiper_id} liker={liker} locked={false} forceGoldRing />
+                  ))}
+                </div>
               </div>
-              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>
-                See who likes you
-              </p>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>
-                {visibleLikers.length} {visibleLikers.length === 1 ? 'person' : 'people'} liked your profile
-              </p>
-              <button
-                onClick={handleUnlock}
-                disabled={checkoutLoading}
-                style={{
-                  width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
-                  background: '#ef4444', color: '#fff', fontSize: '15px', fontWeight: 600,
-                  cursor: checkoutLoading ? 'not-allowed' : 'pointer',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  opacity: checkoutLoading ? 0.7 : 1,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                }}
-              >
-                {checkoutLoading && (
-                  <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />
-                )}
-                {checkoutLoading ? 'Redirecting…' : 'Unlock for $4.99'}
-              </button>
+            )}
+
+            {/* Regular likers — blurred */}
+            <div style={{ position: 'relative' }}>
+              {regularLikers.length > 0 && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', padding: '0 12px' }}>
+                  {regularLikers.map(liker => (
+                    <LikerCard key={liker.swiper_id} liker={liker} locked />
+                  ))}
+                </div>
+              )}
+
+              <div style={{
+                position: regularLikers.length > 0 ? 'absolute' : 'relative',
+                inset: regularLikers.length > 0 ? 0 : undefined,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                zIndex: 10, padding: '16px',
+                marginTop: regularLikers.length === 0 ? '8px' : undefined,
+              }}>
+                <div style={{
+                  background: 'var(--card)', border: '1px solid var(--border)',
+                  borderRadius: '20px', padding: '28px 24px',
+                  maxWidth: '280px', width: '100%', textAlign: 'center',
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+                }}>
+                  <div style={{
+                    width: '52px', height: '52px', borderRadius: '50%',
+                    background: 'rgba(155,92,246,0.1)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    margin: '0 auto 16px',
+                  }}>
+                    <HeartIcon fill="#9B5CF6" />
+                  </div>
+                  <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>
+                    See who likes you
+                  </p>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>
+                    {visibleLikers.length} {visibleLikers.length === 1 ? 'person' : 'people'} liked your profile
+                  </p>
+                  <button
+                    onClick={handleUnlock}
+                    disabled={checkoutLoading}
+                    style={{
+                      width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
+                      background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600,
+                      cursor: checkoutLoading ? 'not-allowed' : 'pointer',
+                      fontFamily: 'Space Grotesk, sans-serif',
+                      opacity: checkoutLoading ? 0.7 : 1,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                    }}
+                  >
+                    {checkoutLoading && (
+                      <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />
+                    )}
+                    {checkoutLoading ? 'Redirecting…' : 'Unlock for $4.99'}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* Unlocked grid */}
       {hasLikesAccess && visibleLikers.length > 0 && (
@@ -391,14 +419,16 @@ export default function LikesPage() {
 type LikerCardProps = {
   liker: Liker
   locked: boolean
+  forceGoldRing?: boolean
   onTap?: () => void
   onLike?: () => void
   onPass?: () => void
 }
 
-function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
+function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: LikerCardProps) {
   const img = cardImageUrl(liker.discovery_card_urls?.[0] ?? liker.avatar_url, 800, 'cover')
   const isGift = liker.swipe_type === 'up'
+  const showGold = isGift || forceGoldRing
 
   return (
     <div
@@ -406,8 +436,8 @@ function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
       style={{
         position: 'relative', borderRadius: '14px', overflow: 'hidden',
         aspectRatio: '3/4', background: 'var(--card)',
-        border: isGift ? '2px solid #f59e0b' : '2px solid transparent',
-        boxShadow: isGift ? '0 0 14px rgba(245,158,11,0.28)' : 'none',
+        border: showGold ? '2px solid #f59e0b' : '2px solid transparent',
+        boxShadow: showGold ? '0 0 14px rgba(245,158,11,0.28)' : 'none',
         cursor: locked ? 'default' : 'pointer',
       }}
     >
@@ -435,7 +465,7 @@ function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
       )}
 
       {/* Gold gift badge */}
-      {isGift && (
+      {showGold && (
         <div style={{
           position: 'absolute', top: '8px', right: '8px',
           background: '#f59e0b', borderRadius: '50%',
@@ -489,7 +519,7 @@ function LikerCard({ liker, locked, onTap, onLike, onPass }: LikerCardProps) {
               onClick={onLike}
               style={{
                 flex: 1, padding: '7px', borderRadius: '8px',
-                border: 'none', background: '#ef4444', color: '#fff',
+                border: 'none', background: '#9B5CF6', color: '#fff',
                 fontSize: '13px', cursor: 'pointer',
                 fontFamily: 'Space Grotesk, sans-serif',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',

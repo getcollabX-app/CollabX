@@ -11,7 +11,6 @@ import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import PushNudge from '@/components/PushNudge'
 
-type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 type StoryState = 'unviewed' | 'viewed' | 'none'
 
 interface RosterCreator {
@@ -40,11 +39,7 @@ function formatDayLabel(iso: string): string {
 
 const STORY_ORDER: Record<StoryState, number> = { unviewed: 0, none: 1, viewed: 2 }
 const GHOST = '#9B6FE8'
-const INBOX_TABS: { key: CreatorInboxTab; label: string }[] = [
-  { key: 'booked', label: 'Booked' },
-  { key: 'subscribed', label: 'Subscribed' },
-  { key: 'general', label: 'General' },
-]
+const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000
 
 function MessagesPage() {
   const { user, profile, loading } = useAuth()
@@ -62,9 +57,8 @@ function MessagesPage() {
   const [showTyping, setShowTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  const [bookerIds, setBookerIds] = useState<Set<string>>(new Set())
-  const [subscriberIds, setSubscriberIds] = useState<Set<string>>(new Set())
-  const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
+  const [readConvIds, setReadConvIds] = useState<Set<string>>(new Set())
+  const [showArchive, setShowArchive] = useState(false)
 
   const [rosterCreators, setRosterCreators] = useState<RosterCreator[]>([])
   const rosterCreatorIdsRef = useRef(new Set<string>())
@@ -124,15 +118,23 @@ function MessagesPage() {
         .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 'chat.profile')
       return { ...conv, otherProfile: p }
     }))
-    if (profile?.user_type === 'creator' || profile?.user_type === 'verified_creator') {
-      const [{ data: bookings }, { data: rosterRows }] = await Promise.all([
-        supabase.from('bookings').select('booker_id').eq('creator_id', user.id).neq('status', 'cancelled'),
-        supabase.from('roster').select('fan_id').eq('creator_id', user.id).eq('status', 'subscribed'),
-      ])
-      setBookerIds(new Set(bookings?.map((b: any) => b.booker_id) ?? []))
-      setSubscriberIds(new Set(rosterRows?.map((r: any) => r.fan_id) ?? []))
+    // Batch-fetch last message per conversation in one query
+    const convIds = enriched.map((c: any) => c.id)
+    const { data: lastMsgsRaw } = convIds.length > 0
+      ? await supabase.from('messages').select('conversation_id, sender_id, content, created_at')
+          .in('conversation_id', convIds).order('created_at', { ascending: false })
+      : { data: [] }
+    const lastMsgMap = new Map<string, any>()
+    for (const msg of lastMsgsRaw ?? []) {
+      if (!lastMsgMap.has((msg as any).conversation_id)) lastMsgMap.set((msg as any).conversation_id, msg)
     }
     return enriched
+      .map((c: any) => ({ ...c, lastMsg: lastMsgMap.get(c.id) ?? null }))
+      .sort((a: any, b: any) => {
+        const ta = new Date(a.lastMsg?.created_at ?? a.created_at).getTime()
+        const tb = new Date(b.lastMsg?.created_at ?? b.created_at).getTime()
+        return tb - ta
+      })
   })
 
   useEffect(() => {
@@ -333,19 +335,25 @@ function MessagesPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversations.length > 0 ? searchParams.get('creator') : null])
 
-  const filteredConversations = useMemo(() => {
-    if (!isCreator) return conversations
-    const otherId = (conv: any) => conv.otherProfile?.id
-    if (inboxTab === 'booked') return conversations.filter(c => bookerIds.has(otherId(c)))
-    if (inboxTab === 'subscribed') return conversations.filter(c => subscriberIds.has(otherId(c)))
-    return conversations.filter(c => !bookerIds.has(otherId(c)) && !subscriberIds.has(otherId(c)))
-  }, [conversations, inboxTab, isCreator, bookerIds, subscriberIds])
-
   const displayConversations = useMemo(() => {
-    if (!searchQuery) return filteredConversations
+    if (!searchQuery) return conversations
     const q = searchQuery.toLowerCase()
-    return filteredConversations.filter(c => c.otherProfile?.display_name?.toLowerCase().includes(q))
-  }, [filteredConversations, searchQuery])
+    return conversations.filter((c: any) => c.otherProfile?.display_name?.toLowerCase().includes(q))
+  }, [conversations, searchQuery])
+
+  const isUnread = (conv: any) =>
+    conv.lastMsg?.sender_id &&
+    conv.lastMsg.sender_id !== user?.id &&
+    !readConvIds.has(conv.id)
+
+  const activeConvs = displayConversations.filter((c: any) => {
+    const lastAt = new Date(c.lastMsg?.created_at ?? c.created_at).getTime()
+    return Date.now() - lastAt < THREE_WEEKS_MS
+  })
+  const archivedConvs = displayConversations.filter((c: any) => {
+    const lastAt = new Date(c.lastMsg?.created_at ?? c.created_at).getTime()
+    return Date.now() - lastAt >= THREE_WEEKS_MS
+  })
 
   const startGhostSession = useCallback(() => {
     if (!selectedConv || !user) return
@@ -448,6 +456,7 @@ function MessagesPage() {
     setMobileView('chat')
     setShowTyping(true)
     setTimeout(() => setShowTyping(false), 2200)
+    setReadConvIds(prev => new Set([...prev, conv.id]))
   }
 
   const backToList = () => {
@@ -605,29 +614,6 @@ function MessagesPage() {
       {/* Scrollable content */}
       <div style={{ paddingTop: `${contentPaddingTop}px`, paddingBottom: 'calc(var(--bottom-nav-h, 80px) + 20px)' }}>
 
-        {/* Creator inbox tabs */}
-        {isCreator && (
-          <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg)' }}>
-            {INBOX_TABS.map(({ key, label }) => (
-              <button
-                key={key}
-                onClick={() => setInboxTab(key)}
-                style={{
-                  flex: 1, padding: '9px 4px', border: 'none', cursor: 'pointer',
-                  background: 'transparent',
-                  color: inboxTab === key ? 'var(--text)' : 'var(--text-muted)',
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: inboxTab === key ? 500 : 400,
-                  fontSize: '11px', letterSpacing: '0.3px',
-                  borderBottom: inboxTab === key ? '2px solid var(--teal)' : '2px solid transparent',
-                  transition: 'all 0.15s',
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {user && <PushNudge userId={user.id} copy="Never miss a message — turn on notifications" />}
 
@@ -664,119 +650,224 @@ function MessagesPage() {
               </>
             ) : (
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
-                {isCreator && inboxTab !== 'general' ? `No ${inboxTab} conversations` : 'No conversations in this tab'}
+                No conversations match your search
               </p>
             )}
           </div>
         ) : (
-          displayConversations.map(conv => {
-            const other = conv.otherProfile
-            const isBooked = isCreator && bookerIds.has(other?.id)
-            const isSub = isCreator && subscriberIds.has(other?.id)
-            const fanTier = isCreator ? getTier((other as any)?.lifetime_spend ?? 0) : 'Member'
-            const isSwiped = swipedConvId === conv.id
-            return (
-              <div key={conv.id} style={{ position: 'relative', overflow: 'hidden' }}>
-                {/* Delete button revealed on swipe */}
-                <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
-                    style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                    </svg>
-                    Delete
-                  </button>
-                </div>
-                {/* Row content */}
-                <div
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '14px',
-                    padding: '14px 20px', cursor: 'pointer',
-                    borderBottom: '1px solid var(--border)', background: 'var(--bg)',
-                    transform: isSwiped ? 'translateX(-80px)' : 'translateX(0)',
-                    transition: 'transform 0.2s',
-                    position: 'relative', zIndex: 1,
-                  }}
-                  onClick={() => {
-                    if (swipedConvId) { setSwipedConvId(null); return }
-                    selectConversation(conv)
-                  }}
-                  onTouchStart={(e) => {
-                    touchStartXRef.current = e.touches[0].clientX
-                    touchSwipingIdRef.current = conv.id
-                    if (swipedConvId && swipedConvId !== conv.id) setSwipedConvId(null)
-                  }}
-                  onTouchMove={(e) => {
-                    if (touchSwipingIdRef.current !== conv.id) return
-                    const dx = e.touches[0].clientX - touchStartXRef.current
-                    const base = isSwiped ? -80 : 0
-                    const clamped = Math.max(-80, Math.min(0, base + dx))
-                    const el = e.currentTarget as HTMLDivElement
-                    el.style.transform = `translateX(${clamped}px)`
-                    el.style.transition = 'none'
-                  }}
-                  onTouchEnd={(e) => {
-                    if (touchSwipingIdRef.current !== conv.id) return
-                    const dx = e.changedTouches[0].clientX - touchStartXRef.current
-                    const el = e.currentTarget as HTMLDivElement
-                    el.style.transition = 'transform 0.2s'
-                    if (dx < -40) {
-                      setSwipedConvId(conv.id)
-                      el.style.transform = 'translateX(-80px)'
-                    } else if (dx > 20 && isSwiped) {
-                      setSwipedConvId(null)
-                      el.style.transform = 'translateX(0)'
-                    } else if (isSwiped) {
-                      el.style.transform = 'translateX(-80px)'
-                    } else {
-                      el.style.transform = 'translateX(0)'
-                    }
-                    touchSwipingIdRef.current = null
-                  }}
-                >
-                  <div style={{
-                    width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
-                    background: other?.avatar_url ? 'transparent' : 'var(--card)',
-                    border: other?.avatar_url ? 'none' : '1px solid var(--border)',
-                    overflow: 'hidden',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', fontWeight: 300,
-                    color: 'var(--text-muted)',
-                  }}>
-                    {other?.avatar_url ? (
-                      <img src={other.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    ) : (
-                      other?.display_name?.[0]?.toUpperCase() ?? '?'
-                    )}
+          <>
+            {activeConvs.map(conv => {
+              const other = conv.otherProfile
+              const unread = isUnread(conv)
+              const isSwiped = swipedConvId === conv.id
+              const lastContent = conv.lastMsg?.content ?? ''
+              return (
+                <div key={conv.id} style={{ position: 'relative', overflow: 'hidden' }}>
+                  {/* Delete button revealed on swipe */}
+                  <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
+                      style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                      </svg>
+                      Delete
+                    </button>
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '15px', fontWeight: 400, color: 'var(--text)', fontFamily: 'Georgia, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px' }}>
-                        {other?.display_name ?? 'Unknown'}
-                      </span>
-                      {isBooked && (
-                        <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(34,197,94,0.1)', color: 'var(--green)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>BOOKED</span>
-                      )}
-                      {isSub && !isBooked && (
-                        <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(155,111,232,0.1)', color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>SUB</span>
-                      )}
-                      {fanTier !== 'Member' && (
-                        <span style={{ fontSize: '9px', fontWeight: 500, padding: '2px 7px', borderRadius: '99px', background: getTierColor(fanTier), color: getTierTextColor(fanTier), letterSpacing: '0.06em', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>
-                          {fanTier.toUpperCase()}
-                        </span>
+                  {/* Row content */}
+                  <div
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '14px',
+                      padding: '14px 20px', cursor: 'pointer',
+                      borderBottom: '1px solid var(--border)', background: 'var(--bg)',
+                      transform: isSwiped ? 'translateX(-80px)' : 'translateX(0)',
+                      transition: 'transform 0.2s',
+                      position: 'relative', zIndex: 1,
+                    }}
+                    onClick={() => {
+                      if (swipedConvId) { setSwipedConvId(null); return }
+                      selectConversation(conv)
+                    }}
+                    onTouchStart={(e) => {
+                      touchStartXRef.current = e.touches[0].clientX
+                      touchSwipingIdRef.current = conv.id
+                      if (swipedConvId && swipedConvId !== conv.id) setSwipedConvId(null)
+                    }}
+                    onTouchMove={(e) => {
+                      if (touchSwipingIdRef.current !== conv.id) return
+                      const dx = e.touches[0].clientX - touchStartXRef.current
+                      const base = isSwiped ? -80 : 0
+                      const clamped = Math.max(-80, Math.min(0, base + dx))
+                      const el = e.currentTarget as HTMLDivElement
+                      el.style.transform = `translateX(${clamped}px)`
+                      el.style.transition = 'none'
+                    }}
+                    onTouchEnd={(e) => {
+                      if (touchSwipingIdRef.current !== conv.id) return
+                      const dx = e.changedTouches[0].clientX - touchStartXRef.current
+                      const el = e.currentTarget as HTMLDivElement
+                      el.style.transition = 'transform 0.2s'
+                      if (dx < -40) {
+                        setSwipedConvId(conv.id)
+                        el.style.transform = 'translateX(-80px)'
+                      } else if (dx > 20 && isSwiped) {
+                        setSwipedConvId(null)
+                        el.style.transform = 'translateX(0)'
+                      } else if (isSwiped) {
+                        el.style.transform = 'translateX(-80px)'
+                      } else {
+                        el.style.transform = 'translateX(0)'
+                      }
+                      touchSwipingIdRef.current = null
+                    }}
+                  >
+                    <div style={{ position: 'relative', flexShrink: 0 }}>
+                      <div style={{
+                        width: '48px', height: '48px', borderRadius: '50%',
+                        background: other?.avatar_url ? 'transparent' : 'var(--card)',
+                        border: other?.avatar_url ? 'none' : '1px solid var(--border)',
+                        overflow: 'hidden',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', fontWeight: 300,
+                        color: 'var(--text-muted)',
+                      }}>
+                        {other?.avatar_url ? (
+                          <img src={other.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          other?.display_name?.[0]?.toUpperCase() ?? '?'
+                        )}
+                      </div>
+                      {unread && (
+                        <div style={{ position: 'absolute', top: 0, right: 0, width: '11px', height: '11px', borderRadius: '50%', background: '#9B5CF6', border: '2px solid var(--bg)' }} />
                       )}
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to open</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ marginBottom: '3px' }}>
+                        <span style={{ fontSize: '15px', fontWeight: unread ? 600 : 400, color: 'var(--text)', fontFamily: 'Georgia, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block', maxWidth: '200px' }}>
+                          {other?.display_name ?? 'Unknown'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: unread ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px', fontWeight: unread ? 500 : 400 }}>
+                        {lastContent || 'Tap to open'}
+                      </div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
                   </div>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <polyline points="9 18 15 12 9 6"/>
-                  </svg>
                 </div>
+              )
+            })}
+            {archivedConvs.length > 0 && (
+              <div>
+                <button
+                  onClick={() => setShowArchive(v => !v)}
+                  style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.6px' }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showArchive ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                    <polyline points="6 9 12 15 18 9"/>
+                  </svg>
+                  Archive ({archivedConvs.length})
+                </button>
+                {showArchive && archivedConvs.map(conv => {
+                  const other = conv.otherProfile
+                  const isSwiped = swipedConvId === conv.id
+                  const lastContent = conv.lastMsg?.content ?? ''
+                  return (
+                    <div key={conv.id} style={{ position: 'relative', overflow: 'hidden', opacity: 0.55 }}>
+                      <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
+                          style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                          </svg>
+                          Delete
+                        </button>
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '14px',
+                          padding: '14px 20px', cursor: 'pointer',
+                          borderBottom: '1px solid var(--border)', background: 'var(--bg)',
+                          transform: isSwiped ? 'translateX(-80px)' : 'translateX(0)',
+                          transition: 'transform 0.2s',
+                          position: 'relative', zIndex: 1,
+                        }}
+                        onClick={() => {
+                          if (swipedConvId) { setSwipedConvId(null); return }
+                          selectConversation(conv)
+                        }}
+                        onTouchStart={(e) => {
+                          touchStartXRef.current = e.touches[0].clientX
+                          touchSwipingIdRef.current = conv.id
+                          if (swipedConvId && swipedConvId !== conv.id) setSwipedConvId(null)
+                        }}
+                        onTouchMove={(e) => {
+                          if (touchSwipingIdRef.current !== conv.id) return
+                          const dx = e.touches[0].clientX - touchStartXRef.current
+                          const base = isSwiped ? -80 : 0
+                          const clamped = Math.max(-80, Math.min(0, base + dx))
+                          const el = e.currentTarget as HTMLDivElement
+                          el.style.transform = `translateX(${clamped}px)`
+                          el.style.transition = 'none'
+                        }}
+                        onTouchEnd={(e) => {
+                          if (touchSwipingIdRef.current !== conv.id) return
+                          const dx = e.changedTouches[0].clientX - touchStartXRef.current
+                          const el = e.currentTarget as HTMLDivElement
+                          el.style.transition = 'transform 0.2s'
+                          if (dx < -40) {
+                            setSwipedConvId(conv.id)
+                            el.style.transform = 'translateX(-80px)'
+                          } else if (dx > 20 && isSwiped) {
+                            setSwipedConvId(null)
+                            el.style.transform = 'translateX(0)'
+                          } else if (isSwiped) {
+                            el.style.transform = 'translateX(-80px)'
+                          } else {
+                            el.style.transform = 'translateX(0)'
+                          }
+                          touchSwipingIdRef.current = null
+                        }}
+                      >
+                        <div style={{
+                          width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
+                          background: other?.avatar_url ? 'transparent' : 'var(--card)',
+                          border: other?.avatar_url ? 'none' : '1px solid var(--border)',
+                          overflow: 'hidden',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', fontWeight: 300,
+                          color: 'var(--text-muted)',
+                        }}>
+                          {other?.avatar_url ? (
+                            <img src={other.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            other?.display_name?.[0]?.toUpperCase() ?? '?'
+                          )}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ marginBottom: '3px' }}>
+                            <span style={{ fontSize: '15px', fontWeight: 400, color: 'var(--text)', fontFamily: 'Georgia, serif', fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block', maxWidth: '200px' }}>
+                              {other?.display_name ?? 'Unknown'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px' }}>
+                            {lastContent || 'Tap to open'}
+                          </div>
+                        </div>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                          <polyline points="9 18 15 12 9 6"/>
+                        </svg>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-            )
-          })
+            )}
+          </>
         )}
       </div>
 

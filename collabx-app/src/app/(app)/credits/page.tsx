@@ -5,14 +5,11 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
+import { COIN_PACKAGES } from '@/lib/coins'
 
 type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
 
-const FALLBACK_PKGS: TokenPkg[] = [
-  { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
-  { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
-  { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
-]
+const FALLBACK_PKGS: TokenPkg[] = COIN_PACKAGES.map(p => ({ ...p }))
 
 export default function CreditsPage() {
   const router = useRouter()
