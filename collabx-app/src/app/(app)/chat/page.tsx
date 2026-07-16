@@ -987,7 +987,7 @@ function MessagesPage() {
                         </div>
                       )}
                       {msg.content ? (
-                        <div style={{
+                        <div className="cx-msg" style={{
                           padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
                           background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
                           color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
@@ -1000,7 +1000,7 @@ function MessagesPage() {
                       ) : null}
                     </div>
                   ) : (
-                    <div style={{
+                    <div className="cx-msg" style={{
                       maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
                       background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
                       color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
