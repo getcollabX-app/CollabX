@@ -894,7 +894,7 @@ function MessagesPage() {
 
       {/* Chat pane overlay */}
       {mobileView === 'chat' && selectedConv && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(60px + env(safe-area-inset-bottom))' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)', display: 'flex', flexDirection: 'column', paddingBottom: 'var(--bottom-nav-h)' }}>
           {/* Header */}
           <div
             onClick={() => router.push(`/profile/${selectedConv.otherProfile?.id}`)}

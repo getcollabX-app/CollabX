@@ -174,12 +174,13 @@ export default function StudioSignupPage() {
 
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={loading || !companyName.trim() || !email.trim() || !password || !intendedUse.trim()}
             style={{
               width: '100%', padding: '13px', borderRadius: '10px', fontSize: '14px',
-              fontWeight: 600, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+              fontWeight: 600, border: 'none',
+              cursor: (loading || !companyName.trim() || !email.trim() || !password || !intendedUse.trim()) ? 'not-allowed' : 'pointer',
               background: '#FFFFFF', color: '#0A0908',
-              opacity: loading ? 0.6 : 1,
+              opacity: (loading || !companyName.trim() || !email.trim() || !password || !intendedUse.trim()) ? 0.4 : 1,
               fontFamily: 'Space Grotesk, sans-serif',
             }}
           >

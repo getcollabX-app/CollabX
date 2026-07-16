@@ -2354,7 +2354,7 @@ export default function FeedPage() {
         <div
           style={{
             position: 'fixed',
-            bottom: 'calc(80px + env(safe-area-inset-bottom))',
+            bottom: 'calc(var(--bottom-nav-h) + 20px)',
             left: '50%',
             transform: 'translateX(-50%)',
             background: 'rgba(0,0,0,0.82)',
@@ -2432,7 +2432,7 @@ export default function FeedPage() {
       {showPushPrompt && (
         <div style={{
           position: 'fixed',
-          bottom: 'calc(80px + env(safe-area-inset-bottom))',
+          bottom: 'calc(var(--bottom-nav-h) + 20px)',
           left: '16px', right: '16px',
           zIndex: 600,
           background: 'var(--card)',

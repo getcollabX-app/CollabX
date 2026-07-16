@@ -115,7 +115,7 @@ function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose
       <div
         onTouchStart={e => { startYRef.current = e.touches[0].clientY }}
         onTouchMove={e => { if (e.touches[0].clientY - startYRef.current > 80) onClose() }}
-        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'calc(64px + env(safe-area-inset-bottom))' }}
+        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'calc(var(--bottom-nav-h) + 4px)' }}
       >
         <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '12px auto 8px' }} />
         <button onClick={onClose} style={{ position: 'absolute', top: '12px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer', padding: '0', lineHeight: 1 }}>×</button>
@@ -1109,7 +1109,7 @@ export default function MyProfilePage() {
         style={{
           position: 'relative', zIndex: 1, background: 'var(--card)',
           borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none',
-          paddingBottom: 'calc(64px + env(safe-area-inset-bottom))',
+          paddingBottom: 'calc(var(--bottom-nav-h) + 4px)',
           overflowY: 'auto', overflowX: 'hidden', maxHeight: '85vh',
           WebkitOverflowScrolling: 'touch',
         } as React.CSSProperties}
@@ -1246,7 +1246,7 @@ export default function MyProfilePage() {
 
   if (!isCreator) {
     return (
-      <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: '80px' }}>
+      <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
         {topBar}
         <div style={{ maxWidth: '480px', margin: '0 auto', padding: '20px 16px' }}>
 
@@ -1282,7 +1282,7 @@ export default function MyProfilePage() {
 
         {showRosterSheet && (
           <BottomSheet onClose={() => setShowRosterSheet(false)}>
-            <div style={{ padding: '8px 0 0', maxHeight: 'calc(100dvh - 120px - env(safe-area-inset-bottom))', overflowY: 'auto', paddingBottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
+            <div style={{ padding: '8px 0 0', maxHeight: 'calc(100dvh - 120px - env(safe-area-inset-bottom))', overflowY: 'auto', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
               <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Your Roster</p>
               {rosterList.length === 0
                 ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>No creators yet</p>
@@ -1315,7 +1315,7 @@ export default function MyProfilePage() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: '80px' }}>
+    <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
       {topBar}
 
       <div style={{ maxWidth: '480px', margin: '0 auto' }}>
@@ -1801,7 +1801,7 @@ function TokenShopSheet({
         onClick={e => e.stopPropagation()}
         onTouchStart={e => { shopStartYRef.current = e.touches[0].clientY }}
         onTouchMove={e => { if (e.touches[0].clientY - shopStartYRef.current > 80) onClose() }}
-        style={{ width: '100%', maxWidth: '480px', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', paddingBottom: 'calc(64px + env(safe-area-inset-bottom))', maxHeight: '80dvh', overflowY: 'auto' }}
+        style={{ width: '100%', maxWidth: '480px', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px', paddingBottom: 'calc(var(--bottom-nav-h) + 4px)', maxHeight: '80dvh', overflowY: 'auto' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Buy Tokens</span>
@@ -2104,7 +2104,7 @@ function StoryCreatorPanel({
 
       {/* Bottom bar */}
       <div style={{
-        paddingBottom: 'calc(64px + env(safe-area-inset-bottom))',
+        paddingBottom: 'calc(var(--bottom-nav-h) + 4px)',
         paddingTop: '16px', paddingLeft: '24px', paddingRight: '24px',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '32px',
         background: 'rgba(0,0,0,0.5)',

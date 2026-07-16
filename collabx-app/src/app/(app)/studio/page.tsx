@@ -34,7 +34,7 @@ export default function StudioPage() {
 
     const { data: rpcData, error: rpcErr } = await supabase.rpc('get_weighted_creators')
     if (!rpcErr && rpcData) {
-      setCreators((rpcData as any[]).map(row => ({
+      setCreators((rpcData as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
         id: row.listing_id,
         profile_id: row.profile_id,
         categories: row.categories,
@@ -57,7 +57,7 @@ export default function StudioPage() {
       .order('is_boosted', { ascending: false })
       .order('created_at', { ascending: false })
     if (error) { setFetchError(true); setFetching(false); return }
-    setCreators(((data ?? []) as any[]).map(row => ({
+    setCreators(((data ?? []) as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
       id: row.id,
       profile_id: row.profile_id,
       categories: row.categories,
@@ -98,7 +98,7 @@ export default function StudioPage() {
 
   return (
     <div className="page-root" style={{ background: 'var(--bg)' }}>
-      <div style={{ paddingBottom: '80px' }}>
+      <div style={{ paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px' }}>
 
           <div style={{ marginBottom: '20px' }}>

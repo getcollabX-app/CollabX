@@ -184,7 +184,7 @@ export default function ManageCardsPage() {
       </div>
 
       {/* Content */}
-      <div style={{ paddingTop: '72px', paddingBottom: '32px', maxWidth: '480px', margin: '0 auto', padding: '72px 16px 80px' }}>
+      <div style={{ paddingTop: '72px', paddingBottom: '32px', maxWidth: '480px', margin: '0 auto', padding: `72px 16px calc(var(--bottom-nav-h) + 20px)` }}>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.5 }}>
           Tap a slot to add photos fans see when browsing your profile. Up to 6 cards, 10MB each.
         </p>

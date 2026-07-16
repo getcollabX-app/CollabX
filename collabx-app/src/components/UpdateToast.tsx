@@ -26,7 +26,7 @@ export default function UpdateToast() {
   return (
     <div style={{
       position: 'fixed',
-      bottom: 'calc(70px + env(safe-area-inset-bottom))',
+      bottom: 'calc(var(--bottom-nav-h) + 10px)',
       left: '50%',
       transform: 'translateX(-50%)',
       zIndex: 9999,

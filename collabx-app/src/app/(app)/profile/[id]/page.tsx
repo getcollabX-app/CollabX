@@ -468,7 +468,7 @@ function PublicProfilePage() {
   }
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: '40px' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
       {/* Top bar */}

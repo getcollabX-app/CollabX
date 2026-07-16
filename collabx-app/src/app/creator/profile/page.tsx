@@ -188,7 +188,7 @@ export default function CreatorProfileManagementPage() {
   })()
 
   return (
-    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: '80px' }}>
+    <div className="page-root" style={{ minHeight: '100vh', background: '#0A0908', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
       <div style={{ maxWidth: '760px', margin: '0 auto', padding: '24px 20px' }}>
 
         {/* Back */}
