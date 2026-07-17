@@ -108,7 +108,7 @@ export default function ManageBookingsPage() {
   }
 
   const saveCreatorFee = async () => {
-    if (!creatorFeeDraft) return
+    if (!(parseInt(creatorFeeDraft, 10) > 0)) return
     setSavingCreator(true)
     const { error } = await supabase
       .from('creator_listings')
@@ -202,31 +202,32 @@ export default function ManageBookingsPage() {
                 )}
               </div>
 
-              {/* Minimum rating — instant save on change */}
-              <div style={{ marginBottom: creatorFeeEditing ? '20px' : '0' }}>
-                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
-                  Minimum rating required
-                </p>
-                <StarRating value={creatorMinRating} onChange={saveMinRating} />
-              </div>
-
-              {/* Save — visible only while editing the fee; locking IS the confirmation */}
+              {/* Save — immediately below fee input; locking IS the confirmation */}
               {creatorFeeEditing && (
                 <button
                   type="button"
                   onClick={saveCreatorFee}
-                  disabled={savingCreator || !creatorFeeDraft}
+                  disabled={savingCreator || !(parseInt(creatorFeeDraft, 10) > 0)}
                   style={{
                     width: '100%', padding: '13px', borderRadius: '10px', border: 'none',
                     background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500,
-                    cursor: (savingCreator || !creatorFeeDraft) ? 'not-allowed' : 'pointer',
+                    cursor: (savingCreator || !(parseInt(creatorFeeDraft, 10) > 0)) ? 'not-allowed' : 'pointer',
                     fontFamily: 'Space Grotesk, sans-serif',
-                    opacity: (savingCreator || !creatorFeeDraft) ? 0.5 : 1,
+                    marginTop: '10px',
+                    opacity: (savingCreator || !(parseInt(creatorFeeDraft, 10) > 0)) ? 0.5 : 1,
                   }}
                 >
                   {savingCreator ? 'Saving…' : 'Save'}
                 </button>
               )}
+
+              {/* Minimum rating — instant save on change */}
+              <div style={{ marginTop: '20px' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                  Minimum rating required
+                </p>
+                <StarRating value={creatorMinRating} onChange={saveMinRating} />
+              </div>
             </>
           )}
         </div>
