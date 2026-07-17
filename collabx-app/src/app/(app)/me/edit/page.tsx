@@ -132,7 +132,6 @@ export default function EditInfoPage() {
       const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`
       await supabase.from('profiles').update({ avatar_url: publicUrl } as any).eq('id', user.id)
       setAvatarUrl(publicUrl)
-      showToast('Photo updated')
     } catch (err: any) {
       console.error('avatar upload error:', err)
       showToast('Upload failed')
@@ -170,7 +169,6 @@ export default function EditInfoPage() {
 
     setSaving(false)
     if (profileErr || listingErr) showToast('Something went wrong')
-    else showToast('Changes saved')
   }
 
   if (loading || fetching) return (
@@ -300,7 +298,7 @@ export default function EditInfoPage() {
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
       )}
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>

@@ -1,25 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 
-// ── Types ──────────────────────────────────────────────────────────────────────
-
 type RateEntry = { duration: string; amount: string }
-
-// ── Constants ──────────────────────────────────────────────────────────────────
-
-const DURATIONS = ['½hr', 'hr', 'day', 'night']
-
-const AMOUNT_ITEMS: string[] = []
-const AMOUNT_LABELS: string[] = []
-for (let v = 0; v <= 500; v += 25) { AMOUNT_ITEMS.push(String(v)); AMOUNT_LABELS.push(`$${v}`) }
-for (let v = 550; v <= 2000; v += 50) { AMOUNT_ITEMS.push(String(v)); AMOUNT_LABELS.push(`$${v}`) }
-for (let v = 2100; v <= 5000; v += 100) { AMOUNT_ITEMS.push(String(v)); AMOUNT_LABELS.push(`$${v}`) }
-
-// ── Toggle ─────────────────────────────────────────────────────────────────────
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -28,77 +14,6 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
     </button>
   )
 }
-
-// ── DrumPicker (copied exactly from setup/page.tsx) ────────────────────────────
-
-function DrumPicker({ items, labels, value, onChange }: {
-  items: string[]
-  labels?: string[]
-  value: string
-  onChange: (val: string) => void
-}) {
-  const ITEM_H = 36
-  const selIdx = Math.max(0, items.indexOf(value))
-  const [dragging, setDragging] = useState(false)
-  const [rawOffset, setRawOffset] = useState(0)
-  const startYRef = useRef(0)
-  const startIdxRef = useRef(0)
-
-  const clampIdx = (n: number) => Math.max(0, Math.min(items.length - 1, n))
-
-  const onStart = (y: number) => {
-    startYRef.current = y
-    startIdxRef.current = selIdx
-    setRawOffset(0)
-    setDragging(true)
-  }
-  const onMove = (y: number) => {
-    if (!dragging) return
-    setRawOffset(y - startYRef.current)
-  }
-  const onEnd = (y: number) => {
-    if (!dragging) return
-    setDragging(false)
-    const steps = -Math.round((y - startYRef.current) / ITEM_H)
-    onChange(items[clampIdx(startIdxRef.current + steps)])
-    setRawOffset(0)
-  }
-
-  const ty = (2 - selIdx) * ITEM_H + rawOffset
-  const liveIdx = selIdx - rawOffset / ITEM_H
-
-  return (
-    <div
-      style={{ height: `${ITEM_H * 5}px`, overflow: 'hidden', position: 'relative', userSelect: 'none', touchAction: 'none', cursor: 'grab' }}
-      onTouchStart={e => onStart(e.touches[0].clientY)}
-      onTouchMove={e => { e.preventDefault(); onMove(e.touches[0].clientY) }}
-      onTouchEnd={e => onEnd(e.changedTouches[0].clientY)}
-      onMouseDown={e => { e.preventDefault(); onStart(e.clientY) }}
-      onMouseMove={e => { if (dragging) onMove(e.clientY) }}
-      onMouseUp={e => onEnd(e.clientY)}
-      onMouseLeave={e => { if (dragging) onEnd(e.clientY) }}
-    >
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: `${ITEM_H * 2}px`, background: 'linear-gradient(to bottom, var(--bg), transparent)', zIndex: 2, pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${ITEM_H * 2}px`, background: 'linear-gradient(to top, var(--bg), transparent)', zIndex: 2, pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', top: `${ITEM_H * 2}px`, left: 0, right: 0, height: `${ITEM_H}px`, borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', zIndex: 1, pointerEvents: 'none' }} />
-      <div style={{ transform: `translateY(${ty}px)`, transition: dragging ? 'none' : 'transform 0.2s ease' }}>
-        {items.map((item, i) => {
-          const dist = Math.abs(i - liveIdx)
-          let fSize = 13, op = 0.3, col = 'var(--text-muted)'
-          if (dist < 0.5) { fSize = 20; op = 1; col = 'var(--text)' }
-          else if (dist < 1.5) { fSize = 16; op = 0.6 }
-          return (
-            <div key={item} style={{ height: `${ITEM_H}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fSize, color: col, opacity: op, fontFamily: 'Space Grotesk, sans-serif', transition: dragging ? 'none' : 'font-size 0.15s, opacity 0.15s' }}>
-              {labels ? labels[i] : item}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-// ── StarRating ─────────────────────────────────────────────────────────────────
 
 function StarRating({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   return (
@@ -115,158 +30,31 @@ function StarRating({ value, onChange }: { value: number | null; onChange: (v: n
   )
 }
 
-// ── BookingSection ─────────────────────────────────────────────────────────────
-
-interface SectionProps {
-  title: string
-  enabledNote: string
-  enabled: boolean
-  askForOffers: boolean
-  rates: RateEntry[]
-  minRating: number | null
-  saving: boolean
-  onToggleEnabled: () => void
-  onToggleAskOffers: () => void
-  onRatesChange: (r: RateEntry[]) => void
-  onMinRatingChange: (v: number | null) => void
-  onSave: () => void
-}
-
-function BookingSection({ title, enabledNote, enabled, askForOffers, rates, minRating, saving, onToggleEnabled, onToggleAskOffers, onRatesChange, onMinRatingChange, onSave }: SectionProps) {
-  const usedDurations = rates.map(r => r.duration).filter(Boolean)
-  const allUsed = DURATIONS.every(d => usedDurations.includes(d))
-  const canAddRate = !allUsed && rates.length < 4
-
-  return (
-    <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px', marginBottom: '12px' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '16px', color: 'var(--text)' }}>{title}</span>
-        <Toggle on={enabled} onToggle={onToggleEnabled} />
-      </div>
-
-      {!enabled ? (
-        <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
-          Not accepting {enabledNote} bookings
-        </p>
-      ) : (
-        <>
-          {/* Ask for offers */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', marginBottom: '16px' }}>
-            <input
-              type="checkbox"
-              checked={askForOffers}
-              onChange={() => onToggleAskOffers()}
-              style={{ width: '16px', height: '16px', accentColor: 'var(--teal)', flexShrink: 0 }}
-            />
-            <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Ask for offers</span>
-          </label>
-
-          {askForOffers && (
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '-8px 0 16px 26px' }}>
-              Bookers will submit their own offer
-            </p>
-          )}
-
-          {/* Fee entries — dims when ask_for_offers is checked */}
-          <div style={{ opacity: askForOffers ? 0.4 : 1, pointerEvents: askForOffers ? 'none' : 'auto', transition: 'opacity .2s', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
-              {rates.map((entry, i) => {
-                const otherUsed = rates.filter((_, j) => j !== i).map(r => r.duration).filter(Boolean)
-                const availableDurations = DURATIONS.filter(d => !otherUsed.includes(d))
-                return (
-                  <div key={i} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', flex: 1 }}>
-                        {availableDurations.map(d => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => {
-                              const next = [...rates]
-                              next[i] = { ...next[i], duration: d }
-                              onRatesChange(next)
-                            }}
-                            style={{ padding: '5px 12px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${entry.duration === d ? 'var(--teal)' : 'var(--border)'}`, background: entry.duration === d ? 'rgba(192,132,252,0.12)' : 'transparent', color: entry.duration === d ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}
-                          >{d}</button>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onRatesChange(rates.filter((_, j) => j !== i))}
-                        style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer', padding: '0 2px', lineHeight: 1, marginLeft: '8px', flexShrink: 0 }}
-                      >×</button>
-                    </div>
-                    <DrumPicker
-                      items={AMOUNT_ITEMS}
-                      labels={AMOUNT_LABELS}
-                      value={entry.amount || '0'}
-                      onChange={v => {
-                        const next = [...rates]
-                        next[i] = { ...next[i], amount: v }
-                        onRatesChange(next)
-                      }}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-            {canAddRate && (
-              <button
-                type="button"
-                onClick={() => onRatesChange([...rates, { duration: '', amount: '0' }])}
-                style={{ padding: '8px 16px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}
-              >+ Add rate</button>
-            )}
-          </div>
-
-          {/* Minimum rating */}
-          <div style={{ marginBottom: '20px' }}>
-            <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Minimum rating required</p>
-            <StarRating value={minRating} onChange={onMinRatingChange} />
-          </div>
-
-          {/* Save */}
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={saving}
-            style={{ width: '100%', padding: '13px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: saving ? 0.6 : 1 }}
-          >{saving ? 'Saving…' : 'Save'}</button>
-        </>
-      )}
-    </div>
-  )
-}
-
-// ── Page ───────────────────────────────────────────────────────────────────────
-
 export default function ManageBookingsPage() {
   const router = useRouter()
   const { user, profile, loading } = useAuth()
 
+  // ── Hidden segments (Agencies + Fan Meetups) — loaded and preserved but not rendered ──
+  // Hiding these is a UI scope change only; all columns and data remain intact.
   const [agencyEnabled, setAgencyEnabled] = useState(false)
   const [askForOffersAgency, setAskForOffersAgency] = useState(false)
   const [agencyRates, setAgencyRates] = useState<RateEntry[]>([])
   const [agencyMinRating, setAgencyMinRating] = useState<number | null>(null)
-
   const [fanEnabled, setFanEnabled] = useState(false)
   const [askForOffersFans, setAskForOffersFans] = useState(false)
   const [fanRates, setFanRates] = useState<RateEntry[]>([])
   const [fanMinRating, setFanMinRating] = useState<number | null>(null)
 
+  // ── Creator-to-creator (the only rendered segment) ────────────────────────────
   const [creatorEnabled, setCreatorEnabled] = useState(false)
-  const [askForOffersCreators, setAskForOffersCreators] = useState(false)
-  const [creatorRates, setCreatorRates] = useState<RateEntry[]>([])
+  const [creatorFee, setCreatorFee] = useState('')          // persisted / locked display value
+  const [creatorFeeDraft, setCreatorFeeDraft] = useState('')  // working value while editing
+  const [creatorFeeEditing, setCreatorFeeEditing] = useState(false)
   const [creatorMinRating, setCreatorMinRating] = useState<number | null>(null)
 
   const [ratesRosterOnly, setRatesRosterOnly] = useState(false)
-
   const [fetching, setFetching] = useState(true)
-  const [savingAgency, setSavingAgency] = useState(false)
-  const [savingFan, setSavingFan] = useState(false)
   const [savingCreator, setSavingCreator] = useState(false)
-  const [toast, setToast] = useState('')
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -291,26 +79,27 @@ export default function ManageBookingsPage() {
 
     if (data) {
       const d = data as any
+      // Hidden segment state — loaded so data round-trips intact on any future save
       setAgencyEnabled(d.agency_bookings_enabled ?? false)
       setFanEnabled(d.fan_meetup_bookings_enabled ?? false)
-      setCreatorEnabled(d.creator_bookings_enabled ?? false)
       setAskForOffersAgency(d.ask_for_offers_agency ?? false)
       setAskForOffersFans(d.ask_for_offers_fans ?? false)
-      setAskForOffersCreators(d.ask_for_offers_creators ?? false)
       setAgencyRates(Array.isArray(d.agency_rates) ? d.agency_rates : [])
       setFanRates(Array.isArray(d.fan_rates) ? d.fan_rates : [])
-      setCreatorRates(Array.isArray(d.creator_rates) ? d.creator_rates : [])
       setAgencyMinRating(d.agency_min_rating ?? null)
       setFanMinRating(d.fan_min_rating ?? null)
+      // Creator section
+      setCreatorEnabled(d.creator_bookings_enabled ?? false)
       setCreatorMinRating(d.creator_min_rating ?? null)
+      const fee = Array.isArray(d.creator_rates) && d.creator_rates[0]?.amount
+        ? String(d.creator_rates[0].amount)
+        : ''
+      setCreatorFee(fee)
+      setCreatorFeeDraft(fee)
+      setCreatorFeeEditing(fee === '')  // open for entry if no rate saved yet
       setRatesRosterOnly(d.rates_roster_only ?? false)
     }
     setFetching(false)
-  }
-
-  const showToast = (msg: string) => {
-    setToast(msg)
-    setTimeout(() => setToast(''), 2200)
   }
 
   const instantSave = (field: string, value: boolean) => {
@@ -318,20 +107,23 @@ export default function ManageBookingsPage() {
     Promise.race([p, new Promise((_, r) => setTimeout(() => r('timeout'), 8000))]).catch(() => {})
   }
 
-  const saveSection = async (
-    ratesField: string,
-    minRatingField: string,
-    rates: RateEntry[],
-    minRating: number | null,
-    setSaving: (v: boolean) => void
-  ) => {
-    setSaving(true)
+  const saveCreatorFee = async () => {
+    if (!creatorFeeDraft) return
+    setSavingCreator(true)
     const { error } = await supabase
       .from('creator_listings')
-      .update({ [ratesField]: rates.filter(r => r.duration), [minRatingField]: minRating } as any)
+      .update({ creator_rates: [{ duration: 'collab', amount: creatorFeeDraft }] } as any)
       .eq('profile_id', user!.id)
-    setSaving(false)
-    showToast(error ? 'Something went wrong' : 'Saved')
+    setSavingCreator(false)
+    if (!error) {
+      setCreatorFee(creatorFeeDraft)
+      setCreatorFeeEditing(false)
+    }
+  }
+
+  const saveMinRating = (val: number | null) => {
+    setCreatorMinRating(val)
+    supabase.from('creator_listings').update({ creator_min_rating: val } as any).eq('profile_id', user!.id).then(() => {})
   }
 
   if (loading || fetching) return (
@@ -353,50 +145,91 @@ export default function ManageBookingsPage() {
 
       <div style={{ maxWidth: '480px', margin: '0 auto', padding: 'calc(80px) 16px calc(var(--bottom-nav-h) + 20px)' }}>
 
-        <BookingSection
-          title="Agencies"
-          enabledNote="agency"
-          enabled={agencyEnabled}
-          askForOffers={askForOffersAgency}
-          rates={agencyRates}
-          minRating={agencyMinRating}
-          saving={savingAgency}
-          onToggleEnabled={() => { const n = !agencyEnabled; setAgencyEnabled(n); instantSave('agency_bookings_enabled', n) }}
-          onToggleAskOffers={() => { const n = !askForOffersAgency; setAskForOffersAgency(n); instantSave('ask_for_offers_agency', n) }}
-          onRatesChange={setAgencyRates}
-          onMinRatingChange={setAgencyMinRating}
-          onSave={() => saveSection('agency_rates', 'agency_min_rating', agencyRates, agencyMinRating, setSavingAgency)}
-        />
+        {/* ── Creator Collabs ──────────────────────────────────────────────────── */}
+        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px', marginBottom: '12px' }}>
 
-        <BookingSection
-          title="Fan Meetups"
-          enabledNote="fan meetup"
-          enabled={fanEnabled}
-          askForOffers={askForOffersFans}
-          rates={fanRates}
-          minRating={fanMinRating}
-          saving={savingFan}
-          onToggleEnabled={() => { const n = !fanEnabled; setFanEnabled(n); instantSave('fan_meetup_bookings_enabled', n) }}
-          onToggleAskOffers={() => { const n = !askForOffersFans; setAskForOffersFans(n); instantSave('ask_for_offers_fans', n) }}
-          onRatesChange={setFanRates}
-          onMinRatingChange={setFanMinRating}
-          onSave={() => saveSection('fan_rates', 'fan_min_rating', fanRates, fanMinRating, setSavingFan)}
-        />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '16px', color: 'var(--text)' }}>Creator Collabs</span>
+            <Toggle
+              on={creatorEnabled}
+              onToggle={() => { const n = !creatorEnabled; setCreatorEnabled(n); instantSave('creator_bookings_enabled', n) }}
+            />
+          </div>
 
-        <BookingSection
-          title="Other Creators"
-          enabledNote="creator"
-          enabled={creatorEnabled}
-          askForOffers={askForOffersCreators}
-          rates={creatorRates}
-          minRating={creatorMinRating}
-          saving={savingCreator}
-          onToggleEnabled={() => { const n = !creatorEnabled; setCreatorEnabled(n); instantSave('creator_bookings_enabled', n) }}
-          onToggleAskOffers={() => { const n = !askForOffersCreators; setAskForOffersCreators(n); instantSave('ask_for_offers_creators', n) }}
-          onRatesChange={setCreatorRates}
-          onMinRatingChange={setCreatorMinRating}
-          onSave={() => saveSection('creator_rates', 'creator_min_rating', creatorRates, creatorMinRating, setSavingCreator)}
-        />
+          {!creatorEnabled ? (
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+              Not accepting creator bookings
+            </p>
+          ) : (
+            <>
+              {/* Collab fee — text input prefixed with "$"; locks to read-only after save */}
+              <div style={{ marginBottom: '20px' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                  Collab fee
+                </p>
+
+                {creatorFeeEditing ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--bg)', border: '1px solid var(--teal)', borderRadius: '10px', padding: '10px 14px' }}>
+                    <span style={{ fontSize: '18px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>$</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="5000"
+                      inputMode="numeric"
+                      value={creatorFeeDraft}
+                      onChange={e => {
+                        const raw = e.target.value.replace(/[^0-9]/g, '')
+                        setCreatorFeeDraft(raw ? String(Math.min(5000, parseInt(raw, 10))) : '')
+                      }}
+                      placeholder="0"
+                      autoFocus
+                      style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '18px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', minWidth: 0 }}
+                    />
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 14px' }}>
+                    <span style={{ fontSize: '18px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>
+                      ${creatorFee}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setCreatorFeeDraft(creatorFee); setCreatorFeeEditing(true) }}
+                      style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, flexShrink: 0 }}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Minimum rating — instant save on change */}
+              <div style={{ marginBottom: creatorFeeEditing ? '20px' : '0' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                  Minimum rating required
+                </p>
+                <StarRating value={creatorMinRating} onChange={saveMinRating} />
+              </div>
+
+              {/* Save — visible only while editing the fee; locking IS the confirmation */}
+              {creatorFeeEditing && (
+                <button
+                  type="button"
+                  onClick={saveCreatorFee}
+                  disabled={savingCreator || !creatorFeeDraft}
+                  style={{
+                    width: '100%', padding: '13px', borderRadius: '10px', border: 'none',
+                    background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500,
+                    cursor: (savingCreator || !creatorFeeDraft) ? 'not-allowed' : 'pointer',
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    opacity: (savingCreator || !creatorFeeDraft) ? 0.5 : 1,
+                  }}
+                >
+                  {savingCreator ? 'Saving…' : 'Save'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
 
         {/* Global roster-only toggle */}
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px' }}>
@@ -411,11 +244,9 @@ export default function ManageBookingsPage() {
             />
           </div>
         </div>
-      </div>
 
-      {toast && (
-        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
-      )}
+      </div>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }

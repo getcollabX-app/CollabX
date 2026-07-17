@@ -680,7 +680,7 @@ function MessagesPage() {
                     style={{
                       display: 'flex', alignItems: 'center', gap: '14px',
                       padding: '14px 20px', cursor: 'pointer',
-                      borderBottom: '1px solid var(--border)', background: 'var(--bg)',
+                      borderBottom: '1px solid var(--border)', background: unread ? 'var(--card)' : 'var(--bg)',
                       transform: isSwiped ? 'translateX(-80px)' : 'translateX(0)',
                       transition: 'transform 0.2s',
                       position: 'relative', zIndex: 1,
@@ -738,9 +738,6 @@ function MessagesPage() {
                           other?.display_name?.[0]?.toUpperCase() ?? '?'
                         )}
                       </div>
-                      {unread && (
-                        <div style={{ position: 'absolute', top: 0, right: 0, width: '11px', height: '11px', borderRadius: '50%', background: '#9B5CF6', border: '2px solid var(--bg)' }} />
-                      )}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ marginBottom: '3px' }}>
