@@ -12,6 +12,7 @@ import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
 import MediaViewer from '@/components/MediaViewer'
 import type { MediaItem } from '@/components/MediaViewer'
+import ProfileStats from '@/components/ProfileStats'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -54,6 +55,8 @@ interface Reel {
   thumbnail_url: string | null
   caption: string | null
   token_count: number
+  like_count: number
+  views: number
   created_at: string
 }
 
@@ -232,7 +235,9 @@ function PublicProfilePage() {
 
   const [loading, setLoading] = useState(!!profileId)
   const [notFound, setNotFound] = useState(!profileId)
-  const [activeTab, setActiveTab] = useState<'cards' | 'reels' | 'tagged'>('cards')
+  const [activeTab, setActiveTab] = useState<'reels' | 'cards' | 'tagged'>('reels')
+  const [likesTotal, setLikesTotal] = useState(0)
+  const [viewsTotal, setViewsTotal] = useState(0)
   const [bioExpanded, setBioExpanded] = useState(false)
   const [toast, setToast] = useState('')
   const [rosterLoading, setRosterLoading] = useState(false)
@@ -289,7 +294,7 @@ function PublicProfilePage() {
       supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(),
       supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(),
       (supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false),
-      supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }),
+      supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }),
       supabase.from('roster').select('*', { count: 'exact', head: true }).eq('creator_id', profileId).in('status', ['trial', 'subscribed']),
       supabase.from('roster').select('*', { count: 'exact', head: true }).eq('fan_id', profileId).in('status', ['trial', 'subscribed']),
       supabase.from('reel_tags').select('reel_id').eq('creator_id', profileId),
@@ -310,7 +315,10 @@ function PublicProfilePage() {
     const stories = (storiesRes.data as Story[] | null) ?? []
     setHasStories(stories.length > 0)
     setProfileStories(stories)
-    setReels((reelsRes.data as unknown as Reel[]) ?? [])
+    const reelRows = (reelsRes.data as unknown as Reel[]) ?? []
+    setReels(reelRows)
+    setLikesTotal(reelRows.reduce((s, r) => s + (r.like_count ?? 0), 0))
+    setViewsTotal(reelRows.reduce((s, r) => s + (r.views ?? 0), 0))
     setFansCount(fansRes.count ?? 0)
     setFollowingCount(followingRes.count ?? 0)
 
@@ -404,7 +412,7 @@ function PublicProfilePage() {
   const isVisible = listing?.visible !== false || isOwnProfile
   const canViewVault = isOwnProfile || hasAccess || hasVaultAccess
   const vaultUrls = creator?.exclusive_content_urls ?? []
-  const postCount = vaultUrls.length
+  const reelsCount = reels.length
   const vaultItems: MediaItem[] = vaultUrls.map((url, i) => ({
     id: String(i),
     url,
@@ -545,19 +553,15 @@ function PublicProfilePage() {
           )}
         </div>
 
-        {/* Stats row */}
-        <div style={{ display: 'flex', justifyContent: 'space-around', padding: '14px 0', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', marginBottom: '20px' }}>
-          {[
-            { label: 'Posts', value: postCount },
-            { label: 'Fans', value: fansCount },
-            { label: 'Following', value: followingCount },
-          ].map(s => (
-            <div key={s.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)' }}>{s.value}</span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{s.label}</span>
-            </div>
-          ))}
-        </div>
+        {/* Stats row — Posts/Likes/Views, shared with own-profile via ProfileStats */}
+        <ProfileStats
+          stats={[
+            { label: 'Posts', value: reelsCount },
+            { label: 'Likes', value: likesTotal },
+            { label: 'Views', value: viewsTotal },
+          ]}
+          style={{ padding: '14px 0', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', marginBottom: '20px' }}
+        />
 
         {/* Token ribbon */}
         {tokenEarned !== null && (
@@ -608,19 +612,9 @@ function PublicProfilePage() {
           </div>
         )}
 
-        {/* Content tabs */}
+        {/* Content tabs — reels/cards/tagged; saved is private (own-profile only) */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: '2px' }}>
           {([
-            {
-              key: 'cards' as const,
-              icon: (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="5" width="20" height="14" rx="2"/>
-                  <line x1="2" y1="10" x2="22" y2="10"/>
-                  <line x1="6" y1="15" x2="10" y2="15"/>
-                </svg>
-              ),
-            },
             {
               key: 'reels' as const,
               icon: (
@@ -628,6 +622,16 @@ function PublicProfilePage() {
                   <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>
                   <line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/>
                   <line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/>
+                </svg>
+              ),
+            },
+            {
+              key: 'cards' as const,
+              icon: (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="5" width="20" height="14" rx="2"/>
+                  <line x1="2" y1="10" x2="22" y2="10"/>
+                  <line x1="6" y1="15" x2="10" y2="15"/>
                 </svg>
               ),
             },
@@ -644,7 +648,7 @@ function PublicProfilePage() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', cursor: 'pointer', color: activeTab === tab.key ? 'var(--text)' : 'var(--text-muted)', borderBottom: activeTab === tab.key ? '2px solid var(--text)' : '2px solid transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', cursor: 'pointer', color: activeTab === tab.key ? 'var(--teal)' : 'var(--text-muted)', borderBottom: activeTab === tab.key ? '2px solid var(--teal)' : '2px solid transparent', marginBottom: '-1px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'color .15s, border-color .15s' }}
             >
               {tab.icon}
             </button>

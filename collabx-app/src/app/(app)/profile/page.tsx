@@ -17,6 +17,7 @@ import { isVideoUrl } from '@/components/MediaViewer'
 import type { MediaItem } from '@/components/MediaViewer'
 import { DollarSign, LayoutDashboard, CalendarDays, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import ProfileStats from '@/components/ProfileStats'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -1350,21 +1351,15 @@ export default function MyProfilePage() {
               <input ref={avatarFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarFile} />
             </div>
 
-            {/* Stats */}
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'space-around', paddingTop: '8px' }}>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{reelsCount}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Posts</div>
-              </div>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{likesTotal}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Likes</div>
-              </div>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{viewsTotal}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Views</div>
-              </div>
-            </div>
+            {/* Stats — shared with public-profile via ProfileStats */}
+            <ProfileStats
+              stats={[
+                { label: 'Posts', value: reelsCount },
+                { label: 'Likes', value: likesTotal },
+                { label: 'Views', value: viewsTotal },
+              ]}
+              style={{ flex: 1, paddingTop: '8px' }}
+            />
           </div>
 
           {/* Name + verified */}

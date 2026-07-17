@@ -126,6 +126,12 @@ function relativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+function formatCount(n: number): string {
+  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`
+  if (n >= 1_000) return `${+(n / 1_000).toFixed(1)}k`
+  return String(n)
+}
+
 // ── Spinner ────────────────────────────────────────────────────────────────────
 
 function Spinner({ size = 22, color = '#fff' }: { size?: number; color?: string }) {
@@ -1276,6 +1282,8 @@ export default function FeedPage() {
     reels: FeedReel[]
     hasRoster: boolean
     rosterIds: string[]
+    likedIds: string[]
+    savedIds: string[]
   }>('cx_feed_cache', async () => {
     if (authLoading || !user) return null
     const { data: rosterData } = await supabase
@@ -1285,9 +1293,9 @@ export default function FeedPage() {
       .in('status', ['trial', 'subscribed'])
 
     const creatorIds: string[] = ((rosterData ?? []) as any[]).map(r => r.creator_id)
-    if (!creatorIds.length) return { reels: [], hasRoster: false, rosterIds: [] }
+    if (!creatorIds.length) return { reels: [], hasRoster: false, rosterIds: [], likedIds: [], savedIds: [] }
 
-    const [reelsRes, tokRes, likesRes] = await Promise.all([
+    const [reelsRes, tokRes, likesRes, savedRes] = await Promise.all([
       qt(supabase
         .from('reels')
         .select(
@@ -1300,6 +1308,7 @@ export default function FeedPage() {
         .range(0, 19), 'feed.reels'),
       supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
       supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500),
+      (supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500),
     ])
 
     const mapped: FeedReel[] = ((reelsRes.data ?? []) as any[]).map(r => ({
@@ -1323,9 +1332,14 @@ export default function FeedPage() {
 
     hasMoreRef.current = mapped.length === 20
     setTokenBalance((tokRes.data as any)?.balance ?? 0)
-    setLikedIds(new Set(((likesRes.data ?? []) as any[]).map((l: any) => l.reference_id)))
 
-    return { reels: mapped, hasRoster: true, rosterIds: creatorIds }
+    return {
+      reels: mapped,
+      hasRoster: true,
+      rosterIds: creatorIds,
+      likedIds: ((likesRes.data ?? []) as any[]).map((l: any) => l.reference_id),
+      savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id),
+    }
   })
 
   useEffect(() => {
@@ -1333,6 +1347,8 @@ export default function FeedPage() {
     setReels(feedData.reels)
     setHasRoster(feedData.hasRoster)
     rosterIdsRef.current = feedData.rosterIds
+    setLikedIds(new Set(feedData.likedIds ?? []))
+    setSavedIds(new Set(feedData.savedIds ?? []))
   }, [feedData])
 
   const feedLoading = feedStatus === 'loading' && reels.length === 0
@@ -1520,6 +1536,7 @@ export default function FeedPage() {
           .then(() => {}, () => {
             setLikedIds(prev => { const next = new Set(prev); next.add(reel.id); return next })
             setLikeDelta(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+            showToast('Could not unlike — try again')
           })
       } else {
         void (supabase as any)
@@ -1531,6 +1548,7 @@ export default function FeedPage() {
           .then(() => {}, () => {
             setLikedIds(prev => { const next = new Set(prev); next.delete(reel.id); return next })
             setLikeDelta(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) - 1 }))
+            showToast('Could not like — try again')
           })
       }
     },
@@ -1618,9 +1636,15 @@ export default function FeedPage() {
       return next
     })
     if (isSaved) {
-      await (supabase as any).from('saved_reels').delete().eq('user_id', user.id).eq('reel_id', reel.id).then(() => {}, () => {})
+      await (supabase as any).from('saved_reels').delete().eq('user_id', user.id).eq('reel_id', reel.id).then(() => {}, () => {
+        setSavedIds(prev => { const next = new Set(prev); next.add(reel.id); return next })
+        showToast('Could not unsave — try again')
+      })
     } else {
-      await (supabase as any).from('saved_reels').upsert({ user_id: user.id, reel_id: reel.id }, { onConflict: 'user_id,reel_id' }).then(() => {}, () => {})
+      await (supabase as any).from('saved_reels').upsert({ user_id: user.id, reel_id: reel.id }, { onConflict: 'user_id,reel_id' }).then(() => {}, () => {
+        setSavedIds(prev => { const next = new Set(prev); next.delete(reel.id); return next })
+        showToast('Could not save — try again')
+      })
     }
   }, [user, savedIds])
 
@@ -2168,9 +2192,9 @@ export default function FeedPage() {
                     width="30"
                     height="30"
                     viewBox="0 0 24 24"
-                    fill={isLiked ? '#ef4444' : 'none'}
-                    stroke={isLiked ? '#ef4444' : '#fff'}
-                    strokeWidth="1.6"
+                    fill={isLiked ? '#9B5CF6' : 'none'}
+                    stroke={isLiked ? '#9B5CF6' : 'rgba(255,255,255,0.65)'}
+                    strokeWidth="1.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
@@ -2178,8 +2202,8 @@ export default function FeedPage() {
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                   </svg>
                   {likeCount > 0 && (
-                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))' }}>
-                      {likeCount}
+                    <span style={{ color: 'rgba(255,255,255,0.65)', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))' }}>
+                      {formatCount(likeCount)}
                     </span>
                   )}
                 </button>
@@ -2245,8 +2269,8 @@ export default function FeedPage() {
                     height="28"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#fff"
-                    strokeWidth="1.6"
+                    stroke="rgba(255,255,255,0.65)"
+                    strokeWidth="1.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
@@ -2291,9 +2315,9 @@ export default function FeedPage() {
                     width="26"
                     height="26"
                     viewBox="0 0 24 24"
-                    fill={savedIds.has(reel.id) ? '#fff' : 'none'}
-                    stroke="#fff"
-                    strokeWidth="1.8"
+                    fill={savedIds.has(reel.id) ? '#9B5CF6' : 'none'}
+                    stroke={savedIds.has(reel.id) ? '#9B5CF6' : 'rgba(255,255,255,0.65)'}
+                    strokeWidth="1.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
