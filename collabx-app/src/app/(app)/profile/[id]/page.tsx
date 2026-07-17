@@ -235,7 +235,7 @@ function PublicProfilePage() {
 
   const [loading, setLoading] = useState(!!profileId)
   const [notFound, setNotFound] = useState(!profileId)
-  const [activeTab, setActiveTab] = useState<'reels' | 'cards' | 'tagged'>('reels')
+  const [activeTab, setActiveTab] = useState<'reels' | 'cards'>('reels')
   const [likesTotal, setLikesTotal] = useState(0)
   const [viewsTotal, setViewsTotal] = useState(0)
   const [bioExpanded, setBioExpanded] = useState(false)
@@ -612,7 +612,7 @@ function PublicProfilePage() {
           </div>
         )}
 
-        {/* Content tabs — reels/cards/tagged; saved is private (own-profile only) */}
+        {/* Content tabs — Reels / Cards only; Tagged is private, Saved is own-profile only */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', marginBottom: '2px' }}>
           {([
             {
@@ -635,15 +635,6 @@ function PublicProfilePage() {
                 </svg>
               ),
             },
-            {
-              key: 'tagged' as const,
-              icon: (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/>
-                  <line x1="7" y1="7" x2="7.01" y2="7"/>
-                </svg>
-              ),
-            },
           ]).map(tab => (
             <button
               key={tab.key}
@@ -655,7 +646,7 @@ function PublicProfilePage() {
           ))}
         </div>
 
-        {/* Cards tab — discovery card photos */}
+        {/* Cards tab — discovery card photos; tap to open full-screen pager */}
         {activeTab === 'cards' && (
           (() => {
             const cardPhotos = (creator.discovery_card_urls ?? []).filter(Boolean)
@@ -666,7 +657,11 @@ function PublicProfilePage() {
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
                 {cardPhotos.map((url, i) => (
-                  <div key={i} style={{ aspectRatio: '3/4', overflow: 'hidden', background: 'var(--card)' }}>
+                  <div
+                    key={i}
+                    onClick={() => { setMediaViewerIndex(i); setShowMediaViewer(true) }}
+                    style={{ aspectRatio: '3/4', overflow: 'hidden', background: 'var(--card)', cursor: 'pointer' }}
+                  >
                     <img src={cardImageUrl(url, 600, 'cover')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   </div>
                 ))}
@@ -724,38 +719,6 @@ function PublicProfilePage() {
           )
         )}
 
-        {/* Tagged tab */}
-        {activeTab === 'tagged' && (
-          taggedReels.length === 0 ? (
-            <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>No tagged reels yet.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
-              {taggedReels.map(reel => (
-                <div
-                  key={reel.id}
-                  onClick={() => showToast('Reel player coming soon')}
-                  style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: 'pointer' }}
-                >
-                  {reel.thumbnail_url ? (
-                    <img src={reel.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  ) : (
-                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(192,132,252,0.2)"/><path d="M10 8l7 4-7 4V8z" fill="var(--teal)"/></svg>
-                    </div>
-                  )}
-                  {reel.creator?.avatar_url && (
-                    <div style={{ position: 'absolute', bottom: '5px', left: '5px', width: '20px', height: '20px', borderRadius: '50%', overflow: 'hidden', border: '1px solid var(--bg)' }}>
-                      <img src={reel.creator.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        )}
-
         {/* Rates section */}
         {user && (
           <div style={{ marginTop: '24px', padding: '16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px' }}>
@@ -800,6 +763,51 @@ function PublicProfilePage() {
           onAllViewed={() => setShowProfileStories(false)}
         />
       )}
+
+      {showMediaViewer && creator && (() => {
+        const cardPhotos = (creator.discovery_card_urls ?? []).filter(Boolean)
+        if (!cardPhotos.length) return null
+        const ci = Math.min(mediaViewerIndex, cardPhotos.length - 1)
+        return (
+          <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 200, display: 'flex', flexDirection: 'column' }}>
+            {/* Progress bars — same pattern as Discover card carousel */}
+            {cardPhotos.length > 1 && (
+              <div style={{ position: 'absolute', top: '14px', left: '12px', right: '52px', display: 'flex', gap: '3px', zIndex: 2, pointerEvents: 'none' }}>
+                {cardPhotos.map((_, i) => (
+                  <div key={i} style={{ flex: 1, height: '2.5px', borderRadius: '1.5px', background: i === ci ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.28)', transition: 'background .2s' }} />
+                ))}
+              </div>
+            )}
+            {/* Close */}
+            <button
+              onClick={() => setShowMediaViewer(false)}
+              style={{ position: 'absolute', top: '10px', right: '12px', background: 'none', border: 'none', cursor: 'pointer', zIndex: 3, padding: '6px' }}
+              aria-label="Close"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+            {/* Current photo */}
+            <img
+              src={cardImageUrl(cardPhotos[ci], 800, 'cover')}
+              alt=""
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+            {/* Left / right tap zones */}
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', zIndex: 1 }}>
+              <div
+                onClick={() => ci > 0 && setMediaViewerIndex(ci - 1)}
+                style={{ flex: 1, cursor: ci > 0 ? 'pointer' : 'default' }}
+              />
+              <div
+                onClick={() => ci < cardPhotos.length - 1 && setMediaViewerIndex(ci + 1)}
+                style={{ flex: 1, cursor: ci < cardPhotos.length - 1 ? 'pointer' : 'default' }}
+              />
+            </div>
+          </div>
+        )
+      })()}
 
       {showReelPlayer && creator && videoReels.length > 0 && (
         <ReelPlayer
