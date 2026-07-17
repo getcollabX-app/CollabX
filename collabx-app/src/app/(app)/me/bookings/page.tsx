@@ -51,6 +51,11 @@ export default function ManageBookingsPage() {
   const [creatorFeeDraft, setCreatorFeeDraft] = useState('')  // working value while editing
   const [creatorFeeEditing, setCreatorFeeEditing] = useState(false)
   const [creatorMinRating, setCreatorMinRating] = useState<number | null>(null)
+  const [acceptOffersCreator, setAcceptOffersCreator] = useState(false)
+  const [bookerNote, setBookerNote] = useState('')
+  const [bookerNoteDraft, setBookerNoteDraft] = useState('')
+  const [bookerNoteEditing, setBookerNoteEditing] = useState(false)
+  const [savingNote, setSavingNote] = useState(false)
 
   const [ratesRosterOnly, setRatesRosterOnly] = useState(false)
   const [fetching, setFetching] = useState(true)
@@ -73,7 +78,7 @@ export default function ManageBookingsPage() {
     setFetching(true)
     const { data } = await supabase
       .from('creator_listings')
-      .select('agency_bookings_enabled, fan_meetup_bookings_enabled, creator_bookings_enabled, ask_for_offers_agency, ask_for_offers_fans, ask_for_offers_creators, agency_rates, fan_rates, creator_rates, agency_min_rating, fan_min_rating, creator_min_rating, rates_roster_only')
+      .select('agency_bookings_enabled, fan_meetup_bookings_enabled, creator_bookings_enabled, ask_for_offers_agency, ask_for_offers_fans, ask_for_offers_creators, agency_rates, fan_rates, creator_rates, agency_min_rating, fan_min_rating, creator_min_rating, rates_roster_only, booker_note')
       .eq('profile_id', user!.id)
       .maybeSingle()
 
@@ -91,12 +96,17 @@ export default function ManageBookingsPage() {
       // Creator section
       setCreatorEnabled(d.creator_bookings_enabled ?? false)
       setCreatorMinRating(d.creator_min_rating ?? null)
+      setAcceptOffersCreator(d.ask_for_offers_creators ?? false)
       const fee = Array.isArray(d.creator_rates) && d.creator_rates[0]?.amount
         ? String(d.creator_rates[0].amount)
         : ''
       setCreatorFee(fee)
       setCreatorFeeDraft(fee)
       setCreatorFeeEditing(fee === '')  // open for entry if no rate saved yet
+      const note = d.booker_note ?? ''
+      setBookerNote(note)
+      setBookerNoteDraft(note)
+      setBookerNoteEditing(note === '')
       setRatesRosterOnly(d.rates_roster_only ?? false)
     }
     setFetching(false)
@@ -118,6 +128,20 @@ export default function ManageBookingsPage() {
     if (!error) {
       setCreatorFee(creatorFeeDraft)
       setCreatorFeeEditing(false)
+    }
+  }
+
+  const saveBookerNote = async () => {
+    if (!bookerNoteDraft.trim()) return
+    setSavingNote(true)
+    const { error } = await supabase
+      .from('creator_listings')
+      .update({ booker_note: bookerNoteDraft.trim() } as any)
+      .eq('profile_id', user!.id)
+    setSavingNote(false)
+    if (!error) {
+      setBookerNote(bookerNoteDraft.trim())
+      setBookerNoteEditing(false)
     }
   }
 
@@ -227,6 +251,53 @@ export default function ManageBookingsPage() {
                   Minimum rating required
                 </p>
                 <StarRating value={creatorMinRating} onChange={saveMinRating} />
+              </div>
+
+              {/* Accept offers toggle — independent of fixed rate */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0', borderTop: '1px solid var(--border)', marginTop: '16px' }}>
+                <div>
+                  <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 2px' }}>Accept offers</p>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>Bookers can name their price</p>
+                </div>
+                <Toggle
+                  on={acceptOffersCreator}
+                  onToggle={() => { const n = !acceptOffersCreator; setAcceptOffersCreator(n); instantSave('ask_for_offers_creators', n) }}
+                />
+              </div>
+
+              {/* Message for bookers — same lock/edit/save pattern as rate */}
+              <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                  Message for bookers
+                </p>
+                {bookerNoteEditing ? (
+                  <>
+                    <textarea
+                      value={bookerNoteDraft}
+                      onChange={e => setBookerNoteDraft(e.target.value.slice(0, 280))}
+                      placeholder="e.g. Send your concept before booking so we can make sure it's a good fit."
+                      rows={3}
+                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--teal)', background: 'var(--bg)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none', outline: 'none', boxSizing: 'border-box' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={saveBookerNote}
+                      disabled={savingNote || !bookerNoteDraft.trim()}
+                      style={{ width: '100%', padding: '13px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: (savingNote || !bookerNoteDraft.trim()) ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '10px', opacity: (savingNote || !bookerNoteDraft.trim()) ? 0.5 : 1 }}
+                    >
+                      {savingNote ? 'Saving…' : 'Save'}
+                    </button>
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 14px' }}>
+                    <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, flex: 1, lineHeight: 1.5 }}>{bookerNote}</p>
+                    <button
+                      type="button"
+                      onClick={() => { setBookerNoteDraft(bookerNote); setBookerNoteEditing(true) }}
+                      style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, flexShrink: 0 }}
+                    >Edit</button>
+                  </div>
+                )}
               </div>
             </>
           )}

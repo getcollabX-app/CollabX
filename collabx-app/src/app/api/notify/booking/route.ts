@@ -11,69 +11,77 @@ const supabase = createClient(
 )
 
 export async function POST(req: NextRequest) {
-  const { type, fanId, creatorId } = await req.json()
+  const { type, fanId, creatorId, conversationId } = await req.json()
   if (!type) return NextResponse.json({ ok: false })
 
-  // Creator-targeted notifications
+  const convUrl = conversationId
+    ? `/messages?conv=${conversationId}`
+    : '/bookings'
+
+  // ── Creator-targeted ──────────────────────────────────────────────────────
+
   if (type === 'created' && creatorId) {
     const { data: adminData } = await supabase.auth.admin.getUserById(creatorId)
     const creatorEmail = adminData?.user?.email
-    if (!creatorEmail) return NextResponse.json({ ok: false })
-    // Look up fan name for push body
     const { data: fanProfile } = await supabase.from('profiles').select('display_name').eq('id', fanId ?? '').maybeSingle()
     const fanName = (fanProfile as any)?.display_name ?? 'Someone'
     await Promise.allSettled([
-      sendEmail(
-        creatorEmail,
-        'New booking request',
-        emailTemplate(
-          'New booking request',
-          'You have a new booking request. Check your Bookings tab to respond.',
-          'View Booking',
-          'https://collabxapp.com/bookings',
-        ),
-      ),
-      createNotification(supabase, {
-        userId: creatorId,
-        type: 'booking',
-        title: 'New booking request',
-        body: 'Check your Bookings tab to respond.',
-        referenceType: 'booking',
-      }),
-      sendPushToUser(supabase, creatorId, { title: 'New booking request', body: `${fanName} wants to book you`, url: '/bookings' }).catch(() => {}),
+      creatorEmail ? sendEmail(creatorEmail, 'New booking request', emailTemplate('New booking request', 'You have a new booking request.', 'View', `https://collabxapp.com${convUrl}`)) : Promise.resolve(),
+      createNotification(supabase, { userId: creatorId, type: 'booking', title: 'New booking request', body: `${fanName} wants to book you`, referenceType: 'booking', referenceId: conversationId }),
+      sendPushToUser(supabase, creatorId, { title: 'New booking request', body: `${fanName} wants to book you`, url: convUrl }).catch(() => {}),
     ])
     return NextResponse.json({ ok: true })
   }
 
-  // Fan/booker-targeted notifications
+  if (type === 'paid' && creatorId) {
+    const { data: adminData } = await supabase.auth.admin.getUserById(creatorId)
+    const creatorEmail = adminData?.user?.email
+    await Promise.allSettled([
+      creatorEmail ? sendEmail(creatorEmail, 'Booking payment received', emailTemplate('Payment received', 'Your booking has been paid. The booking is confirmed.', 'View', `https://collabxapp.com${convUrl}`)) : Promise.resolve(),
+      createNotification(supabase, { userId: creatorId, type: 'booking', title: 'Payment received', body: 'Your booking has been paid and confirmed.', referenceType: 'booking', referenceId: conversationId }),
+      sendPushToUser(supabase, creatorId, { title: 'Payment received', body: 'Your booking is confirmed.', url: convUrl }).catch(() => {}),
+    ])
+    return NextResponse.json({ ok: true })
+  }
+
+  if (type === 'setup_reminder' && creatorId) {
+    await Promise.allSettled([
+      createNotification(supabase, { userId: creatorId, type: 'booking', title: 'Set up bookings', body: 'A fan tried to book you. Add a rate or enable offers in Manage Bookings.', referenceType: 'booking' }),
+      sendPushToUser(supabase, creatorId, { title: 'Set up bookings', body: 'A fan tried to book you. Tap to configure.', url: '/me/bookings' }).catch(() => {}),
+    ])
+    return NextResponse.json({ ok: true })
+  }
+
+  // ── Booker/fan-targeted ───────────────────────────────────────────────────
   if (!fanId) return NextResponse.json({ ok: false })
   const { data: adminData } = await supabase.auth.admin.getUserById(fanId)
   const fanEmail = adminData?.user?.email
-  if (!fanEmail) return NextResponse.json({ ok: false })
 
-  if (type === 'awaiting_payment') {
+  if (type === 'awaiting_payment' || type === 'accepted') {
     await Promise.allSettled([
-      sendEmail(fanEmail, 'Booking approved — payment required', emailTemplate('Booking approved', 'Your booking was approved! Complete payment to confirm your session.', 'Pay Now', 'https://collabxapp.com/bookings')),
-      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Booking approved', body: 'Complete payment to confirm your session.', referenceType: 'booking' }),
-      sendPushToUser(supabase, fanId, { title: 'Booking approved', body: 'Complete payment to confirm your session.', url: '/bookings' }).catch(() => {}),
+      fanEmail ? sendEmail(fanEmail, 'Booking accepted — payment required', emailTemplate('Booking accepted', 'Your booking was accepted! Complete payment to confirm.', 'Pay Now', `https://collabxapp.com${convUrl}`)) : Promise.resolve(),
+      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Booking accepted', body: 'Complete payment to confirm your session.', referenceType: 'booking', referenceId: conversationId }),
+      sendPushToUser(supabase, fanId, { title: 'Booking accepted', body: 'Tap to pay and confirm.', url: convUrl }).catch(() => {}),
     ])
   } else if (type === 'confirmed') {
     await Promise.allSettled([
-      sendEmail(fanEmail, 'Booking confirmed!', emailTemplate('Booking confirmed', 'Your booking has been confirmed. Get ready!', 'View Booking', 'https://collabxapp.com/bookings')),
-      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Booking confirmed', body: 'Your session is locked in. Get ready!', referenceType: 'booking' }),
-      sendPushToUser(supabase, fanId, { title: 'Booking confirmed', body: 'Your session is locked in. Get ready!', url: '/bookings' }).catch(() => {}),
+      fanEmail ? sendEmail(fanEmail, 'Booking confirmed!', emailTemplate('Booking confirmed', 'Your booking is confirmed. Get ready!', 'View', `https://collabxapp.com${convUrl}`)) : Promise.resolve(),
+      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Booking confirmed', body: 'Your session is locked in.', referenceType: 'booking', referenceId: conversationId }),
+      sendPushToUser(supabase, fanId, { title: 'Booking confirmed', body: 'Your session is locked in.', url: convUrl }).catch(() => {}),
     ])
   } else if (type === 'declined') {
     await Promise.allSettled([
-      sendEmail(fanEmail, 'Booking update', emailTemplate('Booking declined', 'Your booking request was declined. Browse other creators on CollabX.', 'Discover Creators', 'https://collabxapp.com/discover')),
-      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Booking declined', body: 'Your request was declined. Browse other creators.', referenceType: 'booking' }),
-      sendPushToUser(supabase, fanId, { title: 'Booking declined', body: 'Your request was declined.', url: '/bookings' }).catch(() => {}),
+      fanEmail ? sendEmail(fanEmail, 'Booking update', emailTemplate('Booking declined', 'Your booking request was declined.', 'Discover Creators', 'https://collabxapp.com/discover')) : Promise.resolve(),
+      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Booking declined', body: 'Your request was declined.', referenceType: 'booking', referenceId: conversationId }),
+      sendPushToUser(supabase, fanId, { title: 'Booking declined', body: 'Your request was declined.', url: convUrl }).catch(() => {}),
     ])
   } else if (type === 'countered') {
+    // counterFrom tells us which party countered; notify the OTHER party
+    // fanId here is the recipient of the counter notification
     await Promise.allSettled([
-      sendEmail(fanEmail, 'Counter offer from creator', emailTemplate('New terms proposed', 'The creator has proposed different booking terms. Check your Bookings tab to respond.', 'View Booking', 'https://collabxapp.com/bookings')),
-      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Counter offer received', body: 'The creator proposed new terms. Tap to respond.', referenceType: 'booking' }),
-      sendPushToUser(supabase, fanId, { title: 'Counter offer received', body: 'The creator proposed new terms. Tap to respond.', url: '/bookings' }).catch(() => {}),
+      fanEmail ? sendEmail(fanEmail, 'Counter offer received', emailTemplate('New terms proposed', 'New booking terms were proposed. Tap to respond.', 'View', `https://collabxapp.com${convUrl}`)) : Promise.resolve(),
+      createNotification(supabase, { userId: fanId, type: 'booking', title: 'Counter offer received', body: 'New terms proposed. Tap to respond.', referenceType: 'booking', referenceId: conversationId }),
+      sendPushToUser(supabase, fanId, { title: 'Counter offer received', body: 'New terms proposed. Tap to respond.', url: convUrl }).catch(() => {}),
     ])
   }
 

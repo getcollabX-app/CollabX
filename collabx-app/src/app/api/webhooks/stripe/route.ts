@@ -209,34 +209,66 @@ export async function POST(req: NextRequest) {
   }
 
   if (type === 'booking') {
-    const { error: bookingErr } = await supabaseAdmin
-      .from('bookings')
-      .update({ payment_status: 'paid' })
-      .eq('id', reference_id)
-    if (bookingErr) console.error('Webhook error: failed to update booking payment_status for:', reference_id, bookingErr)
-    else console.log('Updated bookings payment_status for:', reference_id)
+    // Legacy bookings table update (backward compat — no-op if reference_id is a booking_request id)
+    await supabaseAdmin.from('bookings').update({ payment_status: 'paid' }).eq('id', reference_id).then(() => {})
 
-    // Notify creator of new booking request
-    const { data: booking } = await supabaseAdmin
-      .from('bookings')
-      .select('creator_id')
+    // booking_requests flow ───────────────────────────────────────────────────
+    const { data: bkReq } = await supabaseAdmin
+      .from('booking_requests')
+      .select('id, booker_id, creator_id, conversation_id, amount, date')
       .eq('id', reference_id)
-      .single()
-    if (booking?.creator_id) {
-      const { data: adminData } = await supabaseAdmin.auth.admin.getUserById(booking.creator_id)
-      const creatorEmail = adminData?.user?.email
-      if (creatorEmail) {
-        await sendEmail(
-          creatorEmail,
-          'New booking request',
-          emailTemplate(
-            'New booking request',
-            'You have a new booking request. Check your Bookings tab to respond.',
-            'View Booking',
-            'https://collabxapp.com/bookings',
-          ),
-        )
+      .maybeSingle()
+
+    if (bkReq) {
+      // Mark confirmed
+      await supabaseAdmin
+        .from('booking_requests')
+        .update({ status: 'confirmed', updated_at: new Date().toISOString() })
+        .eq('id', bkReq.id)
+      console.log('booking_request confirmed:', bkReq.id)
+
+      // Credit creator balance (agreed amount in cents; booker paid agreed + 6% platform fee separately)
+      const agreedCents = Math.round(parseFloat(bkReq.amount) * 100)
+      await supabaseAdmin.rpc('increment_token_balance', {
+        p_user_id: bkReq.creator_id,
+        p_amount: agreedCents,
+      }).then(({ error }: any) => { if (error) console.error('Webhook: increment_token_balance error', error) })
+
+      await (supabaseAdmin as any).from('token_transactions').insert({
+        from_user_id: bkReq.booker_id,
+        to_user_id: bkReq.creator_id,
+        amount: agreedCents,
+        type: 'booking',
+        reference_type: 'booking_request',
+        reference_id: bkReq.id,
+      }).then(({ error }: any) => { if (error) console.error('Webhook: token_transactions insert error', error) })
+
+      // Post booking_confirmed card to conversation thread
+      if (bkReq.conversation_id) {
+        await (supabaseAdmin as any).from('messages').insert({
+          conversation_id: bkReq.conversation_id,
+          sender_id: bkReq.booker_id,
+          content: JSON.stringify({ amount: bkReq.amount }),
+          message_type: 'booking_confirmed',
+          booking_request_id: bkReq.id,
+          is_ghost: false,
+        }).then(({ error }: any) => { if (error) console.error('Webhook: booking_confirmed message error', error) })
       }
+
+      // Notify creator (paid) and booker (confirmed) — fire-and-forget
+      const convUrl = bkReq.conversation_id ? `/messages?conv=${bkReq.conversation_id}` : '/bookings'
+      await Promise.allSettled([
+        fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? 'https://collabxapp.com'}/api/notify/booking`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'paid', creatorId: bkReq.creator_id, conversationId: bkReq.conversation_id }),
+        }),
+        fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? 'https://collabxapp.com'}/api/notify/booking`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'confirmed', fanId: bkReq.booker_id, conversationId: bkReq.conversation_id }),
+        }),
+      ])
     }
   }
 

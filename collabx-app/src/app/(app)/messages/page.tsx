@@ -7,11 +7,134 @@ import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supaba
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import { usePageData } from '@/lib/pageData'
 
+const PLATFORM_FEE_RATE = 0.06
+
 type CreatorInboxTab = 'booked' | 'subscribed' | 'general'
 
 function formatMsgTime(iso: string): string {
   const d = new Date(iso)
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+// ── Booking card components ──────────────────────────────────────────────────
+
+function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCounter }: {
+  msg: any; req: any | null; siblingIds: string[]; userId: string
+  onAccept: () => void; onDecline: () => void; onCounter: () => void
+}) {
+  if (!req) return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '16px', padding: '14px 16px', opacity: 0.6 }}>
+      <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Loading…</span>
+    </div>
+  )
+  let cardData: any = {}
+  try { cardData = JSON.parse(msg.content) } catch {}
+  const isLatest = siblingIds[siblingIds.length - 1] === msg.id
+  const isMine = msg.sender_id === userId
+  const status: string = req.status
+  const actionable = isLatest && (status === 'pending' || status === 'countered') && !isMine
+  const LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter offer', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
+  const COLOR: Record<string, string> = { pending: '#9B6FE8', countered: '#f59e0b', declined: '#ef4444', accepted: '#0d9488', paid: '#0d9488', confirmed: '#0d9488' }
+  const displayAmount = cardData.amount ?? req.amount
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>
+          {msg.message_type === 'booking_request' ? 'Booking Request' : 'Counter Offer'}
+        </span>
+        <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: isLatest ? (COLOR[status] ?? '#9B6FE8') : 'var(--text-muted)', background: 'rgba(155,111,232,0.08)', padding: '2px 7px', borderRadius: '99px' }}>
+          {isLatest ? (LABEL[status] ?? status) : 'Superseded'}
+        </span>
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <div style={{ fontSize: '24px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)', marginBottom: '8px' }}>
+          ${parseFloat(String(displayAmount)).toFixed(2)}
+        </div>
+        {cardData.date && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>📅 {cardData.date}{cardData.time ? ` · ${cardData.time}` : ''}</div>}
+        {cardData.location && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>📍 {cardData.location}</div>}
+        {cardData.duration && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>⏱ {cardData.duration}</div>}
+        {cardData.notes && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px', lineHeight: 1.4 }}>{cardData.notes}</div>}
+        {actionable && (
+          <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
+            <button onClick={onAccept} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Accept</button>
+            <button onClick={onDecline} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Decline</button>
+            <button onClick={onCounter} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: '1px solid rgba(155,111,232,0.3)', background: 'rgba(155,111,232,0.06)', color: '#9B6FE8', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Offer</button>
+          </div>
+        )}
+        {!actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
+          <div style={{ marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontStyle: 'italic' }}>Awaiting response…</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function CollabFeeCard({ msg, req, userId, paying, onPay }: {
+  msg: any; req: any | null; userId: string; paying: boolean; onPay: () => void
+}) {
+  if (!req) return null
+  const status: string = req.status
+  const subtotal = parseFloat(String(req.amount))
+  const fee = Math.round(subtotal * PLATFORM_FEE_RATE * 100) / 100
+  const total = subtotal + fee
+  const canPay = userId === req.booker_id && status === 'accepted'
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Collab Fee</span>
+        {(status === 'paid' || status === 'confirmed') && (
+          <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: '#0d9488', background: 'rgba(13,148,136,0.1)', padding: '2px 7px', borderRadius: '99px' }}>Paid</span>
+        )}
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '7px' }}>
+          <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Subtotal</span>
+          <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>${subtotal.toFixed(2)}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', marginBottom: '10px', borderBottom: '1px solid var(--border)' }}>
+          <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Platform fee</span>
+          <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>${fee.toFixed(2)}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: canPay ? '12px' : '0' }}>
+          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Total</span>
+          <span style={{ fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)' }}>${total.toFixed(2)}</span>
+        </div>
+        {canPay && (
+          <button onClick={onPay} disabled={paying} style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: paying ? 'var(--border)' : '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: paying ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: paying ? 0.6 : 1 }}>
+            {paying ? 'Redirecting…' : `Pay $${total.toFixed(2)}`}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ConfirmedCard({ req }: { req: any | null }) {
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(13,148,136,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(13,148,136,0.1)', borderBottom: '1px solid rgba(13,148,136,0.15)', padding: '10px 14px' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Confirmed</span>
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.5 }}>
+          Payment received.{req?.date ? ` See you on ${req.date}.` : ' The booking is confirmed.'}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DeclinedCard() {
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(239,68,68,0.07)', borderBottom: '1px solid rgba(239,68,68,0.15)', padding: '10px 14px' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Declined</span>
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>This booking request was declined.</span>
+      </div>
+    </div>
+  )
 }
 
 function MessagesPage() {
@@ -51,6 +174,25 @@ function MessagesPage() {
   const [bookerIds, setBookerIds] = useState<Set<string>>(new Set())
   const [subscriberIds, setSubscriberIds] = useState<Set<string>>(new Set())
   const [inboxTab, setInboxTab] = useState<CreatorInboxTab>('general')
+
+  // ── Booking flow ─────────────────────────────────────────────────────────────
+  const [creatorListing, setCreatorListing] = useState<any>(null)
+  const [showBookingPopup, setShowBookingPopup] = useState(false)
+  const [bkDate, setBkDate] = useState('')
+  const [bkTime, setBkTime] = useState('')
+  const [bkLocation, setBkLocation] = useState('')
+  const [bkDuration, setBkDuration] = useState('')
+  const [bkNotes, setBkNotes] = useState('')
+  const [bkAmount, setBkAmount] = useState('')
+  const [bkOfferMode, setBkOfferMode] = useState(false)
+  const [submittingBk, setSubmittingBk] = useState(false)
+  const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
+  const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
+  const [counterAmount, setCounterAmount] = useState('')
+  const [counterDate, setCounterDate] = useState('')
+  const [counterTime, setCounterTime] = useState('')
+  const [submittingCounter, setSubmittingCounter] = useState(false)
+  const [payingRequestId, setPayingRequestId] = useState<string | null>(null)
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -93,9 +235,25 @@ function MessagesPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  // Reload booking requests when new booking messages arrive
+  useEffect(() => {
+    const unloaded = messages.filter((m: any) => m.booking_request_id && !bookingRequests[m.booking_request_id])
+    if (unloaded.length > 0) loadBookingRequests(messages)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length])
+
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
+    setBookingRequests({})
+    // Load creator listing when the viewer is a booker in a creator's thread
+    const otherId = selectedConv.participant_1 === user?.id ? selectedConv.participant_2 : selectedConv.participant_1
+    const otherType = selectedConv.otherProfile?.user_type
+    if (!isCreator && (otherType === 'creator' || otherType === 'verified_creator')) {
+      loadCreatorListing(otherId)
+    } else {
+      setCreatorListing(null)
+    }
 
     const handle = createManagedChannel(`messages:${selectedConv.id}`, (ch) => {
       ch.on('postgres_changes', {
@@ -157,7 +315,10 @@ function MessagesPage() {
   const fetchMessages = async (convId: string) => {
     const { data } = await supabase
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
-    if (data) setMessages(data)
+    if (data) {
+      setMessages(data)
+      loadBookingRequests(data)
+    }
   }
 
   const filteredConversations = useMemo(() => {
@@ -250,6 +411,180 @@ function MessagesPage() {
       setMessages(prev => prev.map(m => m.id === msg.id ? data : m))
     } else if (sendErr) {
       setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: true } : m))
+    }
+  }
+
+  // ── Booking helpers ───────────────────────────────────────────────────────────
+  const loadCreatorListing = async (creatorId: string) => {
+    const { data } = await supabase
+      .from('creator_listings')
+      .select('creator_bookings_enabled, ask_for_offers_creators, creator_rates, booker_note')
+      .eq('profile_id', creatorId)
+      .maybeSingle()
+    setCreatorListing(data ?? null)
+  }
+
+  const loadBookingRequests = async (msgs: any[]) => {
+    const ids = [...new Set(msgs.filter(m => m.booking_request_id).map(m => m.booking_request_id))] as string[]
+    if (!ids.length) return
+    const { data } = await supabase.from('booking_requests').select('*').in('id', ids)
+    if (data) {
+      const map: Record<string, any> = {}
+      data.forEach((r: any) => { map[r.id] = r })
+      setBookingRequests(prev => ({ ...prev, ...map }))
+    }
+  }
+
+  const openBookingPopup = () => {
+    if (!creatorListing) return
+    const hasRate = creatorListing.creator_rates?.[0]?.amount
+    const acceptsOffers = creatorListing.ask_for_offers_creators
+    if (!hasRate && !acceptsOffers) {
+      // Creator hasn't set up bookings — inform booker and nudge creator
+      supabase.from('messages').insert({
+        conversation_id: selectedConv.id, sender_id: user!.id,
+        content: "This creator hasn't set up bookings yet.", is_ghost: false,
+      }).then(() => {})
+      const creatorId = selectedConv.participant_1 === user!.id ? selectedConv.participant_2 : selectedConv.participant_1
+      fetch('/api/notify/booking', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'setup_reminder', creatorId, conversationId: selectedConv.id }),
+      }).catch(() => {})
+      return
+    }
+    setBkDate(''); setBkTime(''); setBkLocation(''); setBkDuration(''); setBkNotes(''); setBkAmount('')
+    setBkOfferMode(!hasRate && acceptsOffers)
+    setShowBookingPopup(true)
+  }
+
+  const sendBookingRequest = async () => {
+    if (!user || !selectedConv || submittingBk) return
+    const creatorId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
+    const hasRate = creatorListing?.creator_rates?.[0]?.amount
+    let amount = 0
+    if (!bkOfferMode && hasRate) {
+      amount = parseFloat(String(hasRate))
+    } else {
+      if (!bkAmount || parseFloat(bkAmount) <= 0) return
+      amount = parseFloat(bkAmount)
+    }
+    setSubmittingBk(true)
+    const { data: bkReq, error } = await supabase.from('booking_requests').insert({
+      booker_id: user.id, creator_id: creatorId, conversation_id: selectedConv.id,
+      date: bkDate || null, time: bkTime || null, location: bkLocation || null,
+      duration: bkDuration || null, notes: bkNotes || null, amount,
+    }).select().single()
+    if (error || !bkReq) { setSubmittingBk(false); return }
+    await supabase.from('booking_offers').insert({
+      booking_request_id: bkReq.id, offered_by: user.id, amount,
+      date: bkDate || null, time: bkTime || null, location: bkLocation || null,
+      duration: bkDuration || null, notes: bkNotes || null,
+    })
+    const content = JSON.stringify({ amount, date: bkDate || null, time: bkTime || null, location: bkLocation || null, duration: bkDuration || null, notes: bkNotes || null })
+    await supabase.from('messages').insert({
+      conversation_id: selectedConv.id, sender_id: user.id, content,
+      message_type: 'booking_request', booking_request_id: bkReq.id, is_ghost: false,
+    })
+    setBookingRequests(prev => ({ ...prev, [bkReq.id]: bkReq }))
+    fetch('/api/notify/booking', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'created', creatorId, fanId: user.id, conversationId: selectedConv.id }),
+    }).catch(() => {})
+    setSubmittingBk(false)
+    setShowBookingPopup(false)
+  }
+
+  const handleAccept = async (requestId: string) => {
+    if (!user || !selectedConv) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    const { error } = await supabase.from('booking_requests')
+      .update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('id', requestId)
+    if (error) return
+    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'accepted' } }))
+    await supabase.from('messages').insert({
+      conversation_id: selectedConv.id, sender_id: user.id,
+      content: JSON.stringify({ amount: req.amount }),
+      message_type: 'collab_fee', booking_request_id: requestId, is_ghost: false,
+    })
+    fetch('/api/notify/booking', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'accepted', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }),
+    }).catch(() => {})
+  }
+
+  const handleDecline = async (requestId: string) => {
+    if (!user || !selectedConv) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    const { error } = await supabase.from('booking_requests')
+      .update({ status: 'declined', updated_at: new Date().toISOString() }).eq('id', requestId)
+    if (error) return
+    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'declined' } }))
+    await supabase.from('messages').insert({
+      conversation_id: selectedConv.id, sender_id: user.id,
+      content: '{}', message_type: 'booking_declined', booking_request_id: requestId, is_ghost: false,
+    })
+    fetch('/api/notify/booking', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'declined', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }),
+    }).catch(() => {})
+  }
+
+  const handleCounter = async (requestId: string) => {
+    if (!user || !selectedConv || !counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    setSubmittingCounter(true)
+    const newAmount = parseFloat(counterAmount)
+    await supabase.from('booking_offers').insert({
+      booking_request_id: requestId, offered_by: user.id, amount: newAmount,
+      date: counterDate || null, time: counterTime || null,
+      location: req.location, duration: req.duration, notes: req.notes,
+    })
+    await supabase.from('booking_requests')
+      .update({ status: 'countered', amount: newAmount, updated_at: new Date().toISOString() }).eq('id', requestId)
+    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'countered', amount: newAmount } }))
+    const content = JSON.stringify({ amount: newAmount, date: counterDate || null, time: counterTime || null })
+    await supabase.from('messages').insert({
+      conversation_id: selectedConv.id, sender_id: user.id, content,
+      message_type: 'booking_counter', booking_request_id: requestId, is_ghost: false,
+    })
+    const notifyTarget = user.id === req.creator_id ? req.booker_id : null
+    const notifyCreator = user.id === req.booker_id ? req.creator_id : null
+    fetch('/api/notify/booking', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'countered',
+        fanId: notifyTarget ?? req.booker_id,
+        creatorId: notifyCreator ?? req.creator_id,
+        conversationId: selectedConv.id,
+      }),
+    }).catch(() => {})
+    setSubmittingCounter(false)
+    setShowCounterModal(null)
+    setCounterAmount(''); setCounterDate(''); setCounterTime('')
+  }
+
+  const handlePayBooking = async (requestId: string) => {
+    if (!user || payingRequestId) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    setPayingRequestId(requestId)
+    try {
+      const { startCheckout } = await import('@/lib/checkout')
+      const subtotal = parseFloat(String(req.amount))
+      const fee = Math.round(subtotal * PLATFORM_FEE_RATE * 100) / 100
+      const total = subtotal + fee
+      await startCheckout({
+        type: 'booking', referenceId: requestId,
+        amountCents: Math.round(total * 100),
+        description: `Collab booking — $${subtotal.toFixed(2)}`,
+        returnPath: `/messages?conv=${selectedConv.id}`,
+        userId: user.id,
+      })
+    } catch {
+      setPayingRequestId(null)
     }
   }
 
@@ -506,11 +841,23 @@ function MessagesPage() {
                     ←
                   </button>
 
-                  {/* Ghost button */}
+                  {/* Right actions: Book + Ghost */}
                   <div
                     onClick={e => e.stopPropagation()}
-                    style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }}
+                    style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
+                    {/* Book button — bookers only, in a creator thread, not in ghost mode */}
+                    {!isCreator && !ghostMode && creatorListing !== undefined && (
+                      selectedConv.otherProfile?.user_type === 'creator' || selectedConv.otherProfile?.user_type === 'verified_creator'
+                    ) && (
+                      <button
+                        onClick={openBookingPopup}
+                        style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(155,111,232,0.3)', background: 'rgba(155,111,232,0.08)', color: '#9B6FE8', fontSize: '11px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}
+                      >
+                        Book
+                      </button>
+                    )}
+                    {/* Ghost button */}
                     {!ghostMode ? (
                       <button
                         onClick={startGhostSession}
@@ -608,9 +955,44 @@ function MessagesPage() {
                     </div>
                   )}
                   {messages.map((msg, i) => {
+                    // ── Booking card types ──────────────────────────────────
+                    const mt = msg.message_type
+                    if (mt && mt !== 'text') {
+                      const req = msg.booking_request_id ? bookingRequests[msg.booking_request_id] : null
+                      const sibIds = msg.booking_request_id
+                        ? messages.filter((m: any) => m.booking_request_id === msg.booking_request_id).map((m: any) => m.id)
+                        : []
+                      return (
+                        <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
+                          {(mt === 'booking_request' || mt === 'booking_counter') && (
+                            <BookingCard
+                              msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
+                              onAccept={() => handleAccept(msg.booking_request_id)}
+                              onDecline={() => handleDecline(msg.booking_request_id)}
+                              onCounter={() => { setShowCounterModal(msg.booking_request_id); setCounterAmount('') }}
+                            />
+                          )}
+                          {mt === 'collab_fee' && (
+                            <CollabFeeCard
+                              msg={msg} req={req} userId={user?.id ?? ''}
+                              paying={payingRequestId === msg.booking_request_id}
+                              onPay={() => handlePayBooking(msg.booking_request_id)}
+                            />
+                          )}
+                          {mt === 'booking_declined' && <DeclinedCard />}
+                          {mt === 'booking_confirmed' && <ConfirmedCard req={req} />}
+                          {msg.created_at && (
+                            <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px', textAlign: 'center' }}>
+                              {formatMsgTime(msg.created_at)}
+                            </span>
+                          )}
+                        </div>
+                      )
+                    }
+                    // ── Regular text bubble ─────────────────────────────────
                     const isMine = msg.sender_id === user?.id
                     const prevMsg = messages[i - 1]
-                    const differentSender = i > 0 && prevMsg?.sender_id !== msg.sender_id
+                    const differentSender = i > 0 && (prevMsg?.sender_id !== msg.sender_id || (prevMsg?.message_type && prevMsg.message_type !== 'text'))
                     return (
                       <div
                         key={msg.id}
@@ -704,6 +1086,103 @@ function MessagesPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* ── Booking popup modal ───────────────────────────────── */}
+                {showBookingPopup && (
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowBookingPopup(false)}>
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px calc(24px + env(safe-area-inset-bottom))', maxHeight: '85dvh', overflowY: 'auto' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Book a Collab</span>
+                        <button onClick={() => setShowBookingPopup(false)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', lineHeight: 1 }}>×</button>
+                      </div>
+                      {creatorListing?.booker_note && (
+                        <div style={{ background: 'rgba(155,111,232,0.08)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '10px', padding: '12px 14px', marginBottom: '18px' }}>
+                          <p style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.5 }}>{creatorListing.booker_note}</p>
+                        </div>
+                      )}
+                      {/* Amount section */}
+                      {(() => {
+                        const hasRate = creatorListing?.creator_rates?.[0]?.amount
+                        const acceptsOffers = creatorListing?.ask_for_offers_creators
+                        const hasBoth = hasRate && acceptsOffers
+                        return (
+                          <div style={{ marginBottom: '16px' }}>
+                            <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 8px' }}>Amount</p>
+                            {!bkOfferMode && hasRate ? (
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '12px 14px' }}>
+                                <span style={{ fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'italic', color: 'var(--text)' }}>${parseFloat(hasRate).toFixed(2)}</span>
+                                {hasBoth && <button onClick={() => setBkOfferMode(true)} style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>Make an offer instead</button>}
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--card)', border: '1px solid var(--teal)', borderRadius: '10px', padding: '12px 14px' }}>
+                                <span style={{ fontSize: '18px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>$</span>
+                                <input type="number" min="1" inputMode="numeric" value={bkAmount} onChange={e => setBkAmount(e.target.value)} placeholder="0" autoFocus style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '18px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }} />
+                                {hasBoth && <button onClick={() => setBkOfferMode(false)} style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, flexShrink: 0 }}>Use fixed rate</button>}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })()}
+                      {[
+                        { label: 'Date', value: bkDate, setter: setBkDate, type: 'date' },
+                        { label: 'Time', value: bkTime, setter: setBkTime, type: 'time' },
+                        { label: 'Location', value: bkLocation, setter: setBkLocation, type: 'text' },
+                        { label: 'Duration', value: bkDuration, setter: setBkDuration, type: 'text' },
+                      ].map(({ label, value, setter, type }) => (
+                        <div key={label} style={{ marginBottom: '12px' }}>
+                          <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>{label}</p>
+                          <input type={type} value={value} onChange={e => setter(e.target.value)} placeholder={label} style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', outline: 'none', boxSizing: 'border-box' }} />
+                        </div>
+                      ))}
+                      <div style={{ marginBottom: '20px' }}>
+                        <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>Notes</p>
+                        <textarea value={bkNotes} onChange={e => setBkNotes(e.target.value)} placeholder="Any additional details…" rows={3} style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', outline: 'none', resize: 'none', boxSizing: 'border-box' }} />
+                      </div>
+                      <button
+                        onClick={sendBookingRequest}
+                        disabled={submittingBk || (bkOfferMode && !(parseFloat(bkAmount) > 0))}
+                        style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: submittingBk ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: submittingBk ? 0.6 : 1 }}
+                      >
+                        {submittingBk ? 'Sending…' : 'Send Request'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Counter offer modal ───────────────────────────────── */}
+                {showCounterModal && (
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowCounterModal(null)}>
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px calc(24px + env(safe-area-inset-bottom))' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Reply with Offer</span>
+                        <button onClick={() => setShowCounterModal(null)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', lineHeight: 1 }}>×</button>
+                      </div>
+                      <div style={{ marginBottom: '14px' }}>
+                        <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 8px' }}>Your offer</p>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--card)', border: '1px solid var(--teal)', borderRadius: '10px', padding: '12px 14px' }}>
+                          <span style={{ fontSize: '18px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>$</span>
+                          <input type="number" min="1" inputMode="numeric" value={counterAmount} onChange={e => setCounterAmount(e.target.value)} placeholder="0" autoFocus style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '18px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }} />
+                        </div>
+                      </div>
+                      {[
+                        { label: 'Preferred date', value: counterDate, setter: setCounterDate, type: 'date' },
+                        { label: 'Preferred time', value: counterTime, setter: setCounterTime, type: 'time' },
+                      ].map(({ label, value, setter, type }) => (
+                        <div key={label} style={{ marginBottom: '12px' }}>
+                          <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>{label}</p>
+                          <input type={type} value={value} onChange={e => setter(e.target.value)} style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', outline: 'none', boxSizing: 'border-box' }} />
+                        </div>
+                      ))}
+                      <button
+                        onClick={() => handleCounter(showCounterModal)}
+                        disabled={submittingCounter || !(parseFloat(counterAmount) > 0)}
+                        style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: submittingCounter ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px', opacity: submittingCounter ? 0.6 : 1 }}
+                      >
+                        {submittingCounter ? 'Sending…' : 'Send Offer'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
