@@ -13,6 +13,7 @@ import { REEL_GIFT_COST } from '@/lib/coins'
 import Hls from 'hls.js'
 import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
 import type { VideoMetadata, TextOverlay } from '@/components/VideoEditor'
+import CommentSheet from '@/components/CommentSheet'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,7 @@ type FeedReel = {
   caption: string | null
   token_count: number
   like_count: number
+  comment_count: number
   created_at: string
   display_name: string | null
   avatar_url: string | null
@@ -1081,7 +1083,8 @@ export default function FeedPage() {
 
   // ── Panels
   const [toast, setToast] = useState<string | null>(null)
-  const [messageReel, setMessageReel] = useState<FeedReel | null>(null)
+  const [commentReel, setCommentReel] = useState<FeedReel | null>(null)
+  const [commentDeltas, setCommentDeltas] = useState<Record<string, number>>({})
   const [showUpload,       setShowUpload]       = useState(false)
   const [showVideoEditor,  setShowVideoEditor]  = useState(false)
   const [editorFile,       setEditorFile]       = useState<File | null>(null)
@@ -1299,7 +1302,7 @@ export default function FeedPage() {
       qt(supabase
         .from('reels')
         .select(
-          'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, created_at,' +
+          'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, comment_count, created_at,' +
             ' filter_name, text_overlays, speed, original_volume, music_title,' +
             ' profiles!creator_id(display_name, avatar_url, cx_verified)',
         )
@@ -1319,6 +1322,7 @@ export default function FeedPage() {
       caption: r.caption ?? null,
       token_count: r.token_count ?? 0,
       like_count: r.like_count ?? 0,
+      comment_count: r.comment_count ?? 0,
       created_at: r.created_at,
       display_name: r.profiles?.display_name ?? null,
       avatar_url: r.profiles?.avatar_url ?? null,
@@ -1377,6 +1381,7 @@ export default function FeedPage() {
           caption: r.caption ?? null,
           token_count: r.token_count ?? 0,
           like_count: r.like_count ?? 0,
+          comment_count: r.comment_count ?? 0,
           created_at: r.created_at,
           display_name: r.profiles?.display_name ?? null,
           avatar_url: r.profiles?.avatar_url ?? null,
@@ -2258,11 +2263,11 @@ export default function FeedPage() {
                   )}
                 </div>
 
-                {/* Message */}
+                {/* Comments */}
                 <button
-                  onClick={() => setMessageReel(reel)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                  aria-label="Message creator"
+                  onClick={() => setCommentReel(reel)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}
+                  aria-label="Comments"
                 >
                   <svg
                     width="28"
@@ -2277,6 +2282,11 @@ export default function FeedPage() {
                   >
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                   </svg>
+                  {((reel.comment_count ?? 0) + (commentDeltas[reel.id] ?? 0)) > 0 && (
+                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
+                      {formatCount((reel.comment_count ?? 0) + (commentDeltas[reel.id] ?? 0))}
+                    </span>
+                  )}
                 </button>
 
                 {/* Book (fox icon) */}
@@ -2396,12 +2406,14 @@ export default function FeedPage() {
       )}
 
       {/* Panels */}
-      {messageReel && user && (
-        <MessagePanel
-          reel={messageReel}
-          userId={user.id}
-          onClose={() => setMessageReel(null)}
-          onToast={showToast}
+      {commentReel && user && (
+        <CommentSheet
+          reelId={commentReel.id}
+          creatorId={commentReel.creator_id}
+          onClose={() => setCommentReel(null)}
+          onCommentCountChange={delta =>
+            setCommentDeltas(prev => ({ ...prev, [commentReel.id]: (prev[commentReel.id] ?? 0) + delta }))
+          }
         />
       )}
 

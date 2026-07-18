@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { getFilterCSS } from '@/components/VideoEditor'
 import type { TextOverlay } from '@/components/VideoEditor'
+import CommentSheet from '@/components/CommentSheet'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -63,6 +64,7 @@ export default function ReelPlayer({
   initialIndex,
   creatorName,
   creatorAvatar,
+  creatorId,
   onClose,
 }: ReelPlayerProps) {
   const { user } = useAuth()
@@ -74,6 +76,8 @@ export default function ReelPlayer({
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
   const [tapAnim, setTapAnim] = useState<Record<string, { playing: boolean; key: number }>>({})
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set())
+  const [currentIdx, setCurrentIdx] = useState(initialIndex)
+  const [showComments, setShowComments] = useState(false)
 
   // Scroll to initialIndex on mount
   useEffect(() => {
@@ -127,14 +131,19 @@ export default function ReelPlayer({
     }
   }, [reels])
 
-  // IntersectionObserver autoplay — exact same pattern as Feed page
+  // IntersectionObserver autoplay — tracks currentIdx for CommentSheet
   useEffect(() => {
     const observer = new IntersectionObserver(
       entries => {
         entries.forEach(entry => {
           const video = entry.target as HTMLVideoElement
-          if (entry.isIntersecting) video.play().catch(() => {})
-          else video.pause()
+          if (entry.isIntersecting) {
+            video.play().catch(() => {})
+            const idx = videoRefs.current.indexOf(video)
+            if (idx >= 0) setCurrentIdx(idx)
+          } else {
+            video.pause()
+          }
         })
       },
       { threshold: 0.7 },
@@ -382,6 +391,19 @@ export default function ReelPlayer({
                     </svg>
                   </button>
 
+                  {/* Comments */}
+                  {idx === currentIdx && (
+                    <button
+                      onClick={() => setShowComments(true)}
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}
+                      aria-label="Comments"
+                    >
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      </svg>
+                    </button>
+                  )}
+
                   {/* Token count — informational only, not tappable */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
                     <svg width="28" height="28" viewBox="0 0 28 28" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
@@ -414,6 +436,15 @@ export default function ReelPlayer({
           })}
         </div>
       </div>
+
+      {showComments && reels[currentIdx] && (
+        <CommentSheet
+          reelId={reels[currentIdx].id}
+          creatorId={creatorId}
+          onClose={() => setShowComments(false)}
+          zIndex={950}
+        />
+      )}
     </>
   )
 }
