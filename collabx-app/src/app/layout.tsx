@@ -11,6 +11,7 @@ import BFCacheHandler from '@/components/BFCacheHandler'
 import UpdateBanner from '@/components/UpdateBanner'
 import UpdateToast from '@/components/UpdateToast'
 import VersionCheck from '@/components/VersionCheck'
+import ViewportDiag from '@/components/ViewportDiag'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
@@ -63,6 +64,7 @@ try {
           <BottomNav />
           <BFCacheHandler />
           <PWAInstallPrompt />
+          <ViewportDiag />
         </AuthProvider>
         <Analytics />
 
