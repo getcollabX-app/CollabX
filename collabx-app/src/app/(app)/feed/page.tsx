@@ -1983,6 +1983,22 @@ export default function FeedPage() {
                 background: '#000',
               }}
             >
+              {/* Thumbnail shown while video loads — prevents black frame */}
+              {reel.thumbnail_url && (
+                <img
+                  src={reel.thumbnail_url}
+                  alt=""
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    zIndex: 0,
+                  }}
+                />
+              )}
+
               {/* Video */}
               {reel.video_url && (
                 <video
@@ -1999,6 +2015,7 @@ export default function FeedPage() {
                     height: '100%',
                     objectFit: 'cover',
                     filter: getFilterCSS(reel.filter_name ?? 'normal'),
+                    zIndex: 1,
                   }}
                   onClick={() => handleVideoTap(reel, idx)}
                 />

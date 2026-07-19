@@ -295,6 +295,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isRecovering) return
       isRecovering = true
 
+      // Wake pages immediately so they can show cached content right away.
+      window.dispatchEvent(new CustomEvent('cx-return'))
+
       const doRecovery = async () => {
         try {
           const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
@@ -303,7 +306,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if ((session.expires_at ?? 0) - nowSec < 60) {
               try { await withTimeout(supabase.auth.refreshSession(), 2000) } catch {}
             }
-            if (isMounted.current) { setUser(session.user); setSession(session) }
+            if (isMounted.current) {
+              setUser(session.user)
+              setSession(session)
+              // Second cx-return after user is confirmed — lets fetchers that
+              // returned null (null user) retry with the verified session.
+              window.dispatchEvent(new CustomEvent('cx-return'))
+            }
           }
           if (hiddenDuration > REBUILD_THRESHOLD_MS) {
             try { rebuildClient(); subscribeToAuthRef.current() } catch {}
@@ -311,9 +320,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // Ignore recovery failures here; the app should remain responsive.
         } finally {
-          // Fire cx-return AFTER auth state is resolved so page fetchers
-          // run with the correct user already in React state.
-          window.dispatchEvent(new CustomEvent('cx-return'))
           isRecovering = false
         }
       }
