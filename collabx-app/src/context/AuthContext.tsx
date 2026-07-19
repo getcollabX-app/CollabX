@@ -99,21 +99,30 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession]       = useState<Session | null>(null)
-  const [user,    setUser]          = useState<User | null>(null)
-  const [profile, setProfile]       = useState<Profile | null>(null)
-  const [loading, setLoading]       = useState(() => {
+  // Read the auth cache once at init time — used to pre-fill all three states
+  // so the app is fully interactive before INITIAL_SESSION fires.
+  const _initCache = (() => {
     try {
-      const cached = localStorage.getItem('cx_auth_profile')
-      if (cached) {
-        const p = JSON.parse(cached)
-        if (p?.profile && p?.userId) return false
-      }
+      const raw = localStorage.getItem('cx_auth_profile')
+      if (raw) { const p = JSON.parse(raw); if (p?.profile && p?.userId) return p }
     } catch {}
-    return true
-  })
+    return null
+  })()
+
+  const [session, setSession]       = useState<Session | null>(null)
+  // Synthetic user: { id } from cache so user?.id checks pass immediately.
+  // INITIAL_SESSION replaces this with the real full User object.
+  const [user,    setUser]          = useState<User | null>(
+    _initCache ? { id: _initCache.userId } as User : null
+  )
+  const [profile, setProfile]       = useState<Profile | null>(
+    _initCache ? (_initCache.profile as Profile) : null
+  )
+  const [loading, setLoading]       = useState(_initCache ? false : true)
   const [sessionExpired, setSessionExpired] = useState(false)
-  const [tier, setTier]             = useState<string>('Member')
+  const [tier, setTier]             = useState<string>(
+    _initCache ? getTier((_initCache.profile as any).lifetime_spend ?? 0) : 'Member'
+  )
   const router               = useRouter()
   const isMounted            = useRef(true)
   const hadUserRef           = useRef(false)

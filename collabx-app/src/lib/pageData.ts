@@ -51,7 +51,7 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
           return result
         })
         setStatus('ready')
-        writePageCache(key, result)
+        if (!isEmpty) writePageCache(key, result)
         console.log('[REMOUNT] pageData ready key=' + key + ' t=' + Date.now())
         return
       } catch {

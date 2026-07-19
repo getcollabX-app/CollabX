@@ -393,7 +393,7 @@ export default function DiscoverPage() {
       blockedIdsRef.current = new Set((blockedRes.data ?? []).map((r: any) => r.blocked_id))
       setRosterIds(new Set((rosterRes.data ?? []).map((r: any) => r.creator_id)))
     })
-  }, [user])
+  }, [user?.id])
 
   useEffect(() => {
     if (rawCreatorsRef.current.length > 0) {
