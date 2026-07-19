@@ -94,7 +94,9 @@ if ('serviceWorker' in navigator) {
     if (!previousController) return;
     if (refreshing) return;
     refreshing = true;
-    window.location.reload();
+    // Show update banner instead of force-reloading — a mid-session reload
+    // races with auth recovery and leaves the app in a broken user=null state.
+    window.dispatchEvent(new CustomEvent('sw-update-available'));
   });
 
   document.addEventListener('visibilitychange', function() {

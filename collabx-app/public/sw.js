@@ -7,10 +7,11 @@ const PRECACHE = [
 ]
 
 self.addEventListener('install', e => {
+  // No skipWaiting — SW waits for all tabs to close before activating.
+  // This prevents the controllerchange→reload() chain from force-reloading
+  // an active session every time a new version deploys.
   e.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(PRECACHE))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE))
   )
 })
 

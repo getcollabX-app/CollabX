@@ -44,7 +44,7 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
       try {
         const result = await fetcherRef.current()
         if (versionRef.current !== v) return
-        if (result == null) return  // fetcher signals "not ready yet" — stop
+        if (result == null) throw new Error('not-ready')  // retry after 2s delay
         const isEmpty = Array.isArray(result) && (result as unknown[]).length === 0
         setData(prev => {
           if (isEmpty && Array.isArray(prev) && (prev as unknown[]).length > 0) return prev

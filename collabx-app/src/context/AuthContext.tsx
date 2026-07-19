@@ -295,10 +295,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isRecovering) return
       isRecovering = true
 
-      // Wake the app immediately. Dependent pages can refresh right away,
-      // while auth recovery continues in the background.
-      window.dispatchEvent(new CustomEvent('cx-return'))
-
       const doRecovery = async () => {
         try {
           const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
@@ -315,6 +311,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // Ignore recovery failures here; the app should remain responsive.
         } finally {
+          // Fire cx-return AFTER auth state is resolved so page fetchers
+          // run with the correct user already in React state.
+          window.dispatchEvent(new CustomEvent('cx-return'))
           isRecovering = false
         }
       }

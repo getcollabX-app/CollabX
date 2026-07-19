@@ -383,6 +383,9 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     if (!user) return
+    // Re-fetch the deck when user becomes available so liker-injection
+    // runs with authenticated context (initial fetch may have run with user=null).
+    void reloadDiscover()
     Promise.all([
       supabase.from('roster').select('creator_id').eq('fan_id', user.id),
       supabase.from('seen_creators' as any).select('creator_id').eq('user_id', user.id)
@@ -393,7 +396,7 @@ export default function DiscoverPage() {
       blockedIdsRef.current = new Set((blockedRes.data ?? []).map((r: any) => r.blocked_id))
       setRosterIds(new Set((rosterRes.data ?? []).map((r: any) => r.creator_id)))
     })
-  }, [user])
+  }, [user?.id])
 
   useEffect(() => {
     if (rawCreatorsRef.current.length > 0) {

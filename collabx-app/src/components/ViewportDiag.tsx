@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { getClientGeneration } from '@/lib/supabase'
+import { useAuth } from '@/context/AuthContext'
 
 interface DiagState {
   hb: number
@@ -24,6 +25,7 @@ export default function ViewportDiag() {
   const tapsRef = useRef(0)
   const lastTickRef = useRef(Date.now())
   const hbRef = useRef(0)
+  const { loading, user } = useAuth()
 
   useEffect(() => {
     function snap(label: string) {
@@ -93,12 +95,12 @@ export default function ViewportDiag() {
         userSelect: 'none',
       }}>
         <div>hb:{s.hb} Δ:{s.delta}ms</div>
-        <div>innerH:{s.innerH}</div>
-        <div>vv:{s.vv}</div>
-        <div>dvh:{s.dvh}</div>
-        <div>mainH:{s.mainH} scroll:{s.scroll}</div>
-        <div>taps:{s.taps}</div>
-        <div>gen:{s.gen}</div>
+        <div>innerH:{s.innerH} vv:{s.vv}</div>
+        <div>dvh:{s.dvh} mainH:{s.mainH}</div>
+        <div>taps:{s.taps} gen:{s.gen}</div>
+        <div style={{ color: loading ? '#ffaa44' : user ? '#a0ffb0' : '#ff6666' }}>
+          auth:{loading ? 'loading' : user ? 'ok' : 'NULL'}
+        </div>
       </div>
     </>
   )
