@@ -34,6 +34,7 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
   const versionRef = useRef(0)
 
   const runFetch = useCallback(async () => {
+    console.log('[REMOUNT] pageData runFetch key=' + key + ' t=' + Date.now())
     const v = ++versionRef.current
     for (let i = 0; i < 2; i++) {
       if (i > 0) {
@@ -51,6 +52,7 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
         })
         setStatus('ready')
         writePageCache(key, result)
+        console.log('[REMOUNT] pageData ready key=' + key + ' t=' + Date.now())
         return
       } catch {
         if (versionRef.current !== v) return

@@ -73,6 +73,9 @@ export default function BottomNav() {
   const [showUploadWarning, setShowUploadWarning] = useState(false)
   const [chatDot, setChatDot] = useState(false)
   useEffect(() => {
+    console.log('[REMOUNT] BottomNav mount t=' + Date.now())
+  }, [])
+  useEffect(() => {
     if (!user?.id) { setChatDot(false); return }
     const checkChatDot = async () => {
       try {

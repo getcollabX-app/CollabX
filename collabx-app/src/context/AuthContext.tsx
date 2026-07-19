@@ -169,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     isMounted.current = true
+    console.log('[REMOUNT] AuthContext mount loading=' + loading + ' t=' + Date.now())
 
     // Hard fallback: unblock the UI after 8s if INITIAL_SESSION never fires.
     loadingTimerRef.current = setTimeout(() => {
@@ -182,6 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function handleAuthChange(event: string, session: any) {
       if (!isMounted.current) return
+      console.log('[REMOUNT] handleAuthChange event=' + event + ' hasUser=' + !!session?.user + ' t=' + Date.now())
 
       if (event === 'INITIAL_SESSION') {
         if (session?.user) {
@@ -202,6 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (!isMounted.current) { clearLoadingTimer(); return }
+          console.log('[REMOUNT] user-available userId=' + activeSession.user.id + ' t=' + Date.now())
           setSession(activeSession)
           setUser(activeSession.user)
 
@@ -220,12 +223,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           if (hitCache) {
             clearLoadingTimer()
+            console.log('[REMOUNT] setLoading false cache-hit t=' + Date.now())
             setLoading(false)
             fetchProfile(activeSession.user.id)
           } else {
             await fetchProfile(activeSession.user.id)
             if (!isMounted.current) { clearLoadingTimer(); return }
             clearLoadingTimer()
+            console.log('[REMOUNT] setLoading false no-cache t=' + Date.now())
             setLoading(false)
           }
         } else {
@@ -234,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProfile(null)
           setTier('Member')
           clearLoadingTimer()
+          console.log('[REMOUNT] setLoading false no-user t=' + Date.now())
           setLoading(false)
         }
       } else {
@@ -254,6 +260,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     function subscribeToAuth() {
+      console.log('[REMOUNT] subscribeToAuth t=' + Date.now())
       authSubRef.current?.unsubscribe()
       const { data: { subscription } } = supabase.auth.onAuthStateChange(handleAuthChange as any)
       authSubRef.current = subscription

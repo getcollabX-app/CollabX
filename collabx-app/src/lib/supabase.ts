@@ -5,6 +5,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
 function makeClient(): SupabaseClient {
+  if (typeof window !== 'undefined') console.log('[REMOUNT] makeClient t=' + Date.now())
   return createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       autoRefreshToken: true,
@@ -99,6 +100,7 @@ export const supabase = new Proxy({} as SupabaseClient, {
 // Order: swap reference → recreate registry channels → (caller re-registers auth) → cx-return
 export function rebuildClient(): void {
   if (typeof window === 'undefined') return
+  console.log('[REMOUNT] rebuildClient gen=' + (clientGeneration + 1) + ' t=' + Date.now())
   const old = _client
   _client = makeClient()
   clientGeneration++

@@ -357,7 +357,14 @@ export default function DiscoverPage() {
   })
 
   useEffect(() => {
-    if (discoveryData) setCreators(discoveryData)
+    console.log('[REMOUNT] DiscoverPage mount t=' + Date.now())
+  }, [])
+
+  useEffect(() => {
+    if (discoveryData) {
+      console.log('[REMOUNT] discoveryData arrived count=' + (discoveryData as any[]).length + ' t=' + Date.now())
+      setCreators(discoveryData)
+    }
   }, [discoveryData])
 
   const fetching = discoveryStatus === 'loading' && creators.length === 0
