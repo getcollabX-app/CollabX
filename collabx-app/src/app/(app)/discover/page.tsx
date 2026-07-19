@@ -739,7 +739,7 @@ export default function DiscoverPage() {
     }
 
     const totalMove = Math.sqrt(dx * dx + dy * dy)
-    if (totalMove < 10) {
+    if (totalMove < 20) {
       const images = creators[currentIndex]?.profiles.discovery_card_urls
       const count = images?.length ?? 0
       if (count > 1 && cardRectRef.current) {
@@ -817,7 +817,7 @@ export default function DiscoverPage() {
 
       const topImages = isTop ? (c.profiles.discovery_card_urls ?? []) : []
       const carouselActive = topImages.length > 1
-      const cardPhotoUrl = carouselActive ? topImages[photoIndex] : undefined
+      const cardPhotoUrl = topImages[photoIndex]
 
       return (
         <div
@@ -866,24 +866,14 @@ export default function DiscoverPage() {
           {/* Top-card-only overlays */}
           {isTop && (
             <>
-              {/* Progress bar */}
-              {carouselActive ? (
+              {/* Progress bar — one bar per photo, only when creator has photos */}
+              {topImages.length > 0 && (
                 <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '3px' }}>
                   {topImages.map((_, i) => (
                     <div key={i} style={{
                       flex: 1, height: '2.5px', borderRadius: '1.5px',
                       background: i === photoIndex ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.28)',
                       transition: 'background 0.2s',
-                    }} />
-                  ))}
-                </div>
-              ) : (
-                <div style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, display: 'flex', gap: '2px' }}>
-                  {creators.map((_, i) => (
-                    <div key={i} style={{
-                      flex: 1, height: '2.5px', borderRadius: '1.5px',
-                      background: i <= currentIndex ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.2)',
-                      transition: 'background 0.3s',
                     }} />
                   ))}
                 </div>

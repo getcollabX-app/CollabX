@@ -183,7 +183,7 @@ export default function BottomNav() {
                   gap: '3px',
                   color: 'var(--text)', opacity: 0.45,
                   background: 'none', border: 'none', cursor: 'pointer',
-                  padding: 0,
+                  padding: 0, touchAction: 'manipulation',
                 }}
               >
                 <div style={{ position: 'relative' }}>
@@ -215,6 +215,7 @@ export default function BottomNav() {
                 opacity: active ? 1 : 0.45,
                 transition: 'color .15s, opacity .15s',
                 background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+                touchAction: 'manipulation',
               }}
             >
               <div style={{ position: 'relative' }}>
