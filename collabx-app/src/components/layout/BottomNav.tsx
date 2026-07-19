@@ -175,7 +175,7 @@ export default function BottomNav() {
             return (
               <button
                 key={href}
-                onClick={() => setShowPrompt(true)}
+                onPointerDown={(e) => { e.preventDefault(); setShowPrompt(true) }}
                 style={{
                   flex: 1,
                   display: 'flex', flexDirection: 'column',
@@ -205,7 +205,7 @@ export default function BottomNav() {
           return (
             <button
               key={href}
-              onClick={() => navigate(href)}
+              onPointerDown={(e) => { e.preventDefault(); navigate(href) }}
               style={{
                 flex: 1,
                 display: 'flex', flexDirection: 'column',

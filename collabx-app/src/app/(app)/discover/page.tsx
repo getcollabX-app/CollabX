@@ -226,7 +226,8 @@ export default function DiscoverPage() {
    *     RANDOM()
    * $$;
    */
-  const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>('cx_discover_cache_v2', async () => {
+  const cacheKey = user?.id ? `cx_discover_cache_v2_${user.id}` : 'cx_discover_cache_v2'
+  const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>(cacheKey, async () => {
     // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
     let mySwipedIds = new Set<string>()
