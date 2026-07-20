@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
-import { supabase, rebuildClient } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
 
@@ -323,14 +323,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const doRecovery = async () => {
         try {
           if (hiddenDuration > REBUILD_THRESHOLD_MS) {
-            // Long background: rebuild the Supabase client first (local, no network),
-            // then re-subscribe. INITIAL_SESSION fires on the fresh client and handles
-            // token refresh with retries. recoveryRebuildRef tells it to dispatch cx-return
-            // once the session is confirmed so pages re-fetch with valid credentials.
-            recoveryRebuildRef.current = true
-            try { rebuildClient(); subscribeToAuthRef.current() } catch {
-              recoveryRebuildRef.current = false
-            }
+            window.location.reload()
             return
           }
 
@@ -365,14 +358,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     intentionalSignOutRef.current = true
     hadUserRef.current = false
     try { localStorage.removeItem('cx_auth_profile') } catch {}
-    await supabase.auth.signOut()
     setUser(null)
     setSession(null)
     setProfile(null)
     setTier('Member')
     setSessionExpired(false)
-    intentionalSignOutRef.current = false
     router.push('/signin')
+    withTimeout(supabase.auth.signOut(), 5000).catch(() => {}).finally(() => {
+      intentionalSignOutRef.current = false
+    })
   }
 
   return (

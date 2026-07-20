@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { AuthLoadingScreen, useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
 
 const FILTERS = ['All', 'Available now', 'Solo', 'Couples', 'Editorial', 'Lifestyle', 'Travel']
 
@@ -31,48 +32,57 @@ export default function StudioPage() {
   const doFetch = async () => {
     setFetching(true)
     setFetchError(false)
+    try {
+      const { data: rpcData, error: rpcErr } = await qt(supabase.rpc('get_weighted_creators'), 6000, 'studio.rpc')
+      if (!rpcErr && rpcData) {
+        setCreators((rpcData as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
+          id: row.listing_id,
+          profile_id: row.profile_id,
+          categories: row.categories,
+          roster_price: row.roster_price,
+          display_name: row.display_name,
+          city: row.city,
+          base_rate: row.base_rate,
+          avatar_url: row.avatar_url,
+          available_now: row.available_now,
+          is_boosted: row.is_boosted,
+        })))
+        return
+      }
 
-    const { data: rpcData, error: rpcErr } = await supabase.rpc('get_weighted_creators')
-    if (!rpcErr && rpcData) {
-      setCreators((rpcData as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
-        id: row.listing_id,
+      const { data, error } = await qt(supabase
+        .from('creator_listings')
+        .select('*, profiles(*)')
+        .eq('visible', true)
+        .order('is_boosted', { ascending: false })
+        .order('created_at', { ascending: false }), 6000, 'studio.listings')
+      if (error) { setFetchError(true); return }
+      setCreators(((data ?? []) as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
+        id: row.id,
         profile_id: row.profile_id,
         categories: row.categories,
         roster_price: row.roster_price,
-        display_name: row.display_name,
-        city: row.city,
-        base_rate: row.base_rate,
-        avatar_url: row.avatar_url,
-        available_now: row.available_now,
+        display_name: row.profiles?.display_name,
+        city: row.profiles?.city,
+        base_rate: row.profiles?.base_rate,
+        avatar_url: row.profiles?.avatar_url,
+        available_now: row.profiles?.available_now,
         is_boosted: row.is_boosted,
       })))
+    } catch {
+      setFetchError(true)
+    } finally {
       setFetching(false)
-      return
     }
-
-    const { data, error } = await supabase
-      .from('creator_listings')
-      .select('*, profiles(*)')
-      .eq('visible', true)
-      .order('is_boosted', { ascending: false })
-      .order('created_at', { ascending: false })
-    if (error) { setFetchError(true); setFetching(false); return }
-    setCreators(((data ?? []) as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
-      id: row.id,
-      profile_id: row.profile_id,
-      categories: row.categories,
-      roster_price: row.roster_price,
-      display_name: row.profiles?.display_name,
-      city: row.profiles?.city,
-      base_rate: row.profiles?.base_rate,
-      avatar_url: row.profiles?.avatar_url,
-      available_now: row.profiles?.available_now,
-      is_boosted: row.is_boosted,
-    })))
-    setFetching(false)
   }
 
   useEffect(() => { doFetch() }, [])
+
+  useEffect(() => {
+    const onReturn = async () => { const t = getTimeoutCount(); await doFetch(); if (getTimeoutCount() > t) window.location.reload() }
+    window.addEventListener('cx-return', onReturn)
+    return () => window.removeEventListener('cx-return', onReturn)
+  }, [])
 
   if (profile && profile.user_type !== 'studio' && profile.user_type !== 'brand') {
     router.replace('/discover')

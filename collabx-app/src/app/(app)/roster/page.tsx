@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
 
 type RosterStatus = 'trial' | 'subscribed' | 'expired'
 type FilterTab = 'all' | RosterStatus
@@ -172,22 +173,29 @@ function RosterPageInner() {
     if (user) fetchAll()
   }, [user])
 
+  useEffect(() => {
+    if (!user) return
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchAll(); if (getTimeoutCount() > t) window.location.reload() }
+    window.addEventListener('cx-return', onReturn)
+    return () => window.removeEventListener('cx-return', onReturn)
+  }, [user])
+
   const fetchAll = async () => {
     if (!user) return
     try {
 
-    const { data: rosterData, error: rosterErr } = await supabase
+    const { data: rosterData, error: rosterErr } = await qt(supabase
       .from('roster')
       .select('*, profiles!roster_creator_id_fkey(id, display_name, city, avatar_url, subscription_price)')
       .eq('fan_id', user.id)
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }), 6000, 'roster.roster')
 
     if (rosterErr) { setFetchError(true); setFetching(false); return }
 
-    const { data: convData } = await supabase
+    const { data: convData } = await qt(supabase
       .from('conversations')
       .select('id, participant_1, participant_2')
-      .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
+      .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`), 6000, 'roster.convs')
 
     const convByCreator: Record<string, string> = {}
     const convIds: string[] = []
@@ -201,12 +209,12 @@ function RosterPageInner() {
     })
 
     if (convIds.length > 0) {
-      const { data: msgs } = await supabase
+      const { data: msgs } = await qt(supabase
         .from('messages')
         .select('conversation_id, content, created_at, sender_id')
         .in('conversation_id', convIds)
         .order('created_at', { ascending: false })
-        .limit(500)
+        .limit(500), 6000, 'roster.msgs')
 
       const msgMap: Record<string, LastMessage> = {}
       msgs?.forEach(msg => {

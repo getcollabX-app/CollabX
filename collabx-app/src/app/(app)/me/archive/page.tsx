@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 
 interface Story {
@@ -22,12 +23,12 @@ export default function ArchivePage() {
   const { data: archiveData, status: archiveStatus, reload: reloadArchive } = usePageData<Story[]>('cx_archive_cache', async () => {
     if (!user) return null
     const now = new Date().toISOString()
-    const { data, error } = await supabase
+    const { data, error } = await qt(supabase
       .from('stories')
       .select('id, media_url, expires_at, is_archived, created_at')
       .eq('creator_id', user.id)
       .or(`expires_at.lte.${now},is_archived.eq.true`)
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }), 6000, 'archive.stories')
     if (error) return null
     return (data ?? []) as Story[]
   })

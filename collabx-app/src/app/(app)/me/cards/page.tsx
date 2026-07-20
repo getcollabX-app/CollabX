@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
+import { qt } from '@/lib/queryWithTimeout'
 
 type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
 
@@ -73,7 +74,7 @@ export default function ManageCardsPage() {
 
   const { data: cardsData, status: cardsStatus } = usePageData<string[]>('cx_cards_cache', async () => {
     if (!user) return null
-    const { data } = await supabase.from('profiles').select('discovery_card_urls').eq('id', user.id).single()
+    const { data } = await qt(supabase.from('profiles').select('discovery_card_urls').eq('id', user.id).single(), 6000, 'cards.urls')
     const raw = (data as any)?.discovery_card_urls ?? []
     const arr = Array.isArray(raw) ? [...raw] : []
     while (arr.length < 6) arr.push('')

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 
 // Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
 const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
@@ -34,14 +35,15 @@ export default function SupportPage() {
     if (!user) return
 
     const init = async () => {
-      const { data: existing } = await supabase
+      try {
+      const { data: existing } = await qt(supabase
         .from('conversations')
         .select('id')
         .or(
           `and(participant_1.eq.${user.id},participant_2.eq.${ADMIN_USER_ID}),` +
           `and(participant_1.eq.${ADMIN_USER_ID},participant_2.eq.${user.id})`,
         )
-        .maybeSingle()
+        .maybeSingle(), 6000, 'support.convs')
 
       let id: string
       if ((existing as any)?.id) {
@@ -58,13 +60,12 @@ export default function SupportPage() {
 
       setConvId(id)
 
-      const { data: msgs } = await supabase
+      const { data: msgs } = await qt(supabase
         .from('messages')
         .select('*')
         .eq('conversation_id', id)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: true }), 6000, 'support.msgs')
       setMessages(msgs ?? [])
-      setConvLoading(false)
 
       channelRef.current = createManagedChannel(`support:${id}`, (ch) => {
         ch.on(
@@ -78,6 +79,7 @@ export default function SupportPage() {
           },
         ).subscribe()
       })
+      } catch {} finally { setConvLoading(false) }
     }
 
     void init()
@@ -132,7 +134,7 @@ export default function SupportPage() {
       </div>
 
       {/* Messages */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '80px 16px 120px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '80px 16px calc(var(--bottom-nav-h) + 72px)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ textAlign: 'center', padding: '8px 0 12px' }}>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
             Our team typically responds within 24 hours.
@@ -174,7 +176,7 @@ export default function SupportPage() {
       </div>
 
       {/* Input bar */}
-      <div style={{ position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, padding: '10px 14px', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, padding: '10px 14px', borderTop: '1px solid var(--border)', background: 'var(--bg)', display: 'flex', alignItems: 'center', gap: '8px', zIndex: 50 }}>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '99px', padding: '2px 2px 2px 16px' }}>
           <input
             type="text"

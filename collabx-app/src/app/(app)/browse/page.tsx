@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 import VerifiedBadge from '@/components/VerifiedBadge'
 
@@ -50,12 +51,12 @@ export default function BrowsePage() {
 
   const { data: creatorsData, status: creatorsStatus } = usePageData<any[]>('cx_browse_cache', async () => {
     fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
-    const { data, error } = await supabase.from('creator_listings').select('*, profile:profiles(*)').eq('visible', true)
+    const { data, error } = await qt(supabase.from('creator_listings').select('*, profile:profiles(*)').eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('boost_expires_at', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }), 6000, 'browse.creators')
     if (error || !data) return null
-    const userId = (await supabase.auth.getUser()).data.user?.id
+    const userId = (await qt(supabase.auth.getUser(), 3000, 'browse.user')).data.user?.id
     return userId ? data.filter((c: any) => c.profile_id !== userId) : data
   })
 

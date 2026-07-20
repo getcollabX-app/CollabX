@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
+import { qt } from '@/lib/queryWithTimeout'
 
 function timeAgo(ts: string) {
   const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000)
@@ -36,10 +37,10 @@ export default function CreatorDashboardPage() {
   }>('cx_dashboard_cache', async () => {
     if (!user) return null
     const [txnRes, bookingRes, rosterRes, listingRes] = await Promise.allSettled([
-      supabase.from('token_transactions' as any).select('amount').eq('to_user_id', user.id).in('type', ['purchase', 'gift']),
-      supabase.from('bookings').select('status, amount_cents, payment_status').eq('creator_id', user.id),
-      supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']),
-      supabase.from('creator_listings').select('is_boosted, boost_expires_at').eq('profile_id', user.id).maybeSingle(),
+      qt(supabase.from('token_transactions' as any).select('amount').eq('to_user_id', user.id).in('type', ['purchase', 'gift']), 6000, 'dash.txns'),
+      qt(supabase.from('bookings').select('status, amount_cents, payment_status').eq('creator_id', user.id), 6000, 'dash.bookings'),
+      qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 6000, 'dash.roster'),
+      qt(supabase.from('creator_listings').select('is_boosted, boost_expires_at').eq('profile_id', user.id).maybeSingle(), 6000, 'dash.listing'),
     ])
     let totalEarned = 0, inEscrow = 0, totalBookings = 0, rosterSize = 0
     let statusCounts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
@@ -71,7 +72,7 @@ export default function CreatorDashboardPage() {
       const bookerIds = [...new Set(rows.map(r => r.booker_id).filter(Boolean))]
       let profileMap: Record<string, any> = {}
       if (bookerIds.length) {
-        const { data: profiles } = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', bookerIds)
+        const { data: profiles } = await qt(supabase.from('profiles').select('id, display_name, avatar_url').in('id', bookerIds), 6000, 'dash.bookers')
         if (profiles) profileMap = Object.fromEntries((profiles as any[]).map(p => [p.id, p]))
       }
       recentBookings = rows.map(r => ({ ...r, booker: profileMap[r.booker_id] ?? null }))

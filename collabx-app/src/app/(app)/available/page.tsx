@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
 import VerifiedBadge from '@/components/VerifiedBadge'
 
 export default function AvailableNowPage() {
@@ -20,17 +21,27 @@ export default function AvailableNowPage() {
     fetchAvailable()
   }, [])
 
+  useEffect(() => {
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchAvailable(); if (getTimeoutCount() > t) window.location.reload() }
+    window.addEventListener('cx-return', onReturn)
+    return () => window.removeEventListener('cx-return', onReturn)
+  }, [])
+
   const fetchAvailable = async () => {
-    const { data } = await supabase
-      .from('creator_listings')
-      .select('*, profile:profiles(*)')
-      .eq('visible', true)
-      .eq('accept_bookings', true)
-    if (data) {
-      const userId = (await supabase.auth.getUser()).data.user?.id
-      setCreators(userId ? data.filter((c: any) => c.profile_id !== userId) : data)
+    try {
+      const { data } = await qt(supabase
+        .from('creator_listings')
+        .select('*, profile:profiles(*)')
+        .eq('visible', true)
+        .eq('accept_bookings', true), 6000, 'available.creators')
+      if (data) {
+        const userId = (await qt(supabase.auth.getUser(), 3000, 'available.user')).data.user?.id
+        setCreators(userId ? data.filter((c: any) => c.profile_id !== userId) : data)
+      }
+    } catch {
+    } finally {
+      setLoadingCreators(false)
     }
-    setLoadingCreators(false)
   }
 
   const handleMessage = async (creatorId: string) => {

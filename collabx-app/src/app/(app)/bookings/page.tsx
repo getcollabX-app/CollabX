@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase, createManagedChannel } from '@/lib/supabase'
+import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 import { startCheckout } from '@/lib/checkout'
 import PushNudge from '@/components/PushNudge'
@@ -170,7 +171,7 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
   }
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: 'calc(var(--bottom-nav-h) + 12px)' }}>
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px 0' }}>
 
         <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 12px' }}>
@@ -619,7 +620,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
   }
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: 'calc(72px + env(safe-area-inset-bottom))' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--bg)', paddingBottom: 'calc(var(--bottom-nav-h) + 12px)' }}>
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 16px 0' }}>
 
         <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 20px' }}>
@@ -745,11 +746,11 @@ function BookingsContent() {
     bookings: Booking[]; profiles: Record<string, Profile>; rosterFanIds: string[]
   }>('cx_bookings_cache', async () => {
     if (!user) return null
-    const { data: bData, error: bErr } = await supabase
+    const { data: bData, error: bErr } = await qt(supabase
       .from('bookings')
       .select('*')
       .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
-      .order('shoot_date', { ascending: false })
+      .order('shoot_date', { ascending: false }), 6000, 'bookings.list')
     if (bErr) return null
     let allBookings = (bData ?? []) as Booking[]
     const toPromote = allBookings.filter(b => b.status === 'awaiting_payment' && b.payment_status === 'paid')
@@ -764,12 +765,12 @@ function BookingsContent() {
       if (b.creator_id !== user.id) ids.add(b.creator_id)
     })
     if (ids.size > 0) {
-      const { data: pData } = await supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids])
+      const { data: pData } = await qt(supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids]), 6000, 'bookings.profiles')
       pData?.forEach((p: Profile) => { profilesMap[p.id] = p })
     }
     let rosterIds: string[] = []
     if (isCreator) {
-      const { data: rData } = await supabase.from('roster').select('fan_id').eq('creator_id', user.id).in('status', ['trial', 'subscribed'])
+      const { data: rData } = await qt(supabase.from('roster').select('fan_id').eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 6000, 'bookings.roster')
       rosterIds = rData?.map((r: any) => r.fan_id) ?? []
     }
     return { bookings: allBookings, profiles: profilesMap, rosterFanIds: rosterIds }

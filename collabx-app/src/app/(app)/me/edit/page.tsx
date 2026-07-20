@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
 
 const CATEGORIES = [
   'Solo', 'Couples', 'Duo Shoots', 'Threesomes', 'Group', 'Editorial',
@@ -86,32 +87,43 @@ export default function EditInfoPage() {
     fetchData()
   }, [user])
 
+  useEffect(() => {
+    if (!user) return
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(); if (getTimeoutCount() > t) window.location.reload() }
+    window.addEventListener('cx-return', onReturn)
+    return () => window.removeEventListener('cx-return', onReturn)
+  }, [user])
+
   const fetchData = async () => {
     if (!user) return
     setFetching(true)
-    const [{ data: pd }, { data: ld }] = await Promise.all([
-      supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(),
-      supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(),
-    ])
-    if (pd) {
-      setDisplayName((pd as any).display_name ?? '')
-      setBio((pd as any).bio ?? '')
-      setPhone((pd as any).phone ?? '')
-      setCity((pd as any).city ?? '')
-      setStateRegion((pd as any).state ?? '')
-      if ((pd as any).height_cm) {
-        const cm = (pd as any).height_cm as number
-        const tot = Math.round(cm / 2.54)
-        setHeightFeet(String(Math.floor(tot / 12)))
-        setHeightInches(String(tot % 12))
+    try {
+      const [{ data: pd }, { data: ld }] = await Promise.all([
+        qt(supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 6000, 'edit.profile'),
+        qt(supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(), 6000, 'edit.listing'),
+      ])
+      if (pd) {
+        setDisplayName((pd as any).display_name ?? '')
+        setBio((pd as any).bio ?? '')
+        setPhone((pd as any).phone ?? '')
+        setCity((pd as any).city ?? '')
+        setStateRegion((pd as any).state ?? '')
+        if ((pd as any).height_cm) {
+          const cm = (pd as any).height_cm as number
+          const tot = Math.round(cm / 2.54)
+          setHeightFeet(String(Math.floor(tot / 12)))
+          setHeightInches(String(tot % 12))
+        }
+        if ((pd as any).card_show_age != null) setCardShowAge((pd as any).card_show_age)
+        if ((pd as any).card_show_bio != null) setCardShowBio((pd as any).card_show_bio)
+        if ((pd as any).card_show_height != null) setCardShowHeight((pd as any).card_show_height)
+        setAvatarUrl((pd as any).avatar_url ?? null)
       }
-      if ((pd as any).card_show_age != null) setCardShowAge((pd as any).card_show_age)
-      if ((pd as any).card_show_bio != null) setCardShowBio((pd as any).card_show_bio)
-      if ((pd as any).card_show_height != null) setCardShowHeight((pd as any).card_show_height)
-      setAvatarUrl((pd as any).avatar_url ?? null)
+      if (ld && Array.isArray(ld.categories)) setCategories(ld.categories as string[])
+    } catch {
+    } finally {
+      setFetching(false)
     }
-    if (ld && Array.isArray(ld.categories)) setCategories(ld.categories as string[])
-    setFetching(false)
   }
 
   const showToast = (msg: string) => {

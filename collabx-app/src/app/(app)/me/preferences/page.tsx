@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -39,6 +40,13 @@ export default function PreferencesPage() {
   }, [user])
 
   useEffect(() => {
+    if (!user) return
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(); if (getTimeoutCount() > t) window.location.reload() }
+    window.addEventListener('cx-return', onReturn)
+    return () => window.removeEventListener('cx-return', onReturn)
+  }, [user])
+
+  useEffect(() => {
     if (typeof Notification !== 'undefined') {
       setNotifPermission(Notification.permission)
     }
@@ -47,13 +55,17 @@ export default function PreferencesPage() {
   const fetchData = async () => {
     if (!user) return
     setFetching(true)
-    const [{ data: pd }, { data: ld }] = await Promise.all([
-      supabase.from('profiles').select('available_now').eq('id', user.id).single(),
-      supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).maybeSingle(),
-    ])
-    if (pd) setAvailableNow((pd as any).available_now ?? false)
-    if (ld) setAcceptBookings((ld as any).accept_bookings ?? false)
-    setFetching(false)
+    try {
+      const [{ data: pd }, { data: ld }] = await Promise.all([
+        qt(supabase.from('profiles').select('available_now').eq('id', user.id).single(), 6000, 'prefs.profile'),
+        qt(supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).maybeSingle(), 6000, 'prefs.listing'),
+      ])
+      if (pd) setAvailableNow((pd as any).available_now ?? false)
+      if (ld) setAcceptBookings((ld as any).accept_bookings ?? false)
+    } catch {
+    } finally {
+      setFetching(false)
+    }
   }
 
   const showToast = (msg: string) => {

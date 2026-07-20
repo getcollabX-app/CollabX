@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
 
 type RateEntry = { duration: string; amount: string }
 
@@ -74,13 +75,22 @@ export default function ManageBookingsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, isCreator])
 
+  useEffect(() => {
+    if (!user || !isCreator) return
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(); if (getTimeoutCount() > t) window.location.reload() }
+    window.addEventListener('cx-return', onReturn)
+    return () => window.removeEventListener('cx-return', onReturn)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, isCreator])
+
   const fetchData = async () => {
     setFetching(true)
-    const { data } = await supabase
+    try {
+    const { data } = await qt(supabase
       .from('creator_listings')
       .select('agency_bookings_enabled, fan_meetup_bookings_enabled, creator_bookings_enabled, ask_for_offers_agency, ask_for_offers_fans, ask_for_offers_creators, agency_rates, fan_rates, creator_rates, agency_min_rating, fan_min_rating, creator_min_rating, rates_roster_only, booker_note')
       .eq('profile_id', user!.id)
-      .maybeSingle()
+      .maybeSingle(), 6000, 'mbookings.listing')
 
     if (data) {
       const d = data as any
@@ -109,7 +119,7 @@ export default function ManageBookingsPage() {
       setBookerNoteEditing(note === '')
       setRatesRosterOnly(d.rates_roster_only ?? false)
     }
-    setFetching(false)
+    } catch {} finally { setFetching(false) }
   }
 
   const instantSave = (field: string, value: boolean) => {

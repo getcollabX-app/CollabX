@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
+import { qt } from '@/lib/queryWithTimeout'
 
 type PayoutMethod = 'cashapp' | 'venmo' | 'zelle' | 'wire' | 'paypal'
 
@@ -68,12 +69,12 @@ export default function EarningsPage() {
   }>('cx_earnings_cache', async () => {
     if (!user) return null
     const [tokRes, txRes] = await Promise.all([
-      supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(),
-      supabase.from('token_transactions')
+      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 6000, 'earnings.tokens'),
+      qt(supabase.from('token_transactions')
         .select('id, created_at, amount, type, reference_type, from_user_id')
         .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
         .order('created_at', { ascending: false })
-        .limit(21),
+        .limit(21), 6000, 'earnings.txns'),
     ])
     const txns = (txRes.data ?? []) as Transaction[]
     return {
@@ -101,7 +102,7 @@ export default function EarningsPage() {
 
   useEffect(() => {
     if (!user) return
-    supabase.from('profiles').select('payout_method').eq('id', user.id).single().then(({ data }) => {
+    qt(supabase.from('profiles').select('payout_method').eq('id', user.id).single(), 6000, 'earnings.payout').then(({ data }) => {
       if ((data as any)?.payout_method) {
         const pm = (data as any).payout_method as PayoutData
         setPayoutData(pm)
