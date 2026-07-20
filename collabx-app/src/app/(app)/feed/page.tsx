@@ -104,10 +104,16 @@ const GLOBAL_CSS = `
   80%  { opacity: 0.6; transform: translateY(-44px) scale(0.9); }
   100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
 }
-@keyframes feedTapFade {
+@keyframes feedMuteFade {
   0%   { opacity: 1; transform: scale(1); }
-  50%  { opacity: 1; transform: scale(1.18); }
-  100% { opacity: 0; transform: scale(0.85); }
+  50%  { opacity: 0.9; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(0.7); }
+}
+@keyframes feedDoubleTapHeart {
+  0%   { opacity: 0; transform: scale(0.2); }
+  25%  { opacity: 1; transform: scale(1.15); }
+  60%  { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(0.8); }
 }
 @keyframes coinFloat {
   0%   { transform: translateX(0px) translateY(0px) scale(1); opacity: 1; }
@@ -168,49 +174,46 @@ function FloatingCoin() {
       }}
     >
       <svg width="26" height="26" viewBox="0 0 26 26">
-        <circle cx="13" cy="13" r="12" fill="#F59E0B" />
-        <text
-          x="13"
-          y="18"
-          textAnchor="middle"
-          fontSize="12"
-          fill="#fff"
-          fontFamily="Space Grotesk, sans-serif"
-          fontWeight="700"
-        >
-          $
-        </text>
+        <circle cx="13" cy="13" r="12" fill="#92400E"/>
+        <circle cx="13" cy="13" r="10.5" fill="#F59E0B"/>
+        <circle cx="13" cy="13" r="9" fill="#FBBF24"/>
+        <ellipse cx="10" cy="10" rx="3.5" ry="2" fill="rgba(255,255,255,0.2)" transform="rotate(-30 10 10)"/>
+        <text x="13" y="17.5" textAnchor="middle" fontSize="10" fill="#78350F" fontFamily="Space Grotesk, sans-serif" fontWeight="800">$</text>
       </svg>
     </div>
   )
 }
 
-// ── Tap play/pause animation ───────────────────────────────────────────────────
+// ── Mute/unmute animation ──────────────────────────────────────────────────────
 
-function TapAnim({ playing }: { playing: boolean }) {
+function MuteAnim({ muted }: { muted: boolean }) {
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        animation: 'feedTapFade 0.45s ease forwards',
-        pointerEvents: 'none',
-        zIndex: 5,
-      }}
-    >
-      {playing ? (
-        <svg width="72" height="72" viewBox="0 0 24 24" fill="rgba(255,255,255,0.85)">
-          <polygon points="5 3 19 12 5 21 5 3" />
-        </svg>
-      ) : (
-        <svg width="72" height="72" viewBox="0 0 24 24" fill="rgba(255,255,255,0.85)">
-          <rect x="6" y="4" width="4" height="16" />
-          <rect x="14" y="4" width="4" height="16" />
-        </svg>
-      )}
+    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'feedMuteFade 0.65s ease forwards', pointerEvents: 'none', zIndex: 5 }}>
+      <div style={{ background: 'rgba(0,0,0,0.45)', borderRadius: '50%', width: 56, height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)' }}>
+        {muted ? (
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeLinecap="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        ) : (
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2" strokeLinecap="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          </svg>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Double-tap heart animation ─────────────────────────────────────────────────
+
+function DoubleTapHeart() {
+  return (
+    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'feedDoubleTapHeart 0.8s ease forwards', pointerEvents: 'none', zIndex: 5 }}>
+      <svg width="90" height="90" viewBox="0 0 24 24" fill="#EF4444" style={{ filter: 'drop-shadow(0 2px 12px rgba(239,68,68,0.55))' }}>
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+      </svg>
     </div>
   )
 }
@@ -1077,7 +1080,9 @@ export default function FeedPage() {
   // ── Optimistic UI
   const [sessionTips, setSessionTips] = useState<Record<string, number>>({})
   const [tipAnim, setTipAnim] = useState<Record<string, number>>({})
-  const [tapAnim, setTapAnim] = useState<Record<string, { playing: boolean; key: number }>>({})
+  const [muteAnim, setMuteAnim] = useState<Record<string, { muted: boolean; key: number }>>({})
+  const [doubleTapAnim, setDoubleTapAnim] = useState<Record<string, number>>({})
+  const [holdingIdx, setHoldingIdx] = useState<number | null>(null)
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set())
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set())
 
@@ -1113,8 +1118,19 @@ export default function FeedPage() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [coinAnimations, setCoinAnimations] = useState<Array<{id: number; x: number; y: number}>>([])
   const coinIdRef = useRef(0)
+  const lastTapRef = useRef<{ idx: number; time: number } | null>(null)
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const holdingIdxRef = useRef<number | null>(null)
+  const justFinishedHoldRef = useRef(false)
+  const originalSpeedRef = useRef<Record<number, number>>({})
+  const userIdRef = useRef<string | undefined>(undefined)
+  const seenTimersRef = useRef<Map<HTMLVideoElement, ReturnType<typeof setTimeout>>>(new Map())
+  const reelsRef = useRef<FeedReel[]>([])
 
   useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
+  useEffect(() => { userIdRef.current = user?.id }, [user?.id])
+  useEffect(() => { reelsRef.current = reels }, [reels])
 
   // ── Toast helper
   const showToast = useCallback((msg: string) => {
@@ -1280,7 +1296,7 @@ export default function FeedPage() {
     }
   }, [buyingTokenId, user, showToast])
 
-  // ── usePageData: initial load + background-return is handled by page reload
+  // ── usePageData: scored feed algorithm ────────────────────────────────────────
   const { data: feedData, status: feedStatus, reload: reloadFeed } = usePageData<{
     reels: FeedReel[]
     hasRoster: boolean
@@ -1289,32 +1305,75 @@ export default function FeedPage() {
     savedIds: string[]
   }>('cx_feed_cache', async () => {
     if (authLoading || !user) return null
-    const { data: rosterData } = await qt(supabase
-      .from('roster')
-      .select('creator_id')
-      .eq('fan_id', user.id)
-      .in('status', ['trial', 'subscribed']), 3000, 'feed.roster')
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
 
-    const creatorIds: string[] = ((rosterData ?? []) as any[]).map(r => r.creator_id)
-    if (!creatorIds.length) return { reels: [], hasRoster: false, rosterIds: [], likedIds: [], savedIds: [] }
-
-    const [reelsRes, tokRes, likesRes, savedRes] = await Promise.all([
-      qt(supabase
-        .from('reels')
-        .select(
-          'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, comment_count, created_at,' +
-            ' filter_name, text_overlays, speed, original_volume, music_title,' +
-            ' profiles!creator_id(display_name, avatar_url, cx_verified)',
-        )
-        .in('creator_id', creatorIds)
-        .order('created_at', { ascending: false })
-        .range(0, 19), 'feed.reels'),
+    // Stage 1 (parallel): roster + user's liked reel IDs + tokens + saved + seen
+    const [rosterRes, myLikedReelsRes, tokRes, savedRes, seenRes] = await Promise.all([
+      qt(supabase.from('roster').select('creator_id').eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 3000, 'feed.roster'),
+      qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(300), 3000, 'feed.myliked'),
       qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 3000, 'feed.tokens'),
-      qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 3000, 'feed.likes'),
       qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 3000, 'feed.saved'),
+      qt<any>((supabase as any).from('seen_reels').select('reel_id').eq('user_id', user.id).gte('seen_at', thirtyDaysAgo).limit(1000), 3000, 'feed.seen'),
     ])
 
-    const mapped: FeedReel[] = ((reelsRes.data ?? []) as any[]).map(r => ({
+    const rosterIds: string[] = ((rosterRes.data ?? []) as any[]).map(r => r.creator_id)
+    const likedReelIds: string[] = ((myLikedReelsRes.data ?? []) as any[]).map((l: any) => l.reference_id)
+
+    // Stage 2 (parallel): creator IDs from liked reels + admin-pinned reels
+    const [likedCreatorRes, pinnedRes] = await Promise.all([
+      likedReelIds.length > 0
+        ? qt(supabase.from('reels').select('creator_id').in('id', likedReelIds.slice(0, 100)), 3000, 'feed.liked_creators')
+        : Promise.resolve({ data: [] as any[], error: null }),
+      qt<any>(
+        (supabase as any).from('reels')
+          .select('id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, comment_count, created_at, filter_name, text_overlays, speed, original_volume, music_title, is_admin_pinned, profiles!creator_id(display_name, avatar_url, cx_verified)')
+          .eq('is_admin_pinned', true)
+          .limit(5),
+        3000, 'feed.pinned',
+      ),
+    ])
+
+    const likedCreatorIds = [...new Set(((likedCreatorRes.data ?? []) as any[]).map((r: any) => r.creator_id))]
+      .filter((id: string) => id !== user.id && !rosterIds.includes(id))
+
+    const allCreatorIds = [...new Set([...rosterIds, ...likedCreatorIds])].filter(id => id !== user.id)
+
+    const emptyReturn = { reels: [], hasRoster: rosterIds.length > 0, rosterIds: [], likedIds: likedReelIds, savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id) }
+    if (!allCreatorIds.length && !(pinnedRes.data ?? []).length) return emptyReturn
+
+    // Stage 3: main reels fetch
+    const reelsRes = allCreatorIds.length > 0
+      ? await qt(supabase.from('reels').select(
+          'id, creator_id, video_url, thumbnail_url, caption, token_count, like_count, comment_count, created_at, filter_name, text_overlays, speed, original_volume, music_title, profiles!creator_id(display_name, avatar_url, cx_verified)',
+        ).in('creator_id', allCreatorIds).order('created_at', { ascending: false }).limit(80), 3000, 'feed.reels')
+      : { data: [] as any[], error: null }
+
+    // Build lookup sets
+    const rosterIdSet = new Set(rosterIds)
+    const seenIdSet = new Set((!seenRes.error ? (seenRes.data ?? []) as any[] : []).map((s: any) => s.reel_id))
+    const likedReelIdSet = new Set(likedReelIds)
+
+    // Combine admin-pinned + roster/liked-creator reels, dedup by id
+    const pinnedReels = (!pinnedRes.error ? (pinnedRes.data ?? []) as any[] : []).map((r: any) => ({ ...r, _admin_pinned: true }))
+    const allRaw = [...pinnedReels, ...((reelsRes.data ?? []) as any[])]
+      .filter((r: any) => r.video_url)
+      .filter((r: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.id === r.id) === i)
+
+    // Score each reel
+    const scored = allRaw.map((r: any) => {
+      let score = 0
+      if (r._admin_pinned || r.is_admin_pinned) score += 10000
+      if (!seenIdSet.has(r.id)) score += 2000
+      if (likedReelIdSet.has(r.id)) score += 500         // user already liked this specific reel
+      if (rosterIdSet.has(r.creator_id)) score += 1000
+      const ageDays = (Date.now() - new Date(r.created_at).getTime()) / 86400000
+      score += Math.max(0, 300 - ageDays * 5)
+      if (seenIdSet.has(r.id)) score -= 3000
+      return { r, score }
+    })
+    scored.sort((a, b) => b.score - a.score)
+
+    const mapReel = (r: any): FeedReel => ({
       id: r.id,
       creator_id: r.creator_id,
       video_url: r.video_url ?? null,
@@ -1332,16 +1391,16 @@ export default function FeedPage() {
       speed: r.speed ?? null,
       original_volume: r.original_volume ?? null,
       music_title: r.music_title ?? null,
-    }))
+    })
 
-    hasMoreRef.current = mapped.length === 20
+    hasMoreRef.current = allCreatorIds.length > 0
     setTokenBalance((tokRes.data as any)?.balance ?? 0)
 
     return {
-      reels: mapped,
-      hasRoster: true,
-      rosterIds: creatorIds,
-      likedIds: ((likesRes.data ?? []) as any[]).map((l: any) => l.reference_id),
+      reels: scored.slice(0, 20).map(({ r }) => mapReel(r)),
+      hasRoster: rosterIds.length > 0,
+      rosterIds: allCreatorIds,
+      likedIds: likedReelIds,
       savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id),
     }
   })
@@ -1466,14 +1525,32 @@ export default function FeedPage() {
     }
   }, [reels])
 
-  // ── IntersectionObserver: autoplay visible video
+  // ── IntersectionObserver: autoplay visible video + track seen
   useEffect(() => {
+    const seenTimers = seenTimersRef.current
     const observer = new IntersectionObserver(
       entries => {
         entries.forEach(entry => {
           const video = entry.target as HTMLVideoElement
-          if (entry.isIntersecting) video.play().catch(() => {})
-          else video.pause()
+          if (entry.isIntersecting) {
+            video.play().catch(() => {})
+            const uid = userIdRef.current
+            const reelId = video.dataset.reelId
+            if (uid && reelId && !seenTimers.has(video)) {
+              const t = setTimeout(() => {
+                seenTimers.delete(video)
+                void (supabase as any).from('seen_reels').upsert(
+                  { user_id: uid, reel_id: reelId, seen_at: new Date().toISOString() },
+                  { onConflict: 'user_id,reel_id' },
+                ).then(() => {}, () => {})
+              }, 3000)
+              seenTimers.set(video, t)
+            }
+          } else {
+            video.pause()
+            const t = seenTimers.get(video)
+            if (t) { clearTimeout(t); seenTimers.delete(video) }
+          }
         })
       },
       { threshold: 0.7 },
@@ -1482,6 +1559,8 @@ export default function FeedPage() {
     return () => {
       observer.disconnect()
       videoRefs.current.forEach(v => v?.pause())
+      seenTimers.forEach(t => clearTimeout(t))
+      seenTimers.clear()
     }
   }, [reels])
 
@@ -1656,27 +1735,65 @@ export default function FeedPage() {
     }
   }, [user, savedIds])
 
-  // ── Video tap → play/pause toggle
-  const handleVideoTap = useCallback(
-    (reel: FeedReel, idx: number) => {
+  // ── Video pointer: hold = 2× speed ───────────────────────────────────────────
+  const handleVideoPointerDown = useCallback((_reel: FeedReel, idx: number) => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
+    justFinishedHoldRef.current = false
+    holdTimerRef.current = setTimeout(() => {
+      holdTimerRef.current = null
       const video = videoRefs.current[idx]
       if (!video) return
-      const wasPlaying = !video.paused
-      if (wasPlaying) video.pause()
-      else video.play().catch(() => {})
+      originalSpeedRef.current[idx] = video.playbackRate
+      video.playbackRate = 2
+      holdingIdxRef.current = idx
+      setHoldingIdx(idx)
+    }, 500)
+  }, [])
 
-      const newKey = (tapAnim[reel.id]?.key ?? 0) + 1
-      setTapAnim(prev => ({ ...prev, [reel.id]: { playing: !wasPlaying, key: newKey } }))
-      setTimeout(() => {
-        setTapAnim(prev => {
-          if (prev[reel.id]?.key !== newKey) return prev
-          const next = { ...prev }
-          delete next[reel.id]
-          return next
-        })
-      }, 500)
+  const handleVideoPointerUp = useCallback((_reel: FeedReel, idx: number) => {
+    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null }
+    if (holdingIdxRef.current === idx) {
+      const video = videoRefs.current[idx]
+      if (video) video.playbackRate = originalSpeedRef.current[idx] ?? 1
+      holdingIdxRef.current = null
+      setHoldingIdx(null)
+      justFinishedHoldRef.current = true
+      setTimeout(() => { justFinishedHoldRef.current = false }, 80)
+    }
+  }, [])
+
+  // ── Video click → mute (single) / like (double) ────────────────────────────
+  const handleVideoClick = useCallback(
+    (reel: FeedReel, idx: number) => {
+      if (justFinishedHoldRef.current) { justFinishedHoldRef.current = false; return }
+      const now = Date.now()
+      const last = lastTapRef.current
+      if (last && last.idx === idx && now - last.time < 300) {
+        lastTapRef.current = null
+        if (singleTapTimerRef.current) { clearTimeout(singleTapTimerRef.current); singleTapTimerRef.current = null }
+        if (!likedIds.has(reel.id)) handleLike(reel)
+        setDoubleTapAnim(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
+      } else {
+        lastTapRef.current = { idx, time: now }
+        if (singleTapTimerRef.current) clearTimeout(singleTapTimerRef.current)
+        singleTapTimerRef.current = setTimeout(() => {
+          lastTapRef.current = null
+          const video = videoRefs.current[idx]
+          if (!video) return
+          const nowMuted = !video.muted
+          video.muted = nowMuted
+          const key = Date.now()
+          setMuteAnim(prev => ({ ...prev, [reel.id]: { muted: nowMuted, key } }))
+          setTimeout(() => {
+            setMuteAnim(prev => {
+              if (prev[reel.id]?.key !== key) return prev
+              const n = { ...prev }; delete n[reel.id]; return n
+            })
+          }, 700)
+        }, 260)
+      }
     },
-    [tapAnim],
+    [likedIds, handleLike],
   )
 
   // ── Booking via fox icon
@@ -1965,7 +2082,8 @@ export default function FeedPage() {
           const totalTips = reel.token_count + (sessionTips[reel.id] ?? 0)
           const likeCount = (reel.like_count ?? 0) + (likeDelta[reel.id] ?? 0)
           const coinKey = tipAnim[reel.id] ?? 0
-          const tap = tapAnim[reel.id]
+          const muteAnimEntry = muteAnim[reel.id]
+          const dtKey = doubleTapAnim[reel.id]
           const captionExpanded = expandedCaptions.has(reel.id)
 
           return (
@@ -2000,6 +2118,7 @@ export default function FeedPage() {
                 <video
                   ref={(el): void => { videoRefs.current[idx] = el }}
                   data-feed-video="1"
+                  data-reel-id={reel.id}
                   poster={reel.thumbnail_url ?? undefined}
                   loop
                   playsInline
@@ -2012,8 +2131,12 @@ export default function FeedPage() {
                     objectFit: 'cover',
                     filter: getFilterCSS(reel.filter_name ?? 'normal'),
                     zIndex: 1,
+                    touchAction: 'pan-y',
                   }}
-                  onClick={() => handleVideoTap(reel, idx)}
+                  onPointerDown={() => handleVideoPointerDown(reel, idx)}
+                  onPointerUp={() => handleVideoPointerUp(reel, idx)}
+                  onPointerLeave={() => handleVideoPointerUp(reel, idx)}
+                  onClick={() => handleVideoClick(reel, idx)}
                 />
               )}
 
@@ -2067,8 +2190,18 @@ export default function FeedPage() {
                 }}
               />
 
-              {/* Tap animation */}
-              {tap && <TapAnim playing={tap.playing} key={tap.key} />}
+              {/* Mute animation */}
+              {muteAnimEntry && <MuteAnim muted={muteAnimEntry.muted} key={muteAnimEntry.key} />}
+
+              {/* Double-tap heart */}
+              {dtKey !== undefined && dtKey > 0 && <DoubleTapHeart key={dtKey} />}
+
+              {/* 2× speed indicator */}
+              {holdingIdx === idx && (
+                <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 14px)', left: '14px', zIndex: 10, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', borderRadius: '8px', padding: '4px 12px', color: '#fff', fontSize: '14px', fontWeight: 700, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px', pointerEvents: 'none' }}>
+                  2×
+                </div>
+              )}
 
               {/* COLLAB button — top-right of reel, below fixed icon bar */}
               {user && reel.creator_id !== user.id && (
@@ -2274,24 +2407,12 @@ export default function FeedPage() {
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                     aria-label="Tip creator"
                   >
-                    <svg
-                      width="30"
-                      height="30"
-                      viewBox="0 0 30 30"
-                      style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
-                    >
-                      <circle cx="15" cy="15" r="14" fill="#F59E0B" />
-                      <text
-                        x="15"
-                        y="20"
-                        textAnchor="middle"
-                        fontSize="14"
-                        fill="#fff"
-                        fontFamily="Space Grotesk, sans-serif"
-                        fontWeight="700"
-                      >
-                        $
-                      </text>
+                    <svg width="30" height="30" viewBox="0 0 30 30" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
+                      <circle cx="15" cy="15" r="14" fill="#92400E"/>
+                      <circle cx="15" cy="15" r="12.5" fill="#F59E0B"/>
+                      <circle cx="15" cy="15" r="10.5" fill="#FBBF24"/>
+                      <ellipse cx="11.5" cy="11" rx="4" ry="2.2" fill="rgba(255,255,255,0.2)" transform="rotate(-30 11.5 11)"/>
+                      <text x="15" y="20" textAnchor="middle" fontSize="12" fill="#78350F" fontFamily="Space Grotesk, sans-serif" fontWeight="800">$</text>
                     </svg>
                   </button>
                   {totalTips > 0 && (
