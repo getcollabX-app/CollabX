@@ -368,7 +368,7 @@ export default function StoryViewer({
                 color: '#fff',
                 fontSize: '13px',
                 fontWeight: 500,
-                fontFamily: 'Space Grotesk, sans-serif',
+                fontFamily: 'Nunito Sans, sans-serif',
                 textShadow: '0 1px 3px rgba(0,0,0,0.5)',
                 lineHeight: 1.2,
               }}
@@ -379,7 +379,7 @@ export default function StoryViewer({
               style={{
                 color: 'rgba(255,255,255,0.65)',
                 fontSize: '11px',
-                fontFamily: 'Space Grotesk, sans-serif',
+                fontFamily: 'Nunito Sans, sans-serif',
                 lineHeight: 1.2,
               }}
             >
@@ -533,7 +533,7 @@ export default function StoryViewer({
             style={{
               color: '#fff',
               fontSize: '14px',
-              fontFamily: 'Space Grotesk, sans-serif',
+              fontFamily: 'Nunito Sans, sans-serif',
               lineHeight: 1.5,
               textShadow: '0 1px 5px rgba(0,0,0,0.7)',
               margin: 0,
@@ -591,7 +591,7 @@ export default function StoryViewer({
                 outline: 'none',
                 color: '#fff',
                 fontSize: '14px',
-                fontFamily: 'Space Grotesk, sans-serif',
+                fontFamily: 'Nunito Sans, sans-serif',
                 userSelect: 'text',
                 WebkitUserSelect: 'text',
               }}
@@ -640,7 +640,7 @@ export default function StoryViewer({
           }}
           onClick={() => setReplyErr(null)}
         >
-          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Failed to send — tap to dismiss</span>
+          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' }}>Failed to send — tap to dismiss</span>
         </div>
       )}
 
@@ -666,7 +666,7 @@ export default function StoryViewer({
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
-          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>Sent</span>
+          <span style={{ color: '#fff', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' }}>Sent</span>
         </div>
       )}
 

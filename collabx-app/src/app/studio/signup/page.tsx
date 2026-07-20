@@ -59,7 +59,7 @@ export default function StudioSignupPage() {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
     background: '#181717', border: '1px solid rgba(255,255,255,0.09)',
     fontSize: '14px', outline: 'none', color: '#F2EDE6',
-    fontFamily: 'Space Grotesk, sans-serif',
+    fontFamily: 'Nunito Sans, sans-serif',
   }
 
   const labelStyle = {
@@ -78,14 +78,14 @@ export default function StudioSignupPage() {
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '48px', fontWeight: 600, marginBottom: '16px', color: '#F2EDE6' }}>
             Application received.
           </div>
-          <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.45)', lineHeight: 1.75, marginBottom: '28px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.45)', lineHeight: 1.75, marginBottom: '28px', fontFamily: 'Nunito Sans, sans-serif' }}>
             We review studio applications within 24 hours. You'll receive an email at{' '}
             <span style={{ color: '#F2EDE6' }}>{email}</span> once your account is approved.
           </p>
           <Link href="/" style={{
             display: 'inline-block', padding: '12px 28px', borderRadius: '10px',
             fontSize: '13px', fontWeight: 600, background: '#FFFFFF', color: '#0A0908',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
           }}>Back to CollabX</Link>
         </div>
       </div>
@@ -108,7 +108,7 @@ export default function StudioSignupPage() {
             </span>
             <span style={{
               fontSize: '10px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase',
-              color: 'rgba(255,255,255,0.3)', fontFamily: 'Space Grotesk, sans-serif',
+              color: 'rgba(255,255,255,0.3)', fontFamily: 'Nunito Sans, sans-serif',
               marginLeft: '10px',
             }}>Studio</span>
           </Link>
@@ -123,7 +123,7 @@ export default function StudioSignupPage() {
           <h2 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '26px', marginBottom: '6px', color: '#F2EDE6', fontWeight: 600 }}>
             Apply for Studio Access
           </h2>
-          <p style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ color: 'rgba(242,237,230,0.65)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Nunito Sans, sans-serif' }}>
             $85/month after approval. For adult production companies and brands only.
           </p>
 
@@ -131,7 +131,7 @@ export default function StudioSignupPage() {
             <div style={{
               background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)',
               borderRadius: '9px', padding: '10px 14px', marginBottom: '16px',
-              fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif',
+              fontSize: '13px', color: '#F87171', fontFamily: 'Nunito Sans, sans-serif',
             }}>
               {error}
             </div>
@@ -166,7 +166,7 @@ export default function StudioSignupPage() {
             </div>
           </div>
 
-          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', margin: '18px 0', lineHeight: 1.6, fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', margin: '18px 0', lineHeight: 1.6, fontFamily: 'Nunito Sans, sans-serif' }}>
             By applying you confirm your company operates legally in your jurisdiction and agree to our{' '}
             <Link href="/terms" style={{ color: 'rgba(242,237,230,0.45)' }}>Terms</Link> and{' '}
             <Link href="/privacy" style={{ color: 'rgba(242,237,230,0.45)' }}>Privacy Policy</Link>.
@@ -181,13 +181,13 @@ export default function StudioSignupPage() {
               cursor: (loading || !companyName.trim() || !email.trim() || !password || !intendedUse.trim()) ? 'not-allowed' : 'pointer',
               background: '#FFFFFF', color: '#0A0908',
               opacity: (loading || !companyName.trim() || !email.trim() || !password || !intendedUse.trim()) ? 0.4 : 1,
-              fontFamily: 'Space Grotesk, sans-serif',
+              fontFamily: 'Nunito Sans, sans-serif',
             }}
           >
             {loading ? 'Submitting…' : 'Submit Application'}
           </button>
 
-          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Nunito Sans, sans-serif' }}>
             Already approved?{' '}
             <Link href="/signin" style={{ color: '#F2EDE6', fontWeight: 600 }}>Sign in</Link>
             {' · '}

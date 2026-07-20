@@ -310,14 +310,14 @@ export default function CommentSheet({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 3 }}>
             <span
-              style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}
+              style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}
               onClick={() => router.push(`/profile/${c.author_id}`)}
             >
               {c.author?.display_name ?? 'User'}
             </span>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{relTime(c.created_at)}</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{relTime(c.created_at)}</span>
           </div>
-          <p style={{ fontSize: 14, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 6px', lineHeight: 1.5, wordBreak: 'break-word' }}>
+          <p style={{ fontSize: 14, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 6px', lineHeight: 1.5, wordBreak: 'break-word' }}>
             {renderBody(c.body, c.comment_mentions ?? [])}
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -328,16 +328,16 @@ export default function CommentSheet({
               <svg width="14" height="14" viewBox="0 0 24 24" fill={isLiked ? '#EF4444' : 'none'} stroke={isLiked ? '#EF4444' : 'var(--text-muted)'} strokeWidth="1.5" strokeLinecap="round">
                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
               </svg>
-              {c.like_count > 0 && <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{c.like_count}</span>}
+              {c.like_count > 0 && <span style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{c.like_count}</span>}
             </button>
             {/* Only top-level comments can be replied to (no sub-sub-comments) */}
             {!isReply && (
-              <button onClick={() => handleReply(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>
+              <button onClick={() => handleReply(c)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>
                 Reply
               </button>
             )}
             {isOwn && (
-              <button onClick={() => setDeletingId(c.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>
+              <button onClick={() => setDeletingId(c.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>
                 Delete
               </button>
             )}
@@ -345,10 +345,10 @@ export default function CommentSheet({
           {/* Long-press inline menu */}
           {longPressId === c.id && (
             <div style={{ marginTop: 6, display: 'flex', gap: 10 }}>
-              <button onClick={() => handleDelete(c.id)} style={{ fontSize: 12, color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>
+              <button onClick={() => handleDelete(c.id)} style={{ fontSize: 12, color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>
                 Delete comment
               </button>
-              <button onClick={() => setLongPressId(null)} style={{ fontSize: 12, color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>
+              <button onClick={() => setLongPressId(null)} style={{ fontSize: 12, color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>
                 Cancel
               </button>
             </div>
@@ -399,7 +399,7 @@ export default function CommentSheet({
 
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 16px 12px', flexShrink: 0, borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
             Comments
           </span>
           <button
@@ -421,7 +421,7 @@ export default function CommentSheet({
               <style>{`@keyframes csSpin { to { transform: rotate(360deg) } }`}</style>
             </div>
           ) : topLevel.length === 0 ? (
-            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: 14, padding: '40px 0' }}>
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: 14, padding: '40px 0' }}>
               No comments yet. Be first!
             </p>
           ) : (
@@ -438,7 +438,7 @@ export default function CommentSheet({
                       : (
                         <button
                           onClick={() => setExpandedReplies(prev => new Set([...prev, c.id]))}
-                          style={{ marginLeft: 42, marginBottom: 14, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#9B6FE8', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, padding: 0 }}
+                          style={{ marginLeft: 42, marginBottom: 14, background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#9B6FE8', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, padding: 0 }}
                         >
                           ── View {replies.length} replies
                         </button>
@@ -465,7 +465,7 @@ export default function CommentSheet({
                       <span style={{ color: '#9B6FE8', fontSize: 12 }}>{(p.display_name ?? '?')[0]}</span>
                     </div>
                 }
-                <span style={{ fontSize: 14, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{p.display_name}</span>
+                <span style={{ fontSize: 14, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{p.display_name}</span>
               </div>
             ))}
           </div>
@@ -474,7 +474,7 @@ export default function CommentSheet({
         {/* Reply-to indicator */}
         {replyTo && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 16px', background: 'var(--card)', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
               Replying to <span style={{ color: '#9B6FE8', fontWeight: 500 }}>@{replyTo.displayName}</span>
             </span>
             <button onClick={() => { setReplyTo(null); clearInput() }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 20, lineHeight: 1, padding: '0 4px' }}>×</button>
@@ -484,9 +484,9 @@ export default function CommentSheet({
         {/* Delete confirmation */}
         {deletingId && (
           <div style={{ flexShrink: 0, padding: '12px 16px', background: 'var(--card)', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 13, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', flex: 1 }}>Delete this comment?</span>
-            <button onClick={() => handleDelete(deletingId)} style={{ fontSize: 13, color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600 }}>Delete</button>
-            <button onClick={() => setDeletingId(null)} style={{ fontSize: 13, color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Cancel</button>
+            <span style={{ fontSize: 13, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', flex: 1 }}>Delete this comment?</span>
+            <button onClick={() => handleDelete(deletingId)} style={{ fontSize: 13, color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600 }}>Delete</button>
+            <button onClick={() => setDeletingId(null)} style={{ fontSize: 13, color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Cancel</button>
           </div>
         )}
 
@@ -518,7 +518,7 @@ export default function CommentSheet({
               border: '1px solid var(--border)',
               color: 'var(--text)',
               fontSize: 14,
-              fontFamily: 'Space Grotesk, sans-serif',
+              fontFamily: 'Nunito Sans, sans-serif',
               resize: 'none',
               outline: 'none',
               lineHeight: 1.45,
@@ -535,7 +535,7 @@ export default function CommentSheet({
               border: 'none',
               background: text.trim() && !submitting ? '#9B6FE8' : 'var(--border)',
               color: text.trim() && !submitting ? '#fff' : 'var(--text-muted)',
-              fontFamily: 'Space Grotesk, sans-serif',
+              fontFamily: 'Nunito Sans, sans-serif',
               fontWeight: 600,
               fontSize: 13,
               cursor: text.trim() && !submitting ? 'pointer' : 'default',

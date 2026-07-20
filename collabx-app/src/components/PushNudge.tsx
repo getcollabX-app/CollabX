@@ -50,12 +50,12 @@ export default function PushNudge({ userId, copy, dark }: PushNudgeProps) {
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={strokeColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
         <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
       </svg>
-      <span style={{ flex: 1, fontSize: '13px', color: textColor, fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.4 }}>
+      <span style={{ flex: 1, fontSize: '13px', color: textColor, fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.4 }}>
         {copy}
       </span>
       <button
         onClick={enable}
-        style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: btnBg, color: btnColor, fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
+        style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: btnBg, color: btnColor, fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
       >
         Turn on
       </button>

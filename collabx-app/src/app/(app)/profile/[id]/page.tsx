@@ -106,18 +106,18 @@ function SignupModal({ name, onClose }: { name: string; onClose: () => void }) {
         <div style={{ width: '40px', height: '4px', borderRadius: '2px', background: 'var(--border)', marginBottom: '8px' }} />
         <img src="/fox-logo.png" width="48" height="48" style={{ objectFit: 'contain' }} alt="" />
         <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: 0, textAlign: 'center' }}>Join CollabX</p>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
           Create a free account to book {name}, join their roster, and discover exclusive content.
         </p>
         <button
           onClick={() => router.push('/signup')}
-          style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px' }}
+          style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginTop: '8px' }}
         >
           Join Free
         </button>
         <button
           onClick={() => router.push('/signin')}
-          style={{ width: '100%', padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '15px', fontWeight: 400, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+          style={{ width: '100%', padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '15px', fontWeight: 400, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
         >
           Sign In
         </button>
@@ -137,12 +137,12 @@ function RemoveRosterModal({ name, onConfirm, onClose }: { name: string; onConfi
         style={{ width: '100%', maxWidth: '320px', background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', border: '1px solid var(--border)' }}
       >
         <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Remove {name}?</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
           They will be removed from your roster and the connection will end for both of you.
         </p>
         <div style={{ display: 'flex', gap: '10px' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}>Cancel</button>
-          <button onClick={onConfirm} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Remove</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Cancel</button>
+          <button onClick={onConfirm} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Remove</button>
         </div>
       </div>
     </div>
@@ -187,7 +187,7 @@ function VaultSubscriptionPopup({
         <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', margin: 0, textAlign: 'center' }}>
           {name}&apos;s Vault
         </p>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
           Unlock all exclusive content for 30 days
         </p>
         {price != null && (
@@ -198,11 +198,11 @@ function VaultSubscriptionPopup({
         <button
           onClick={onBuy}
           disabled={loading || !price}
-          style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: loading || !price ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '10px', opacity: loading ? 0.65 : 1, transition: 'opacity .15s' }}
+          style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: loading || !price ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginTop: '10px', opacity: loading ? 0.65 : 1, transition: 'opacity .15s' }}
         >
           {loading ? 'Redirecting…' : 'Unlock Vault'}
         </button>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '4px' }}>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', padding: '4px' }}>
           Cancel
         </button>
       </div>
@@ -473,7 +473,7 @@ function PublicProfilePage() {
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', gap: '16px' }}>
         <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', textAlign: 'center' }}>This profile is no longer available</p>
-        <button onClick={() => router.back()} style={{ padding: '12px 24px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Go back</button>
+        <button onClick={() => router.back()} style={{ padding: '12px 24px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Go back</button>
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     )
@@ -499,8 +499,8 @@ function PublicProfilePage() {
         {/* Own profile banner */}
         {isOwnProfile && (
           <div style={{ background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', borderRadius: '12px', padding: '12px 16px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>This is how your profile appears to others</span>
-            <button onClick={() => router.push('/profile')} style={{ fontSize: '12px', color: 'rgba(168,85,247,1)', fontFamily: 'Space Grotesk, sans-serif', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Go to your profile</button>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>This is how your profile appears to others</span>
+            <button onClick={() => router.push('/profile')} style={{ fontSize: '12px', color: 'rgba(168,85,247,1)', fontFamily: 'Nunito Sans, sans-serif', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Go to your profile</button>
           </div>
         )}
 
@@ -534,7 +534,7 @@ function PublicProfilePage() {
 
           {/* Age + height */}
           {((creator.card_show_age && creator.date_of_birth) || (creator.card_show_height && creator.height_cm)) && (
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
               {creator.card_show_age && creator.date_of_birth ? getAge(creator.date_of_birth) : ''}
               {creator.card_show_age && creator.date_of_birth && creator.card_show_height && creator.height_cm ? ' · ' : ''}
               {creator.card_show_height && creator.height_cm ? cmToFtIn(creator.height_cm) : ''}
@@ -543,12 +543,12 @@ function PublicProfilePage() {
 
           {/* Location */}
           {creator.location && (
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>{creator.location}</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>{creator.location}</p>
           )}
 
           {/* Bio */}
           {rawBio && (
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, textAlign: 'center', lineHeight: 1.55 }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0, textAlign: 'center', lineHeight: 1.55 }}>
               {bioExpanded ? rawBio : shortBio}
               {hasBioMore && !bioExpanded && (
                 <span onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', cursor: 'pointer', marginLeft: '4px' }}>more</span>
@@ -575,7 +575,7 @@ function PublicProfilePage() {
             </svg>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
               <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)' }}>{tokenEarned}</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>tokens earned</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>tokens earned</span>
             </div>
           </div>
         )}
@@ -587,7 +587,7 @@ function PublicProfilePage() {
               <button
                 onClick={() => setShowRemoveRoster(true)}
                 disabled={rosterLoading}
-                style={{ padding: '13px', borderRadius: '12px', border: '1px solid rgba(168,85,247,0.5)', background: 'transparent', color: 'rgba(168,85,247,1)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                style={{ padding: '13px', borderRadius: '12px', border: '1px solid rgba(168,85,247,0.5)', background: 'transparent', color: 'rgba(168,85,247,1)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
               >
                 {rosterLoading ? '…' : 'On Roster ✓'}
               </button>
@@ -595,20 +595,20 @@ function PublicProfilePage() {
               <button
                 onClick={handleAddRoster}
                 disabled={rosterLoading}
-                style={{ padding: '13px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: rosterLoading ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: rosterLoading ? 0.6 : 1 }}
+                style={{ padding: '13px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: rosterLoading ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', opacity: rosterLoading ? 0.6 : 1 }}
               >
                 {rosterLoading ? '…' : (user ? 'Add to Roster' : 'Join Roster')}
               </button>
             )}
 
             {!listing?.accept_bookings || listing?.booking_audience === 'none' ? (
-              <button disabled style={{ padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'not-allowed', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <button disabled style={{ padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'not-allowed', fontFamily: 'Nunito Sans, sans-serif' }}>
                 Not accepting bookings
               </button>
             ) : (
               <button
                 onClick={() => { if (!user) { setShowSignup(true); return } setShowBooking(true) }}
-                style={{ padding: '13px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                style={{ padding: '13px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
               >
                 Book Now
               </button>
@@ -656,7 +656,7 @@ function PublicProfilePage() {
             const cardPhotos = (creator.discovery_card_urls ?? []).filter(Boolean)
             return cardPhotos.length === 0 ? (
               <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>No photos yet.</p>
+                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>No photos yet.</p>
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
@@ -679,7 +679,7 @@ function PublicProfilePage() {
           inRoster === true || isOwnProfile ? (
             reels.length === 0 ? (
               <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>No reels yet.</p>
+                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>No reels yet.</p>
               </div>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
@@ -715,7 +715,7 @@ function PublicProfilePage() {
               </p>
               <button
                 onClick={() => !user ? setShowSignup(true) : handleAddRoster()}
-                style={{ padding: '13px 24px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                style={{ padding: '13px 24px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
               >
                 Add to Roster
               </button>
@@ -726,13 +726,13 @@ function PublicProfilePage() {
         {/* Rates section */}
         {user && (
           <div style={{ marginTop: '24px', padding: '16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px' }}>
-            <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Rates</p>
+            <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>Rates</p>
             {showRatesGate ? (
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>Add to Roster to see rates</p>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>Add to Roster to see rates</p>
             ) : rateDisplay ? (
-              <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>{rateDisplay}</p>
+              <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>{rateDisplay}</p>
             ) : (
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>No rates listed</p>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>No rates listed</p>
             )}
           </div>
         )}
@@ -832,7 +832,7 @@ function PublicProfilePage() {
       )}
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: '90px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>
+        <div style={{ position: 'fixed', bottom: '90px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(34,197,94,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>
           {toast}
         </div>
       )}

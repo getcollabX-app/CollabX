@@ -48,7 +48,7 @@ const inputStyle: React.CSSProperties = {
   width: '100%', padding: '10px 13px', borderRadius: '9px',
   background: '#181717', border: '1px solid rgba(255,255,255,0.08)',
   fontSize: '13px', outline: 'none', color: '#F2EDE6',
-  fontFamily: 'Space Grotesk, sans-serif',
+  fontFamily: 'Nunito Sans, sans-serif',
   boxSizing: 'border-box',
 }
 
@@ -56,7 +56,7 @@ const labelStyle: React.CSSProperties = {
   display: 'block', fontSize: '10px', fontWeight: 600,
   color: 'rgba(242,237,230,0.6)', marginBottom: '5px',
   textTransform: 'uppercase', letterSpacing: '0.8px',
-  fontFamily: 'Space Grotesk, sans-serif',
+  fontFamily: 'Nunito Sans, sans-serif',
 }
 
 const sectionStyle: React.CSSProperties = {
@@ -198,7 +198,7 @@ export default function CreatorProfileManagementPage() {
             display: 'inline-flex', alignItems: 'center', gap: '6px',
             color: 'rgba(242,237,230,0.55)', fontSize: '13px',
             background: 'none', border: 'none', cursor: 'pointer',
-            marginBottom: '22px', padding: 0, fontFamily: 'Space Grotesk, sans-serif',
+            marginBottom: '22px', padding: 0, fontFamily: 'Nunito Sans, sans-serif',
           }}
         >
           ← Back to Account
@@ -213,7 +213,7 @@ export default function CreatorProfileManagementPage() {
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '28px', fontWeight: 600, color: '#F2EDE6' }}>
               Creator Profile
             </h1>
-            <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.5)', fontFamily: 'Nunito Sans, sans-serif' }}>
               Manage what fans and studios see
             </p>
           </div>
@@ -226,7 +226,7 @@ export default function CreatorProfileManagementPage() {
               background: saved ? '#4ADE80' : '#FFFFFF',
               color: saved ? '#fff' : '#0A0908',
               fontSize: '13px', fontWeight: 600, opacity: saving ? 0.6 : 1,
-              transition: 'background .3s', fontFamily: 'Space Grotesk, sans-serif',
+              transition: 'background .3s', fontFamily: 'Nunito Sans, sans-serif',
             }}
           >
             {saving ? 'Saving…' : saved ? '✓ Saved' : 'Save Changes'}
@@ -237,7 +237,7 @@ export default function CreatorProfileManagementPage() {
           <div style={{
             background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)',
             borderRadius: '9px', padding: '10px 14px', marginBottom: '14px',
-            fontSize: '13px', color: '#F87171', fontFamily: 'Space Grotesk, sans-serif',
+            fontSize: '13px', color: '#F87171', fontFamily: 'Nunito Sans, sans-serif',
           }}>
             {error}
           </div>
@@ -248,7 +248,7 @@ export default function CreatorProfileManagementPage() {
           <h3 style={{
             fontSize: '12px', fontWeight: 600, color: 'rgba(242,237,230,0.5)',
             marginBottom: '16px', textTransform: 'uppercase', letterSpacing: '0.8px',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
           }}>
             Profile Preview
           </h3>
@@ -277,18 +277,18 @@ export default function CreatorProfileManagementPage() {
                   <span style={{
                     marginLeft: '8px', fontSize: '10px', fontWeight: 700, color: '#FFFFFF',
                     background: 'rgba(255,255,255,0.1)', padding: '2px 8px', borderRadius: '20px',
-                    border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'Space Grotesk, sans-serif',
+                    border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'Nunito Sans, sans-serif',
                   }}>
                     Verified
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.6)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '5px' }}>
+              <div style={{ fontSize: '12px', color: 'rgba(242,237,230,0.6)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '5px' }}>
                 {location || city || 'Location not set'}
                 {travelWilling && ' · Travels'}
               </div>
               {cardRate && (
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.8)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.8)', fontFamily: 'Nunito Sans, sans-serif' }}>
                   {cardRate}
                 </div>
               )}
@@ -298,11 +298,11 @@ export default function CreatorProfileManagementPage() {
                     <span key={c} style={{
                       padding: '2px 8px', borderRadius: '20px', fontSize: '10px',
                       background: 'rgba(255,255,255,0.06)', color: 'rgba(242,237,230,0.6)',
-                      border: '1px solid rgba(255,255,255,0.07)', fontFamily: 'Space Grotesk, sans-serif',
+                      border: '1px solid rgba(255,255,255,0.07)', fontFamily: 'Nunito Sans, sans-serif',
                     }}>{c}</span>
                   ))}
                   {categories.length > 3 && (
-                    <span style={{ fontSize: '10px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Space Grotesk, sans-serif', padding: '2px 4px' }}>
+                    <span style={{ fontSize: '10px', color: 'rgba(242,237,230,0.4)', fontFamily: 'Nunito Sans, sans-serif', padding: '2px 4px' }}>
                       +{categories.length - 3} more
                     </span>
                   )}
@@ -314,23 +314,23 @@ export default function CreatorProfileManagementPage() {
 
         {/* ── Rates ────────────────────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '6px', fontFamily: 'Nunito Sans, sans-serif' }}>
             Rates
           </h3>
-          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '18px', fontFamily: 'Nunito Sans, sans-serif' }}>
             Add each rate type you offer. Your /session rate shows on your profile card.
           </p>
 
           <RateBuilder rates={rates} onChange={setRates} />
 
-          <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '14px', fontFamily: 'Nunito Sans, sans-serif' }}>
             CollabX takes 8% on all bookings.
           </p>
         </div>
 
         {/* ── Public Info ──────────────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '18px', fontFamily: 'Nunito Sans, sans-serif' }}>
             Public Info
           </h3>
 
@@ -369,21 +369,21 @@ export default function CreatorProfileManagementPage() {
               placeholder="Tell bookers about yourself, your style, and what you offer…"
               style={{ ...inputStyle, resize: 'vertical' }}
             />
-            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '5px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '5px', fontFamily: 'Nunito Sans, sans-serif' }}>
               External links, handles, and contact info are removed automatically
             </p>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', userSelect: 'none', marginBottom: '18px' }}>
             <Toggle on={travelWilling} onToggle={() => setTravelWilling(p => !p)} />
-            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.7)', fontFamily: 'Nunito Sans, sans-serif' }}>
               Willing to travel for shoots
             </span>
           </div>
 
           <div>
             <label style={labelStyle}>Content Categories</label>
-            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '10px', fontFamily: 'Nunito Sans, sans-serif' }}>
               Select all that apply
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -400,7 +400,7 @@ export default function CreatorProfileManagementPage() {
                       border: `1px solid ${active ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.07)'}`,
                       background: active ? 'rgba(255,255,255,0.1)' : 'transparent',
                       color: active ? '#FFFFFF' : 'rgba(242,237,230,0.65)',
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                     }}
                   >
                     {cat}
@@ -414,16 +414,16 @@ export default function CreatorProfileManagementPage() {
         {/* ── Private Info (Studios & Agencies Only) ────────────────────────── */}
         <div style={{ ...sectionStyle, border: '1px solid rgba(155,111,232,0.15)', background: 'rgba(155,111,232,0.03)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
-            <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Space Grotesk, sans-serif' }}>Private Info</h3>
+            <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', fontFamily: 'Nunito Sans, sans-serif' }}>Private Info</h3>
             <span style={{
               fontSize: '10px', fontWeight: 600, color: '#9B6FE8',
               background: 'rgba(155,111,232,0.1)', border: '1px solid rgba(155,111,232,0.2)',
-              borderRadius: '20px', padding: '3px 10px', fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.3px',
+              borderRadius: '20px', padding: '3px 10px', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.3px',
             }}>
               Visible to Studios &amp; Agencies Only
             </span>
           </div>
-          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Nunito Sans, sans-serif' }}>
             This information is only shared with verified studio and brand accounts. Never shown to fans.
           </p>
 
@@ -446,7 +446,7 @@ export default function CreatorProfileManagementPage() {
               readOnly
               style={{ ...inputStyle, opacity: 0.6, cursor: 'not-allowed' }}
             />
-            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.3)', marginTop: '4px', fontFamily: 'Nunito Sans, sans-serif' }}>
               Tied to your account email
             </p>
           </div>
@@ -465,10 +465,10 @@ export default function CreatorProfileManagementPage() {
 
         {/* ── Social Verification ───────────────────────────────────────────── */}
         <div style={sectionStyle}>
-          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#F2EDE6', marginBottom: '4px', fontFamily: 'Nunito Sans, sans-serif' }}>
             Social Verification
           </h3>
-          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.5)', marginBottom: '16px', fontFamily: 'Nunito Sans, sans-serif' }}>
             Used for identity verification only — never shown to fans as clickable links.
           </p>
 
@@ -484,7 +484,7 @@ export default function CreatorProfileManagementPage() {
                   <span style={{
                     position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
                     fontSize: '13px', color: 'rgba(242,237,230,0.35)',
-                    fontFamily: 'Space Grotesk, sans-serif', pointerEvents: 'none', userSelect: 'none',
+                    fontFamily: 'Nunito Sans, sans-serif', pointerEvents: 'none', userSelect: 'none',
                   }}>@</span>
                   <input
                     type="text"
@@ -498,7 +498,7 @@ export default function CreatorProfileManagementPage() {
             ))}
           </div>
 
-          <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.2)', marginTop: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '10px', color: 'rgba(242,237,230,0.2)', marginTop: '12px', fontFamily: 'Nunito Sans, sans-serif' }}>
             Linking 2+ socials unlocks the &quot;Socials Verified&quot; badge. CollabX review unlocks &quot;CollabX Verified&quot;.
           </p>
         </div>
@@ -513,7 +513,7 @@ export default function CreatorProfileManagementPage() {
             color: saved ? '#fff' : '#0A0908',
             fontSize: '14px', fontWeight: 600,
             cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.6 : 1,
-            transition: 'background .3s', fontFamily: 'Space Grotesk, sans-serif',
+            transition: 'background .3s', fontFamily: 'Nunito Sans, sans-serif',
             marginTop: '4px',
           }}
         >

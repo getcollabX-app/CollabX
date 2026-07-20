@@ -41,7 +41,7 @@ const inputStyle: React.CSSProperties = {
   width: '100%', padding: '11px 13px', borderRadius: '10px',
   background: 'var(--bg)', border: '1px solid var(--border)',
   fontSize: '14px', outline: 'none', color: 'var(--text)',
-  fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box',
+  fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box',
 }
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -198,7 +198,7 @@ export default function EarningsPage() {
   if (loading) return null
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--bg)', fontFamily: 'Space Grotesk, sans-serif' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--bg)', fontFamily: 'Nunito Sans, sans-serif' }}>
       <style>{`
         @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: translateY(0) } }
         @keyframes scaleIn { from { transform: scale(0.7); opacity: 0 } to { transform: scale(1); opacity: 1 } }
@@ -229,14 +229,14 @@ export default function EarningsPage() {
           <div style={{ display: 'flex', gap: '10px', marginTop: '22px' }}>
             <button
               onClick={() => historyRef.current?.scrollIntoView({ behavior: 'smooth' })}
-              style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+              style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
             >
               History
             </button>
             <button
               onClick={openWithdraw}
               disabled={balance <= 0}
-              style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', background: balance > 0 ? '#7C3AED' : 'var(--border)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: balance > 0 ? 'pointer' : 'not-allowed', fontFamily: 'Space Grotesk, sans-serif', opacity: balance <= 0 ? 0.5 : 1 }}
+              style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', background: balance > 0 ? '#7C3AED' : 'var(--border)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: balance > 0 ? 'pointer' : 'not-allowed', fontFamily: 'Nunito Sans, sans-serif', opacity: balance <= 0 ? 0.5 : 1 }}
             >
               Withdraw
             </button>
@@ -251,7 +251,7 @@ export default function EarningsPage() {
             </div>
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--text)', margin: '0 0 8px', fontWeight: 300 }}>Payment on the way</p>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 24px', lineHeight: 1.5 }}>Your withdrawal is being processed. Payouts typically arrive within 3–5 business days.</p>
-            <button onClick={() => setSuccess(false)} style={{ padding: '11px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Done</button>
+            <button onClick={() => setSuccess(false)} style={{ padding: '11px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Done</button>
           </div>
         )}
 
@@ -318,7 +318,7 @@ export default function EarningsPage() {
                 <div style={{ padding: '16px 20px' }}>
                   <button
                     onClick={() => setStep(2)}
-                    style={{ width: '100%', padding: '13px', borderRadius: '12px', border: 'none', background: '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                    style={{ width: '100%', padding: '13px', borderRadius: '12px', border: 'none', background: '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
                   >
                     Continue
                   </button>
@@ -351,11 +351,11 @@ export default function EarningsPage() {
                   )}
                 </p>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <button onClick={() => setStep(1)} style={{ flex: 1, padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Back</button>
+                  <button onClick={() => setStep(1)} style={{ flex: 1, padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Back</button>
                   <button
                     onClick={() => setStep(3)}
                     disabled={!withdrawValid}
-                    style={{ flex: 2, padding: '13px', borderRadius: '12px', border: 'none', background: withdrawValid ? '#7C3AED' : 'var(--border)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: withdrawValid ? 'pointer' : 'not-allowed', fontFamily: 'Space Grotesk, sans-serif', opacity: withdrawValid ? 1 : 0.5 }}
+                    style={{ flex: 2, padding: '13px', borderRadius: '12px', border: 'none', background: withdrawValid ? '#7C3AED' : 'var(--border)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: withdrawValid ? 'pointer' : 'not-allowed', fontFamily: 'Nunito Sans, sans-serif', opacity: withdrawValid ? 1 : 0.5 }}
                   >
                     Continue
                   </button>
@@ -391,11 +391,11 @@ export default function EarningsPage() {
                   Payouts are processed manually within 3–5 business days. Platform credit only, not FDIC insured.
                 </p>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <button onClick={() => setStep(2)} style={{ flex: 1, padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Back</button>
+                  <button onClick={() => setStep(2)} style={{ flex: 1, padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Back</button>
                   <button
                     onClick={handleWithdraw}
                     disabled={withdrawing}
-                    style={{ flex: 2, padding: '13px', borderRadius: '12px', border: 'none', background: '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: withdrawing ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: withdrawing ? 0.7 : 1 }}
+                    style={{ flex: 2, padding: '13px', borderRadius: '12px', border: 'none', background: '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: withdrawing ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', opacity: withdrawing ? 0.7 : 1 }}
                   >
                     {withdrawing ? 'Processing…' : 'Confirm Withdrawal'}
                   </button>
@@ -445,7 +445,7 @@ export default function EarningsPage() {
                   <button
                     onClick={loadMore}
                     disabled={loadingMore}
-                    style={{ background: 'none', border: 'none', color: '#7C3AED', fontSize: '14px', fontWeight: 500, cursor: loadingMore ? 'default' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '4px 0' }}
+                    style={{ background: 'none', border: 'none', color: '#7C3AED', fontSize: '14px', fontWeight: 500, cursor: loadingMore ? 'default' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: '4px 0' }}
                   >
                     {loadingMore ? 'Loading…' : 'Load more'}
                   </button>
@@ -458,7 +458,7 @@ export default function EarningsPage() {
 
       {/* Toast */}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,30,40,0.95)', color: '#fff', padding: '10px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.4)' }}>
+        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,30,40,0.95)', color: '#fff', padding: '10px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', zIndex: 999, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.4)' }}>
           {toast}
         </div>
       )}

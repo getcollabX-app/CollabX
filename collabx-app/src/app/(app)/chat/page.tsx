@@ -508,7 +508,7 @@ function MessagesPage() {
           ))
         ) : rosterCreators.length === 0 ? (
           <div style={{ paddingLeft: '8px', display: 'flex', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
               Add creators to your roster to see stories
             </span>
           </div>
@@ -562,7 +562,7 @@ function MessagesPage() {
                   </div>
                 </div>
                 <span style={{
-                  fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif',
+                  fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif',
                   maxWidth: '70px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
                   {rc.display_name ?? '?'}
@@ -594,7 +594,7 @@ function MessagesPage() {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search conversations..."
-              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }}
+              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif' }}
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0, display: 'flex', alignItems: 'center' }}>
@@ -606,7 +606,7 @@ function MessagesPage() {
           </div>
           <button
             onClick={() => setSearchOpen(false)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '4px', flexShrink: 0 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', padding: '4px', flexShrink: 0 }}
           >
             Cancel
           </button>
@@ -641,17 +641,17 @@ function MessagesPage() {
             ) : conversations.length === 0 ? (
               <>
                 <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>No messages yet</p>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '24px' }}>
                   {isCreator ? 'Conversations appear here once fans message you' : 'Add creators to your Roster to start chatting'}
                 </p>
                 {!isCreator && (
-                  <button onClick={() => router.push('/discover')} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}>
+                  <button onClick={() => router.push('/discover')} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>
                     Discover Creators
                   </button>
                 )}
               </>
             ) : (
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
                 No conversations match your search
               </p>
             )}
@@ -669,7 +669,7 @@ function MessagesPage() {
                   <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
                     <button
                       onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
-                      style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                      style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
                     >
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
@@ -747,7 +747,7 @@ function MessagesPage() {
                           {other?.display_name ?? 'Unknown'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '12px', color: unread ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px', fontWeight: unread ? 500 : 400 }}>
+                      <div style={{ fontSize: '12px', color: unread ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px', fontWeight: unread ? 500 : 400 }}>
                         {lastContent || 'Tap to open'}
                       </div>
                     </div>
@@ -762,7 +762,7 @@ function MessagesPage() {
               <div>
                 <button
                   onClick={() => setShowArchive(v => !v)}
-                  style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.6px' }}
+                  style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.6px' }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showArchive ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
                     <polyline points="6 9 12 15 18 9"/>
@@ -778,7 +778,7 @@ function MessagesPage() {
                       <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
                         <button
                           onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
-                          style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                          style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
                         >
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
@@ -853,7 +853,7 @@ function MessagesPage() {
                               {other?.display_name ?? 'Unknown'}
                             </span>
                           </div>
-                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px' }}>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px' }}>
                             {lastContent || 'Tap to open'}
                           </div>
                         </div>
@@ -913,30 +913,30 @@ function MessagesPage() {
             </button>
             <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }}>
               {!ghostMode ? (
-                <button onClick={startGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)', color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}>👻</button>
+                <button onClick={startGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)', color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif' }}>👻</button>
               ) : (
-                <button onClick={endGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--red)', fontSize: '11px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}>End</button>
+                <button onClick={endGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--red)', fontSize: '11px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif' }}>End</button>
               )}
             </div>
             <div style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0, background: selectedConv.otherProfile?.avatar_url ? 'transparent' : 'var(--teal)', border: ghostMode ? '2px solid rgba(155,111,232,0.4)' : 'none', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {selectedConv.otherProfile?.avatar_url ? (
                 <img src={selectedConv.otherProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
-                <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '16px', fontWeight: 500, color: '#fff' }}>
+                <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '16px', fontWeight: 500, color: '#fff' }}>
                   {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
                 </span>
               )}
             </div>
-            <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', marginTop: '4px' }}>
+            <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', marginTop: '4px' }}>
               {selectedConv.otherProfile?.display_name ?? 'Unknown'}
             </div>
             {ghostMode && (
-              <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>GHOST SESSION ACTIVE</div>
+              <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>GHOST SESSION ACTIVE</div>
             )}
           </div>
 
           {ghostMode && (
-            <div style={{ background: 'rgba(155,111,232,0.07)', borderBottom: '1px solid rgba(155,111,232,0.15)', padding: '8px 18px', fontSize: '11px', color: GHOST, display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Space Grotesk, sans-serif', flexShrink: 0 }}>
+            <div style={{ background: 'rgba(155,111,232,0.07)', borderBottom: '1px solid rgba(155,111,232,0.15)', padding: '8px 18px', fontSize: '11px', color: GHOST, display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0 }}>
               👻 Messages are not saved. Both sides clear when session ends.
             </div>
           )}
@@ -944,7 +944,7 @@ function MessagesPage() {
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {messages.length === 0 && (
-              <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Nunito Sans, sans-serif' }}>
                 {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
               </div>
             )}
@@ -966,14 +966,14 @@ function MessagesPage() {
               return (
                 <Fragment key={msg.id}>
                   {showDateDivider && (
-                    <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
                       {formatDayLabel(msg.created_at)}
                     </div>
                   )}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
                   {isStoryReply ? (
                     <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '6px' }}>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
                       {msg.payload?.story_thumbnail_url && (
                         <div
                           onClick={() => handleStoryReplyTap(msg)}
@@ -992,7 +992,7 @@ function MessagesPage() {
                           color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
                           borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                           border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                          fontFamily: 'Space Grotesk, sans-serif',
+                          fontFamily: 'Nunito Sans, sans-serif',
                         }}>
                           {msg.content}
                         </div>
@@ -1005,7 +1005,7 @@ function MessagesPage() {
                       color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
                       borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                       border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                     }}>
                       {msg.content ? (
                         <span>{msg.content}</span>
@@ -1018,7 +1018,7 @@ function MessagesPage() {
                               style={{ width: '60px', height: '80px', objectFit: 'cover', borderRadius: '6px' }}
                             />
                           )}
-                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Nunito Sans, sans-serif' }}>
                             Replied to your story
                           </span>
                         </div>
@@ -1026,9 +1026,9 @@ function MessagesPage() {
                     </div>
                   )}
                   {msg.failed ? (
-                    <button onClick={() => retryMessage(msg)} style={{ marginTop: '3px', background: 'none', border: 'none', color: '#ef4444', fontSize: '10px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>Failed · Tap to retry</button>
+                    <button onClick={() => retryMessage(msg)} style={{ marginTop: '3px', background: 'none', border: 'none', color: '#ef4444', fontSize: '10px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>Failed · Tap to retry</button>
                   ) : msg.created_at ? (
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>
                   ) : null}
                 </div>
                 </Fragment>
@@ -1045,7 +1045,7 @@ function MessagesPage() {
                 onChange={e => setNewMessage(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && sendMessage()}
                 placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
-                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Space Grotesk, sans-serif' }}
+                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Nunito Sans, sans-serif' }}
               />
               <button
                 onClick={sendMessage}
@@ -1068,10 +1068,10 @@ function MessagesPage() {
         >
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '320px', border: '1px solid var(--border)' }}>
             <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Delete conversation?</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>All messages will be permanently deleted. This cannot be undone.</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>All messages will be permanently deleted. This cannot be undone.</p>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}>Cancel</button>
-              <button onClick={() => handleDeleteConversation(deleteConfirmId)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Delete</button>
+              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={() => handleDeleteConversation(deleteConfirmId)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Delete</button>
             </div>
           </div>
         </div>
@@ -1084,7 +1084,7 @@ function MessagesPage() {
           transform: 'translateX(-50%)',
           background: 'rgba(30,30,30,0.92)', color: '#fff',
           padding: '10px 18px', borderRadius: '20px',
-          fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
+          fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif',
           zIndex: 300, whiteSpace: 'nowrap', pointerEvents: 'none',
         }}>
           {toast}

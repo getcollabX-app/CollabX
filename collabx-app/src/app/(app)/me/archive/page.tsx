@@ -65,7 +65,7 @@ export default function ArchivePage() {
         ) : stories.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 24px' }}>
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', marginBottom: '8px' }}>No archived stories</p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Stories that expire or are archived will appear here.</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Stories that expire or are archived will appear here.</p>
           </div>
         ) : (
           <>
@@ -80,12 +80,12 @@ export default function ArchivePage() {
                     <img src={story.media_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   )}
                   <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(transparent, rgba(0,0,0,0.65))', padding: '14px 6px 6px' }}>
-                    <span style={{ fontSize: '10px', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>{formatDate(story.created_at)}</span>
+                    <span style={{ fontSize: '10px', color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>{formatDate(story.created_at)}</span>
                   </div>
                 </div>
               ))}
             </div>
-            <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px 16px 0' }}>More archive features coming soon.</p>
+            <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '20px 16px 0' }}>More archive features coming soon.</p>
           </>
         )}
       </div>
@@ -100,7 +100,7 @@ export default function ArchivePage() {
           ) : (
             <img src={selected.media_url} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', maxHeight: '90vh', objectFit: 'contain' }} />
           )}
-          <div style={{ position: 'absolute', bottom: '30px', left: '50%', transform: 'translateX(-50%)', fontSize: '13px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap' }}>
+          <div style={{ position: 'absolute', bottom: '30px', left: '50%', transform: 'translateX(-50%)', fontSize: '13px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap' }}>
             {formatDate(selected.created_at)}
           </div>
         </div>

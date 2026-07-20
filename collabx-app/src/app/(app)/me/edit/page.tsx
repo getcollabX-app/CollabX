@@ -40,19 +40,19 @@ const inputStyle: React.CSSProperties = {
   width: '100%', padding: '12px 14px', borderRadius: '10px',
   background: 'var(--bg)', border: '1px solid var(--border)',
   fontSize: '15px', outline: 'none', color: 'var(--text)',
-  fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box',
+  fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box',
 }
 
 const labelStyle: React.CSSProperties = {
   display: 'block', fontSize: '10px', fontWeight: 500,
   color: 'var(--text-muted)', marginBottom: '6px',
   textTransform: 'uppercase', letterSpacing: '0.8px',
-  fontFamily: 'Space Grotesk, sans-serif',
+  fontFamily: 'Nunito Sans, sans-serif',
 }
 
 const sectionHead: React.CSSProperties = {
   fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)',
-  fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase',
+  fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase',
   letterSpacing: '0.8px', margin: '0 0 14px',
 }
 
@@ -221,7 +221,7 @@ export default function EditInfoPage() {
             </div>
           </div>
           <input ref={avatarFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAvatarFile} />
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px' }}>Tap to change photo</span>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '8px' }}>Tap to change photo</span>
         </div>
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px', marginBottom: '12px' }}>
@@ -242,8 +242,8 @@ export default function EditInfoPage() {
                 style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.6 } as React.CSSProperties}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Links and handles removed automatically</span>
-                <span style={{ fontSize: '10px', color: wordsLeft < 20 ? 'var(--red)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{wordsLeft} words left</span>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Links and handles removed automatically</span>
+                <span style={{ fontSize: '10px', color: wordsLeft < 20 ? 'var(--red)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{wordsLeft} words left</span>
               </div>
             </div>
             <div>
@@ -275,7 +275,7 @@ export default function EditInfoPage() {
             {CATEGORIES.map(cat => {
               const active = categories.includes(cat)
               return (
-                <button key={cat} type="button" onClick={() => setCategories(p => p.includes(cat) ? p.filter(c => c !== cat) : [...p, cat])} style={{ padding: '7px 14px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`, background: active ? 'rgba(192,132,252,0.12)' : 'transparent', color: active ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', transition: 'all .12s' }}>{cat}</button>
+                <button key={cat} type="button" onClick={() => setCategories(p => p.includes(cat) ? p.filter(c => c !== cat) : [...p, cat])} style={{ padding: '7px 14px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer', border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`, background: active ? 'rgba(192,132,252,0.12)' : 'transparent', color: active ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', transition: 'all .12s' }}>{cat}</button>
               )
             })}
           </div>
@@ -290,21 +290,21 @@ export default function EditInfoPage() {
           ].map((item, i, arr) => (
             <div key={item.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
               <div>
-                <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{item.label}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>{item.sub}</div>
+                <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{item.label}</div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>{item.sub}</div>
               </div>
               <Toggle on={item.on} onToggle={item.toggle} />
             </div>
           ))}
         </div>
 
-        <button onClick={handleSave} disabled={saving} style={{ width: '100%', padding: '15px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', opacity: saving ? 0.6 : 1 }}>
+        <button onClick={handleSave} disabled={saving} style={{ width: '100%', padding: '15px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', opacity: saving ? 0.6 : 1 }}>
           {saving ? 'Saving…' : 'Save Changes'}
         </button>
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
       )}
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>

@@ -181,7 +181,7 @@ export default function ImageUpload({
         <span style={{
           fontSize: '10px', fontWeight: 500, letterSpacing: '0.7px',
           textTransform: 'uppercase', color: 'var(--text-muted)',
-          fontFamily: 'Space Grotesk, sans-serif',
+          fontFamily: 'Nunito Sans, sans-serif',
         }}>
           {label}
         </span>
@@ -190,7 +190,7 @@ export default function ImageUpload({
       {error && (
         <div style={{ maxWidth: px, textAlign: 'center' }}>
           <span style={{
-            fontSize: '11px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif',
+            fontSize: '11px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif',
             lineHeight: 1.4, display: 'block', marginBottom: '4px',
           }}>
             {error}
@@ -200,7 +200,7 @@ export default function ImageUpload({
               onClick={retry}
               style={{
                 fontSize: '11px', color: 'var(--red)', background: 'none', border: 'none',
-                cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif',
                 textDecoration: 'underline', textUnderlineOffset: '2px', padding: 0,
               }}
             >

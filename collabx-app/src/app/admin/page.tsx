@@ -58,7 +58,7 @@ function TypeBadge({ type }: { type: string }) {
   const clr: Record<string, string> = { token_purchase: '#22c55e', purchase: '#22c55e', booking: '#3b82f6', gift: '#F59E0B', withdrawal: '#ef4444' }
   const c = clr[type] ?? 'var(--text-muted)'
   return (
-    <span style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, background: `${c}22`, color: c, border: `1px solid ${c}44`, whiteSpace: 'nowrap' }}>
+    <span style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, background: `${c}22`, color: c, border: `1px solid ${c}44`, whiteSpace: 'nowrap' }}>
       {type.replace(/_/g, ' ')}
     </span>
   )
@@ -66,7 +66,7 @@ function TypeBadge({ type }: { type: string }) {
 
 function PillBtn({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} style={{ padding: '6px 14px', borderRadius: '20px', border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`, background: active ? 'rgba(155,92,246,0.12)' : 'transparent', color: active ? 'var(--teal)' : 'var(--text-muted)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+    <button onClick={onClick} style={{ padding: '6px 14px', borderRadius: '20px', border: `1px solid ${active ? 'var(--teal)' : 'var(--border)'}`, background: active ? 'rgba(155,92,246,0.12)' : 'transparent', color: active ? 'var(--teal)' : 'var(--text-muted)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', whiteSpace: 'nowrap' }}>
       {label}
     </button>
   )
@@ -75,17 +75,17 @@ function PillBtn({ label, active, onClick }: { label: string; active: boolean; o
 function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
     <input type="text" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', outline: 'none', boxSizing: 'border-box' } as React.CSSProperties}
+      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', outline: 'none', boxSizing: 'border-box' } as React.CSSProperties}
     />
   )
 }
 
 function Pagination({ page, hasMore, onPrev, onNext }: { page: number; hasMore: boolean; onPrev: () => void; onNext: () => void }) {
-  const s = (disabled: boolean): React.CSSProperties => ({ padding: '8px 18px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1, fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' })
+  const s = (disabled: boolean): React.CSSProperties => ({ padding: '8px 18px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1, fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' })
   return (
     <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', paddingTop: '8px' }}>
       <button onClick={onPrev} disabled={page === 0} style={s(page === 0)}>Previous</button>
-      <span style={{ display: 'flex', alignItems: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Page {page + 1}</span>
+      <span style={{ display: 'flex', alignItems: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Page {page + 1}</span>
       <button onClick={onNext} disabled={!hasMore} style={s(!hasMore)}>Next</button>
     </div>
   )
@@ -141,7 +141,7 @@ function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void
         {cards.map(c => (
           <div key={c.label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px' }}>
             <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: 'var(--teal)', marginBottom: '4px' }}>{c.value}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{c.label}</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{c.label}</div>
           </div>
         ))}
       </div>
@@ -149,31 +149,31 @@ function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void
       <div>
         <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: '0 0 12px' }}>Recent Activity</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {recentTx.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>No transactions yet.</p>}
+          {recentTx.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>No transactions yet.</p>}
           {recentTx.map((tx: any) => (
             <div key={tx.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '10px 12px' }}>
               <Avatar url={tx.from_profile?.avatar_url} name={tx.from_profile?.display_name} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {tx.from_profile?.display_name ?? 'Unknown'}
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
                   {tx.type} · {tx.amount} tokens
                 </div>
               </div>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap' }}>{timeAgo(tx.created_at)}</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap' }}>{timeAgo(tx.created_at)}</span>
             </div>
           ))}
         </div>
       </div>
 
       <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px' }}>
-        <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, marginBottom: '6px' }}>Visit Analytics</div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', lineHeight: 1.55 }}>
+        <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, marginBottom: '6px' }}>Visit Analytics</div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '12px', lineHeight: 1.55 }}>
           Vercel Analytics visit data is not embeddable via API — view it in the Vercel dashboard.
         </div>
         <a href="https://vercel.com/analytics" target="_blank" rel="noreferrer"
-          style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '8px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'none', fontWeight: 500 }}>
+          style={{ display: 'inline-block', padding: '8px 16px', borderRadius: '8px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', fontWeight: 500 }}>
           Open Vercel Analytics →
         </a>
       </div>
@@ -228,7 +228,7 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '14px' }}>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Total Tokens (filtered)</div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Total Tokens (filtered)</div>
         <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '26px', color: 'var(--teal)', marginTop: '4px' }}>{totalTokens.toLocaleString()}</div>
       </div>
 
@@ -248,22 +248,22 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
 
       {busy ? <Spinner /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {transactions.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>No transactions.</p>}
+          {transactions.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>No transactions.</p>}
           {transactions.map((tx: any) => (
             <div key={tx.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '10px 12px' }}>
               <Avatar url={tx.from_profile?.avatar_url} name={tx.from_profile?.display_name} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {tx.from_profile?.display_name ?? 'Unknown'}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }}>
                   <TypeBadge type={tx.type} />
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
                     {tx.amount} tokens{(tx.type === 'token_purchase' || tx.type === 'purchase') ? ` ≈ $${(tx.amount * 0.014).toFixed(2)}` : ''}
                   </span>
                 </div>
               </div>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', flexShrink: 0 }}>{fmtDate(tx.created_at)}</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap', flexShrink: 0 }}>{fmtDate(tx.created_at)}</span>
             </div>
           ))}
         </div>
@@ -331,24 +331,24 @@ function UsersTab({ showToast }: { showToast: (m: string) => void }) {
 
       {busy ? <Spinner /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {users.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>No users found.</p>}
+          {users.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>No users found.</p>}
           {users.map((u: any) => (
             <div key={u.id} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <Avatar url={u.avatar_url} name={u.display_name} size={40} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{u.display_name ?? 'Unknown'}</span>
-                    <span style={{ padding: '1px 7px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Space Grotesk, sans-serif', background: u.user_type?.includes('verified') ? 'rgba(155,92,246,0.15)' : 'rgba(255,255,255,0.07)', color: u.user_type?.includes('verified') ? 'var(--teal)' : 'var(--text-muted)' }}>
+                    <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>{u.display_name ?? 'Unknown'}</span>
+                    <span style={{ padding: '1px 7px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Nunito Sans, sans-serif', background: u.user_type?.includes('verified') ? 'rgba(155,92,246,0.15)' : 'rgba(255,255,255,0.07)', color: u.user_type?.includes('verified') ? 'var(--teal)' : 'var(--text-muted)' }}>
                       {u.user_type ?? 'fan'}
                     </span>
-                    {u.suspended && <span style={{ padding: '1px 7px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Space Grotesk, sans-serif', background: 'rgba(239,68,68,0.15)', color: '#ef4444' }}>suspended</span>}
+                    {u.suspended && <span style={{ padding: '1px 7px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Nunito Sans, sans-serif', background: 'rgba(239,68,68,0.15)', color: '#ef4444' }}>suspended</span>}
                   </div>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
                     Joined {fmtDate(u.created_at)} · {u.token_balance ?? 0} tokens
                   </span>
                 </div>
-                <button onClick={() => toggleSuspend(u.id, !!u.suspended)} style={{ padding: '6px 12px', borderRadius: '8px', border: `1px solid ${u.suspended ? 'var(--green)' : '#ef4444'}`, background: 'transparent', cursor: 'pointer', color: u.suspended ? 'var(--green)' : '#ef4444', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, flexShrink: 0 }}>
+                <button onClick={() => toggleSuspend(u.id, !!u.suspended)} style={{ padding: '6px 12px', borderRadius: '8px', border: `1px solid ${u.suspended ? 'var(--green)' : '#ef4444'}`, background: 'transparent', cursor: 'pointer', color: u.suspended ? 'var(--green)' : '#ef4444', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, flexShrink: 0 }}>
                   {u.suspended ? 'Unsuspend' : 'Suspend'}
                 </button>
               </div>
@@ -409,7 +409,7 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', gap: '3px', background: 'var(--card)', borderRadius: '10px', padding: '3px', alignSelf: 'flex-start', border: '1px solid var(--border)' }}>
         {(['pending', 'reviewed'] as const).map(t => (
-          <button key={t} onClick={() => setSubTab(t)} style={{ padding: '6px 18px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: subTab === t ? 'var(--bg)' : 'transparent', color: subTab === t ? 'var(--text)' : 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>
+          <button key={t} onClick={() => setSubTab(t)} style={{ padding: '6px 18px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: subTab === t ? 'var(--bg)' : 'transparent', color: subTab === t ? 'var(--text)' : 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
@@ -417,7 +417,7 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
 
       {busy ? <Spinner /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {items.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>No {subTab} verifications.</p>}
+          {items.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>No {subTab} verifications.</p>}
           {items.map((v: any) => {
             const p = v.profile
             const isProcessing = processing === v.id
@@ -426,10 +426,10 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <Avatar url={p?.avatar_url} name={p?.display_name} size={40} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>{p?.display_name ?? 'Unknown'}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Submitted {fmtDate(v.created_at)}</div>
+                    <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>{p?.display_name ?? 'Unknown'}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Submitted {fmtDate(v.created_at)}</div>
                   </div>
-                  <span style={{ padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', background: `${statusColor(v.status)}22`, color: statusColor(v.status), border: `1px solid ${statusColor(v.status)}44`, fontWeight: 500, flexShrink: 0 }}>
+                  <span style={{ padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', background: `${statusColor(v.status)}22`, color: statusColor(v.status), border: `1px solid ${statusColor(v.status)}44`, fontWeight: 500, flexShrink: 0 }}>
                     {v.status}
                   </span>
                 </div>
@@ -442,8 +442,8 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
 
                 {v.platform_handles && (
                   <div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>Platform handles</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '2px' }}>Platform handles</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
                       {typeof v.platform_handles === 'string' ? v.platform_handles : JSON.stringify(v.platform_handles)}
                     </div>
                   </div>
@@ -451,10 +451,10 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
 
                 {subTab === 'pending' && (
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => approve(v)} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#22c55e', color: '#fff', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
+                    <button onClick={() => approve(v)} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#22c55e', color: '#fff', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
                       {isProcessing ? '…' : 'Approve'}
                     </button>
-                    <button onClick={() => reject(v)} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid #ef4444', background: 'transparent', color: '#ef4444', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
+                    <button onClick={() => reject(v)} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid #ef4444', background: 'transparent', color: '#ef4444', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
                       {isProcessing ? '…' : 'Reject'}
                     </button>
                   </div>
@@ -510,7 +510,7 @@ export default function AdminPage() {
       <div style={{ position: 'sticky', top: 0, zIndex: 100, background: 'var(--card)', borderBottom: '1px solid var(--border)', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px' }}>
         <img src="/fox-logo.png" width="28" height="28" style={{ objectFit: 'contain' }} alt="" />
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'var(--text)' }}>CollabX Admin</span>
-        <button onClick={() => router.push('/profile')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <button onClick={() => router.push('/profile')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' }}>
           ← Exit
         </button>
       </div>
@@ -518,7 +518,7 @@ export default function AdminPage() {
       {/* Sticky tab bar */}
       <div style={{ position: 'sticky', top: '52px', zIndex: 50, background: 'var(--card)', borderBottom: '1px solid var(--border)', display: 'flex', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {tabs.map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)} style={{ padding: '14px 18px', background: 'none', border: 'none', borderBottom: `2px solid ${tab === t.key ? 'var(--teal)' : 'transparent'}`, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: tab === t.key ? 'var(--teal)' : 'var(--text-muted)', transition: 'color 0.15s', whiteSpace: 'nowrap' }}>
+          <button key={t.key} onClick={() => setTab(t.key)} style={{ padding: '14px 18px', background: 'none', border: 'none', borderBottom: `2px solid ${tab === t.key ? 'var(--teal)' : 'transparent'}`, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: tab === t.key ? 'var(--teal)' : 'var(--text-muted)', transition: 'color 0.15s', whiteSpace: 'nowrap' }}>
             {t.label}
           </button>
         ))}
@@ -533,7 +533,7 @@ export default function AdminPage() {
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: '80px', left: '50%', transform: 'translateX(-50%)', background: 'var(--teal)', color: '#fff', padding: '10px 20px', borderRadius: '24px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', zIndex: 500, pointerEvents: 'none', whiteSpace: 'nowrap', boxShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
+        <div style={{ position: 'fixed', bottom: '80px', left: '50%', transform: 'translateX(-50%)', background: 'var(--teal)', color: '#fff', padding: '10px 20px', borderRadius: '24px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', zIndex: 500, pointerEvents: 'none', whiteSpace: 'nowrap', boxShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
           {toast}
         </div>
       )}

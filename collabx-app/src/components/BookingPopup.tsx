@@ -104,7 +104,7 @@ function DrumPicker({ items, labels, value, onChange }: {
           if (dist < 0.5) { fSize = 20; op = 1; col = 'var(--text)' }
           else if (dist < 1.5) { fSize = 16; op = 0.6 }
           return (
-            <div key={item} style={{ height: `${ITEM_H}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fSize, color: col, opacity: op, fontFamily: 'Space Grotesk, sans-serif', transition: dragging ? 'none' : 'font-size 0.15s, opacity 0.15s' }}>
+            <div key={item} style={{ height: `${ITEM_H}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fSize, color: col, opacity: op, fontFamily: 'Nunito Sans, sans-serif', transition: dragging ? 'none' : 'font-size 0.15s, opacity 0.15s' }}>
               {labels ? labels[i] : item}
             </div>
           )
@@ -142,7 +142,7 @@ function CitySearch({ value, onChange }: { value: string; onChange: (v: string) 
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onChange={e => { onChange(e.target.value); setOpen(true) }}
-        style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' }}
+        style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' }}
       />
       {open && suggestions.length > 0 && (
         <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', marginTop: '4px', overflow: 'hidden', zIndex: 10 }}>
@@ -150,7 +150,7 @@ function CitySearch({ value, onChange }: { value: string; onChange: (v: string) 
             <button
               key={city}
               onMouseDown={() => { onChange(city); setOpen(false) }}
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', borderBottom: '1px solid var(--border)' }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', borderBottom: '1px solid var(--border)' }}
             >
               {city}
             </button>
@@ -294,7 +294,7 @@ export default function BookingPopup({
 
   const labelStyle: React.CSSProperties = {
     fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)',
-    fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase',
+    fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase',
     letterSpacing: '0.8px', margin: '0 0 4px',
   }
 
@@ -316,7 +316,7 @@ export default function BookingPopup({
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '19px', color: 'var(--text)', margin: 0 }}>
               Collab with {creatorName}
             </p>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '4px 0 0' }}>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '4px 0 0' }}>
               Send a booking request — creator sets the fee
             </p>
           </div>
@@ -355,18 +355,18 @@ export default function BookingPopup({
             onChange={e => setConcept(e.target.value.slice(0, 300))}
             placeholder="Describe the collab idea…"
             rows={3}
-            style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', resize: 'none', boxSizing: 'border-box' }}
           />
         </div>
 
         {error && (
-          <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', textAlign: 'center' }}>{error}</p>
+          <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '10px', textAlign: 'center' }}>{error}</p>
         )}
 
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          style={{ width: '100%', padding: '15px', borderRadius: '12px', border: 'none', background: canSubmit ? '#9B6FE8' : 'var(--border)', color: canSubmit ? '#fff' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, fontSize: '15px', cursor: canSubmit ? 'pointer' : 'not-allowed', letterSpacing: '0.3px' }}
+          style={{ width: '100%', padding: '15px', borderRadius: '12px', border: 'none', background: canSubmit ? '#9B6FE8' : 'var(--border)', color: canSubmit ? '#fff' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, fontSize: '15px', cursor: canSubmit ? 'pointer' : 'not-allowed', letterSpacing: '0.3px' }}
         >
           {submitting ? 'Sending…' : 'Send Collab Request'}
         </button>

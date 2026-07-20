@@ -178,7 +178,7 @@ function FloatingCoin() {
         <circle cx="13" cy="13" r="10.5" fill="#F59E0B"/>
         <circle cx="13" cy="13" r="9" fill="#FBBF24"/>
         <ellipse cx="10" cy="10" rx="3.5" ry="2" fill="rgba(255,255,255,0.2)" transform="rotate(-30 10 10)"/>
-        <text x="13" y="17.5" textAnchor="middle" fontSize="10" fill="#78350F" fontFamily="Space Grotesk, sans-serif" fontWeight="800">$</text>
+        <text x="13" y="17.5" textAnchor="middle" fontSize="10" fill="#78350F" fontFamily="Nunito Sans, sans-serif" fontWeight="800">$</text>
       </svg>
     </div>
   )
@@ -346,7 +346,7 @@ function TokenPopup({
           style={{
             fontSize: '13px',
             color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             marginBottom: '18px',
             lineHeight: 1.5,
           }}
@@ -378,7 +378,7 @@ function TokenPopup({
               >
                 <span
                   style={{
-                    fontFamily: 'Space Grotesk, sans-serif',
+                    fontFamily: 'Nunito Sans, sans-serif',
                     fontSize: '14px',
                     color: 'var(--text)',
                     display: 'flex',
@@ -393,7 +393,7 @@ function TokenPopup({
                 </span>
                 <span
                   style={{
-                    fontFamily: 'Space Grotesk, sans-serif',
+                    fontFamily: 'Nunito Sans, sans-serif',
                     fontSize: '14px',
                     color: 'var(--teal)',
                     fontWeight: 500,
@@ -408,11 +408,11 @@ function TokenPopup({
         {/* Custom amount */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0 14px' }}>
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
-          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>or</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>or</span>
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
+          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
             Custom amount
           </label>
           <input
@@ -421,10 +421,10 @@ function TokenPopup({
             value={customAmt}
             onChange={e => setCustomAmt(e.target.value)}
             placeholder="Enter token amount"
-            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
+            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
           />
           {customPriceDisplay && (
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '6px' }}>
               {customPriceDisplay}
             </div>
           )}
@@ -433,7 +433,7 @@ function TokenPopup({
             disabled={buyingCustom || !customValid}
             style={{
               width: '100%', marginTop: '10px', padding: '12px', borderRadius: '12px', border: 'none',
-              background: '#9B5CF6', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+              background: '#9B5CF6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
               fontSize: '14px', cursor: buyingCustom || !customValid ? 'not-allowed' : 'pointer',
               opacity: buyingCustom || !customValid ? 0.5 : 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
@@ -456,7 +456,7 @@ function TokenPopup({
             color: 'var(--text-muted)',
             fontSize: '14px',
             cursor: 'pointer',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
           }}
         >
           Cancel
@@ -630,7 +630,7 @@ function MessagePanel({
             style={{
               color: '#fff',
               fontSize: '13px',
-              fontFamily: 'Space Grotesk, sans-serif',
+              fontFamily: 'Nunito Sans, sans-serif',
               fontWeight: 500,
               textShadow: '0 1px 3px rgba(0,0,0,0.6)',
             }}
@@ -656,7 +656,7 @@ function MessagePanel({
           style={{
             fontSize: '13px',
             color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             margin: 0,
           }}
         >
@@ -676,7 +676,7 @@ function MessagePanel({
             border: '1px solid var(--border)',
             color: 'var(--text)',
             fontSize: '15px',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             resize: 'none',
             width: '100%',
             boxSizing: 'border-box',
@@ -692,7 +692,7 @@ function MessagePanel({
             border: 'none',
             background: text.trim() && !sending ? 'var(--teal)' : 'var(--border)',
             color: text.trim() && !sending ? '#fff' : 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             fontWeight: 500,
             fontSize: '15px',
             cursor: text.trim() && !sending ? 'pointer' : 'not-allowed',
@@ -928,7 +928,7 @@ function UploadPanel({
                   border: '1px solid var(--border)',
                   color: 'var(--text)',
                   fontSize: '14px',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontFamily: 'Nunito Sans, sans-serif',
                   resize: 'none',
                   boxSizing: 'border-box',
                   outline: 'none',
@@ -941,7 +941,7 @@ function UploadPanel({
                   right: '10px',
                   fontSize: '10px',
                   color: 'var(--text-muted)',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontFamily: 'Nunito Sans, sans-serif',
                   pointerEvents: 'none',
                 }}
               >
@@ -962,7 +962,7 @@ function UploadPanel({
                     style={{
                       fontSize: '12px',
                       color: 'var(--text-muted)',
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                     }}
                   >
                     Uploading…
@@ -971,7 +971,7 @@ function UploadPanel({
                     style={{
                       fontSize: '12px',
                       color: 'var(--teal)',
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                     }}
                   >
                     {progress}%
@@ -1003,7 +1003,7 @@ function UploadPanel({
                 style={{
                   color: 'var(--red)',
                   fontSize: '12px',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontFamily: 'Nunito Sans, sans-serif',
                   marginTop: '8px',
                 }}
               >
@@ -1024,7 +1024,7 @@ function UploadPanel({
                   color: 'var(--text-muted)',
                   fontSize: '14px',
                   cursor: uploading ? 'not-allowed' : 'pointer',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontFamily: 'Nunito Sans, sans-serif',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -1040,7 +1040,7 @@ function UploadPanel({
                   border: 'none',
                   background: uploading ? 'var(--border)' : 'var(--teal)',
                   color: uploading ? 'var(--text-muted)' : '#fff',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontFamily: 'Nunito Sans, sans-serif',
                   fontWeight: 500,
                   fontSize: '15px',
                   cursor: uploading ? 'not-allowed' : 'pointer',
@@ -1879,7 +1879,7 @@ export default function FeedPage() {
           style={{
             fontSize: '14px',
             color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             maxWidth: '260px',
             lineHeight: 1.6,
             marginBottom: '28px',
@@ -1895,7 +1895,7 @@ export default function FeedPage() {
             border: 'none',
             background: 'var(--teal)',
             color: '#fff',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             fontWeight: 500,
             fontSize: '15px',
             cursor: 'pointer',
@@ -1946,7 +1946,7 @@ export default function FeedPage() {
           style={{
             fontSize: '14px',
             color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             maxWidth: '280px',
             lineHeight: 1.6,
             marginBottom: '28px',
@@ -1962,7 +1962,7 @@ export default function FeedPage() {
             border: 'none',
             background: 'var(--teal)',
             color: '#fff',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             fontWeight: 500,
             fontSize: '15px',
             cursor: 'pointer',
@@ -1991,7 +1991,7 @@ export default function FeedPage() {
           style={{
             fontSize: '15px',
             color: 'var(--text-muted)',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             maxWidth: '260px',
             lineHeight: 1.6,
           }}
@@ -2144,7 +2144,7 @@ export default function FeedPage() {
               {reel.text_overlays?.map(o => (
                 <div
                   key={o.id}
-                  style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}
+                  style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Nunito Sans, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}
                 >
                   {o.text}
                 </div>
@@ -2154,8 +2154,8 @@ export default function FeedPage() {
               {reel.music_title && (
                 <div style={{ position: 'absolute', bottom: `calc(${NAV_H} + 76px)`, left: 0, right: 0, zIndex: 4, overflow: 'hidden', height: '22px' }}>
                   <div style={{ display: 'inline-flex', whiteSpace: 'nowrap', animation: 'tickerScroll 14s linear infinite' }}>
-                    <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
-                    <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                    <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                    <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
                   </div>
                 </div>
               )}
@@ -2198,7 +2198,7 @@ export default function FeedPage() {
 
               {/* 2× speed indicator */}
               {holdingIdx === idx && (
-                <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 14px)', left: '14px', zIndex: 10, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', borderRadius: '8px', padding: '4px 12px', color: '#fff', fontSize: '14px', fontWeight: 700, fontFamily: 'Space Grotesk, sans-serif', letterSpacing: '0.5px', pointerEvents: 'none' }}>
+                <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top) + 14px)', left: '14px', zIndex: 10, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', borderRadius: '8px', padding: '4px 12px', color: '#fff', fontSize: '14px', fontWeight: 700, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.5px', pointerEvents: 'none' }}>
                   2×
                 </div>
               )}
@@ -2220,7 +2220,7 @@ export default function FeedPage() {
                     color: '#fff',
                     fontSize: '11px',
                     fontWeight: 700,
-                    fontFamily: 'Space Grotesk, sans-serif',
+                    fontFamily: 'Nunito Sans, sans-serif',
                     letterSpacing: '0.8px',
                     cursor: 'pointer',
                     display: 'flex',
@@ -2301,7 +2301,7 @@ export default function FeedPage() {
                       color: '#fff',
                       fontSize: '14px',
                       fontWeight: 500,
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                       textShadow: '0 1px 4px rgba(0,0,0,0.6)',
                     }}
                   >
@@ -2315,7 +2315,7 @@ export default function FeedPage() {
                     style={{
                       color: '#fff',
                       fontSize: '13px',
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                       lineHeight: 1.45,
                       textShadow: '0 1px 3px rgba(0,0,0,0.65)',
                       margin: 0,
@@ -2385,7 +2385,7 @@ export default function FeedPage() {
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                   </svg>
                   {likeCount > 0 && (
-                    <span style={{ color: 'rgba(255,255,255,0.65)', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))' }}>
+                    <span style={{ color: 'rgba(255,255,255,0.65)', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.6))' }}>
                       {formatCount(likeCount)}
                     </span>
                   )}
@@ -2412,7 +2412,7 @@ export default function FeedPage() {
                       <circle cx="15" cy="15" r="12.5" fill="#F59E0B"/>
                       <circle cx="15" cy="15" r="10.5" fill="#FBBF24"/>
                       <ellipse cx="11.5" cy="11" rx="4" ry="2.2" fill="rgba(255,255,255,0.2)" transform="rotate(-30 11.5 11)"/>
-                      <text x="15" y="20" textAnchor="middle" fontSize="12" fill="#78350F" fontFamily="Space Grotesk, sans-serif" fontWeight="800">$</text>
+                      <text x="15" y="20" textAnchor="middle" fontSize="12" fill="#78350F" fontFamily="Nunito Sans, sans-serif" fontWeight="800">$</text>
                     </svg>
                   </button>
                   {totalTips > 0 && (
@@ -2420,7 +2420,7 @@ export default function FeedPage() {
                       style={{
                         color: '#fff',
                         fontSize: '11px',
-                        fontFamily: 'Space Grotesk, sans-serif',
+                        fontFamily: 'Nunito Sans, sans-serif',
                         textShadow: '0 1px 3px rgba(0,0,0,0.7)',
                       }}
                     >
@@ -2449,7 +2449,7 @@ export default function FeedPage() {
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                   </svg>
                   {((reel.comment_count ?? 0) + (commentDeltas[reel.id] ?? 0)) > 0 && (
-                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
+                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
                       {formatCount((reel.comment_count ?? 0) + (commentDeltas[reel.id] ?? 0))}
                     </span>
                   )}
@@ -2566,7 +2566,7 @@ export default function FeedPage() {
             padding: '10px 22px',
             borderRadius: '99px',
             fontSize: '13px',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             zIndex: 999,
             whiteSpace: 'nowrap',
           }}
@@ -2660,14 +2660,14 @@ export default function FeedPage() {
               </svg>
             </div>
             <div>
-              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '14px', color: 'var(--text)', marginBottom: '4px' }}>Turn on notifications</p>
-              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>Know when you get likes, messages, and bookings.</p>
+              <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px', color: 'var(--text)', marginBottom: '4px' }}>Turn on notifications</p>
+              <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>Know when you get likes, messages, and bookings.</p>
             </div>
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
               onClick={() => { localStorage.setItem('cx_push_prompt_snoozed_at', Date.now().toString()); setShowPushPrompt(false) }}
-              style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', cursor: 'pointer' }}
+              style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}
             >
               Not now
             </button>
@@ -2678,7 +2678,7 @@ export default function FeedPage() {
                 const { registerPush } = await import('@/lib/push')
                 if (user?.id) registerPush(user.id).catch(() => {})
               }}
-              style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, cursor: 'pointer' }}
+              style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}
             >
               Enable
             </button>
@@ -2720,7 +2720,7 @@ export default function FeedPage() {
                 </div>
               ) : notifs.length === 0 ? (
                 <div style={{ padding: '40px 24px', textAlign: 'center' }}>
-                  <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>No notifications yet.</p>
+                  <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>No notifications yet.</p>
                 </div>
               ) : (
                 notifs.map(n => {
@@ -2762,9 +2762,9 @@ export default function FeedPage() {
                         {iconEl}
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '14px', fontWeight: n.read ? 400 : 500, color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '2px' }}>{n.title}</div>
-                        {n.body && <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.4 }}>{n.body}</div>}
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '4px' }}>{relativeTime(n.created_at)}</div>
+                        <div style={{ fontSize: '14px', fontWeight: n.read ? 400 : 500, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '2px' }}>{n.title}</div>
+                        {n.body && <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.4 }}>{n.body}</div>}
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '4px' }}>{relativeTime(n.created_at)}</div>
                       </div>
                     </div>
                   )

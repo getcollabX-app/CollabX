@@ -98,7 +98,7 @@ function DarkToggle() {
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0' }}>
-      <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Dark Mode</span>
+      <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Dark Mode</span>
       <button onClick={toggle} style={{ width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', position: 'relative', flexShrink: 0, background: dark ? 'var(--teal)' : 'var(--border)', transition: 'background .2s' }}>
         <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '3px', transition: 'left .2s', left: dark ? '23px' : '3px' }} />
       </button>
@@ -138,12 +138,12 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
     <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
       <div style={{ width: '100%', maxWidth: '400px', background: 'var(--card)', borderRadius: '16px', border: '1px solid rgba(239,68,68,0.2)', padding: '28px' }}>
         <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', marginBottom: '8px' }}>Delete your account?</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>This permanently deletes your account and all data. Cannot be undone.</p>
-        {deleteError && <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '14px', fontSize: '13px', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif' }}>{deleteError}</div>}
-        <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Space Grotesk, sans-serif' }}>Type DELETE to confirm</label>
-        <input type="text" value={deleteConfirmText} onChange={e => setDeleteConfirmText(e.target.value)} placeholder="DELETE" style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '16px' }} />
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Nunito Sans, sans-serif' }}>This permanently deletes your account and all data. Cannot be undone.</p>
+        {deleteError && <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '14px', fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif' }}>{deleteError}</div>}
+        <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif' }}>Type DELETE to confirm</label>
+        <input type="text" value={deleteConfirmText} onChange={e => setDeleteConfirmText(e.target.value)} placeholder="DELETE" style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '16px' }} />
         <div style={{ display: 'flex', gap: '10px' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '11px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Cancel</button>
+          <button onClick={onClose} style={{ flex: 1, padding: '11px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Cancel</button>
           <button
             disabled={deleteConfirmText !== 'DELETE' || deleteLoading}
             onClick={async () => {
@@ -156,7 +156,7 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
                 await supabase.auth.signOut(); onDeleted()
               } catch { setDeleteError('Network error. Please try again.'); setDeleteLoading(false) }
             }}
-            style={{ flex: 1, padding: '11px', borderRadius: '10px', border: 'none', background: deleteConfirmText === 'DELETE' ? '#ef4444' : 'rgba(239,68,68,0.15)', color: deleteConfirmText === 'DELETE' ? '#fff' : 'rgba(239,68,68,0.35)', fontSize: '13px', fontWeight: 500, cursor: deleteConfirmText === 'DELETE' && !deleteLoading ? 'pointer' : 'not-allowed', opacity: deleteLoading ? 0.6 : 1, fontFamily: 'Space Grotesk, sans-serif' }}
+            style={{ flex: 1, padding: '11px', borderRadius: '10px', border: 'none', background: deleteConfirmText === 'DELETE' ? '#ef4444' : 'rgba(239,68,68,0.15)', color: deleteConfirmText === 'DELETE' ? '#fff' : 'rgba(239,68,68,0.35)', fontSize: '13px', fontWeight: 500, cursor: deleteConfirmText === 'DELETE' && !deleteLoading ? 'pointer' : 'not-allowed', opacity: deleteLoading ? 0.6 : 1, fontFamily: 'Nunito Sans, sans-serif' }}
           >
             {deleteLoading ? 'Deleting…' : 'Delete Account'}
           </button>
@@ -201,7 +201,7 @@ function SavedReelsGrid({ userId }: { userId: string }) {
         <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>
           No saved reels yet
         </p>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
           Tap the bookmark icon on any reel to save it here.
         </p>
       </div>
@@ -1026,7 +1026,7 @@ export default function MyProfilePage() {
               {st === 'error' && (
                 <div style={{ textAlign: 'center', padding: '6px' }}>
                   <div style={{ fontSize: '18px', color: 'var(--red)' }}>↺</div>
-                  <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>Retry</div>
+                  <div style={{ fontSize: '9px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif' }}>Retry</div>
                 </div>
               )}
               {!url && st === 'idle' && (
@@ -1035,7 +1035,7 @@ export default function MyProfilePage() {
                 </svg>
               )}
             </div>
-            {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{err}</span>}
+            {err && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif' }}>{err}</span>}
           </div>
         )
       })}
@@ -1049,9 +1049,9 @@ export default function MyProfilePage() {
   if (!profile) return (
     <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
       <div style={{ textAlign: 'center' }}>
-        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
-        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '12px', display: 'block', width: '100%' }}>Retry</button>
-        <button onClick={() => signOut()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
+        <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
+        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '12px', display: 'block', width: '100%' }}>Retry</button>
+        <button onClick={() => signOut()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
       </div>
     </div>
   )
@@ -1064,9 +1064,9 @@ export default function MyProfilePage() {
     <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
       <div style={{ textAlign: 'center' }}>
         <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Complete your setup</p>
-        <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>Your account type isn&apos;t configured yet.</p>
-        <button onClick={() => router.push('/creator/setup')} style={{ padding: '12px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '10px', display: 'block', width: '100%', fontWeight: 500 }}>Creator Setup</button>
-        <button onClick={async () => { await signOut() }} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
+        <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>Your account type isn&apos;t configured yet.</p>
+        <button onClick={() => router.push('/creator/setup')} style={{ padding: '12px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '10px', display: 'block', width: '100%', fontWeight: 500 }}>Creator Setup</button>
+        <button onClick={async () => { await signOut() }} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
       </div>
     </div>
   )
@@ -1092,7 +1092,7 @@ export default function MyProfilePage() {
   )
 
   const toastEl = toast ? (
-    <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', zIndex: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '10px 20px', fontSize: '13px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}>
+    <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', zIndex: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '10px 20px', fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap', boxShadow: '0 4px 24px rgba(0,0,0,0.3)' }}>
       {toast}
     </div>
   ) : null
@@ -1125,25 +1125,25 @@ export default function MyProfilePage() {
               <span style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'var(--text)', whiteSpace: 'nowrap' }}>Manage Account</span>
             </div>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Email</p>
+              <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Email</p>
               <input type="email" value={maEmail} onChange={e => { setMaEmail(e.target.value); setMaEmailSent(false) }}
                 placeholder={user?.email ?? 'New email address'}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
-              {maEmailSent && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>Confirmation email sent</p>}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
+              {maEmailSent && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 8px' }}>Confirmation email sent</p>}
               <button onClick={async () => { if (!maEmail.trim()) return; await supabase.auth.updateUser({ email: maEmail.trim() }); setMaEmailSent(true) }}
                 disabled={!maEmail.trim()}
-                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: !maEmail.trim() ? 'not-allowed' : 'pointer', opacity: !maEmail.trim() ? 0.5 : 1 }}>Save</button>
+                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, cursor: !maEmail.trim() ? 'not-allowed' : 'pointer', opacity: !maEmail.trim() ? 0.5 : 1 }}>Save</button>
             </div>
             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Password</p>
+              <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: '0 0 10px' }}>Change Password</p>
               <input type="password" value={maPassword} onChange={e => { setMaPassword(e.target.value); setMaPasswordSaved(false); setMaError('') }}
                 placeholder="New password"
-                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
               <input type="password" value={maPasswordConfirm} onChange={e => { setMaPasswordConfirm(e.target.value); setMaPasswordSaved(false); setMaError('') }}
                 placeholder="Confirm password"
-                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
-              {maPasswordSaved && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>Password updated</p>}
-              {maError && !maDeleting && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 8px' }}>{maError}</p>}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '8px', outline: 'none' } as React.CSSProperties} />
+              {maPasswordSaved && <p style={{ fontSize: '12px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 8px' }}>Password updated</p>}
+              {maError && !maDeleting && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 8px' }}>{maError}</p>}
               <button onClick={async () => {
                   if (!maPassword || maPassword !== maPasswordConfirm) { setMaError('Passwords do not match'); return }
                   setMaError('')
@@ -1152,14 +1152,14 @@ export default function MyProfilePage() {
                   else { setMaPasswordSaved(true); setMaPassword(''); setMaPasswordConfirm('') }
                 }}
                 disabled={!maPassword || maPassword !== maPasswordConfirm}
-                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: !maPassword || maPassword !== maPasswordConfirm ? 'not-allowed' : 'pointer', opacity: !maPassword || maPassword !== maPasswordConfirm ? 0.5 : 1 }}>Save</button>
+                style={{ padding: '9px 18px', borderRadius: '9px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, cursor: !maPassword || maPassword !== maPasswordConfirm ? 'not-allowed' : 'pointer', opacity: !maPassword || maPassword !== maPasswordConfirm ? 0.5 : 1 }}>Save</button>
             </div>
             <div style={{ height: '1px', background: 'var(--border)', margin: '8px 0' }} />
             <div style={{ padding: '16px 20px' }}>
-              <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, color: '#ef4444', margin: '0 0 6px' }}>Delete Account</p>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 10px' }}>This cannot be undone. Type DELETE to confirm:</p>
+              <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: '#ef4444', margin: '0 0 6px' }}>Delete Account</p>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 10px' }}>This cannot be undone. Type DELETE to confirm:</p>
               <input type="text" value={maDeleteInput} onChange={e => setMaDeleteInput(e.target.value)} placeholder="DELETE"
-                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box', marginBottom: '10px', outline: 'none' } as React.CSSProperties} />
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '10px', outline: 'none' } as React.CSSProperties} />
               <button
                 disabled={maDeleteInput !== 'DELETE' || maDeleting}
                 onClick={async () => {
@@ -1172,7 +1172,7 @@ export default function MyProfilePage() {
                     else { setMaDeleting(false); setMaError('Failed to delete account') }
                   } catch { setMaDeleting(false); setMaError('Failed to delete account') }
                 }}
-                style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: maDeleteInput === 'DELETE' ? '#ef4444' : 'rgba(239,68,68,0.15)', color: maDeleteInput === 'DELETE' ? '#fff' : 'rgba(239,68,68,0.35)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: maDeleteInput === 'DELETE' && !maDeleting ? 'pointer' : 'not-allowed', opacity: maDeleting ? 0.6 : 1 }}>
+                style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: maDeleteInput === 'DELETE' ? '#ef4444' : 'rgba(239,68,68,0.15)', color: maDeleteInput === 'DELETE' ? '#fff' : 'rgba(239,68,68,0.35)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, cursor: maDeleteInput === 'DELETE' && !maDeleting ? 'pointer' : 'not-allowed', opacity: maDeleting ? 0.6 : 1 }}>
                 {maDeleting ? 'Deleting…' : 'Permanently Delete'}
               </button>
             </div>
@@ -1187,7 +1187,7 @@ export default function MyProfilePage() {
             ] as { label: string; href: string; icon: React.ReactNode }[]).map(({ label, href, icon }) => (
               <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
                   <span style={{ width: '22px', textAlign: 'center' }}>{icon}</span>{label}
                 </span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
@@ -1199,7 +1199,7 @@ export default function MyProfilePage() {
             ] as { label: string; href: string; icon: React.ReactNode }[]).map(({ label, href, icon }) => (
               <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
                   <span style={{ width: '22px', textAlign: 'center' }}>{icon}</span>{label}
                 </span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
@@ -1208,20 +1208,20 @@ export default function MyProfilePage() {
             <div style={{ padding: '0 20px', borderBottom: '1px solid var(--border)' }}><DarkToggle /></div>
             <button onClick={() => { setShowMenuSheet(false); router.push('/me/support') }}
               style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
                 <span style={{ width: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Headphones size={16} strokeWidth={1.6} /></span>Contact Support
               </span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
             </button>
             <button onClick={async () => { setShowMenuSheet(false); await signOut() }}
               style={{ width: '100%', display: 'flex', alignItems: 'center', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif' }}>
                 <span style={{ width: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LogOut size={16} strokeWidth={1.6} /></span>Sign Out
               </span>
             </button>
             <button onClick={() => { setShowManageAccount(true); setMaEmail(''); setMaEmailSent(false); setMaPassword(''); setMaPasswordConfirm(''); setMaPasswordSaved(false); setMaDeleteInput(''); setMaError('') }}
               style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
                 <span style={{ width: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SlidersHorizontal size={16} strokeWidth={1.6} /></span>Manage Account
               </span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
@@ -1261,10 +1261,10 @@ export default function MyProfilePage() {
           <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: '0 0 6px' }}>{profile.display_name ?? 'User'}</h1>
 
           {bio && (
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55, marginBottom: '16px' }}>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.55, marginBottom: '16px' }}>
               {bioExpanded || bio.length <= 80 ? bio : `${bio.slice(0, 80)}…`}
               {!bioExpanded && bio.length > 80 && (
-                <button onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 0 0 4px' }}>more</button>
+                <button onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', padding: '0 0 0 4px' }}>more</button>
               )}
             </div>
           )}
@@ -1272,11 +1272,11 @@ export default function MyProfilePage() {
           <div style={{ display: 'flex', gap: '28px' }}>
             <button onClick={() => { loadRosterList(); setShowRosterSheet(true) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'center' }}>
               <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{rosterCount}</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Roster</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Roster</div>
             </button>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{likesCount}</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Likes</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Likes</div>
             </div>
           </div>
         </div>
@@ -1284,9 +1284,9 @@ export default function MyProfilePage() {
         {showRosterSheet && (
           <BottomSheet onClose={() => setShowRosterSheet(false)}>
             <div style={{ padding: '8px 0 0', maxHeight: 'calc(100dvh - 120px - env(safe-area-inset-bottom))', overflowY: 'auto', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
-              <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Your Roster</p>
+              <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Your Roster</p>
               {rosterList.length === 0
-                ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>No creators yet</p>
+                ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '20px', textAlign: 'center' }}>No creators yet</p>
                 : rosterList.map((r: any) => {
                   const c = r.creator
                   return (
@@ -1294,8 +1294,8 @@ export default function MyProfilePage() {
                       <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
                         {c?.avatar_url ? <img src={c.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Georgia, serif' }}>{c?.display_name?.[0] ?? '?'}</span>}
                       </div>
-                      <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{c?.display_name ?? 'Creator'}</span>
-                      <button onClick={() => removeFromRoster(r.creator_id)} style={{ fontSize: '12px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '4px 8px' }}>Remove</button>
+                      <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{c?.display_name ?? 'Creator'}</span>
+                      <button onClick={() => removeFromRoster(r.creator_id)} style={{ fontSize: '12px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: '4px 8px' }}>Remove</button>
                     </div>
                   )
                 })
@@ -1370,10 +1370,10 @@ export default function MyProfilePage() {
 
           {/* Bio */}
           {bio && (
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.55, marginBottom: '14px' }}>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.55, marginBottom: '14px' }}>
               {bioExpanded || bio.length <= 100 ? bio : `${bio.slice(0, 100)}…`}
               {!bioExpanded && bio.length > 100 && (
-                <button onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', padding: '0 0 0 4px' }}>more</button>
+                <button onClick={() => setBioExpanded(true)} style={{ color: 'var(--teal)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', padding: '0 0 0 4px' }}>more</button>
               )}
             </div>
           )}
@@ -1385,8 +1385,8 @@ export default function MyProfilePage() {
               <circle cx="6.5" cy="6.5" r="4.5" fill="#FCD34D" opacity="0.6"/>
               <circle cx="4.5" cy="4.5" r="1.5" fill="#FDE68A" opacity="0.35"/>
             </svg>
-            <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{tokenBalance}</span>
-            <button onClick={() => setShowTokenShop(true)} style={{ fontSize: '11px', color: 'var(--teal)', background: 'none', border: '1px solid var(--teal)', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Buy</button>
+            <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{tokenBalance}</span>
+            <button onClick={() => setShowTokenShop(true)} style={{ fontSize: '11px', color: 'var(--teal)', background: 'none', border: '1px solid var(--teal)', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Buy</button>
           </div>
         </div>
 
@@ -1440,17 +1440,17 @@ export default function MyProfilePage() {
                     onChange={e => setReelCaption(e.target.value.slice(0, 150))}
                     placeholder="Add a caption..."
                     rows={3}
-                    style={{ width: '100%', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', resize: 'none', outline: 'none', boxSizing: 'border-box' }}
                   />
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>
                     {reelCaption.length}/150
                   </div>
-                  {reelErr && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', margin: '8px 0 0' }}>{reelErr}</p>}
+                  {reelErr && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif', margin: '8px 0 0' }}>{reelErr}</p>}
                   <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                     <button
                       onClick={shareReel}
                       disabled={reelUploading}
-                      style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: reelUploading ? 0.7 : 1 }}
+                      style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: reelUploading ? 0.7 : 1 }}
                     >
                       {reelUploading && <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.35)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite' }} />}
                       {reelUploading ? 'Uploading to Stream…' : 'Share to Feed'}
@@ -1458,7 +1458,7 @@ export default function MyProfilePage() {
                     <button
                       onClick={() => { if (reelPreviewUrl) URL.revokeObjectURL(reelPreviewUrl); setReelFile(null); setReelPreviewUrl(null); setReelCaption(''); setReelErr('') }}
                       disabled={reelUploading}
-                      style={{ padding: '12px 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+                      style={{ padding: '12px 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: reelUploading ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
                     >
                       Cancel
                     </button>
@@ -1500,7 +1500,7 @@ export default function MyProfilePage() {
                     </div>
                   ))}
                 </div>
-                {reelErr && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', padding: '8px 16px 0', margin: 0 }}>{reelErr}</p>}
+                {reelErr && <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif', padding: '8px 16px 0', margin: 0 }}>{reelErr}</p>}
               </>
             )}
           </>
@@ -1519,11 +1519,11 @@ export default function MyProfilePage() {
           <div style={{ padding: '8px 0 24px' }}>
             <button onClick={() => { setShowAvatarSheet(false); setShowPhotoZoomModal(true) }}
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>View Profile</span>
+              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>View Profile</span>
             </button>
             <button onClick={() => { setShowAvatarSheet(false); setShowStoryPanel(true); setStoryTab('camera') }}
               style={{ width: '100%', padding: '16px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Add to Story</span>
+              <span style={{ fontSize: '15px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Add to Story</span>
             </button>
           </div>
         </BottomSheet>
@@ -1559,7 +1559,7 @@ export default function MyProfilePage() {
             </div>
             <button
               onClick={() => setShowPhotoZoomModal(false)}
-              style={{ fontSize: '14px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '4px 12px' }}
+              style={{ fontSize: '14px', color: 'var(--text-muted)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: '4px 12px' }}
             >
               Close
             </button>
@@ -1571,9 +1571,9 @@ export default function MyProfilePage() {
       {showFansSheet && (
         <BottomSheet onClose={() => setShowFansSheet(false)}>
           <div style={{ padding: '8px 0 24px', maxHeight: '60vh', overflowY: 'auto' }}>
-            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Fans</p>
+            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Fans</p>
             {fansList.length === 0
-              ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>No fans yet</p>
+              ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '20px', textAlign: 'center' }}>No fans yet</p>
               : fansList.map((r: any) => {
                 const f = r.fan
                 return (
@@ -1581,7 +1581,7 @@ export default function MyProfilePage() {
                     <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
                       {f?.avatar_url ? <img src={f.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Georgia, serif' }}>{f?.display_name?.[0] ?? '?'}</span>}
                     </div>
-                    <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{f?.display_name ?? 'Fan'}</span>
+                    <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{f?.display_name ?? 'Fan'}</span>
                   </div>
                 )
               })
@@ -1594,9 +1594,9 @@ export default function MyProfilePage() {
       {showFollowingSheet && (
         <BottomSheet onClose={() => setShowFollowingSheet(false)}>
           <div style={{ padding: '8px 0 24px', maxHeight: '60vh', overflowY: 'auto' }}>
-            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Following</p>
+            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 20px 12px' }}>Following</p>
             {followingList.length === 0
-              ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px', textAlign: 'center' }}>Not following anyone</p>
+              ? <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '20px', textAlign: 'center' }}>Not following anyone</p>
               : followingList.map((r: any) => {
                 const c = r.creator
                 return (
@@ -1604,7 +1604,7 @@ export default function MyProfilePage() {
                     <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
                       {c?.avatar_url ? <img src={c.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Georgia, serif' }}>{c?.display_name?.[0] ?? '?'}</span>}
                     </div>
-                    <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>{c?.display_name ?? 'Creator'}</span>
+                    <span style={{ flex: 1, fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{c?.display_name ?? 'Creator'}</span>
                   </div>
                 )
               })
@@ -1807,9 +1807,9 @@ function TokenShopSheet({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 16px', background: 'var(--card)', borderRadius: '12px', border: '1px solid var(--border)', marginBottom: '16px' }}>
           <svg width="16" height="16" viewBox="0 0 16 16">
             <circle cx="8" cy="8" r="8" fill="#F59E0B"/>
-            <text x="8" y="11.5" textAnchor="middle" fontSize="8" fill="#fff" fontFamily="Space Grotesk, sans-serif" fontWeight="700">$</text>
+            <text x="8" y="11.5" textAnchor="middle" fontSize="8" fill="#fff" fontFamily="Nunito Sans, sans-serif" fontWeight="700">$</text>
           </svg>
-          <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Current balance: <strong>{tokenBalance}</strong></span>
+          <span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Current balance: <strong>{tokenBalance}</strong></span>
         </div>
 
         {/* Packages */}
@@ -1819,7 +1819,7 @@ function TokenShopSheet({
               <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
             </div>
           ) : pkgs.length === 0 ? (
-            <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '16px 0', margin: 0 }}>No packages available</p>
+            <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '16px 0', margin: 0 }}>No packages available</p>
           ) : (
             pkgs.map(pkg => {
               const isBuying = buyingTokenId === pkg.id
@@ -1839,11 +1839,11 @@ function TokenShopSheet({
                     transition: 'background 0.15s',
                   }}
                 >
-                  <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {isBuying && <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
                     {pkg.label ?? `${pkg.token_amount} Tokens`}
                   </span>
-                  <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', color: 'var(--teal)', fontWeight: 500 }}>
+                  <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--teal)', fontWeight: 500 }}>
                     ${(pkg.price_cents / 100).toFixed(2)}
                   </span>
                 </button>
@@ -1855,11 +1855,11 @@ function TokenShopSheet({
         {/* Custom amount */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0 14px' }}>
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
-          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>or</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>or</span>
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
+          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
             Custom amount
           </label>
           <input
@@ -1868,10 +1868,10 @@ function TokenShopSheet({
             value={customAmt}
             onChange={e => setCustomAmt(e.target.value)}
             placeholder="Enter token amount"
-            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
+            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
           />
           {customPriceDisplay && (
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '6px' }}>
               {customPriceDisplay}
             </div>
           )}
@@ -1880,7 +1880,7 @@ function TokenShopSheet({
             disabled={buyingCustom || !customValid}
             style={{
               width: '100%', marginTop: '10px', padding: '12px', borderRadius: '12px', border: 'none',
-              background: '#9B5CF6', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+              background: '#9B5CF6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
               fontSize: '14px', cursor: buyingCustom || !customValid ? 'not-allowed' : 'pointer',
               opacity: buyingCustom || !customValid ? 0.5 : 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
@@ -1891,7 +1891,7 @@ function TokenShopSheet({
           </button>
         </div>
 
-        <button onClick={onClose} style={{ width: '100%', marginTop: '14px', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>
+        <button onClick={onClose} style={{ width: '100%', marginTop: '14px', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>
           Cancel
         </button>
       </div>
@@ -1969,7 +1969,7 @@ function StoryCreatorPanel({
                   padding: '6px 16px', borderRadius: '8px', border: 'none', cursor: 'pointer',
                   background: tab === t ? '#fff' : 'transparent',
                   color: tab === t ? '#000' : 'rgba(255,255,255,0.7)',
-                  fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500,
+                  fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500,
                   transition: 'background .15s, color .15s',
                 }}
               >
@@ -2031,7 +2031,7 @@ function StoryCreatorPanel({
                   </svg>
                 </button>
                 <button onClick={onCycleTimer} style={{ background: captureCountdown > 0 ? 'rgba(155,92,246,0.4)' : 'rgba(0,0,0,0.45)', border: 'none', borderRadius: '50%', width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', backdropFilter: 'blur(8px)' }} aria-label="Capture timer">
-                  <span style={{ color: captureCountdown > 0 ? '#C4B5FD' : '#fff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, fontSize: '12px' }}>{captureCountdown === 0 ? 'Off' : `${captureCountdown}s`}</span>
+                  <span style={{ color: captureCountdown > 0 ? '#C4B5FD' : '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, fontSize: '12px' }}>{captureCountdown === 0 ? 'Off' : `${captureCountdown}s`}</span>
                 </button>
               </div>
             )}
@@ -2066,7 +2066,7 @@ function StoryCreatorPanel({
         {/* Caption overlay (when preview is showing) */}
         {capture && (
           <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '16px', background: 'linear-gradient(transparent, rgba(0,0,0,0.6))' }}>
-            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '4px', letterSpacing: '0.5px' }}>Caption</div>
+            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '4px', letterSpacing: '0.5px' }}>Caption</div>
             <input
               type="text"
               value={caption}
@@ -2076,7 +2076,7 @@ function StoryCreatorPanel({
               style={{
                 width: '100%', padding: '10px 14px', borderRadius: '10px',
                 background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.2)',
-                color: '#fff', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif',
+                color: '#fff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif',
                 outline: 'none', boxSizing: 'border-box',
               }}
             />
@@ -2109,7 +2109,7 @@ function StoryCreatorPanel({
             <button
               onClick={onRetake}
               disabled={uploading}
-              style={{ padding: '12px 24px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.3)', background: 'transparent', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', cursor: uploading ? 'not-allowed' : 'pointer', opacity: uploading ? 0.5 : 1 }}
+              style={{ padding: '12px 24px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.3)', background: 'transparent', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', cursor: uploading ? 'not-allowed' : 'pointer', opacity: uploading ? 0.5 : 1 }}
             >
               Retake
             </button>
@@ -2120,7 +2120,7 @@ function StoryCreatorPanel({
                 padding: '12px 28px', borderRadius: '12px', border: 'none',
                 background: uploading ? 'rgba(255,255,255,0.3)' : '#fff',
                 color: uploading ? 'rgba(0,0,0,0.4)' : '#000',
-                fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', fontWeight: 600,
+                fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', fontWeight: 600,
                 cursor: uploading ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', gap: '8px',
               }}
@@ -2151,7 +2151,7 @@ function StoryCreatorPanel({
         ) : (
           <button
             onClick={() => storyFileRef.current?.click()}
-            style={{ padding: '13px 32px', borderRadius: '12px', border: 'none', background: '#fff', color: '#000', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
+            style={{ padding: '13px 32px', borderRadius: '12px', border: 'none', background: '#fff', color: '#000', fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
           >
             Choose Photo / Video
           </button>
@@ -2159,7 +2159,7 @@ function StoryCreatorPanel({
       </div>
 
       {err && (
-        <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 100px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '8px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', zIndex: 20 }}>
+        <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 100px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '8px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap', zIndex: 20 }}>
           {err}
         </div>
       )}

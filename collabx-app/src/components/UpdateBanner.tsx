@@ -35,7 +35,7 @@ export default function UpdateBanner() {
     }}>
       <p style={{
         fontSize: '13px', color: 'var(--text)',
-        fontFamily: 'Space Grotesk, sans-serif', margin: 0,
+        fontFamily: 'Nunito Sans, sans-serif', margin: 0,
       }}>
         CollabX has been updated
       </p>
@@ -45,7 +45,7 @@ export default function UpdateBanner() {
           style={{
             padding: '6px 14px', borderRadius: '8px', border: 'none',
             background: 'var(--teal)', color: '#fff',
-            fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500,
+            fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
             fontSize: '12px', cursor: 'pointer',
           }}
         >

@@ -94,15 +94,15 @@ export default function AvailableNowPage() {
             <h3 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '24px', fontWeight: 600, color: '#F2EDE6', marginBottom: '8px' }}>
               All quiet right now
             </h3>
-            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', marginBottom: '6px', lineHeight: 1.65, fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '14px', color: 'rgba(242,237,230,0.65)', marginBottom: '6px', lineHeight: 1.65, fontFamily: 'Nunito Sans, sans-serif' }}>
               No creators available at the moment.
             </p>
-            <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.45)', marginBottom: '24px', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.45)', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif' }}>
               Check back soon or browse the full catalogue.
             </p>
             <button
               onClick={() => router.push('/discover')}
-              style={{ padding: '11px 24px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: 'rgba(242,237,230,0.75)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}
+              style={{ padding: '11px 24px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: 'rgba(242,237,230,0.75)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}
             >
               Browse all creators
             </button>
@@ -159,7 +159,7 @@ export default function AvailableNowPage() {
                       style={{
                         padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
                         border: '1px solid rgba(255,255,255,0.12)', background: 'transparent',
-                        color: '#F2EDE6', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                        color: '#F2EDE6', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif',
                       }}
                     >
                       Chat
@@ -169,7 +169,7 @@ export default function AvailableNowPage() {
                       style={{
                         padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 600,
                         border: 'none', background: '#FFFFFF',
-                        color: '#0A0908', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+                        color: '#0A0908', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif',
                       }}
                     >
                       Book

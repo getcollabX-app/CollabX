@@ -122,8 +122,8 @@ export default function ReelSharePage() {
   if (!reel) {
     return (
       <div style={{ minHeight: '100dvh', background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
-        <p style={{ color: 'rgba(255,255,255,0.6)', fontFamily: 'Space Grotesk, sans-serif', fontSize: '15px' }}>Reel not found</p>
-        <button onClick={() => router.push('/feed')} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: '8px', padding: '8px 20px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', fontSize: '14px' }}>
+        <p style={{ color: 'rgba(255,255,255,0.6)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '15px' }}>Reel not found</p>
+        <button onClick={() => router.push('/feed')} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: '8px', padding: '8px 20px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px' }}>
           Back to feed
         </button>
       </div>
@@ -157,7 +157,7 @@ export default function ReelSharePage() {
       {reel.text_overlays?.map(o => (
         <div
           key={o.id}
-          style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}>
+          style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Nunito Sans, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}>
           {o.text}
         </div>
       ))}
@@ -178,7 +178,7 @@ export default function ReelSharePage() {
 
         <button
           onClick={handleShare}
-          style={{ background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '20px', padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#fff', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500 }}
+          style={{ background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: '20px', padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500 }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
@@ -202,14 +202,14 @@ export default function ReelSharePage() {
             }
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-            <span style={{ color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Space Grotesk, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.6)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.6)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {reel.display_name ?? 'Creator'}
             </span>
             {reel.cx_verified && <VerifiedBadge />}
           </div>
         </div>
         {reel.caption && (
-          <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.45, textShadow: '0 1px 3px rgba(0,0,0,0.65)', margin: 0, wordBreak: 'break-word' }}>
+          <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.45, textShadow: '0 1px 3px rgba(0,0,0,0.65)', margin: 0, wordBreak: 'break-word' }}>
             {reel.caption}
           </p>
         )}
@@ -218,7 +218,7 @@ export default function ReelSharePage() {
         <div style={{ marginTop: '16px' }}>
           <button
             onClick={() => router.push('/feed')}
-            style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: '10px', padding: '10px 18px', fontFamily: 'Space Grotesk, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
+            style={{ background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff', borderRadius: '10px', padding: '10px 18px', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
           >
             Open in CollabX
           </button>

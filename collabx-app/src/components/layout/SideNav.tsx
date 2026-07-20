@@ -88,13 +88,13 @@ export default function SideNav() {
       boxSizing: 'border-box',
     }}>
       <img src="/fox-logo.png" alt="CollabX" style={{ width: '40px', borderRadius: '10px', marginBottom: '8px' }} />
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center', lineHeight: 1.5 }}>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', lineHeight: 1.5 }}>
         Sign in to discover and book creators
       </p>
-      <a href="/signin" style={{ padding: '10px 24px', borderRadius: '99px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
+      <a href="/signin" style={{ padding: '10px 24px', borderRadius: '99px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
         Sign In
       </a>
-      <a href="/signup" style={{ padding: '10px 24px', borderRadius: '99px', border: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
+      <a href="/signup" style={{ padding: '10px 24px', borderRadius: '99px', border: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
         Join as Creator
       </a>
     </aside>
@@ -180,7 +180,7 @@ export default function SideNav() {
                 color: active ? 'var(--teal)' : 'var(--text)',
                 opacity: active ? 1 : 0.55,
                 fontSize: '13px', fontWeight: active ? 500 : 400,
-                fontFamily: 'Space Grotesk, sans-serif',
+                fontFamily: 'Nunito Sans, sans-serif',
                 transition: 'color .15s, background .15s, opacity .15s',
               }}
             >

@@ -215,7 +215,7 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
         <span style={{ color: '#fff', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '17px', fontWeight: 300 }}>
           {screen === 1 ? 'Trim' : screen === 2 ? 'Edit' : 'Caption'}
         </span>
-        <button onClick={handleNext} style={{ background: screen === 3 ? '#9b5cf6' : 'rgba(255,255,255,0.1)', border: screen === 3 ? 'none' : '1px solid rgba(255,255,255,0.3)', color: '#fff', cursor: 'pointer', padding: '7px 16px', borderRadius: '20px', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500 }}>
+        <button onClick={handleNext} style={{ background: screen === 3 ? '#9b5cf6' : 'rgba(255,255,255,0.1)', border: screen === 3 ? 'none' : '1px solid rgba(255,255,255,0.3)', color: '#fff', cursor: 'pointer', padding: '7px 16px', borderRadius: '20px', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
           {screen === 3 ? 'Share' : 'Next →'}
         </button>
       </div>
@@ -235,7 +235,7 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
             onPointerDown={e => handleTextPointerDown(e, o)}
             onPointerMove={handleTextPointerMove}
             onPointerUp={handleTextPointerUp}
-            style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', cursor: 'grab', userSelect: 'none', touchAction: 'none', zIndex: 5, whiteSpace: 'nowrap' }}
+            style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Nunito Sans, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', cursor: 'grab', userSelect: 'none', touchAction: 'none', zIndex: 5, whiteSpace: 'nowrap' }}
           >
             {o.text}
           </div>
@@ -254,8 +254,8 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
       {screen === 1 && (
         <div style={{ background: '#111', padding: '16px', flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>{fmt(trimStart)}</span>
-            <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>{fmt(trimEnd)} / {fmt(duration)}</span>
+            <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif' }}>{fmt(trimStart)}</span>
+            <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif' }}>{fmt(trimEnd)} / {fmt(duration)}</span>
           </div>
           <div ref={scrubberRef} style={{ position: 'relative', height: '40px', borderRadius: '4px', background: '#2a2a2a', userSelect: 'none' }}>
             {/* Selected range highlight */}
@@ -293,14 +293,14 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
 
           {/* Filters */}
           <div style={{ paddingTop: '12px' }}>
-            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '0 16px 8px', fontFamily: 'Space Grotesk, sans-serif' }}>Filter</p>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '0 16px 8px', fontFamily: 'Nunito Sans, sans-serif' }}>Filter</p>
             <div style={{ display: 'flex', gap: '10px', padding: '0 16px 4px', overflowX: 'auto' }}>
               {FILTERS.map(f => (
                 <button key={f} onClick={() => setFilterName(f)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px', background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
                   <div style={{ width: '56px', height: '56px', borderRadius: '8px', overflow: 'hidden', border: filterName === f ? '2.5px solid #9b5cf6' : '2px solid rgba(255,255,255,0.12)' }}>
                     <div style={{ width: '100%', height: '100%', filter: getFilterCSS(f), background: 'linear-gradient(135deg, #667eea, #764ba2)' }} />
                   </div>
-                  <span style={{ color: filterName === f ? '#9b5cf6' : 'rgba(255,255,255,0.45)', fontSize: '9px', fontFamily: 'Space Grotesk, sans-serif', textTransform: 'capitalize' }}>{f}</span>
+                  <span style={{ color: filterName === f ? '#9b5cf6' : 'rgba(255,255,255,0.45)', fontSize: '9px', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'capitalize' }}>{f}</span>
                 </button>
               ))}
             </div>
@@ -308,13 +308,13 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
 
           {/* Text overlays */}
           <div style={{ padding: '12px 16px 0' }}>
-            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Space Grotesk, sans-serif' }}>Text</p>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Nunito Sans, sans-serif' }}>Text</p>
             {addingText ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <input
                   autoFocus value={newText} onChange={e => setNewText(e.target.value)} placeholder="Type text…" maxLength={60}
                   onKeyDown={e => { if (e.key === 'Enter') confirmAddText() }}
-                  style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: '8px', padding: '10px 12px', color: '#fff', fontSize: '14px', outline: 'none', fontFamily: 'Space Grotesk, sans-serif' }}
+                  style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.18)', borderRadius: '8px', padding: '10px 12px', color: '#fff', fontSize: '14px', outline: 'none', fontFamily: 'Nunito Sans, sans-serif' }}
                 />
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   {TEXT_COLORS.map(c => (
@@ -323,12 +323,12 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
                   <input type="range" min={14} max={48} value={newFontSize} onChange={e => setNewFontSize(Number(e.target.value))} style={{ flex: 1, minWidth: '60px', accentColor: '#9b5cf6' }} />
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => setAddingText(false)} style={{ flex: 1, padding: '9px', borderRadius: '8px', background: 'rgba(255,255,255,0.07)', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif' }}>Cancel</button>
-                  <button onClick={confirmAddText} style={{ flex: 1, padding: '9px', borderRadius: '8px', background: '#9b5cf6', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '14px', fontWeight: 500, fontFamily: 'Space Grotesk, sans-serif' }}>Add</button>
+                  <button onClick={() => setAddingText(false)} style={{ flex: 1, padding: '9px', borderRadius: '8px', background: 'rgba(255,255,255,0.07)', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif' }}>Cancel</button>
+                  <button onClick={confirmAddText} style={{ flex: 1, padding: '9px', borderRadius: '8px', background: '#9b5cf6', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '14px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif' }}>Add</button>
                 </div>
               </div>
             ) : (
-              <button onClick={() => setAddingText(true)} style={{ width: '100%', textAlign: 'left', background: 'rgba(255,255,255,0.05)', border: '1px dashed rgba(255,255,255,0.2)', borderRadius: '8px', padding: '9px 14px', color: 'rgba(255,255,255,0.6)', cursor: 'pointer', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <button onClick={() => setAddingText(true)} style={{ width: '100%', textAlign: 'left', background: 'rgba(255,255,255,0.05)', border: '1px dashed rgba(255,255,255,0.2)', borderRadius: '8px', padding: '9px 14px', color: 'rgba(255,255,255,0.6)', cursor: 'pointer', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Nunito Sans, sans-serif' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Add Text
               </button>
@@ -337,7 +337,7 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
               <div style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 {textOverlays.map(o => (
                   <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(255,255,255,0.07)', borderRadius: '6px', padding: '3px 8px 3px 6px' }}>
-                    <span style={{ color: o.color, fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif' }}>{o.text}</span>
+                    <span style={{ color: o.color, fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif' }}>{o.text}</span>
                     <button onClick={() => setTextOverlays(p => p.filter(x => x.id !== o.id))} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', padding: '0 0 0 2px', fontSize: '16px', lineHeight: 1 }}>×</button>
                   </div>
                 ))}
@@ -347,35 +347,35 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
 
           {/* Speed */}
           <div style={{ padding: '12px 16px 0' }}>
-            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Space Grotesk, sans-serif' }}>Speed</p>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Nunito Sans, sans-serif' }}>Speed</p>
             <div style={{ display: 'flex', gap: '8px' }}>
               {SPEEDS.map(s => (
-                <button key={s} onClick={() => setSpeed(s)} style={{ flex: 1, padding: '9px 0', borderRadius: '8px', border: speed === s ? '1px solid #9b5cf6' : '1px solid rgba(255,255,255,0.12)', background: speed === s ? 'rgba(155,92,246,0.18)' : 'rgba(255,255,255,0.04)', color: speed === s ? '#9b5cf6' : 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: '13px', fontWeight: speed === s ? 600 : 400, fontFamily: 'Space Grotesk, sans-serif' }}>{s}×</button>
+                <button key={s} onClick={() => setSpeed(s)} style={{ flex: 1, padding: '9px 0', borderRadius: '8px', border: speed === s ? '1px solid #9b5cf6' : '1px solid rgba(255,255,255,0.12)', background: speed === s ? 'rgba(155,92,246,0.18)' : 'rgba(255,255,255,0.04)', color: speed === s ? '#9b5cf6' : 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: '13px', fontWeight: speed === s ? 600 : 400, fontFamily: 'Nunito Sans, sans-serif' }}>{s}×</button>
               ))}
             </div>
           </div>
 
           {/* Audio */}
           <div style={{ padding: '12px 16px 16px' }}>
-            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '10px', fontFamily: 'Space Grotesk, sans-serif' }}>Audio</p>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '10px', fontFamily: 'Nunito Sans, sans-serif' }}>Audio</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', width: '76px', flexShrink: 0 }}>Original</span>
+                <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', width: '76px', flexShrink: 0 }}>Original</span>
                 <input type="range" min={0} max={1} step={0.05} value={originalVolume} onChange={e => setOriginalVolume(Number(e.target.value))} style={{ flex: 1, accentColor: '#9b5cf6' }} />
-                <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', width: '32px', textAlign: 'right' }}>{Math.round(originalVolume * 100)}%</span>
+                <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', width: '32px', textAlign: 'right' }}>{Math.round(originalVolume * 100)}%</span>
               </div>
               <input value={musicUrl} onChange={e => setMusicUrl(e.target.value)} placeholder="Music URL (optional)"
-                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '7px', padding: '8px 12px', color: '#fff', fontSize: '13px', outline: 'none', fontFamily: 'Space Grotesk, sans-serif' }}
+                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '7px', padding: '8px 12px', color: '#fff', fontSize: '13px', outline: 'none', fontFamily: 'Nunito Sans, sans-serif' }}
               />
               {musicUrl && (
                 <>
                   <input value={musicTitle} onChange={e => setMusicTitle(e.target.value)} placeholder="Song name (shown in ticker)"
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '7px', padding: '8px 12px', color: '#fff', fontSize: '13px', outline: 'none', fontFamily: 'Space Grotesk, sans-serif' }}
+                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '7px', padding: '8px 12px', color: '#fff', fontSize: '13px', outline: 'none', fontFamily: 'Nunito Sans, sans-serif' }}
                   />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Space Grotesk, sans-serif', width: '76px', flexShrink: 0 }}>Music Vol</span>
+                    <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', width: '76px', flexShrink: 0 }}>Music Vol</span>
                     <input type="range" min={0} max={1} step={0.05} value={musicVolume} onChange={e => setMusicVolume(Number(e.target.value))} style={{ flex: 1, accentColor: '#9b5cf6' }} />
-                    <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px', fontFamily: 'Space Grotesk, sans-serif', width: '32px', textAlign: 'right' }}>{Math.round(musicVolume * 100)}%</span>
+                    <span style={{ color: 'rgba(255,255,255,0.35)', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', width: '32px', textAlign: 'right' }}>{Math.round(musicVolume * 100)}%</span>
                   </div>
                 </>
               )}
@@ -387,19 +387,19 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
       {/* ── Screen 3: Caption ── */}
       {screen === 3 && (
         <div style={{ background: '#111', padding: '16px', flexShrink: 0, paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
-          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Space Grotesk, sans-serif' }}>Caption</p>
+          <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Nunito Sans, sans-serif' }}>Caption</p>
           <div style={{ position: 'relative' }}>
             <textarea
               value={caption} onChange={e => setCaption(e.target.value.slice(0, 150))} placeholder="Add a caption…" rows={3}
-              style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: '14px', resize: 'none', outline: 'none', boxSizing: 'border-box', fontFamily: 'Space Grotesk, sans-serif' }}
+              style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: '14px', resize: 'none', outline: 'none', boxSizing: 'border-box', fontFamily: 'Nunito Sans, sans-serif' }}
             />
-            <span style={{ position: 'absolute', bottom: '8px', right: '10px', fontSize: '10px', color: 'rgba(255,255,255,0.25)', pointerEvents: 'none', fontFamily: 'Space Grotesk, sans-serif' }}>{caption.length}/150</span>
+            <span style={{ position: 'absolute', bottom: '8px', right: '10px', fontSize: '10px', color: 'rgba(255,255,255,0.25)', pointerEvents: 'none', fontFamily: 'Nunito Sans, sans-serif' }}>{caption.length}/150</span>
           </div>
           <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            {filterName !== 'normal' && <span style={{ color: '#9b5cf6', fontSize: '11px', background: 'rgba(155,92,246,0.12)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Space Grotesk, sans-serif' }}>{filterName}</span>}
-            {speed !== 1 && <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', background: 'rgba(255,255,255,0.07)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Space Grotesk, sans-serif' }}>{speed}×</span>}
-            {musicTitle && <span style={{ color: '#9b5cf6', fontSize: '11px', background: 'rgba(155,92,246,0.12)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Space Grotesk, sans-serif' }}>♪ {musicTitle}</span>}
-            {duration > 0 && <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', background: 'rgba(255,255,255,0.07)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Space Grotesk, sans-serif' }}>{fmt(trimEnd - trimStart)}</span>}
+            {filterName !== 'normal' && <span style={{ color: '#9b5cf6', fontSize: '11px', background: 'rgba(155,92,246,0.12)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Nunito Sans, sans-serif' }}>{filterName}</span>}
+            {speed !== 1 && <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', background: 'rgba(255,255,255,0.07)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Nunito Sans, sans-serif' }}>{speed}×</span>}
+            {musicTitle && <span style={{ color: '#9b5cf6', fontSize: '11px', background: 'rgba(155,92,246,0.12)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Nunito Sans, sans-serif' }}>♪ {musicTitle}</span>}
+            {duration > 0 && <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', background: 'rgba(255,255,255,0.07)', borderRadius: '6px', padding: '3px 8px', fontFamily: 'Nunito Sans, sans-serif' }}>{fmt(trimEnd - trimStart)}</span>}
           </div>
         </div>
       )}

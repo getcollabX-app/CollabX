@@ -22,7 +22,7 @@ export default function ProfileError({
       </span>
       <p style={{
         fontSize: '13px', color: 'rgba(242,237,230,0.5)',
-        fontFamily: 'Space Grotesk, sans-serif', marginBottom: '24px', lineHeight: 1.6,
+        fontFamily: 'Nunito Sans, sans-serif', marginBottom: '24px', lineHeight: 1.6,
         maxWidth: '320px',
       }}>
         Your profile couldn&apos;t load.{error?.digest ? ` (${error.digest})` : ''}
@@ -33,7 +33,7 @@ export default function ProfileError({
           padding: '10px 28px', borderRadius: '10px', border: 'none',
           background: '#FFFFFF', color: '#0A0908',
           fontSize: '13px', fontWeight: 600, cursor: 'pointer',
-          fontFamily: 'Space Grotesk, sans-serif',
+          fontFamily: 'Nunito Sans, sans-serif',
         }}
       >
         Try again

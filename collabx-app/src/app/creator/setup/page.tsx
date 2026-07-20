@@ -233,7 +233,7 @@ const inputStyle: React.CSSProperties = {
   width: '100%', padding: '12px 14px', borderRadius: '10px',
   background: 'var(--card)', border: '1px solid var(--border)',
   fontSize: '15px', outline: 'none', color: 'var(--text)',
-  fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box',
+  fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box',
   transition: 'border-color .15s',
 }
 
@@ -241,7 +241,7 @@ const labelStyle: React.CSSProperties = {
   display: 'block', fontSize: '10px', fontWeight: 500,
   color: 'var(--text-muted)', marginBottom: '6px',
   textTransform: 'uppercase', letterSpacing: '0.8px',
-  fontFamily: 'Space Grotesk, sans-serif',
+  fontFamily: 'Nunito Sans, sans-serif',
 }
 
 const headingStyle: React.CSSProperties = {
@@ -251,20 +251,20 @@ const headingStyle: React.CSSProperties = {
 
 const subStyle: React.CSSProperties = {
   fontSize: '14px', color: 'var(--text-muted)',
-  fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '28px',
+  fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '28px',
 }
 
 const primaryBtn = (disabled: boolean): React.CSSProperties => ({
   width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
   background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500,
   cursor: disabled ? 'not-allowed' : 'pointer',
-  fontFamily: 'Space Grotesk, sans-serif',
+  fontFamily: 'Nunito Sans, sans-serif',
   opacity: disabled ? 0.45 : 1, transition: 'opacity .15s',
 })
 
 const skipBtnStyle: React.CSSProperties = {
   background: 'none', border: 'none', color: 'var(--text-muted)',
-  fontSize: '12px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif',
+  fontSize: '12px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif',
   flexShrink: 0, marginLeft: '12px', paddingTop: '6px',
 }
 
@@ -389,11 +389,11 @@ function InlineCrop({ file, onConfirm, onCancel }: { file: File; onConfirm: (blo
           userSelect: 'none', pointerEvents: 'none',
         }} />}
       </div>
-      <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center' }}>Drag to reposition · Pinch to zoom</p>
+      <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center' }}>Drag to reposition · Pinch to zoom</p>
       <canvas ref={canvasRef} style={{ display: 'none' }} />
       <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
-        <button type="button" onClick={onCancel} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Cancel</button>
-        <button type="button" onClick={handleConfirm} style={{ flex: 2, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Use this photo</button>
+        <button type="button" onClick={onCancel} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Cancel</button>
+        <button type="button" onClick={handleConfirm} style={{ flex: 2, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Use this photo</button>
       </div>
     </div>
   )
@@ -417,10 +417,10 @@ function AgeConfirmModal({ age, onConfirm, onCancel }: { age: number; onConfirm:
     <div style={{ position: 'fixed', inset: 0, zIndex: 800, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
       <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '340px', border: '1px solid var(--border)' }}>
         <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>You&apos;re {age}</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>Make sure this is correct — you can&apos;t change your birthday later.</p>
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>Make sure this is correct — you can&apos;t change your birthday later.</p>
         <div style={{ display: 'flex', gap: '10px' }}>
-          <button onClick={onCancel} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Cancel</button>
-          <button onClick={onConfirm} style={{ flex: 2, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Confirm</button>
+          <button onClick={onCancel} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Cancel</button>
+          <button onClick={onConfirm} style={{ flex: 2, padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Confirm</button>
         </div>
       </div>
     </div>
@@ -486,7 +486,7 @@ function DrumPicker({ items, labels, value, onChange }: {
           if (dist < 0.5) { fSize = 20; op = 1; col = 'var(--text)' }
           else if (dist < 1.5) { fSize = 16; op = 0.6 }
           return (
-            <div key={item} style={{ height: `${ITEM_H}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fSize, color: col, opacity: op, fontFamily: 'Space Grotesk, sans-serif', transition: dragging ? 'none' : 'font-size 0.15s, opacity 0.15s' }}>
+            <div key={item} style={{ height: `${ITEM_H}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: fSize, color: col, opacity: op, fontFamily: 'Nunito Sans, sans-serif', transition: dragging ? 'none' : 'font-size 0.15s, opacity 0.15s' }}>
               {labels ? labels[i] : item}
             </div>
           )
@@ -538,7 +538,7 @@ function MediaSlot({
         {status === 'error' && (
           <div style={{ textAlign: 'center', padding: '8px' }}>
             <div style={{ fontSize: '20px', color: 'var(--red)', marginBottom: '4px' }}>↺</div>
-            <div style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.3 }}>Tap to retry</div>
+            <div style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.3 }}>Tap to retry</div>
           </div>
         )}
         {!url && status === 'idle' && (
@@ -547,8 +547,8 @@ function MediaSlot({
           </svg>
         )}
       </div>
-      {error && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>{error}</span>}
-      {gifWarn && !error && <span style={{ fontSize: '10px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif' }}>Keep GIFs under 2s</span>}
+      {error && <span style={{ fontSize: '10px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif' }}>{error}</span>}
+      {gifWarn && !error && <span style={{ fontSize: '10px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif' }}>Keep GIFs under 2s</span>}
     </div>
   )
 }
@@ -1053,7 +1053,7 @@ export default function SetupPage() {
           <div style={{ width: '100%', maxWidth: '480px', padding: '0 22px' }}>
 
             {error && (
-              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '10px', padding: '10px 14px', marginBottom: '20px', fontSize: '13px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '10px', padding: '10px 14px', marginBottom: '20px', fontSize: '13px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif' }}>
                 {error}
               </div>
             )}
@@ -1065,8 +1065,8 @@ export default function SetupPage() {
                   <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', animation: 'foxGlow 3s ease-in-out infinite' }} />
                 </div>
                 <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '30px', color: 'var(--text)', marginBottom: '14px', lineHeight: 1.25 }}>Let&apos;s build your profile</h1>
-                <p style={{ fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65, maxWidth: '300px', marginBottom: '44px' }}>CollabX connects you with bookers, studios and fans. This takes about 5 minutes.</p>
-                <button onClick={() => { setError(''); setStep(2); window.scrollTo(0, 0) }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '99px', padding: '15px 48px', fontSize: '16px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', width: '100%', maxWidth: '280px' }}>Get Started →</button>
+                <p style={{ fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.65, maxWidth: '300px', marginBottom: '44px' }}>CollabX connects you with bookers, studios and fans. This takes about 5 minutes.</p>
+                <button onClick={() => { setError(''); setStep(2); window.scrollTo(0, 0) }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '99px', padding: '15px 48px', fontSize: '16px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', width: '100%', maxWidth: '280px' }}>Get Started →</button>
               </div>
             )}
 
@@ -1083,13 +1083,13 @@ export default function SetupPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' }}>
                     <div onClick={() => photoStatus !== 'uploading' && photoInputRef.current?.click()} style={{ width: '160px', height: '160px', borderRadius: '50%', border: `2px ${avatarUrl ? 'solid' : 'dashed'} ${photoStatus === 'error' ? 'var(--red)' : 'var(--teal)'}`, overflow: 'hidden', cursor: photoStatus === 'uploading' ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--card)', position: 'relative', flexShrink: 0 }}>
                       {avatarUrl && photoStatus !== 'uploading' ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : photoStatus === 'uploading' ? <SpinnerIcon size={28} /> : <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M14 6v16M6 14h16" stroke="var(--teal)" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" /></svg>}
-                      {avatarUrl && photoStatus === 'done' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,0.5)', padding: '6px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ fontSize: '11px', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>Tap to change</span></div>}
+                      {avatarUrl && photoStatus === 'done' && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,0.5)', padding: '6px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ fontSize: '11px', color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>Tap to change</span></div>}
                     </div>
                     <input ref={photoInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { if (e.target.files?.[0]) handlePhotoFile(e.target.files[0]); e.target.value = '' }} />
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'center' }}>JPG, PNG or WebP · Max 10MB</p>
+                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center' }}>JPG, PNG or WebP · Max 10MB</p>
                   </div>
                 )}
-                {!cropFile && <button onClick={() => advanceTo(3, savePhoto)} disabled={saving || photoStatus === 'uploading'} style={{ width: '100%', padding: '15px', borderRadius: '12px', border: avatarUrl ? 'none' : '1px solid var(--border)', background: avatarUrl ? 'var(--teal)' : 'var(--card)', color: avatarUrl ? '#fff' : 'var(--text-muted)', fontSize: '15px', fontWeight: 500, cursor: saving || photoStatus === 'uploading' ? 'not-allowed' : 'pointer', fontFamily: 'Space Grotesk, sans-serif', marginTop: '28px', opacity: saving || photoStatus === 'uploading' ? 0.6 : 1 }}>{saving ? 'Saving…' : avatarUrl ? 'Next →' : 'Skip for now →'}</button>}
+                {!cropFile && <button onClick={() => advanceTo(3, savePhoto)} disabled={saving || photoStatus === 'uploading'} style={{ width: '100%', padding: '15px', borderRadius: '12px', border: avatarUrl ? 'none' : '1px solid var(--border)', background: avatarUrl ? 'var(--teal)' : 'var(--card)', color: avatarUrl ? '#fff' : 'var(--text-muted)', fontSize: '15px', fontWeight: 500, cursor: saving || photoStatus === 'uploading' ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginTop: '28px', opacity: saving || photoStatus === 'uploading' ? 0.6 : 1 }}>{saving ? 'Saving…' : avatarUrl ? 'Next →' : 'Skip for now →'}</button>}
               </div>
             )}
 
@@ -1099,7 +1099,7 @@ export default function SetupPage() {
                 <h2 style={headingStyle}>What should bookers call you?</h2>
                 <p style={subStyle}>This is your public display name on CollabX.</p>
                 <input ref={nameInputRef} type="text" value={displayName} onChange={e => setDisplayName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && displayName.trim().length >= 2) advanceTo(4, saveName) }} placeholder="Your name or alias" style={{ ...inputStyle, fontSize: '18px', padding: '14px 16px' }} autoComplete="off" />
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '8px' }}>This is how you appear on your profile card and in search.</p>
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '8px' }}>This is how you appear on your profile card and in search.</p>
                 <button onClick={() => advanceTo(4, saveName)} disabled={displayName.trim().length < 2 || saving} style={{ ...primaryBtn(displayName.trim().length < 2 || saving), marginTop: '28px' }}>{saving ? 'Saving…' : 'Next →'}</button>
               </div>
             )}
@@ -1124,7 +1124,7 @@ export default function SetupPage() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px' }}>
-                  <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my age on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
+                  <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Show my age on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowAge} onToggle={() => setCardShowAge(p => !p)} />
                 </div>
                 <button onClick={handleDobNext} disabled={!dobValid() || saving} style={primaryBtn(!dobValid() || saving)}>{saving ? 'Saving…' : 'Next →'}</button>
@@ -1146,7 +1146,7 @@ export default function SetupPage() {
                         border: `1px solid ${gender === val ? 'var(--teal)' : 'var(--border)'}`,
                         background: gender === val ? 'rgba(13,148,136,0.08)' : 'transparent',
                         color: 'var(--text)', fontSize: '15px', cursor: 'pointer',
-                        fontFamily: 'Space Grotesk, sans-serif', textAlign: 'left',
+                        fontFamily: 'Nunito Sans, sans-serif', textAlign: 'left',
                         transition: 'border-color .15s, background .15s',
                       }}>{opt}</button>
                     )
@@ -1180,7 +1180,7 @@ export default function SetupPage() {
                         border: `1px solid ${isSelected ? 'var(--teal)' : 'var(--border)'}`,
                         background: isSelected ? 'rgba(13,148,136,0.08)' : 'transparent',
                         color: 'var(--text)', fontSize: '15px', cursor: 'pointer',
-                        fontFamily: 'Space Grotesk, sans-serif', textAlign: 'left',
+                        fontFamily: 'Nunito Sans, sans-serif', textAlign: 'left',
                         transition: 'border-color .15s, background .15s',
                       }}>{label}</button>
                     )
@@ -1205,7 +1205,7 @@ export default function SetupPage() {
                     <button
                       type="button"
                       onClick={() => setPhoneDropdownOpen(p => !p)}
-                      style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '14px 10px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', color: 'var(--text)', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', whiteSpace: 'nowrap', boxSizing: 'border-box' }}
+                      style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '14px 10px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', color: 'var(--text)', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap', boxSizing: 'border-box' }}
                     >
                       <span>{COUNTRY_CODES.find(c => c.code === countryCode)?.flag ?? '🇺🇸'}</span>
                       <span style={{ fontSize: '13px' }}>{countryCode}</span>
@@ -1218,7 +1218,7 @@ export default function SetupPage() {
                             key={c.code}
                             type="button"
                             onClick={() => { setCountryCode(c.code); setPhoneDropdownOpen(false) }}
-                            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '10px 14px', background: c.code === countryCode ? 'rgba(192,132,252,0.1)' : 'none', border: 'none', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Space Grotesk, sans-serif' }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '10px 14px', background: c.code === countryCode ? 'rgba(192,132,252,0.1)' : 'none', border: 'none', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Nunito Sans, sans-serif' }}
                           >
                             <span>{c.flag}</span>
                             <span>{c.code}</span>
@@ -1254,11 +1254,11 @@ export default function SetupPage() {
                 <p style={subStyle}>Tell bookers about your style, what you offer, and what makes you unique.</p>
                 <textarea value={bio} onChange={e => { if (countWords(e.target.value) <= 150) setBio(e.target.value) }} onBlur={e => setBio(sanitizeBio(e.target.value))} placeholder="I'm a model based in LA specializing in editorial and lifestyle shoots…" rows={6} style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.6 }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', marginBottom: '20px' }}>
-                  <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Handles and links are removed automatically</p>
-                  <p style={{ fontSize: '10px', color: wordsLeft < 20 ? 'var(--red)' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>{wordsLeft} words left</p>
+                  <p style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Handles and links are removed automatically</p>
+                  <p style={{ fontSize: '10px', color: wordsLeft < 20 ? 'var(--red)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{wordsLeft} words left</p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px' }}>
-                  <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show bio preview on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
+                  <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Show bio preview on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowBio} onToggle={() => setCardShowBio(p => !p)} />
                 </div>
                 <button onClick={() => advanceTo(9, saveBio)} disabled={saving} style={primaryBtn(saving)}>{saving ? 'Saving…' : 'Next →'}</button>
@@ -1297,7 +1297,7 @@ export default function SetupPage() {
                               key={idx}
                               type="button"
                               onMouseDown={() => { setCity(m.city); setStateRegion(m.state); setShowCityDropdown(false) }}
-                              style={{ display: 'block', width: '100%', padding: '10px 14px', background: 'none', border: 'none', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Space Grotesk, sans-serif' }}
+                              style={{ display: 'block', width: '100%', padding: '10px 14px', background: 'none', border: 'none', color: 'var(--text)', fontSize: '14px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Nunito Sans, sans-serif' }}
                             >
                               {m.city}, <span style={{ color: 'var(--text-muted)' }}>{m.state}</span>
                             </button>
@@ -1379,7 +1379,7 @@ export default function SetupPage() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '28px' }}>
-                  <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Space Grotesk, sans-serif' }}>Show my height on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
+                  <div><div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Show my height on my profile</div><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>Visible on your profile card</div></div>
                   <Toggle on={cardShowHeight} onToggle={() => setCardShowHeight(p => !p)} />
                 </div>
                 <button onClick={() => advanceTo(12, saveHeight)} disabled={saving || (!!heightFeet && (parseInt(heightFeet) < 3 || parseInt(heightFeet) > 8))} style={primaryBtn(saving || (!!heightFeet && (parseInt(heightFeet) < 3 || parseInt(heightFeet) > 8)))}>{saving ? 'Saving…' : 'Next →'}</button>
@@ -1417,9 +1417,9 @@ export default function SetupPage() {
                 <div style={{ marginBottom: '28px' }}>
                   <label style={labelStyle}>Selfie verification</label>
                   {cameraError && (
-                    <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '10px', padding: '12px', marginBottom: '12px', fontSize: '13px', color: 'var(--red)', fontFamily: 'Space Grotesk, sans-serif' }}>
+                    <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '10px', padding: '12px', marginBottom: '12px', fontSize: '13px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif' }}>
                       {cameraError}
-                      <button onClick={startCamera} style={{ display: 'block', marginTop: '8px', background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: 0 }}>Try again</button>
+                      <button onClick={startCamera} style={{ display: 'block', marginTop: '8px', background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>Try again</button>
                     </div>
                   )}
 
@@ -1431,7 +1431,7 @@ export default function SetupPage() {
                           {!cameraActive && !cameraError && <SpinnerIcon size={28} />}
                         </div>
                         {cameraActive && (
-                          <button onClick={takePhoto} style={{ padding: '12px 28px', borderRadius: '99px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Take Photo</button>
+                          <button onClick={takePhoto} style={{ padding: '12px 28px', borderRadius: '99px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Take Photo</button>
                         )}
                       </>
                     ) : (
@@ -1442,13 +1442,13 @@ export default function SetupPage() {
                         <canvas ref={captureCanvasRef} width={200} height={200} style={{ display: 'none' }} />
                         {selfieStatus === 'idle' && (
                           <div style={{ display: 'flex', gap: '10px' }}>
-                            <button onClick={retakePhoto} style={{ padding: '11px 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Retake</button>
-                            <button onClick={uploadSelfie} style={{ padding: '11px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Looks good</button>
+                            <button onClick={retakePhoto} style={{ padding: '11px 20px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Retake</button>
+                            <button onClick={uploadSelfie} style={{ padding: '11px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Looks good</button>
                           </div>
                         )}
                         {selfieStatus === 'uploading' && <SpinnerIcon size={24} />}
-                        {selfieStatus === 'done' && <span style={{ fontSize: '13px', color: 'var(--teal)', fontFamily: 'Space Grotesk, sans-serif' }}>✓ Selfie uploaded</span>}
-                        {selfieStatus === 'error' && <button onClick={uploadSelfie} style={{ background: 'none', border: 'none', color: 'var(--red)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Upload failed — tap to retry</button>}
+                        {selfieStatus === 'done' && <span style={{ fontSize: '13px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif' }}>✓ Selfie uploaded</span>}
+                        {selfieStatus === 'error' && <button onClick={uploadSelfie} style={{ background: 'none', border: 'none', color: 'var(--red)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Upload failed — tap to retry</button>}
                       </>
                     )}
                   </div>
@@ -1457,7 +1457,7 @@ export default function SetupPage() {
 
                 {/* Platform handles */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '28px' }}>
-                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '4px' }}>Optional — add your social handles to help us verify you faster.</p>
+                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '4px' }}>Optional — add your social handles to help us verify you faster.</p>
                   <div><label style={labelStyle}>X / Twitter username</label><input type="text" value={xHandle} onChange={e => setXHandle(e.target.value)} placeholder="@handle" style={inputStyle} /></div>
                   <div><label style={labelStyle}>OnlyFans username</label><input type="text" value={onlyfansHandle} onChange={e => setOnlyfansHandle(e.target.value)} placeholder="username" style={inputStyle} /></div>
 
@@ -1483,7 +1483,7 @@ export default function SetupPage() {
                                   const isOther = p === 'Other'
                                   setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, platform: p, isOther } : item))
                                   setDropdownOpen(null); setDropdownSearch('')
-                                }} style={{ display: 'block', width: '100%', padding: '10px 14px', background: 'none', border: 'none', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Space Grotesk, sans-serif' }}>
+                                }} style={{ display: 'block', width: '100%', padding: '10px 14px', background: 'none', border: 'none', color: 'var(--text)', fontSize: '13px', cursor: 'pointer', textAlign: 'left', fontFamily: 'Nunito Sans, sans-serif' }}>
                                   {p}
                                 </button>
                               ))}
@@ -1510,14 +1510,14 @@ export default function SetupPage() {
                   ))}
 
                   {additionalHandles.length < 4 && (
-                    <button type="button" onClick={() => setAdditionalHandles(prev => [...prev, { platform: '', isOther: false, siteName: '', handle: '' }])} style={{ padding: '11px 16px', borderRadius: '10px', border: '1px dashed var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textAlign: 'left' }}>+ Add another platform</button>
+                    <button type="button" onClick={() => setAdditionalHandles(prev => [...prev, { platform: '', isOther: false, siteName: '', handle: '' }])} style={{ padding: '11px 16px', borderRadius: '10px', border: '1px dashed var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'left' }}>+ Add another platform</button>
                   )}
                 </div>
 
                 <button onClick={submitVerification} disabled={!selfieUploaded || verificationSubmitting} style={primaryBtn(!selfieUploaded || verificationSubmitting)}>
                   {verificationSubmitting ? 'Submitting…' : 'Submit for Verification'}
                 </button>
-                <button onClick={() => { stopCamera(); advanceTo(14) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
+                <button onClick={() => { stopCamera(); advanceTo(14) }} style={{ width: '100%', marginTop: '12px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'underline', textUnderlineOffset: '3px', padding: '8px 0' }}>
                   Skip for now — you can verify later from your Me tab
                 </button>
               </div>
@@ -1532,13 +1532,13 @@ export default function SetupPage() {
                 <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: 'var(--text)', marginBottom: '12px', lineHeight: 1.25 }}>
                   You&apos;re live on CollabX
                 </h1>
-                <p style={{ fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.65, marginBottom: '16px' }}>
+                <p style={{ fontSize: '15px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.65, marginBottom: '16px' }}>
                   Bookers can now discover and book you.
                 </p>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '16px' }}>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '16px' }}>
                   Head to your Me tab and turn on <strong style={{ color: 'var(--text)' }}>Available Now</strong> if you&apos;re open to immediate bookings. The green dot means you&apos;re active right now — that&apos;s different from being live.
                 </p>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '40px' }}>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.7, maxWidth: '320px', marginBottom: '40px' }}>
                   You can also upload preview content and exclusive content from the Content tab in your Me page.
                 </p>
                 <button onClick={() => setShowLocationPopup(true)} disabled={saving} style={{ ...primaryBtn(saving), maxWidth: '320px' }}>
@@ -1552,7 +1552,7 @@ export default function SetupPage() {
                         <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </div>
                       <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Enable location?</h3>
-                      <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
+                      <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>
                         CollabX uses your location to show nearby creators and help local bookers find you.
                       </p>
                       <button
@@ -1564,7 +1564,7 @@ export default function SetupPage() {
                       </button>
                       <button
                         onClick={() => { setShowLocationPopup(false); goLive() }}
-                        style={{ width: '100%', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif', padding: '10px 0' }}
+                        style={{ width: '100%', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: '10px 0' }}
                       >
                         Skip
                       </button>

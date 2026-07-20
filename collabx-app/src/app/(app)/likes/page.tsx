@@ -198,7 +198,7 @@ export default function LikesPage() {
           <span style={{
             background: '#9B5CF6', color: '#fff', borderRadius: '99px',
             padding: '2px 8px', fontSize: '11px', fontWeight: 600,
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
           }}>
             {visibleLikers.length}
           </span>
@@ -208,7 +208,7 @@ export default function LikesPage() {
       {!hasLikesAccess && user && <PushNudge userId={user.id} copy="Know instantly when someone likes you" />}
 
       {hasLikesAccess && likesAccessUntil && (
-        <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '0 16px 4px', margin: 0 }}>
+        <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '0 16px 4px', margin: 0 }}>
           Access until {new Date(likesAccessUntil).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
         </p>
       )}
@@ -222,7 +222,7 @@ export default function LikesPage() {
             {/* Upswipers — unblurred, gold ring, always visible */}
             {upLikers.length > 0 && (
               <div style={{ padding: '0 12px 8px' }}>
-                <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', margin: '0 0 8px' }}>
+                <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', margin: '0 0 8px' }}>
                   ★ Gifted you
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -267,7 +267,7 @@ export default function LikesPage() {
                   <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>
                     See who likes you
                   </p>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>
                     {visibleLikers.length} {visibleLikers.length === 1 ? 'person' : 'people'} liked your profile
                   </p>
                   <button
@@ -277,7 +277,7 @@ export default function LikesPage() {
                       width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
                       background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600,
                       cursor: checkoutLoading ? 'not-allowed' : 'pointer',
-                      fontFamily: 'Space Grotesk, sans-serif',
+                      fontFamily: 'Nunito Sans, sans-serif',
                       opacity: checkoutLoading ? 0.7 : 1,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                     }}
@@ -326,12 +326,12 @@ export default function LikesPage() {
           <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 8px' }}>
             No likes yet
           </p>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 20px' }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 20px' }}>
             Keep swiping — your first like is coming
           </p>
           <button
             onClick={() => router.push('/discover')}
-            style={{ padding: '11px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+            style={{ padding: '11px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
           >
             Go to Discover
           </button>
@@ -346,7 +346,7 @@ export default function LikesPage() {
           left: '50%', transform: 'translateX(-50%)',
           background: 'rgba(34,197,94,0.9)', color: '#fff',
           padding: '10px 20px', borderRadius: '99px',
-          fontSize: '13px', fontFamily: 'Space Grotesk, sans-serif',
+          fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif',
           zIndex: 999, whiteSpace: 'nowrap',
         }}>
           {toast}
@@ -392,20 +392,20 @@ export default function LikesPage() {
           <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '34px', color: '#fff', margin: '0 0 8px', textAlign: 'center' }}>
             It&apos;s a Match!
           </p>
-          <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Space Grotesk, sans-serif', margin: '0 0 40px', textAlign: 'center' }}>
+          <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 40px', textAlign: 'center' }}>
             You and {matchName} both liked each other
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', maxWidth: '300px' }}>
             <button
               onClick={() => { setShowMatchOverlay(false); router.push(`/chat?creator=${matchId}`) }}
-              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: 'none', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: 'none', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
             >
               Send a message
             </button>
             <button
               onClick={() => setShowMatchOverlay(false)}
-              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: 'rgba(255,255,255,0.8)', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}
+              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: 'rgba(255,255,255,0.8)', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
             >
               Keep browsing
             </button>
@@ -487,7 +487,7 @@ function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: Like
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px', overflow: 'hidden' }}>
           <div style={{
             fontSize: '13px', fontWeight: 600, color: '#fff',
-            fontFamily: 'Space Grotesk, sans-serif',
+            fontFamily: 'Nunito Sans, sans-serif',
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
             flex: 1, minWidth: 0,
           }}>
@@ -496,7 +496,7 @@ function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: Like
           {!locked && liker.cx_verified && <VerifiedBadge size={16} />}
         </div>
         {!locked && liker.city && (
-          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '8px' }}>
+          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '8px' }}>
             {liker.city}
           </div>
         )}
@@ -509,7 +509,7 @@ function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: Like
                 border: '1px solid rgba(255,255,255,0.25)',
                 background: 'rgba(0,0,0,0.35)', color: '#fff',
                 fontSize: '13px', cursor: 'pointer',
-                fontFamily: 'Space Grotesk, sans-serif',
+                fontFamily: 'Nunito Sans, sans-serif',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >
@@ -521,7 +521,7 @@ function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: Like
                 flex: 1, padding: '7px', borderRadius: '8px',
                 border: 'none', background: '#9B5CF6', color: '#fff',
                 fontSize: '13px', cursor: 'pointer',
-                fontFamily: 'Space Grotesk, sans-serif',
+                fontFamily: 'Nunito Sans, sans-serif',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
             >

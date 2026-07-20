@@ -136,7 +136,7 @@ export default function SupportPage() {
       {/* Messages */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '80px 16px calc(var(--bottom-nav-h) + 72px)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ textAlign: 'center', padding: '8px 0 12px' }}>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
             Our team typically responds within 24 hours.
           </span>
         </div>
@@ -146,7 +146,7 @@ export default function SupportPage() {
             <div style={{ width: '24px', height: '24px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
           </div>
         ) : messages.length === 0 ? (
-          <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', padding: '20px 0', lineHeight: 1.55 }}>
+          <p style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '20px 0', lineHeight: 1.55 }}>
             Send us a message — we&apos;re here to help.
           </p>
         ) : (
@@ -160,12 +160,12 @@ export default function SupportPage() {
                   color: isMine ? '#fff' : 'var(--text)',
                   borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
                   border: isMine ? 'none' : '1px solid var(--border)',
-                  fontFamily: 'Space Grotesk, sans-serif',
+                  fontFamily: 'Nunito Sans, sans-serif',
                   wordBreak: 'break-word',
                 }}>
                   {msg.content}
                 </div>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '3px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>
                   {formatTime(msg.created_at)}
                 </span>
               </div>
@@ -185,7 +185,7 @@ export default function SupportPage() {
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }}
             placeholder="Message Support…"
             disabled={convLoading}
-            style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Space Grotesk, sans-serif' }}
+            style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Nunito Sans, sans-serif' }}
           />
           <button
             onClick={() => void send()}

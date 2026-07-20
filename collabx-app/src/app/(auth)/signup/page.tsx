@@ -60,14 +60,14 @@ function SignupForm() {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
     background: 'var(--card)', border: '1px solid var(--border)',
     fontSize: '14px', outline: 'none', color: 'var(--text)',
-    fontFamily: 'Space Grotesk, sans-serif',
+    fontFamily: 'Nunito Sans, sans-serif',
   }
 
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '11px', fontWeight: 600,
     color: 'var(--text-muted)', marginBottom: '6px',
     textTransform: 'uppercase', letterSpacing: '0.8px',
-    fontFamily: 'Space Grotesk, sans-serif',
+    fontFamily: 'Nunito Sans, sans-serif',
   }
 
   return (
@@ -100,7 +100,7 @@ function SignupForm() {
           }}>
             Create your account
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', lineHeight: 1.5, fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', lineHeight: 1.5, fontFamily: 'Nunito Sans, sans-serif' }}>
             Join the marketplace. Free to start.
           </p>
 
@@ -108,7 +108,7 @@ function SignupForm() {
             <div style={{
               background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
               borderRadius: '9px', padding: '10px 14px', marginBottom: '16px',
-              fontSize: '13px', color: '#ef4444', fontFamily: 'Space Grotesk, sans-serif',
+              fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif',
             }}>
               {error}
             </div>
@@ -155,12 +155,12 @@ function SignupForm() {
               )}
             </div>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '2px', fontFamily: 'Space Grotesk, sans-serif' }}>I&apos;m a creator</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>List your profile, set rates, accept bookings</div>
+              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '2px', fontFamily: 'Nunito Sans, sans-serif' }}>I&apos;m a creator</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>List your profile, set rates, accept bookings</div>
             </div>
           </div>
 
-          <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '18px', lineHeight: 1.6, fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '18px', lineHeight: 1.6, fontFamily: 'Nunito Sans, sans-serif' }}>
             By joining you confirm you are 18+ and agree to our{' '}
             <Link href="/terms" style={{ color: 'var(--text)' }}>Terms</Link> and{' '}
             <Link href="/privacy" style={{ color: 'var(--text)' }}>Privacy Policy</Link>.
@@ -187,7 +187,7 @@ function SignupForm() {
                 </svg>
               )}
             </div>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
               I confirm I am 18 years of age or older
             </span>
           </div>
@@ -201,7 +201,7 @@ function SignupForm() {
               cursor: !isCreator || loading || !ageConfirmed || !displayName.trim() || !email.trim() || !password ? 'not-allowed' : 'pointer',
               background: 'var(--teal)', color: '#fff',
               opacity: !isCreator || loading || !ageConfirmed || !displayName.trim() || !email.trim() || !password ? 0.4 : 1,
-              fontFamily: 'Space Grotesk, sans-serif',
+              fontFamily: 'Nunito Sans, sans-serif',
               transition: 'opacity .15s',
             }}
           >
@@ -210,13 +210,13 @@ function SignupForm() {
 
           {!isCreator && (
             <div style={{ marginTop: '14px', padding: '12px 14px', borderLeft: '3px solid rgba(168,85,247,0.55)', background: 'rgba(168,85,247,0.05)', borderRadius: '0 8px 8px 0' }}>
-              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0, lineHeight: 1.55 }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0, lineHeight: 1.55 }}>
                 CollabX opens to fans and bookers in July 2026. If you&apos;re a creator, check the <strong style={{ color: 'var(--text)' }}>Creator</strong> box above to join now.
               </p>
             </div>
           )}
 
-          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>
+          <p style={{ textAlign: 'center', marginTop: '16px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
             Already have an account?{' '}
             <Link
               href={`/signin${searchParams.get('redirect') ? `?redirect=${encodeURIComponent(searchParams.get('redirect')!)}` : ''}`}
