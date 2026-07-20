@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 
 type RateEntry = { duration: string; amount: string }
 
@@ -75,16 +75,9 @@ export default function ManageBookingsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, isCreator])
 
-  useEffect(() => {
-    if (!user || !isCreator) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(true); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, isCreator])
 
-  const fetchData = async (silent = false) => {
-    if (!silent) setFetching(true)
+  const fetchData = async () => {
+    setFetching(true)
     try {
     const { data } = await qt(supabase
       .from('creator_listings')

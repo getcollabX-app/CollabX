@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 import VerifiedBadge from '@/components/VerifiedBadge'
 
 export default function AvailableNowPage() {
@@ -21,11 +21,6 @@ export default function AvailableNowPage() {
     fetchAvailable()
   }, [])
 
-  useEffect(() => {
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchAvailable(); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [])
 
   const fetchAvailable = async () => {
     try {

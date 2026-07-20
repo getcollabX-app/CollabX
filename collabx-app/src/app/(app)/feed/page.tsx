@@ -1280,7 +1280,7 @@ export default function FeedPage() {
     }
   }, [buyingTokenId, user, showToast])
 
-  // ── usePageData: initial load + cx-return refetch
+  // ── usePageData: initial load + background-return is handled by page reload
   const { data: feedData, status: feedStatus, reload: reloadFeed } = usePageData<{
     reels: FeedReel[]
     hasRoster: boolean

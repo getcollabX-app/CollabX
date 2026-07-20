@@ -10,7 +10,7 @@ import { useState, useEffect, useRef, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 
 type RosterStatus = 'trial' | 'subscribed' | 'expired'
 type FilterTab = 'all' | RosterStatus
@@ -173,12 +173,6 @@ function RosterPageInner() {
     if (user) fetchAll()
   }, [user])
 
-  useEffect(() => {
-    if (!user) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchAll(); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [user])
 
   const fetchAll = async () => {
     if (!user) return

@@ -63,26 +63,6 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
 
   useEffect(() => { void runFetch() }, [runFetch])
 
-  useEffect(() => {
-    const onReturn = async () => {
-      const v = ++versionRef.current
-      try {
-        const result = await fetcherRef.current()
-        if (versionRef.current !== v) return
-        if (result == null) return
-        const isEmpty = Array.isArray(result) && (result as unknown[]).length === 0
-        setData(prev => (isEmpty && Array.isArray(prev) && (prev as unknown[]).length > 0) ? prev : result)
-        setStatus('ready')
-        if (!isEmpty) writePageCache(key, result)
-      } catch (e) {
-        if (versionRef.current !== v) return
-        if (e instanceof Error && e.message.startsWith('query-timeout:')) window.location.reload()
-      }
-    }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [key])
-
   const reload = useCallback(() => void runFetch(), [runFetch])
 
   return { data, status, reload }

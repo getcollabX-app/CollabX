@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useParams, useSearchParams, usePathname } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { cardImageUrl } from '@/lib/cardImageUrl'
@@ -278,15 +278,9 @@ function PublicProfilePage() {
     fetchProfileData()
   }, [profileId])
 
-  useEffect(() => {
-    if (!profileId) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchProfileData(true); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [profileId])
 
-  const fetchProfileData = async (silent = false) => {
-    if (!silent) setLoading(true)
+  const fetchProfileData = async () => {
+    setLoading(true)
     try {
     const [
       profileRes,

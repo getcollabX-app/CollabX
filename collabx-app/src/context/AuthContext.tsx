@@ -130,7 +130,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authSubRef           = useRef<{ unsubscribe: () => void } | null>(null)
   const subscribeToAuthRef   = useRef<() => void>(() => {})
   const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const recoveryRebuildRef   = useRef(false)
 
   async function fetchProfile(userId: string) {
     try {
@@ -239,10 +238,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             clearLoadingTimer()
             console.log('[REMOUNT] setLoading false cache-hit t=' + Date.now())
             setLoading(false)
-            if (recoveryRebuildRef.current) {
-              recoveryRebuildRef.current = false
-              window.dispatchEvent(new CustomEvent('cx-return'))
-            }
             fetchProfile(activeSession.user.id)
           } else {
             await fetchProfile(activeSession.user.id)
@@ -250,10 +245,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             clearLoadingTimer()
             console.log('[REMOUNT] setLoading false no-cache t=' + Date.now())
             setLoading(false)
-            if (recoveryRebuildRef.current) {
-              recoveryRebuildRef.current = false
-              window.dispatchEvent(new CustomEvent('cx-return'))
-            }
           }
         } else {
           setSession(null)
@@ -298,58 +289,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // ONE return law: single visibilitychange handler for the entire app.
-  // Dispatches 'cx-return' immediately so pages wake up fast, then does auth
-  // recovery and client rebuild asynchronously if needed.
+  // Reload on any background return — guarantees a clean client and fresh state
+  // regardless of how long the app was backgrounded.
   useEffect(() => {
-    const hiddenAtRef = { current: null as number | null }
-    let isRecovering = false
-    const REBUILD_THRESHOLD_MS = 5 * 60 * 1000
-
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAtRef.current = Date.now()
-        return
-      }
-      if (!hiddenAtRef.current) return
-      const hiddenDuration = Date.now() - hiddenAtRef.current
-      hiddenAtRef.current = null
-      if (isRecovering) return
-      isRecovering = true
-
-      // Wake pages immediately so they can show cached content right away.
-      window.dispatchEvent(new CustomEvent('cx-return'))
-
-      const doRecovery = async () => {
-        try {
-          if (hiddenDuration > REBUILD_THRESHOLD_MS) {
-            window.location.reload()
-            return
-          }
-
-          // Short background: quick session check + refresh
-          const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
-          if (session?.user) {
-            const nowSec = Math.floor(Date.now() / 1000)
-            if ((session.expires_at ?? 0) - nowSec < 60) {
-              try { await withTimeout(supabase.auth.refreshSession(), 4000) } catch {}
-            }
-            if (isMounted.current) {
-              setUser(session.user)
-              setSession(session)
-              window.dispatchEvent(new CustomEvent('cx-return'))
-            }
-          }
-        } catch {
-          // Ignore recovery failures here; the app should remain responsive.
-        } finally {
-          isRecovering = false
-        }
-      }
-
-      void doRecovery()
+      if (document.visibilityState === 'visible') window.location.reload()
     }
-
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [])

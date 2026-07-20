@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { AuthLoadingScreen, useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 
 const FILTERS = ['All', 'Available now', 'Solo', 'Couples', 'Editorial', 'Lifestyle', 'Travel']
 
@@ -29,8 +29,8 @@ export default function StudioPage() {
   const [fetchError, setFetchError] = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
 
-  const doFetch = async (silent = false) => {
-    if (!silent) setFetching(true)
+  const doFetch = async () => {
+    setFetching(true)
     setFetchError(false)
     try {
       const { data: rpcData, error: rpcErr } = await qt(supabase.rpc('get_weighted_creators'), 6000, 'studio.rpc')
@@ -78,11 +78,6 @@ export default function StudioPage() {
 
   useEffect(() => { doFetch() }, [])
 
-  useEffect(() => {
-    const onReturn = async () => { const t = getTimeoutCount(); await doFetch(true); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [])
 
   if (profile && profile.user_type !== 'studio' && profile.user_type !== 'brand') {
     router.replace('/discover')

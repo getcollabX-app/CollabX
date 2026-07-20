@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 
 const CATEGORIES = [
   'Solo', 'Couples', 'Duo Shoots', 'Threesomes', 'Group', 'Editorial',
@@ -87,16 +87,10 @@ export default function EditInfoPage() {
     fetchData()
   }, [user])
 
-  useEffect(() => {
-    if (!user) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(true); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [user])
 
-  const fetchData = async (silent = false) => {
+  const fetchData = async () => {
     if (!user) return
-    if (!silent) setFetching(true)
+    setFetching(true)
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
         qt(supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 6000, 'edit.profile'),

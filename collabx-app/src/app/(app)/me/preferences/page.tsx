@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
-import { qt, getTimeoutCount } from '@/lib/queryWithTimeout'
+import { qt } from '@/lib/queryWithTimeout'
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -39,12 +39,6 @@ export default function PreferencesPage() {
     fetchData()
   }, [user])
 
-  useEffect(() => {
-    if (!user) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(true); if (getTimeoutCount() > t) window.location.reload() }
-    window.addEventListener('cx-return', onReturn)
-    return () => window.removeEventListener('cx-return', onReturn)
-  }, [user])
 
   useEffect(() => {
     if (typeof Notification !== 'undefined') {
@@ -52,9 +46,9 @@ export default function PreferencesPage() {
     }
   }, [])
 
-  const fetchData = async (silent = false) => {
+  const fetchData = async () => {
     if (!user) return
-    if (!silent) setFetching(true)
+    setFetching(true)
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
         qt(supabase.from('profiles').select('available_now').eq('id', user.id).single(), 6000, 'prefs.profile'),

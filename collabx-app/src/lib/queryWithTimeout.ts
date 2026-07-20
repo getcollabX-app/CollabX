@@ -1,13 +1,8 @@
-// Monotonically-incrementing counter — bumped every time a qt() fires its timeout.
-// Callers can snapshot it before a fetch and compare after to detect any timeout.
-let _timeoutCount = 0
-export function getTimeoutCount(): number { return _timeoutCount }
-
-// Overloaded for ergonomic labelling at call sites:
-//   qt(builder)                 — ms=6000, no label
-//   qt(builder, 'feed.reels')   — ms=6000, label='feed.reels'
-//   qt(builder, 3000)           — ms=3000, no label
-//   qt(builder, 3000, 'label')  — ms=3000, label='label'
+// Wraps any supabase query with a hard timeout so a dead/stale client never
+// leaves the UI hanging indefinitely.
+//   qt(builder)                 — ms=6000
+//   qt(builder, 3000)           — ms=3000
+//   qt(builder, 3000, 'label')  — ms=3000, named for debugging
 export async function qt<T>(
   builder: PromiseLike<T>,
   msOrOp?: number | string,
@@ -18,6 +13,6 @@ export async function qt<T>(
   return Promise.race([
     Promise.resolve(builder),
     new Promise<never>((_, rej) =>
-      setTimeout(() => { _timeoutCount++; rej(new Error(`query-timeout:${label}`)) }, ms)),
+      setTimeout(() => rej(new Error(`query-timeout:${label}`)), ms)),
   ])
 }

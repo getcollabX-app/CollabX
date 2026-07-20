@@ -96,8 +96,7 @@ export const supabase = new Proxy({} as SupabaseClient, {
   },
 })
 
-// Swap the live client — called by AuthContext on return from long suspension.
-// Order: swap reference → recreate registry channels → (caller re-registers auth) → cx-return
+// Swap the live client and recreate all registered channels on the new instance.
 export function rebuildClient(): void {
   if (typeof window === 'undefined') return
   console.log('[REMOUNT] rebuildClient gen=' + (clientGeneration + 1) + ' t=' + Date.now())
