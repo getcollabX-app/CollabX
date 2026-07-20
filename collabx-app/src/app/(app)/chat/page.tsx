@@ -104,7 +104,8 @@ function MessagesPage() {
     if (selectedConv?.id === convId) { setSelectedConv(null); setMobileView('list') }
   }
 
-  const { data: convsCache, status: convsStatus, reload: reloadConvs } = usePageData<any[]>('cx_chat_convs', async () => {
+  const chatConvsKey = user?.id ? `cx_chat_convs_${user.id}` : 'cx_chat_convs_anon'
+  const { data: convsCache, status: convsStatus, reload: reloadConvs } = usePageData<any[]>(chatConvsKey, async () => {
     if (!user) return null
     const { data: convData, error: convErr } = await qt(supabase
       .from('conversations')
@@ -147,7 +148,8 @@ function MessagesPage() {
 
   const loadingConvs = convsStatus === 'loading' && conversations.length === 0
 
-  const { data: rosterCache } = usePageData<RosterCreator[]>('cx_chat_roster', async () => {
+  const chatRosterKey = user?.id ? `cx_chat_roster_${user.id}` : 'cx_chat_roster_anon'
+  const { data: rosterCache } = usePageData<RosterCreator[]>(chatRosterKey, async () => {
     if (!user) return null
     return fetchRosterStoriesData()
   })

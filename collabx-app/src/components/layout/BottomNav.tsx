@@ -94,7 +94,7 @@ export default function BottomNav() {
 
   const navigate = (href: string) => {
     if (window.__collabxUploading) { setShowUploadWarning(true); return }
-    router.push(href)
+    router.replace(href)
   }
 
   const isHidden = HIDDEN_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'))
