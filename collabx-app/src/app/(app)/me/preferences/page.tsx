@@ -51,8 +51,8 @@ export default function PreferencesPage() {
     setFetching(true)
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
-        qt(supabase.from('profiles').select('available_now').eq('id', user.id).single(), 6000, 'prefs.profile'),
-        qt(supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).maybeSingle(), 6000, 'prefs.listing'),
+        qt(supabase.from('profiles').select('available_now').eq('id', user.id).single(), 3000, 'prefs.profile'),
+        qt(supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).maybeSingle(), 3000, 'prefs.listing'),
       ])
       if (pd) setAvailableNow((pd as any).available_now ?? false)
       if (ld) setAcceptBookings((ld as any).accept_bookings ?? false)

@@ -1293,7 +1293,7 @@ export default function FeedPage() {
       .from('roster')
       .select('creator_id')
       .eq('fan_id', user.id)
-      .in('status', ['trial', 'subscribed']), 6000, 'feed.roster')
+      .in('status', ['trial', 'subscribed']), 3000, 'feed.roster')
 
     const creatorIds: string[] = ((rosterData ?? []) as any[]).map(r => r.creator_id)
     if (!creatorIds.length) return { reels: [], hasRoster: false, rosterIds: [], likedIds: [], savedIds: [] }
@@ -1309,9 +1309,9 @@ export default function FeedPage() {
         .in('creator_id', creatorIds)
         .order('created_at', { ascending: false })
         .range(0, 19), 'feed.reels'),
-      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 6000, 'feed.tokens'),
-      qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 6000, 'feed.likes'),
-      qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 6000, 'feed.saved'),
+      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 3000, 'feed.tokens'),
+      qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 3000, 'feed.likes'),
+      qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 3000, 'feed.saved'),
     ])
 
     const mapped: FeedReel[] = ((reelsRes.data ?? []) as any[]).map(r => ({

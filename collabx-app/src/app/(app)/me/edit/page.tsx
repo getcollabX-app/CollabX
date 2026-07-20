@@ -93,8 +93,8 @@ export default function EditInfoPage() {
     setFetching(true)
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
-        qt(supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 6000, 'edit.profile'),
-        qt(supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(), 6000, 'edit.listing'),
+        qt(supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 3000, 'edit.profile'),
+        qt(supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(), 3000, 'edit.listing'),
       ])
       if (pd) {
         setDisplayName((pd as any).display_name ?? '')

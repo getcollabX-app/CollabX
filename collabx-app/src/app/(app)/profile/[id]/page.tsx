@@ -292,14 +292,14 @@ function PublicProfilePage() {
       followingRes,
       taggedTagsRes,
     ] = await Promise.all([
-      qt(supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_age, card_show_bio, card_show_height, date_of_birth, height_cm, content_unlock_price, exclusive_content_urls, available_now').eq('id', profileId).single(), 6000, 'profile.profile'),
-      qt(supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(), 6000, 'profile.listing'),
-      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(), 6000, 'profile.tokens'),
-      qt<any>((supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 6000, 'profile.stories'),
-      qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }), 6000, 'profile.reels'),
-      qt(supabase.from('roster').select('*', { count: 'exact', head: true }).eq('creator_id', profileId).in('status', ['trial', 'subscribed']), 6000, 'profile.fans'),
-      qt(supabase.from('roster').select('*', { count: 'exact', head: true }).eq('fan_id', profileId).in('status', ['trial', 'subscribed']), 6000, 'profile.following'),
-      qt(supabase.from('reel_tags').select('reel_id').eq('creator_id', profileId), 6000, 'profile.tags'),
+      qt(supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_age, card_show_bio, card_show_height, date_of_birth, height_cm, content_unlock_price, exclusive_content_urls, available_now').eq('id', profileId).single(), 3000, 'profile.profile'),
+      qt(supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(), 3000, 'profile.listing'),
+      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(), 3000, 'profile.tokens'),
+      qt<any>((supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 3000, 'profile.stories'),
+      qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views, created_at').eq('creator_id', profileId).order('created_at', { ascending: false }), 3000, 'profile.reels'),
+      qt(supabase.from('roster').select('*', { count: 'exact', head: true }).eq('creator_id', profileId).in('status', ['trial', 'subscribed']), 3000, 'profile.fans'),
+      qt(supabase.from('roster').select('*', { count: 'exact', head: true }).eq('fan_id', profileId).in('status', ['trial', 'subscribed']), 3000, 'profile.following'),
+      qt(supabase.from('reel_tags').select('reel_id').eq('creator_id', profileId), 3000, 'profile.tags'),
     ])
 
     if (!profileRes.data) {

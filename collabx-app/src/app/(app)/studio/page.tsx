@@ -33,7 +33,7 @@ export default function StudioPage() {
     setFetching(true)
     setFetchError(false)
     try {
-      const { data: rpcData, error: rpcErr } = await qt(supabase.rpc('get_weighted_creators'), 6000, 'studio.rpc')
+      const { data: rpcData, error: rpcErr } = await qt(supabase.rpc('get_weighted_creators'), 3000, 'studio.rpc')
       if (!rpcErr && rpcData) {
         setCreators((rpcData as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
           id: row.listing_id,
@@ -55,7 +55,7 @@ export default function StudioPage() {
         .select('*, profiles(*)')
         .eq('visible', true)
         .order('is_boosted', { ascending: false })
-        .order('created_at', { ascending: false }), 6000, 'studio.listings')
+        .order('created_at', { ascending: false }), 3000, 'studio.listings')
       if (error) { setFetchError(true); return }
       setCreators(((data ?? []) as any[]).filter((row: any) => row.profile_id !== profile?.id).map(row => ({
         id: row.id,

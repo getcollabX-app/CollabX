@@ -750,7 +750,7 @@ function BookingsContent() {
       .from('bookings')
       .select('*')
       .or(`booker_id.eq.${user.id},creator_id.eq.${user.id}`)
-      .order('shoot_date', { ascending: false }), 6000, 'bookings.list')
+      .order('shoot_date', { ascending: false }), 3000, 'bookings.list')
     if (bErr) return null
     let allBookings = (bData ?? []) as Booking[]
     const toPromote = allBookings.filter(b => b.status === 'awaiting_payment' && b.payment_status === 'paid')
@@ -765,12 +765,12 @@ function BookingsContent() {
       if (b.creator_id !== user.id) ids.add(b.creator_id)
     })
     if (ids.size > 0) {
-      const { data: pData } = await qt(supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids]), 6000, 'bookings.profiles')
+      const { data: pData } = await qt(supabase.from('profiles').select('id, display_name, avatar_url, user_type').in('id', [...ids]), 3000, 'bookings.profiles')
       pData?.forEach((p: Profile) => { profilesMap[p.id] = p })
     }
     let rosterIds: string[] = []
     if (isCreator) {
-      const { data: rData } = await qt(supabase.from('roster').select('fan_id').eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 6000, 'bookings.roster')
+      const { data: rData } = await qt(supabase.from('roster').select('fan_id').eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 3000, 'bookings.roster')
       rosterIds = rData?.map((r: any) => r.fan_id) ?? []
     }
     return { bookings: allBookings, profiles: profilesMap, rosterFanIds: rosterIds }
