@@ -1707,6 +1707,17 @@ export default function FeedPage() {
       )
   }, [])
 
+  // ── Share reel link ────────────────────────────────────────────────────────
+  const handleShare = useCallback(async (reel: FeedReel) => {
+    const url = `${window.location.origin}/reels/${reel.id}`
+    if (navigator.share) {
+      await navigator.share({ url, title: reel.display_name ? `${reel.display_name} on CollabX` : 'CollabX' }).catch(() => {})
+    } else {
+      await navigator.clipboard.writeText(url).catch(() => {})
+      showToast('Link copied!')
+    }
+  }, [showToast])
+
   // ── Auth / loading gates ───────────────────────────────────────────────────
 
   if (authLoading) return <AuthLoadingScreen />
@@ -1913,24 +1924,6 @@ export default function FeedPage() {
             <div style={{ position: 'absolute', top: '4px', right: '4px', width: '8px', height: '8px', borderRadius: '50%', background: '#9B6FE8', border: '1.5px solid rgba(0,0,0,0.4)' }} />
           )}
         </button>
-        {/* Creator upload */}
-        {isCreator && (
-          <button
-            onClick={() => setShowUpload(true)}
-            style={{
-              width: '40px', height: '40px', borderRadius: '50%',
-              background: 'rgba(255,255,255,0.18)',
-              border: '1.5px solid rgba(255,255,255,0.35)',
-              backdropFilter: 'blur(8px)',
-              cursor: 'pointer', color: '#fff',
-              fontSize: '24px', lineHeight: 1,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-            aria-label="Upload reel"
-          >
-            +
-          </button>
-        )}
       </div>
 
       {/* CollabX branding */}
@@ -2074,6 +2067,38 @@ export default function FeedPage() {
               {/* Tap animation */}
               {tap && <TapAnim playing={tap.playing} key={tap.key} />}
 
+              {/* COLLAB button — top-right of reel, below fixed icon bar */}
+              {user && reel.creator_id !== user.id && (
+                <button
+                  onClick={e => { e.stopPropagation(); handleBook(reel) }}
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(env(safe-area-inset-top) + 64px)',
+                    right: '14px',
+                    zIndex: 5,
+                    background: 'rgba(0,0,0,0.45)',
+                    backdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255,255,255,0.32)',
+                    borderRadius: '8px',
+                    padding: '7px 12px',
+                    color: '#fff',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    fontFamily: 'Space Grotesk, sans-serif',
+                    letterSpacing: '0.8px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    textTransform: 'uppercase',
+                  }}
+                  aria-label="Collab with creator"
+                >
+                  <img src="/fox-logo.png" width="14" height="14" style={{ borderRadius: '3px', objectFit: 'cover', flexShrink: 0 }} alt="" />
+                  COLLAB
+                </button>
+              )}
+
               {/* Bottom-left: creator info + caption */}
               <div
                 style={{
@@ -2214,8 +2239,8 @@ export default function FeedPage() {
                     width="30"
                     height="30"
                     viewBox="0 0 24 24"
-                    fill={isLiked ? '#9B5CF6' : 'none'}
-                    stroke={isLiked ? '#9B5CF6' : 'rgba(255,255,255,0.65)'}
+                    fill={isLiked ? '#EF4444' : 'none'}
+                    stroke={isLiked ? '#EF4444' : 'rgba(255,255,255,0.65)'}
                     strokeWidth="1.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -2306,30 +2331,34 @@ export default function FeedPage() {
                   )}
                 </button>
 
-                {/* Book (fox icon) */}
+                {/* Share */}
                 <button
-                  onClick={() => handleBook(reel)}
+                  onClick={() => handleShare(reel)}
                   style={{
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
                     padding: 0,
-                    width: '30px',
-                    height: '30px',
-                    borderRadius: '50%',
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '3px',
                   }}
-                  aria-label="Book creator"
+                  aria-label="Share"
                 >
-                  <img
-                    src="/fox-logo.png"
-                    width="30"
-                    height="30"
-                    style={{ objectFit: 'cover', display: 'block', borderRadius: '50%' }}
-                    alt=""
-                  />
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.65)"
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}
+                  >
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
+                  </svg>
                 </button>
 
                 {/* Bookmark / Save */}
@@ -2342,8 +2371,8 @@ export default function FeedPage() {
                     width="26"
                     height="26"
                     viewBox="0 0 24 24"
-                    fill={savedIds.has(reel.id) ? '#9B5CF6' : 'none'}
-                    stroke={savedIds.has(reel.id) ? '#9B5CF6' : 'rgba(255,255,255,0.65)'}
+                    fill={savedIds.has(reel.id) ? '#FFFFFF' : 'none'}
+                    stroke={savedIds.has(reel.id) ? '#FFFFFF' : 'rgba(255,255,255,0.65)'}
                     strokeWidth="1.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"

@@ -51,10 +51,16 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
         <div style={{ fontSize: '24px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)', marginBottom: '8px' }}>
           ${parseFloat(String(displayAmount)).toFixed(2)}
         </div>
-        {cardData.date && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>📅 {cardData.date}{cardData.time ? ` · ${cardData.time}` : ''}</div>}
+        {cardData.date && (
+          <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>
+            📅 {cardData.date}
+            {cardData.time ? ` · ${cardData.time}` : ''}
+            {cardData.end_time ? ` – ${cardData.end_time}` : ''}
+          </div>
+        )}
         {cardData.location && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>📍 {cardData.location}</div>}
         {cardData.duration && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginBottom: '3px' }}>⏱ {cardData.duration}</div>}
-        {cardData.notes && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px', lineHeight: 1.4 }}>{cardData.notes}</div>}
+        {cardData.notes && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', marginTop: '6px', lineHeight: 1.4, fontStyle: 'italic' }}>{cardData.notes}</div>}
         {actionable && (
           <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
             <button onClick={onAccept} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Space Grotesk, sans-serif' }}>Accept</button>

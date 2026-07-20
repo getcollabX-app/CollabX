@@ -18,8 +18,7 @@ export function normalizeRates(raw: unknown): RateEntry[] | null {
   return result.length > 0 ? result : null
 }
 
-const ALL_DURATIONS = ['½hr', 'hr', 'day', 'night']
-
+// ── Time items (every 30 min, 12h format) ────────────────────────────────────
 const ALL_TIME_ITEMS: string[] = []
 const ALL_TIME_LABELS: string[] = []
 for (let h = 0; h < 24; h++) {
@@ -37,37 +36,17 @@ function buildDateItems(): { items: string[]; labels: string[] } {
   const items: string[] = []
   const labels: string[] = []
   const now = new Date()
-  for (let i = 0; i < 60; i++) {
+  for (let i = 1; i <= 90; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     items.push(iso)
-    if (i === 0) labels.push('Today')
-    else if (i === 1) labels.push('Tomorrow')
+    if (i === 1) labels.push('Tomorrow')
     else labels.push(d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
   }
   return { items, labels }
 }
 
-function computeDefaultDateTime(): { date: string; time: string } {
-  const now = new Date()
-  const mins = now.getHours() * 60 + now.getMinutes()
-  const target = Math.ceil((mins + 30) / 30) * 30
-  if (target >= 1440) {
-    const tom = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-    return {
-      date: `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, '0')}-${String(tom.getDate()).padStart(2, '0')}`,
-      time: '09:00',
-    }
-  }
-  const h = Math.floor(target / 60)
-  const m = target % 60
-  return {
-    date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
-    time: `${String(h).padStart(2, '0')}:${m === 0 ? '00' : '30'}`,
-  }
-}
-
-// ── DrumPicker (copied from creator/setup/page.tsx) ───────────────────────────
+// ── DrumPicker ────────────────────────────────────────────────────────────────
 function DrumPicker({ items, labels, value, onChange }: {
   items: string[]
   labels?: string[]
@@ -135,6 +114,53 @@ function DrumPicker({ items, labels, value, onChange }: {
   )
 }
 
+// ── City search ───────────────────────────────────────────────────────────────
+const TOP_CITIES = [
+  'New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia',
+  'San Antonio', 'San Diego', 'Dallas', 'San Jose', 'Austin', 'Jacksonville',
+  'Fort Worth', 'Columbus', 'San Francisco', 'Charlotte', 'Indianapolis',
+  'Seattle', 'Denver', 'Nashville', 'Oklahoma City', 'El Paso', 'Washington DC',
+  'Boston', 'Las Vegas', 'Memphis', 'Louisville', 'Portland', 'Baltimore',
+  'Milwaukee', 'Atlanta', 'Miami', 'Minneapolis', 'New Orleans', 'Cleveland',
+  'Raleigh', 'Tampa', 'Pittsburgh', 'Salt Lake City', 'Sacramento',
+  'London', 'Paris', 'Toronto', 'Sydney', 'Dubai', 'Tokyo', 'Berlin',
+  'Amsterdam', 'Barcelona', 'Milan', 'Madrid', 'Rome', 'Lisbon',
+]
+
+function CitySearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const suggestions = value.length >= 1
+    ? TOP_CITIES.filter(c => c.toLowerCase().includes(value.toLowerCase())).slice(0, 6)
+    : []
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        type="text"
+        value={value}
+        placeholder="City or location"
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={e => { onChange(e.target.value); setOpen(true) }}
+        style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', boxSizing: 'border-box' }}
+      />
+      {open && suggestions.length > 0 && (
+        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', marginTop: '4px', overflow: 'hidden', zIndex: 10 }}>
+          {suggestions.map(city => (
+            <button
+              key={city}
+              onMouseDown={() => { onChange(city); setOpen(false) }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', borderBottom: '1px solid var(--border)' }}
+            >
+              {city}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── BookingPopup ──────────────────────────────────────────────────────────────
 
 interface BookingPopupProps {
@@ -153,109 +179,110 @@ interface BookingPopupProps {
 export default function BookingPopup({
   creatorId,
   creatorName,
-  availableNow,
-  agencyRates,
-  fanRates,
-  creatorRates,
-  viewerUserType,
   onClose,
   onSuccess,
 }: BookingPopupProps) {
   const { user } = useAuth()
 
   const { items: dateItems, labels: dateLabels } = useMemo(() => buildDateItems(), [])
-  const todayISO = dateItems[0]
-  const defaultDT = useMemo(() => computeDefaultDateTime(), [])
 
-  const [selectedDate, setSelectedDate] = useState(defaultDT.date)
-  const [selectedTime, setSelectedTime] = useState(defaultDT.time)
-  const [notes, setNotes] = useState('')
+  const defaultStartTime = '10:00'
+  const defaultEndTime = '14:00'
+
+  const [selectedDate, setSelectedDate] = useState(dateItems[0])
+  const [startTime, setStartTime] = useState(defaultStartTime)
+  const [endTime, setEndTime] = useState(defaultEndTime)
+  const [city, setCity] = useState('')
+  const [concept, setConcept] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const applicableRates = (() => {
-    if (viewerUserType === 'studio' || viewerUserType === 'brand') return agencyRates
-    if (viewerUserType === 'creator' || viewerUserType === 'verified_creator') return creatorRates
-    return fanRates
-  })()
+  const startIdx = ALL_TIME_ITEMS.indexOf(startTime)
+  const endTimeItems = startIdx >= 0 ? ALL_TIME_ITEMS.slice(startIdx + 1) : ALL_TIME_ITEMS
+  const endTimeLabels = endTimeItems.map(t => ALL_TIME_LABELS[ALL_TIME_ITEMS.indexOf(t)])
+  const effectiveEnd = endTimeItems.includes(endTime) ? endTime : endTimeItems[Math.min(7, endTimeItems.length - 1)] ?? endTimeItems[0]
 
-  const durationItems = (() => {
-    if (!applicableRates || applicableRates.length === 0) return ALL_DURATIONS
-    const filtered = applicableRates.map(r => r.duration).filter(d => ALL_DURATIONS.includes(d))
-    return filtered.length > 0 ? filtered : ALL_DURATIONS
-  })()
-
-  const [selectedDuration, setSelectedDuration] = useState(durationItems[0])
-
-  const activeTimeItems = useMemo(() => {
-    if (selectedDate !== todayISO) return ALL_TIME_ITEMS
-    const now = new Date()
-    const nowMins = now.getHours() * 60 + now.getMinutes()
-    const filtered = ALL_TIME_ITEMS.filter(t => {
-      const [h, m] = t.split(':').map(Number)
-      return h * 60 + m > nowMins
-    })
-    return filtered.length > 0 ? filtered : ALL_TIME_ITEMS
-  }, [selectedDate, todayISO])
-
-  const activeTimeLabels = useMemo(
-    () => activeTimeItems.map(t => ALL_TIME_LABELS[ALL_TIME_ITEMS.indexOf(t)]),
-    [activeTimeItems]
-  )
-
-  const effectiveTime = activeTimeItems.includes(selectedTime) ? selectedTime : activeTimeItems[0]
-
-  const selectedFee = applicableRates?.find(r => r.duration === selectedDuration)?.amount ?? null
-
-  const canSubmit = !!selectedDate && !!selectedDuration && !submitting
+  const canSubmit = !!selectedDate && !!startTime && !!city.trim() && !submitting
 
   const handleSubmit = async () => {
     if (!user || !canSubmit) return
     setSubmitting(true)
     setError(null)
     try {
-      const { data: bp } = await supabase.from('profiles').select('city, phone').eq('id', user.id).maybeSingle()
-      const feeAmount = selectedFee ? parseFloat(selectedFee) : 0
+      // Find or create conversation
+      const { data: existing } = await supabase
+        .from('conversations')
+        .select('id')
+        .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
+        .maybeSingle()
 
-      const { error: bookErr } = await supabase.from('bookings').insert({
-        booker_id: user.id,
-        creator_id: creatorId,
-        shoot_date: selectedDate,
-        time_of_day: effectiveTime || null,
-        content_type: selectedDuration,
-        total_amount: feeAmount,
-        bid_amount: feeAmount,
-        escrow_held: Math.round(feeAmount * 0.8),
-        released_amount: 0,
-        status: 'pending',
-        notes: notes.trim() || null,
-        booker_phone: (bp as any)?.phone ?? null,
-        booker_city: (bp as any)?.city ?? null,
-      } as any)
+      let convId: string
+      if (existing) {
+        convId = (existing as any).id
+      } else {
+        const { data: created, error: convErr } = await supabase
+          .from('conversations')
+          .insert({ participant_1: user.id, participant_2: creatorId })
+          .select('id')
+          .single()
+        if (convErr || !created) throw convErr ?? new Error('Could not create conversation')
+        convId = (created as any).id
+      }
 
-      if (bookErr) throw bookErr
+      // Create booking request
+      const { data: bkReq, error: bkErr } = await supabase
+        .from('booking_requests')
+        .insert({
+          booker_id: user.id,
+          creator_id: creatorId,
+          conversation_id: convId,
+          date: selectedDate,
+          time: startTime,
+          end_time: effectiveEnd || null,
+          location: city.trim(),
+          notes: concept.trim() || null,
+          amount: 0,
+        })
+        .select()
+        .single()
+
+      if (bkErr || !bkReq) throw bkErr ?? new Error('Could not create booking request')
+
+      // Append-only offer record
+      await supabase.from('booking_offers').insert({
+        booking_request_id: (bkReq as any).id,
+        offered_by: user.id,
+        amount: 0,
+        date: selectedDate,
+        time: startTime,
+        end_time: effectiveEnd || null,
+        location: city.trim(),
+        notes: concept.trim() || null,
+      })
+
+      // Send message card
+      const content = JSON.stringify({
+        date: selectedDate,
+        time: startTime,
+        end_time: effectiveEnd || null,
+        location: city.trim(),
+        notes: concept.trim() || null,
+        amount: 0,
+      })
+      await supabase.from('messages').insert({
+        conversation_id: convId,
+        sender_id: user.id,
+        content,
+        message_type: 'booking_request',
+        booking_request_id: (bkReq as any).id,
+        is_ghost: false,
+      })
 
       fetch('/api/notify/booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'created', creatorId, fanId: user.id }),
+        body: JSON.stringify({ type: 'created', creatorId, fanId: user.id, conversationId: convId }),
       }).catch(() => {})
-
-      const { data: existingRoster } = await supabase
-        .from('roster')
-        .select('fan_id')
-        .eq('fan_id', user.id)
-        .eq('creator_id', creatorId)
-        .maybeSingle()
-
-      if (!existingRoster) {
-        void supabase.from('roster').insert({
-          fan_id: user.id,
-          creator_id: creatorId,
-          status: 'trial',
-          trial_started_at: new Date().toISOString(),
-        } as any).then(() => {}, () => {})
-      }
 
       onSuccess()
     } catch (e: any) {
@@ -273,27 +300,27 @@ export default function BookingPopup({
 
   return (
     <div
-      style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
       onClick={onClose}
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ width: 'calc(100vw - 40px)', maxWidth: '400px', background: 'var(--card)', borderRadius: '20px', padding: '24px', maxHeight: 'calc(100dvh - 80px)', overflowY: 'auto' }}
+        style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '24px 20px calc(env(safe-area-inset-bottom) + 24px)', maxHeight: '92dvh', overflowY: 'auto' }}
       >
+        {/* Handle */}
+        <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 20px' }} />
+
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {creatorName}
-            </span>
-            {availableNow && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#22c55e' }} />
-                <span style={{ fontSize: '11px', color: '#22c55e', fontFamily: 'Space Grotesk, sans-serif' }}>Available</span>
-              </div>
-            )}
+          <div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '19px', color: 'var(--text)', margin: 0 }}>
+              Collab with {creatorName}
+            </p>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: '4px 0 0' }}>
+              Send a booking request — creator sets the fee
+            </p>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '22px', lineHeight: 1, padding: 0, flexShrink: 0, marginLeft: '8px' }}>×</button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '24px', lineHeight: 1, padding: 0, flexShrink: 0, marginLeft: '10px' }}>×</button>
         </div>
 
         {/* Date */}
@@ -302,36 +329,31 @@ export default function BookingPopup({
           <DrumPicker items={dateItems} labels={dateLabels} value={selectedDate} onChange={setSelectedDate} />
         </div>
 
-        {/* Time */}
-        <div style={{ marginBottom: '12px' }}>
-          <p style={labelStyle}>Time</p>
-          <DrumPicker items={activeTimeItems} labels={activeTimeLabels} value={effectiveTime} onChange={v => setSelectedTime(v)} />
+        {/* Start / End time side by side */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+          <div>
+            <p style={labelStyle}>Start time</p>
+            <DrumPicker items={ALL_TIME_ITEMS} labels={ALL_TIME_LABELS} value={startTime} onChange={v => { setStartTime(v) }} />
+          </div>
+          <div>
+            <p style={labelStyle}>End time</p>
+            <DrumPicker items={endTimeItems} labels={endTimeLabels} value={effectiveEnd} onChange={setEndTime} />
+          </div>
         </div>
 
-        {/* Duration */}
-        <div style={{ marginBottom: '16px' }}>
-          <p style={labelStyle}>Duration</p>
-          <DrumPicker items={durationItems} value={selectedDuration} onChange={setSelectedDuration} />
+        {/* City */}
+        <div style={{ marginBottom: '14px' }}>
+          <p style={labelStyle}>City</p>
+          <CitySearch value={city} onChange={setCity} />
         </div>
 
-        {/* Fee */}
-        <div style={{ textAlign: 'center', marginBottom: '16px', padding: '4px 0' }}>
-          {selectedFee ? (
-            <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '24px', color: 'var(--teal)' }}>
-              ${parseFloat(selectedFee).toLocaleString()}
-            </span>
-          ) : (
-            <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif' }}>Rate on request</span>
-          )}
-        </div>
-
-        {/* Notes */}
-        <div style={{ marginBottom: '16px' }}>
-          <p style={labelStyle}>Notes (optional)</p>
+        {/* Concept */}
+        <div style={{ marginBottom: '20px' }}>
+          <p style={labelStyle}>Concept (optional)</p>
           <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value.slice(0, 200))}
-            placeholder="What's the session about?"
+            value={concept}
+            onChange={e => setConcept(e.target.value.slice(0, 300))}
+            placeholder="Describe the collab idea…"
             rows={3}
             style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Space Grotesk, sans-serif', resize: 'none', boxSizing: 'border-box' }}
           />
@@ -344,14 +366,10 @@ export default function BookingPopup({
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: canSubmit ? 'var(--teal)' : 'var(--border)', color: canSubmit ? '#fff' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: '15px', cursor: canSubmit ? 'pointer' : 'not-allowed', marginBottom: '10px' }}
+          style={{ width: '100%', padding: '15px', borderRadius: '12px', border: 'none', background: canSubmit ? '#9B6FE8' : 'var(--border)', color: canSubmit ? '#fff' : 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, fontSize: '15px', cursor: canSubmit ? 'pointer' : 'not-allowed', letterSpacing: '0.3px' }}
         >
-          {submitting ? 'Sending…' : 'Send Booking Request'}
+          {submitting ? 'Sending…' : 'Send Collab Request'}
         </button>
-
-        <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Space Grotesk, sans-serif', margin: 0 }}>
-          We'll let you know when the creator accepts your booking.
-        </p>
       </div>
     </div>
   )
