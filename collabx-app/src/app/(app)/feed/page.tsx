@@ -1311,7 +1311,7 @@ export default function FeedPage() {
         .range(0, 19), 'feed.reels'),
       qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 6000, 'feed.tokens'),
       qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 6000, 'feed.likes'),
-      qt((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 6000, 'feed.saved'),
+      qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 6000, 'feed.saved'),
     ])
 
     const mapped: FeedReel[] = ((reelsRes.data ?? []) as any[]).map(r => ({
