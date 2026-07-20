@@ -275,64 +275,7 @@ export default function DiscoverPage() {
       return result
     }
 
-    // RPC path — race against 3s timeout so a hung client doesn't block forever
-    let rpcData: any = null
-    let rpcErr: any = null
-    try {
-      const result: any = await qt(supabase.rpc('get_weighted_creators'), 3000, 'discover.creators')
-      rpcData = result.data
-      rpcErr = result.error
-    } catch (raceErr) {
-      console.warn('RPC call hung or timed out, falling back:', raceErr)
-      rpcData = null
-      rpcErr = raceErr
-    }
-
-    // If the RPC succeeded but the first row is missing the discovery_card_urls key,
-    // the function was created from an older definition — fall through to the fallback
-    // query which explicitly selects that column.
-    const rpcMissingCardUrls = !rpcErr && Array.isArray(rpcData) && rpcData.length > 0
-      && !('discovery_card_urls' in (rpcData as any[])[0])
-
-    if (!rpcErr && rpcData && !rpcMissingCardUrls) {
-      const mapped = (rpcData as any[]).map(row => ({
-        id: row.listing_id,
-        profile_id: row.profile_id,
-        content_type: null,
-        categories: row.categories,
-        rating: null,
-        roster_price: row.roster_price,
-        roster_perks: row.roster_perks,
-        profiles: {
-          id: row.profile_id,
-          display_name: row.display_name,
-          city: row.city,
-          bio: row.bio,
-          avatar_url: row.avatar_url,
-          base_rate: row.base_rate,
-          rates: row.rates,
-          subscription_price: null,
-          available_now: row.available_now,
-          cx_verified: row.cx_verified ?? null,
-          discovery_card_urls: Array.isArray(row.discovery_card_urls) ? row.discovery_card_urls : null,
-          gender: null,
-          date_of_birth: null,
-          latitude: null,
-          longitude: null,
-        },
-      })) as Creator[]
-      const result = user ? mapped.filter(c => c.profile_id !== user.id) : mapped
-      const filtered = result.filter(c =>
-        !rosterIds.has(c.profile_id) &&
-        !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
-        !blockedIdsRef.current.has(c.profile_id) &&
-        !mySwipedIds.has(c.profile_id)
-      )
-      rawCreatorsRef.current = result
-      return injectLikers(filtered)
-    }
-
-    // Fallback query — also race against 3s timeout
+    // Direct query — always use this path to guarantee discovery_card_urls is returned
     let fallbackData: any = null
     let fallbackErr: any = null
     try {
@@ -341,12 +284,11 @@ export default function DiscoverPage() {
         .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
         .eq('visible', true)
         .order('is_boosted', { ascending: false })
-        .order('created_at', { ascending: false }), 3000, 'discover.fallback')
+        .order('created_at', { ascending: false }), 3000, 'discover.creators')
       fallbackData = fallbackResult.data
       fallbackErr = fallbackResult.error
     } catch {
-      // Both RPC and fallback hung — client is corrupted, force a clean reload
-      console.error('Both Discover queries hung — Supabase client likely corrupted. Forcing page reload.')
+      console.error('Discover query hung — Supabase client likely corrupted. Forcing page reload.')
       setTimeout(() => window.location.reload(), 1500)
       return
     }
@@ -359,8 +301,16 @@ export default function DiscoverPage() {
       !blockedIdsRef.current.has(c.profile_id) &&
       !mySwipedIds.has(c.profile_id)
     )
+
+    // Boosted creators stay first; shuffle the rest for variety across sessions
+    const boosted = fallbackFinal.filter((c: any) => c.is_boosted)
+    const rest = fallbackFinal.filter((c: any) => !c.is_boosted)
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[rest[i], rest[j]] = [rest[j], rest[i]]
+    }
     rawCreatorsRef.current = fallbackFiltered
-    return injectLikers(fallbackFinal)
+    return injectLikers([...boosted, ...rest])
   })
 
   useEffect(() => {
