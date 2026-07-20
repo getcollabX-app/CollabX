@@ -77,14 +77,14 @@ export default function ManageBookingsPage() {
 
   useEffect(() => {
     if (!user || !isCreator) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(); if (getTimeoutCount() > t) window.location.reload() }
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(true); if (getTimeoutCount() > t) window.location.reload() }
     window.addEventListener('cx-return', onReturn)
     return () => window.removeEventListener('cx-return', onReturn)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, isCreator])
 
-  const fetchData = async () => {
-    setFetching(true)
+  const fetchData = async (silent = false) => {
+    if (!silent) setFetching(true)
     try {
     const { data } = await qt(supabase
       .from('creator_listings')

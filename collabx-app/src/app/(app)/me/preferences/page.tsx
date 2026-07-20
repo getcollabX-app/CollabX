@@ -41,7 +41,7 @@ export default function PreferencesPage() {
 
   useEffect(() => {
     if (!user) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(); if (getTimeoutCount() > t) window.location.reload() }
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(true); if (getTimeoutCount() > t) window.location.reload() }
     window.addEventListener('cx-return', onReturn)
     return () => window.removeEventListener('cx-return', onReturn)
   }, [user])
@@ -52,9 +52,9 @@ export default function PreferencesPage() {
     }
   }, [])
 
-  const fetchData = async () => {
+  const fetchData = async (silent = false) => {
     if (!user) return
-    setFetching(true)
+    if (!silent) setFetching(true)
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
         qt(supabase.from('profiles').select('available_now').eq('id', user.id).single(), 6000, 'prefs.profile'),

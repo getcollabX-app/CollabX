@@ -89,14 +89,14 @@ export default function EditInfoPage() {
 
   useEffect(() => {
     if (!user) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(); if (getTimeoutCount() > t) window.location.reload() }
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchData(true); if (getTimeoutCount() > t) window.location.reload() }
     window.addEventListener('cx-return', onReturn)
     return () => window.removeEventListener('cx-return', onReturn)
   }, [user])
 
-  const fetchData = async () => {
+  const fetchData = async (silent = false) => {
     if (!user) return
-    setFetching(true)
+    if (!silent) setFetching(true)
     try {
       const [{ data: pd }, { data: ld }] = await Promise.all([
         qt(supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 6000, 'edit.profile'),

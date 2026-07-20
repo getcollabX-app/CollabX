@@ -280,13 +280,13 @@ function PublicProfilePage() {
 
   useEffect(() => {
     if (!profileId) return
-    const onReturn = async () => { const t = getTimeoutCount(); await fetchProfileData(); if (getTimeoutCount() > t) window.location.reload() }
+    const onReturn = async () => { const t = getTimeoutCount(); await fetchProfileData(true); if (getTimeoutCount() > t) window.location.reload() }
     window.addEventListener('cx-return', onReturn)
     return () => window.removeEventListener('cx-return', onReturn)
   }, [profileId])
 
-  const fetchProfileData = async () => {
-    setLoading(true)
+  const fetchProfileData = async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
     const [
       profileRes,
