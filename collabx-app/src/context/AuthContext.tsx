@@ -130,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authSubRef           = useRef<{ unsubscribe: () => void } | null>(null)
   const subscribeToAuthRef   = useRef<() => void>(() => {})
   const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const recoveryRebuildRef   = useRef(false)
 
   async function fetchProfile(userId: string) {
     try {
@@ -202,13 +203,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           let activeSession = session
 
           if ((session.expires_at ?? 0) - nowSec < 60) {
-            try {
-              const { data: refreshed } = await withTimeout(supabase.auth.refreshSession(), 3000)
-              if (refreshed?.session && isMounted.current) {
-                activeSession = refreshed.session
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                const { data: refreshed } = await withTimeout(supabase.auth.refreshSession(), 6000)
+                if (refreshed?.session && isMounted.current) {
+                  activeSession = refreshed.session
+                  break
+                }
+              } catch {
+                if (attempt === 0) await new Promise(r => setTimeout(r, 1500))
+                else console.warn('[AuthContext] Token refresh failed after retries — using stale session')
               }
-            } catch {
-              console.warn('[AuthContext] Cold-start token refresh timed out — proceeding with stale session')
             }
           }
 
@@ -234,6 +239,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             clearLoadingTimer()
             console.log('[REMOUNT] setLoading false cache-hit t=' + Date.now())
             setLoading(false)
+            if (recoveryRebuildRef.current) {
+              recoveryRebuildRef.current = false
+              window.dispatchEvent(new CustomEvent('cx-return'))
+            }
             fetchProfile(activeSession.user.id)
           } else {
             await fetchProfile(activeSession.user.id)
@@ -241,6 +250,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             clearLoadingTimer()
             console.log('[REMOUNT] setLoading false no-cache t=' + Date.now())
             setLoading(false)
+            if (recoveryRebuildRef.current) {
+              recoveryRebuildRef.current = false
+              window.dispatchEvent(new CustomEvent('cx-return'))
+            }
           }
         } else {
           setSession(null)
@@ -309,22 +322,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const doRecovery = async () => {
         try {
+          if (hiddenDuration > REBUILD_THRESHOLD_MS) {
+            // Long background: rebuild the Supabase client first (local, no network),
+            // then re-subscribe. INITIAL_SESSION fires on the fresh client and handles
+            // token refresh with retries. recoveryRebuildRef tells it to dispatch cx-return
+            // once the session is confirmed so pages re-fetch with valid credentials.
+            recoveryRebuildRef.current = true
+            try { rebuildClient(); subscribeToAuthRef.current() } catch {
+              recoveryRebuildRef.current = false
+            }
+            return
+          }
+
+          // Short background: quick session check + refresh
           const { data: { session } } = await withTimeout(supabase.auth.getSession(), 2000)
           if (session?.user) {
             const nowSec = Math.floor(Date.now() / 1000)
             if ((session.expires_at ?? 0) - nowSec < 60) {
-              try { await withTimeout(supabase.auth.refreshSession(), 2000) } catch {}
+              try { await withTimeout(supabase.auth.refreshSession(), 4000) } catch {}
             }
             if (isMounted.current) {
               setUser(session.user)
               setSession(session)
-              // Second cx-return after user is confirmed — lets fetchers that
-              // returned null (null user) retry with the verified session.
               window.dispatchEvent(new CustomEvent('cx-return'))
             }
-          }
-          if (hiddenDuration > REBUILD_THRESHOLD_MS) {
-            try { rebuildClient(); subscribeToAuthRef.current() } catch {}
           }
         } catch {
           // Ignore recovery failures here; the app should remain responsive.
