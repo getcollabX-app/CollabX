@@ -288,7 +288,13 @@ export default function DiscoverPage() {
       rpcErr = raceErr
     }
 
-    if (!rpcErr && rpcData) {
+    // If the RPC succeeded but the first row is missing the discovery_card_urls key,
+    // the function was created from an older definition — fall through to the fallback
+    // query which explicitly selects that column.
+    const rpcMissingCardUrls = !rpcErr && Array.isArray(rpcData) && rpcData.length > 0
+      && !('discovery_card_urls' in (rpcData as any[])[0])
+
+    if (!rpcErr && rpcData && !rpcMissingCardUrls) {
       const mapped = (rpcData as any[]).map(row => ({
         id: row.listing_id,
         profile_id: row.profile_id,
