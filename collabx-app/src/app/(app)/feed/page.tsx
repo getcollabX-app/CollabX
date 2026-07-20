@@ -1501,11 +1501,14 @@ export default function FeedPage() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
+  const currentIdxRef = useRef(0)
+
   // ── Scroll → load more (stable — uses only refs)
   const handleScroll = useCallback(() => {
     const el = containerRef.current
     if (!el) return
     const idx = Math.round(el.scrollTop / window.innerHeight)
+    currentIdxRef.current = idx
     if (
       !isFetchingRef.current &&
       hasMoreRef.current &&
@@ -2460,6 +2463,12 @@ export default function FeedPage() {
           onCommentCountChange={delta =>
             setCommentDeltas(prev => ({ ...prev, [commentReel.id]: (prev[commentReel.id] ?? 0) + delta }))
           }
+          onExpandChange={isFull => {
+            const video = videoRefs.current[currentIdxRef.current]
+            if (!video) return
+            if (isFull) video.pause()
+            else video.play().catch(() => {})
+          }}
         />
       )}
 
