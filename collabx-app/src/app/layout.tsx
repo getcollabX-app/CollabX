@@ -108,12 +108,19 @@ try {
   window.addEventListener('load', function() {
     updateVh();
 
-    // Update --vh on every foreground return (double-rAF lets iOS settle first)
+    // On foreground return: reload if hidden >5 s (viewport may be stale).
+    // Under 5 s the viewport is guaranteed unchanged in standalone PWA — no
+    // updateVh needed (reading window.innerHeight mid-transition sets bad --vh).
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
-        requestAnimationFrame(function() { requestAnimationFrame(updateVh); });
+        try {
+          var hiddenAt = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
+          if (hiddenAt) {
+            localStorage.removeItem(HIDDEN_KEY);
+            if (Date.now() - hiddenAt > 5000) { doReload(); return; }
+          }
+        } catch(e) {}
       } else {
-        // Save hidden timestamp for case 3 (process kill detection)
         try { localStorage.setItem(HIDDEN_KEY, String(Date.now())); } catch(e) {}
       }
     });

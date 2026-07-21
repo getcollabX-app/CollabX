@@ -110,6 +110,13 @@ export default function LikesPage() {
 
   useEffect(() => { setViewerPhotoIdx(0) }, [viewingId])
 
+  // Close viewer when app is backgrounded so it never blocks nav on return
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'hidden') setViewingId(null) }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
   const showToast = useCallback((msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(''), 3000)

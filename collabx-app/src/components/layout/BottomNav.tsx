@@ -165,7 +165,7 @@ export default function BottomNav() {
         className="bottom-nav"
         style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
-          height: '60px',
+          height: 'calc(60px + env(safe-area-inset-bottom))',
           background: 'var(--bg)',
           borderTop: '1px solid var(--border)',
           display: 'flex', alignItems: 'stretch',
