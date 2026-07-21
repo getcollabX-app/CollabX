@@ -289,15 +289,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Reload on any background return — guarantees a clean client and fresh state
-  // regardless of how long the app was backgrounded.
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') window.location.reload()
-    }
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
-  }, [])
+  // Background-return reload is handled by the synchronous <head> script in
+  // layout.tsx — registering it here (inside useEffect) would miss the event
+  // because useEffect runs after React hydration, which is too late.
 
   const signOut = async () => {
     intentionalSignOutRef.current = true

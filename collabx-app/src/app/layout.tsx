@@ -50,6 +50,66 @@ try {
   }
 } catch(e) {}
 ` }} />
+        {/*
+          Background-return reload — must live in a synchronous <head> script,
+          NOT in a React useEffect. pageshow and visibilitychange fire during
+          page restoration, before React hydration completes (~1-2s). Any handler
+          registered inside useEffect always misses the event.
+
+          Three cases covered:
+          1. BFCache / iOS process-kill restore  → pageshow fires with persisted=true
+          2. Any foreground return               → visibilitychange fires (hidden → visible)
+          3. Full process kill, fresh restart    → no events fire; detected via
+                                                   cx_hidden_at timestamp in localStorage
+
+          Guard (cx_pg_guard in sessionStorage) prevents reload loops:
+          set before reload, cleared 4 s after the resulting fresh load settles.
+        */}
+        <script dangerouslySetInnerHTML={{ __html: `
+(function () {
+  var GUARD = 'cx_pg_guard';
+  var HIDDEN_KEY = 'cx_hidden_at';
+
+  function doReload() {
+    try {
+      if (sessionStorage.getItem(GUARD)) return;
+      sessionStorage.setItem(GUARD, '1');
+    } catch(e) {}
+    window.location.reload();
+  }
+
+  // Clear the guard 4 s after load so normal use isn't affected
+  setTimeout(function() {
+    try { sessionStorage.removeItem(GUARD); } catch(e) {}
+  }, 4000);
+
+  // 1. BFCache restore or iOS process-kill snapshot restore
+  window.addEventListener('pageshow', function(e) {
+    if (e.persisted) doReload();
+  });
+
+  // 2. Any background → foreground transition
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      try { localStorage.setItem(HIDDEN_KEY, String(hiddenAt)); } catch(e) {}
+    } else if (document.visibilityState === 'visible' && hiddenAt > 0) {
+      doReload();
+    }
+  });
+
+  // 3. iOS killed the process entirely — fresh JS context means no
+  //    visibilitychange ever fired, but the old timestamp is still in localStorage
+  try {
+    var lastHidden = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
+    if (lastHidden && Date.now() - lastHidden > 60000) {
+      localStorage.removeItem(HIDDEN_KEY);
+      doReload();
+    }
+  } catch(e) {}
+})();
+` }} />
       </head>
       <body>
         <AuthProvider>
