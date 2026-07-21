@@ -933,7 +933,10 @@ export default function MyProfilePage() {
 
   const handleMultiFiles = (section: 'cards' | 'preview' | 'vault', files: FileList, urlsRef: MutableRefObject<string[]>, status: SlotStatus[]) => {
     const emptyIndices = urlsRef.current.map((url, i) => (!url && status[i] !== 'uploading') ? i : -1).filter(i => i >= 0)
-    if (section === 'cards' && emptyIndices.length === 0) { showToastMsg('Delete a card first (max 6)'); return }
+    if (section === 'cards' && emptyIndices.length === 0) { showToastMsg('All 6 slots filled — tap a photo to replace it'); return }
+    if (section === 'cards' && files.length > emptyIndices.length) {
+      showToastMsg(`Only ${emptyIndices.length} slot${emptyIndices.length !== 1 ? 's' : ''} free — added first ${emptyIndices.length} of ${files.length} photos`)
+    }
     Array.from(files).slice(0, emptyIndices.length).forEach((file, i) => uploadToSlot(section, emptyIndices[i], file))
   }
 
@@ -1417,6 +1420,14 @@ export default function MyProfilePage() {
           <div>
             <input ref={cardMultiRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
               onChange={e => { if (e.target.files?.length) handleMultiFiles('cards', e.target.files, cardUrlsRef, cardStatus); e.target.value = '' }} />
+            {(() => {
+              const free = cardUrls.filter((u, i) => !u && cardStatus[i] !== 'uploading').length
+              return free > 0 ? (
+                <p style={{ fontSize: 11, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', padding: '8px 0 4px', margin: 0 }}>
+                  {free === 6 ? 'Select up to 6 photos' : `${6 - free}/6 added — select up to ${free} more`}
+                </p>
+              ) : null
+            })()}
             {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4', false)}
           </div>
         )}
