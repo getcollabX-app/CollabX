@@ -11,7 +11,6 @@ import BFCacheHandler from '@/components/BFCacheHandler'
 import UpdateBanner from '@/components/UpdateBanner'
 import UpdateToast from '@/components/UpdateToast'
 import VersionCheck from '@/components/VersionCheck'
-import ViewportDiag from '@/components/ViewportDiag'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
@@ -51,24 +50,14 @@ try {
 } catch(e) {}
 ` }} />
         {/*
-          Two complementary fixes for iOS PWA background-return degradation:
+          iOS PWA background-return reload guard.
 
-          A) --vh variable: window.innerHeight is always live on iOS; CSS dvh can
-             be stale after WebView suspension. We drive --vh via JS so the layout
-             auto-corrects immediately on any return, without a reload.
-
-          B) Heartbeat reload: iOS pauses JS timers when the PWA is backgrounded.
-             A setInterval that finds a gap >20 s between ticks knows JS was frozen
-             (page was backgrounded). Fires location.reload() on return. Impossible
-             to trigger during active use — consecutive ticks are always ~5 s apart.
-             Complements --vh: short backgrounds are handled by --vh alone; long ones
-             get a full reload that also resets router/auth state.
-
-          Three reload triggers:
+          Three triggers to force a clean reload after iOS suspends the PWA:
           1. BFCache / iOS snapshot restore → pageshow persisted=true
           2. Heartbeat gap >20 s           → JS was suspended (backgrounded)
           3. Full process kill             → localStorage timestamp older than 60 s
 
+          Layout uses native dvh throughout — no JS viewport variable needed.
           Guard (cx_pg_guard in sessionStorage) prevents reload loops.
         */}
         <script dangerouslySetInnerHTML={{ __html: `
@@ -76,14 +65,6 @@ try {
   var GUARD = 'cx_pg_guard';
   var HIDDEN_KEY = 'cx_hidden_at';
 
-  // ── A) --vh: JS-driven viewport height ──────────────────────
-  // Replaces stale CSS dvh after iOS WebView suspension.
-  function updateVh() {
-    document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
-  }
-  window.addEventListener('orientationchange', function() { setTimeout(updateVh, 100); });
-
-  // ── Reload helper ────────────────────────────────────────────
   function doReload() {
     try {
       if (sessionStorage.getItem(GUARD)) return;
@@ -92,25 +73,19 @@ try {
     window.location.reload();
   }
 
-  // Clear guard 4 s after load
   setTimeout(function() {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
-  // ── 1. BFCache / iOS process-kill snapshot restore ───────────
+  // ── 1. BFCache / iOS snapshot restore ───────────────────────
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) doReload();
   });
 
-  // ── 2. Heartbeat + --vh update ───────────────────────────────
+  // ── 2. Heartbeat ─────────────────────────────────────────────
   // Registered inside 'load' to skip the iOS cold-launch hidden→visible
   // visibilitychange transition (fires before load, hiddenAt would be 0).
   window.addEventListener('load', function() {
-    updateVh();
-
-    // On foreground return: reload if hidden >5 s (viewport may be stale).
-    // Under 5 s the viewport is guaranteed unchanged in standalone PWA — no
-    // updateVh needed (reading window.innerHeight mid-transition sets bad --vh).
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
         try {
@@ -125,8 +100,6 @@ try {
       }
     });
 
-    // Heartbeat: setInterval pauses when iOS suspends JS.
-    // A gap >20 s between ticks means the page was backgrounded.
     var lastTick = Date.now();
     setInterval(function() {
       var now = Date.now();
@@ -139,8 +112,6 @@ try {
   });
 
   // ── 3. Full process kill ─────────────────────────────────────
-  // iOS killed the PWA entirely — fresh JS context, no timers, no events.
-  // Detected via the hidden timestamp written to localStorage before the kill.
   try {
     var lastHidden = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
     if (lastHidden && Date.now() - lastHidden > 60000) {
@@ -164,7 +135,6 @@ try {
           <BottomNav />
           <BFCacheHandler />
           <PWAInstallPrompt />
-          <ViewportDiag />
         </AuthProvider>
         <Analytics />
 

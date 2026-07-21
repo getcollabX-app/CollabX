@@ -156,7 +156,7 @@ html.dark select:focus {
 }
 main, .page-root { animation: pageFadeIn 0.25s ease both; }
 .page-root, main, .main-content {
-  min-height: calc(var(--vh, 1dvh) * 100);
+  min-height: 100dvh;
   max-width: 100vw;
   overflow-x: hidden;
 }
@@ -307,15 +307,12 @@ html.dark .card-lift:hover {
   /* Prevent html/body from scrolling — .main-content is the sole
      scroll surface on mobile so content never goes under the nav bars */
   html, body {
-    height: calc(var(--vh, 1dvh) * 100);
+    height: 100dvh;
     overflow: hidden;
   }
 
-  /* Content region: fixed height = viewport minus BottomNav.
-     --vh is driven by JS (window.innerHeight) so it stays correct after
-     iOS WebView suspension where CSS dvh can be stale on resume. */
   .main-content {
-    height: calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h));
+    height: calc(100dvh - var(--bottom-nav-h));
     min-height: unset;           /* override the base 100dvh rule */
     overflow-y: auto;
     overflow-x: hidden;
