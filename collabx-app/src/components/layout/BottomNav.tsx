@@ -59,22 +59,27 @@ const NAV_ITEMS = [
   { href: '/profile',   label: 'Me',          icon: <UserIcon /> },
 ]
 
-// Protected hrefs require auth — tapping them while logged out shows a login prompt
 const PROTECTED = new Set(['/likes', '/feed', '/chat', '/profile'])
-
-// Paths where the nav should not appear at all (auth flows, setup wizard, payment)
 const HIDDEN_PREFIXES = ['/signin', '/signup', '/creator/setup', '/studio/signup', '/payment']
 
 export default function BottomNav() {
-  const { user, profile } = useAuth()
+  const { user } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [showPrompt, setShowPrompt] = useState(false)
   const [showUploadWarning, setShowUploadWarning] = useState(false)
   const [chatDot, setChatDot] = useState(false)
+  const [pressedHref, setPressedHref] = useState<string | null>(null)
+
   useEffect(() => {
     console.log('[REMOUNT] BottomNav mount t=' + Date.now())
   }, [])
+
+  // Prefetch all nav routes so first tap is as fast as a return tap
+  useEffect(() => {
+    NAV_ITEMS.forEach(({ href }) => router.prefetch(href))
+  }, [router])
+
   useEffect(() => {
     if (!user?.id) { setChatDot(false); return }
     const checkChatDot = async () => {
@@ -97,6 +102,12 @@ export default function BottomNav() {
     router.replace(href)
   }
 
+  const handlePress = (href: string) => {
+    setPressedHref(href)
+    setTimeout(() => setPressedHref(null), 120)
+    navigate(href)
+  }
+
   const isHidden = HIDDEN_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'))
   if (isHidden) return null
 
@@ -116,7 +127,6 @@ export default function BottomNav() {
       {/* Login prompt — slides up above the nav bar */}
       {!user && showPrompt && (
         <>
-          {/* Transparent backdrop to dismiss */}
           <div
             onClick={() => setShowPrompt(false)}
             style={{ position: 'fixed', inset: 0, zIndex: 99 }}
@@ -133,10 +143,7 @@ export default function BottomNav() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
             boxShadow: '0 -4px 32px rgba(0,0,0,0.18)',
           }}>
-            <span style={{
-              fontSize: '13px', color: 'var(--text)',
-              fontFamily: 'Nunito Sans, sans-serif',
-            }}>
+            <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
               Sign in to access this
             </span>
             <button
@@ -169,8 +176,8 @@ export default function BottomNav() {
         {NAV_ITEMS.map(({ href, label, icon }) => {
           const active = pathname === href || (href !== '/' && pathname.startsWith(href) && href.length > 1)
           const isProtected = PROTECTED.has(href)
+          const pressed = pressedHref === href
 
-          // Logged-out user tapping a protected tab: show the login prompt
           if (!user && isProtected) {
             return (
               <button
@@ -192,10 +199,7 @@ export default function BottomNav() {
                     <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
                   )}
                 </div>
-                <span style={{
-                  fontSize: '10px', fontWeight: 400,
-                  fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px',
-                }}>
+                <span style={{ fontSize: '10px', fontWeight: 400, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px' }}>
                   {label}
                 </span>
               </button>
@@ -205,15 +209,14 @@ export default function BottomNav() {
           return (
             <button
               key={href}
-              onPointerDown={(e) => { e.preventDefault(); navigate(href) }}
+              onPointerDown={(e) => { e.preventDefault(); handlePress(href) }}
               style={{
                 flex: 1,
                 display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
                 gap: '3px',
-                color: active ? 'var(--teal)' : 'var(--text)',
-                opacity: active ? 1 : 0.45,
-                transition: 'color .15s, opacity .15s',
+                color: active || pressed ? 'var(--teal)' : 'var(--text)',
+                opacity: pressed ? 0.7 : active ? 1 : 0.45,
                 background: 'none', border: 'none', cursor: 'pointer', padding: 0,
                 touchAction: 'manipulation',
               }}
