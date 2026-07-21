@@ -765,21 +765,23 @@ function UploadPanel({
     tickRef.current = setInterval(() => setProgress(p => Math.min(p + 4, 88)), 900)
 
     try {
+      const urlRes = await fetch('/api/stream/upload-url', { method: 'POST' })
+      if (!urlRes.ok) throw new Error('Failed to get upload URL')
+      const { uid, uploadURL } = await urlRes.json()
       const fd = new FormData()
-      fd.append('video', file, file.name)
-      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
+      fd.append('file', file, file.name)
+      const uploadRes = await fetch(uploadURL, { method: 'POST', body: fd })
 
       if (tickRef.current) clearInterval(tickRef.current)
 
-      const streamJson = await streamRes.json()
-      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
+      if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`)
 
       setProgress(95)
 
       await supabase.from('reels').insert({
         creator_id: userId,
-        video_url: streamJson.hlsUrl,
-        thumbnail_url: streamJson.thumbnailUrl,
+        video_url: `https://videodelivery.net/${uid}/manifest/video.m3u8`,
+        thumbnail_url: `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`,
         caption: caption.trim() || null,
         token_count: 0,
       } as any)
@@ -1217,15 +1219,17 @@ export default function FeedPage() {
     setEditorFile(null)
     setShowUpload(false)
     try {
+      const urlRes = await fetch('/api/stream/upload-url', { method: 'POST' })
+      if (!urlRes.ok) throw new Error('Failed to get upload URL')
+      const { uid, uploadURL } = await urlRes.json()
       const fd = new FormData()
-      fd.append('video', metadata.file, metadata.file.name)
-      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
-      const streamJson = await streamRes.json()
-      if (!streamRes.ok) throw new Error(streamJson.error ?? 'Upload failed')
+      fd.append('file', metadata.file, metadata.file.name)
+      const uploadRes = await fetch(uploadURL, { method: 'POST', body: fd })
+      if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`)
       await supabase.from('reels').insert({
         creator_id: user!.id,
-        video_url: streamJson.hlsUrl,
-        thumbnail_url: streamJson.thumbnailUrl,
+        video_url: `https://videodelivery.net/${uid}/manifest/video.m3u8`,
+        thumbnail_url: `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`,
         caption: metadata.caption || null,
         token_count: 0,
         trim_start: metadata.trimStart,

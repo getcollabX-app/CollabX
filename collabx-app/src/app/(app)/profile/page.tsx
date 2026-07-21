@@ -793,21 +793,21 @@ export default function MyProfilePage() {
     setReelUploading(true)
     setReelErr('')
     try {
+      const urlRes = await fetch('/api/stream/upload-url', { method: 'POST' })
+      if (!urlRes.ok) throw new Error('Failed to get upload URL')
+      const { uid, uploadURL } = await urlRes.json()
       const fd = new FormData()
       const reelMime = metadata.file.type || 'video/mp4'
       const reelExt = reelMime.toLowerCase().includes('webm') ? 'webm' : 'mp4'
-      fd.append('video', metadata.file, `reel.${reelExt}`)
-      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
-      if (!streamRes.ok) {
-        const errBody = await streamRes.text()
-        console.error('Cloudflare upload failed:', streamRes.status, errBody)
-        throw new Error(`Upload failed: ${streamRes.status} ${errBody}`)
-      }
-      const streamJson = await streamRes.json()
+      fd.append('file', metadata.file, `reel.${reelExt}`)
+      const uploadRes = await fetch(uploadURL, { method: 'POST', body: fd })
+      if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`)
+      const hlsUrl = `https://videodelivery.net/${uid}/manifest/video.m3u8`
+      const thumbnailUrl = `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`
       const { error: reelInsertErr } = await supabase.from('reels').insert({
         creator_id: user!.id,
-        video_url: streamJson.hlsUrl,
-        thumbnail_url: streamJson.thumbnailUrl,
+        video_url: hlsUrl,
+        thumbnail_url: thumbnailUrl,
         caption: metadata.caption || null,
         token_count: 0,
         trim_start: metadata.trimStart,
@@ -844,18 +844,16 @@ export default function MyProfilePage() {
     setReelUploading(true)
     setReelErr('')
     try {
+      const urlRes = await fetch('/api/stream/upload-url', { method: 'POST' })
+      if (!urlRes.ok) throw new Error('Failed to get upload URL')
+      const { uid: directUid, uploadURL: directUploadURL } = await urlRes.json()
       const fd = new FormData()
       const directMime = reelFile.type || 'video/mp4'
       const directExt = directMime.toLowerCase().includes('webm') ? 'webm' : 'mp4'
-      fd.append('video', reelFile, `reel.${directExt}`)
-      const streamRes = await fetch('/api/stream/upload', { method: 'POST', body: fd })
-      if (!streamRes.ok) {
-        const errBody = await streamRes.text()
-        console.error('Cloudflare upload failed:', streamRes.status, errBody)
-        throw new Error(`Upload failed: ${streamRes.status} ${errBody}`)
-      }
-      const streamJson = await streamRes.json()
-      const { error: directInsertErr } = await supabase.from('reels').insert({ creator_id: user.id, video_url: streamJson.hlsUrl, thumbnail_url: streamJson.thumbnailUrl, caption: reelCaption || null, token_count: 0 } as any)
+      fd.append('file', reelFile, `reel.${directExt}`)
+      const uploadRes = await fetch(directUploadURL, { method: 'POST', body: fd })
+      if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`)
+      const { error: directInsertErr } = await supabase.from('reels').insert({ creator_id: user.id, video_url: `https://videodelivery.net/${directUid}/manifest/video.m3u8`, thumbnail_url: `https://videodelivery.net/${directUid}/thumbnails/thumbnail.jpg`, caption: reelCaption || null, token_count: 0 } as any)
       if (directInsertErr) throw new Error(directInsertErr.message)
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])
