@@ -78,29 +78,34 @@ try {
     window.location.reload();
   }
 
-  // Clear the guard 4 s after load so normal use isn't affected
+  // Clear guard 4 s after load so future background returns can still reload
   setTimeout(function() {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
-  // 1. BFCache restore or iOS process-kill snapshot restore
+  // 1. BFCache / iOS process-kill snapshot restore
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) doReload();
   });
 
-  // 2. Any background → foreground transition
-  var hiddenAt = 0;
-  document.addEventListener('visibilitychange', function() {
-    if (document.visibilityState === 'hidden') {
-      hiddenAt = Date.now();
-      try { localStorage.setItem(HIDDEN_KEY, String(hiddenAt)); } catch(e) {}
-    } else if (document.visibilityState === 'visible' && hiddenAt > 0) {
-      doReload();
-    }
+  // 2. Background → foreground transition.
+  //    Registered inside 'load' (not immediately) to skip the hidden→visible
+  //    transition iOS fires during PWA cold-launch — that would otherwise
+  //    trigger a reload on every fresh open.
+  window.addEventListener('load', function() {
+    var hiddenAt = 0;
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        try { localStorage.setItem(HIDDEN_KEY, String(hiddenAt)); } catch(e) {}
+      } else if (document.visibilityState === 'visible' && hiddenAt > 0) {
+        doReload();
+      }
+    });
   });
 
-  // 3. iOS killed the process entirely — fresh JS context means no
-  //    visibilitychange ever fired, but the old timestamp is still in localStorage
+  // 3. Full process kill: iOS killed the PWA, fresh JS context, no events fire.
+  //    Detected via the last-hidden timestamp written before the kill.
   try {
     var lastHidden = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
     if (lastHidden && Date.now() - lastHidden > 60000) {
