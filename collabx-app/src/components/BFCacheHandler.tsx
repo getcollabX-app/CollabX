@@ -13,34 +13,12 @@ export default function BFCacheHandler() {
 
   useEffect(() => {
     const handlePageShow = (e: PageTransitionEvent) => {
-      const vvp = window.visualViewport?.height ?? null
-      const inner = window.innerHeight
-      const client = document.documentElement.clientHeight
-      console.log('[BFCache] pageshow persisted=' + e.persisted, 'vvp=' + (vvp ?? 'n/a'), 'inner=' + inner, 'client=' + client)
-
       if (!e.persisted) return
-
-      // Primary path: deterministic flag set by goExternal() before every external redirect
-      const flagged = sessionStorage.getItem('cx_ext_redirect')
-      if (flagged) {
-        sessionStorage.removeItem('cx_ext_redirect') // clear before reload — loop-safe by design
-        window.location.reload()
-        return
-      }
-
-      // Safety-net: catches unflagged bfcache corruption (target=_blank, future integrations)
-      if (
-        document.visibilityState === 'visible' &&
-        window.visualViewport &&
-        Math.abs(inner - window.visualViewport.height) === 0 &&
-        inner < 500
-      ) {
-        const maxH = parseInt(sessionStorage.getItem('cx_max_inner_h') ?? '0', 10)
-        if (maxH > 500 && !sessionStorage.getItem('cx_bfcache_fallback_guard')) {
-          sessionStorage.setItem('cx_bfcache_fallback_guard', '1')
-          window.location.reload()
-        }
-      }
+      // Page restored from BFCache or iOS process-kill snapshot — always reload.
+      // Covers: short external-redirect returns, and the 2hr+ background case where
+      // iOS kills the PWA process and restores a frozen layout on reopen.
+      sessionStorage.removeItem('cx_ext_redirect')
+      window.location.reload()
     }
     window.addEventListener('pageshow', handlePageShow)
     return () => window.removeEventListener('pageshow', handlePageShow)
