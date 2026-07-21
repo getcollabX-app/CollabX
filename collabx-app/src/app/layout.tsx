@@ -51,25 +51,40 @@ try {
 } catch(e) {}
 ` }} />
         {/*
-          Background-return reload — must live in a synchronous <head> script,
-          NOT in a React useEffect. pageshow and visibilitychange fire during
-          page restoration, before React hydration completes (~1-2s). Any handler
-          registered inside useEffect always misses the event.
+          Two complementary fixes for iOS PWA background-return degradation:
 
-          Three cases covered:
-          1. BFCache / iOS process-kill restore  → pageshow fires with persisted=true
-          2. Any foreground return               → visibilitychange fires (hidden → visible)
-          3. Full process kill, fresh restart    → no events fire; detected via
-                                                   cx_hidden_at timestamp in localStorage
+          A) --vh variable: window.innerHeight is always live on iOS; CSS dvh can
+             be stale after WebView suspension. We drive --vh via JS so the layout
+             auto-corrects immediately on any return, without a reload.
 
-          Guard (cx_pg_guard in sessionStorage) prevents reload loops:
-          set before reload, cleared 4 s after the resulting fresh load settles.
+          B) Heartbeat reload: iOS pauses JS timers when the PWA is backgrounded.
+             A setInterval that finds a gap >20 s between ticks knows JS was frozen
+             (page was backgrounded). Fires location.reload() on return. Impossible
+             to trigger during active use — consecutive ticks are always ~5 s apart.
+             Complements --vh: short backgrounds are handled by --vh alone; long ones
+             get a full reload that also resets router/auth state.
+
+          Three reload triggers:
+          1. BFCache / iOS snapshot restore → pageshow persisted=true
+          2. Heartbeat gap >20 s           → JS was suspended (backgrounded)
+          3. Full process kill             → localStorage timestamp older than 60 s
+
+          Guard (cx_pg_guard in sessionStorage) prevents reload loops.
         */}
         <script dangerouslySetInnerHTML={{ __html: `
 (function () {
   var GUARD = 'cx_pg_guard';
   var HIDDEN_KEY = 'cx_hidden_at';
 
+  // ── A) --vh: JS-driven viewport height ──────────────────────
+  // Replaces stale CSS dvh after iOS WebView suspension.
+  function updateVh() {
+    document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
+  }
+  updateVh();
+  window.addEventListener('resize', updateVh);
+
+  // ── Reload helper ────────────────────────────────────────────
   function doReload() {
     try {
       if (sessionStorage.getItem(GUARD)) return;
@@ -78,34 +93,48 @@ try {
     window.location.reload();
   }
 
-  // Clear guard 4 s after load so future background returns can still reload
+  // Clear guard 4 s after load
   setTimeout(function() {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
-  // 1. BFCache / iOS process-kill snapshot restore
+  // ── 1. BFCache / iOS process-kill snapshot restore ───────────
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) doReload();
   });
 
-  // 2. Background → foreground transition.
-  //    Registered inside 'load' (not immediately) to skip the hidden→visible
-  //    transition iOS fires during PWA cold-launch — that would otherwise
-  //    trigger a reload on every fresh open.
+  // ── 2. Heartbeat + --vh update ───────────────────────────────
+  // Registered inside 'load' to skip the iOS cold-launch hidden→visible
+  // visibilitychange transition (fires before load, hiddenAt would be 0).
   window.addEventListener('load', function() {
-    var hiddenAt = 0;
+    updateVh();
+
+    // Update --vh on every foreground return (double-rAF lets iOS settle first)
     document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now();
-        try { localStorage.setItem(HIDDEN_KEY, String(hiddenAt)); } catch(e) {}
-      } else if (document.visibilityState === 'visible' && hiddenAt > 0) {
-        doReload();
+      if (document.visibilityState === 'visible') {
+        requestAnimationFrame(function() { requestAnimationFrame(updateVh); });
+      } else {
+        // Save hidden timestamp for case 3 (process kill detection)
+        try { localStorage.setItem(HIDDEN_KEY, String(Date.now())); } catch(e) {}
       }
     });
+
+    // Heartbeat: setInterval pauses when iOS suspends JS.
+    // A gap >20 s between ticks means the page was backgrounded.
+    var lastTick = Date.now();
+    setInterval(function() {
+      var now = Date.now();
+      var gap = now - lastTick;
+      lastTick = now;
+      if (gap > 20000 && document.visibilityState === 'visible') {
+        doReload();
+      }
+    }, 5000);
   });
 
-  // 3. Full process kill: iOS killed the PWA, fresh JS context, no events fire.
-  //    Detected via the last-hidden timestamp written before the kill.
+  // ── 3. Full process kill ─────────────────────────────────────
+  // iOS killed the PWA entirely — fresh JS context, no timers, no events.
+  // Detected via the hidden timestamp written to localStorage before the kill.
   try {
     var lastHidden = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
     if (lastHidden && Date.now() - lastHidden > 60000) {
