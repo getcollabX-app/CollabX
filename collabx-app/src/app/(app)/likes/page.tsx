@@ -28,15 +28,21 @@ const GiftIcon = () => (
   </svg>
 )
 
-const HeartIcon = ({ fill = '#fff' }: { fill?: string }) => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill={fill}>
+const HeartIcon = ({ fill = '#fff', size = 14 }: { fill?: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill}>
     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
   </svg>
 )
 
-const XIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+const XIcon = ({ size = 14 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
     <path d="M18 6L6 18M6 6l12 12"/>
+  </svg>
+)
+
+const ChevronLeft = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 18l-6-6 6-6"/>
   </svg>
 )
 
@@ -96,11 +102,18 @@ export default function LikesPage() {
   const [matchAvatar, setMatchAvatar] = useState<string | null>(null)
   const [matchId, setMatchId] = useState('')
 
+  // Card viewer state
+  const [viewingId, setViewingId] = useState<string | null>(null)
+  const [viewerPhotoIdx, setViewerPhotoIdx] = useState(0)
+  const viewerSwipeStartX = useRef(0)
+  const viewerSwipeStartY = useRef(0)
+
+  useEffect(() => { setViewerPhotoIdx(0) }, [viewingId])
+
   const showToast = useCallback((msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(''), 3000)
   }, [])
-
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -178,6 +191,40 @@ export default function LikesPage() {
 
   const visibleLikers = likers.filter(l => !dismissed.has(l.swiper_id) && l.swiper_id !== user?.id)
 
+  // The list that can be opened in the viewer
+  const viewerList = hasLikesAccess
+    ? visibleLikers
+    : visibleLikers.filter(l => l.swipe_type === 'up')
+
+  const openViewer = useCallback((id: string) => {
+    setViewingId(id)
+    setViewerPhotoIdx(0)
+  }, [])
+
+  const handleViewerAction = useCallback(async (action: 'like' | 'pass') => {
+    if (!viewingId) return
+    const liker = visibleLikers.find(l => l.swiper_id === viewingId)
+    if (!liker) { setViewingId(null); return }
+
+    // Compute next before state changes
+    const currentList = hasLikesAccess
+      ? visibleLikers
+      : visibleLikers.filter(l => l.swipe_type === 'up')
+    const currentIdx = currentList.findIndex(l => l.swiper_id === viewingId)
+    const remaining = currentList.filter(l => l.swiper_id !== viewingId)
+    const nextId = remaining[currentIdx]?.swiper_id ?? remaining[currentIdx - 1]?.swiper_id ?? null
+
+    if (action === 'like') {
+      await handleLikeBack(liker)
+    } else {
+      await handlePass(liker)
+    }
+
+    setViewingId(nextId)
+    setViewerPhotoIdx(0)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewingId, visibleLikers, hasLikesAccess, handleLikeBack, handlePass])
+
   if (loading && likers.length === 0) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -186,6 +233,13 @@ export default function LikesPage() {
       </div>
     )
   }
+
+  // ── Viewer overlay ──────────────────────────────────────────────────
+  const viewingLiker = viewingId ? visibleLikers.find(l => l.swiper_id === viewingId) ?? null : null
+  const viewerCurrentList = hasLikesAccess
+    ? visibleLikers
+    : visibleLikers.filter(l => l.swipe_type === 'up')
+  const viewerIdxDisplay = viewingId ? viewerCurrentList.findIndex(l => l.swiper_id === viewingId) + 1 : 0
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
@@ -219,7 +273,7 @@ export default function LikesPage() {
         const regularLikers = visibleLikers.filter(l => l.swipe_type !== 'up')
         return (
           <div>
-            {/* Upswipers — unblurred, gold ring, always visible */}
+            {/* Upswipers — unblurred, gold ring, always visible, fully interactive */}
             {upLikers.length > 0 && (
               <div style={{ padding: '0 12px 8px' }}>
                 <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', margin: '0 0 8px' }}>
@@ -227,7 +281,15 @@ export default function LikesPage() {
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   {upLikers.map(liker => (
-                    <LikerCard key={liker.swiper_id} liker={liker} locked={false} forceGoldRing />
+                    <LikerCard
+                      key={liker.swiper_id}
+                      liker={liker}
+                      locked={false}
+                      forceGoldRing
+                      onTap={() => openViewer(liker.swiper_id)}
+                      onLike={async () => { await handleLikeBack(liker) }}
+                      onPass={() => handlePass(liker)}
+                    />
                   ))}
                 </div>
               </div>
@@ -302,8 +364,8 @@ export default function LikesPage() {
               key={liker.swiper_id}
               liker={liker}
               locked={false}
-              onTap={() => router.push(`/profile/${liker.swiper_id}`)}
-              onLike={() => handleLikeBack(liker)}
+              onTap={() => openViewer(liker.swiper_id)}
+              onLike={async () => { await handleLikeBack(liker) }}
               onPass={() => handlePass(liker)}
             />
           ))}
@@ -352,6 +414,178 @@ export default function LikesPage() {
           {toast}
         </div>
       )}
+
+      {/* ── Card viewer ─────────────────────────────────────────────── */}
+      {viewingLiker && (() => {
+        const liker = viewingLiker
+        const photos = [
+          ...(liker.discovery_card_urls ?? []),
+          ...(liker.avatar_url && !liker.discovery_card_urls?.length ? [liker.avatar_url] : []),
+        ].filter(Boolean) as string[]
+        if (!photos.length && liker.avatar_url) photos.push(liker.avatar_url)
+        const photoSrc = photos[viewerPhotoIdx] ?? null
+        const img = photoSrc ? cardImageUrl(photoSrc, 800, 'cover') : null
+
+        return (
+          <div
+            style={{
+              position: 'fixed', inset: 0, zIndex: 500,
+              background: '#000', display: 'flex', flexDirection: 'column',
+            }}
+            onTouchStart={e => {
+              viewerSwipeStartX.current = e.touches[0].clientX
+              viewerSwipeStartY.current = e.touches[0].clientY
+            }}
+            onTouchEnd={e => {
+              const dx = e.changedTouches[0].clientX - viewerSwipeStartX.current
+              const dy = e.changedTouches[0].clientY - viewerSwipeStartY.current
+              // Only trigger on clearly horizontal swipes
+              if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                handleViewerAction(dx < 0 ? 'pass' : 'like')
+              }
+            }}
+          >
+            {/* Top bar */}
+            <div style={{
+              position: 'absolute', top: 0, left: 0, right: 0,
+              paddingTop: 'env(safe-area-inset-top)',
+              zIndex: 10,
+              background: 'linear-gradient(to bottom, rgba(0,0,0,0.65) 0%, transparent 100%)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px' }}>
+                <button
+                  onClick={() => setViewingId(null)}
+                  style={{
+                    background: 'rgba(0,0,0,0.35)', border: 'none', borderRadius: '50%',
+                    width: '38px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    cursor: 'pointer', color: '#fff', flexShrink: 0,
+                  }}
+                >
+                  <ChevronLeft />
+                </button>
+                {viewerCurrentList.length > 1 && (
+                  <span style={{
+                    flex: 1, textAlign: 'center',
+                    fontSize: '12px', color: 'rgba(255,255,255,0.65)',
+                    fontFamily: 'Nunito Sans, sans-serif',
+                  }}>
+                    {viewerIdxDisplay} / {viewerCurrentList.length}
+                  </span>
+                )}
+                <div style={{ width: '38px', flexShrink: 0 }} />
+              </div>
+
+              {/* Photo progress bars */}
+              {photos.length > 1 && (
+                <div style={{ display: 'flex', gap: '4px', padding: '0 16px 8px' }}>
+                  {photos.map((_, i) => (
+                    <div key={i} style={{
+                      flex: 1, height: '2px', borderRadius: '2px',
+                      background: i === viewerPhotoIdx ? '#fff' : 'rgba(255,255,255,0.3)',
+                      transition: 'background 0.2s',
+                    }} />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Photo area */}
+            <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+              {img ? (
+                <img
+                  src={img}
+                  alt=""
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              ) : (
+                <div style={{
+                  width: '100%', height: '100%',
+                  background: 'linear-gradient(135deg, #1a1a2e 0%, #2a1a4a 100%)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '72px', color: 'rgba(255,255,255,0.25)' }}>
+                    {liker.display_name?.[0]?.toUpperCase() ?? '?'}
+                  </span>
+                </div>
+              )}
+
+              {/* Tap zones to cycle photos */}
+              {photos.length > 1 && (
+                <>
+                  <div
+                    style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '38%', zIndex: 5 }}
+                    onClick={() => setViewerPhotoIdx(i => Math.max(0, i - 1))}
+                  />
+                  <div
+                    style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '38%', zIndex: 5 }}
+                    onClick={() => setViewerPhotoIdx(i => Math.min(photos.length - 1, i + 1))}
+                  />
+                </>
+              )}
+
+              {/* Bottom gradient + name */}
+              <div style={{
+                position: 'absolute', bottom: 0, left: 0, right: 0,
+                background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, transparent 55%)',
+                padding: '64px 20px 20px', zIndex: 6, pointerEvents: 'none',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  {liker.swipe_type === 'up' && (
+                    <div style={{
+                      background: '#f59e0b', borderRadius: '50%',
+                      width: '22px', height: '22px',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                    }}>
+                      <GiftIcon />
+                    </div>
+                  )}
+                  <span style={{ fontSize: '26px', fontWeight: 700, color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>
+                    {liker.display_name ?? 'Creator'}
+                  </span>
+                  {liker.cx_verified && <VerifiedBadge size={20} />}
+                </div>
+                {liker.city && (
+                  <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.72)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                    {liker.city}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Action buttons */}
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              gap: '32px', padding: '20px 40px',
+              paddingBottom: 'calc(20px + env(safe-area-inset-bottom))',
+              background: '#000',
+            }}>
+              <button
+                onClick={() => handleViewerAction('pass')}
+                style={{
+                  width: '64px', height: '64px', borderRadius: '50%',
+                  border: '2px solid rgba(255,255,255,0.25)',
+                  background: 'rgba(255,255,255,0.08)', color: '#fff',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer', flexShrink: 0,
+                }}
+              >
+                <XIcon size={24} />
+              </button>
+              <button
+                onClick={() => handleViewerAction('like')}
+                style={{
+                  width: '64px', height: '64px', borderRadius: '50%',
+                  border: 'none', background: '#9B5CF6', color: '#fff',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: 'pointer', flexShrink: 0,
+                }}
+              >
+                <HeartIcon size={26} />
+              </button>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Match overlay */}
       {showMatchOverlay && (
