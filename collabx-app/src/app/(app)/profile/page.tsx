@@ -996,7 +996,11 @@ export default function MyProfilePage() {
                   if (!window.confirm('Replace this content?')) return
                   slotRefs.current[i]?.click()
                 } else {
-                  multiRef.current?.click()
+                  if (multiRef.current) {
+                    const available = urlsRef.current.filter((u, idx) => !u && statuses[idx] !== 'uploading').length
+                    multiRef.current.multiple = available > 1
+                    multiRef.current.click()
+                  }
                 }
               }}
               style={{
