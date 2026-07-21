@@ -81,7 +81,6 @@ try {
   function updateVh() {
     document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
   }
-  updateVh();
   window.addEventListener('resize', updateVh);
 
   // ── Reload helper ────────────────────────────────────────────
