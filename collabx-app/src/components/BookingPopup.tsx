@@ -238,7 +238,6 @@ export default function BookingPopup({
           conversation_id: convId,
           date: selectedDate,
           time: startTime,
-          end_time: effectiveEnd || null,
           location: city.trim(),
           notes: concept.trim() || null,
           amount: 0,
@@ -255,7 +254,6 @@ export default function BookingPopup({
         amount: 0,
         date: selectedDate,
         time: startTime,
-        end_time: effectiveEnd || null,
         location: city.trim(),
         notes: concept.trim() || null,
       })

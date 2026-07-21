@@ -81,7 +81,7 @@ try {
   function updateVh() {
     document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
   }
-  window.addEventListener('resize', updateVh);
+  window.addEventListener('orientationchange', function() { setTimeout(updateVh, 100); });
 
   // ── Reload helper ────────────────────────────────────────────
   function doReload() {

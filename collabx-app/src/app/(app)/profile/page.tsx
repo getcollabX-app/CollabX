@@ -264,6 +264,7 @@ export default function MyProfilePage() {
   const [likesCount,    setLikesCount]    = useState(0)
   const [postsCount,    setPostsCount]    = useState(0)
   const [reelsCount,    setReelsCount]    = useState(0)
+  const [cardCount,     setCardCount]     = useState(0)
   const [likesTotal,    setLikesTotal]    = useState(0)
   const [viewsTotal,    setViewsTotal]    = useState(0)
   const [reelsList,     setReelsList]     = useState<{ id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]>([])
@@ -425,12 +426,12 @@ export default function MyProfilePage() {
     reelsList: { id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]
     hasStories: boolean; rtagsCount: number; rosterCount: number; likesCount: number
     cardUrls: string[]; previewUrls: string[]; vaultUrls: string[]; postsCount: number; unlockPrice: string
-    likesTotal: number; viewsTotal: number
+    likesTotal: number; viewsTotal: number; cardCount: number
   }>('cx_profile_cache', async () => {
     if (!user || !profile) return null
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
     try {
-      const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes]] = await Promise.all([
+      const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes, swipeLikesRes]] = await Promise.all([
         qt(supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single(), 'profile.profile'),
         Promise.all([
           qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
@@ -440,6 +441,7 @@ export default function MyProfilePage() {
           qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
           qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
           qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
+          qt((supabase as any).from('swipe_likes').select('id', { count: 'exact', head: true }).eq('swiped_id', user.id), 'profile.swipe-likes'),
         ]),
       ])
       const profileData = profileRes.data as any
@@ -451,15 +453,18 @@ export default function MyProfilePage() {
       const postsCount = creatorUser && Array.isArray(profileData?.exclusive_content_urls) ? (profileData.exclusive_content_urls as string[]).filter(Boolean).length : 0
       const unlockPrice = (creatorUser && profileData?.content_unlock_price) ? String(profileData.content_unlock_price) : '9.99'
       const reelRows = (reelsRes.data as any[]) ?? []
-      const likesTotal = reelRows.reduce((s: number, r: any) => s + (r.like_count ?? 0), 0)
+      const reelLikes = reelRows.reduce((s: number, r: any) => s + (r.like_count ?? 0), 0)
+      const swipeLikes = (swipeLikesRes as any).count ?? 0
+      const likesTotal = reelLikes + swipeLikes
       const viewsTotal = reelRows.reduce((s: number, r: any) => s + (r.views ?? 0), 0)
+      const cardCount = cUrls.filter(Boolean).length
       return {
         tokenBalance, fansCount: (fansRes as any).count ?? 0, followingCount: (followingRes as any).count ?? 0,
         reelsCount: (reelsRes as any).count ?? 0, reelsList: reelRows,
         hasStories: ((storiesRes as any).count ?? 0) > 0, rtagsCount: (reelTagsRes as any).count ?? 0,
         rosterCount: (followingRes as any).count ?? 0, likesCount: (likesRes as any).count ?? 0,
         cardUrls: cUrls, previewUrls: pUrls, vaultUrls: vUrls, postsCount, unlockPrice,
-        likesTotal, viewsTotal,
+        likesTotal, viewsTotal, cardCount,
       }
     } catch { return null }
   })
@@ -471,6 +476,7 @@ export default function MyProfilePage() {
     const creatorUser = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
     if (creatorUser) {
       setFansCount(d.fansCount); setFollowingCount(d.followingCount); setReelsCount(d.reelsCount)
+      setCardCount(d.cardCount ?? 0)
       setReelsList(d.reelsList); setHasStories(d.hasStories); setRtagsCount(d.rtagsCount)
       setLikesTotal(d.likesTotal ?? 0); setViewsTotal(d.viewsTotal ?? 0)
       const hydrate = (arr: string[], ref: MutableRefObject<string[]>, setUrls: Dispatch<SetStateAction<string[]>>, setStatus: Dispatch<SetStateAction<SlotStatus[]>>) => {
@@ -1354,7 +1360,7 @@ export default function MyProfilePage() {
             {/* Stats — shared with public-profile via ProfileStats */}
             <ProfileStats
               stats={[
-                { label: 'Posts', value: reelsCount },
+                { label: 'Posts', value: reelsCount + cardCount },
                 { label: 'Likes', value: likesTotal },
                 { label: 'Views', value: viewsTotal },
               ]}

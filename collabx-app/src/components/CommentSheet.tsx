@@ -112,7 +112,8 @@ export default function CommentSheet({
     if (kbHeight === 0) return 0
     const vh = window.innerHeight
     const sheetH = sheetState === 'full' ? vh * 0.95 : vh * 0.55
-    const maxShift = Math.max(0, vh - sheetH - 44)
+    // 94 ≈ nav height (60px) + safe-area-inset-bottom (~34px on notch phones)
+    const maxShift = Math.max(0, vh - sheetH - 44 - 94)
     return Math.min(kbHeight, maxShift)
   }, [kbHeight, sheetState])
 
@@ -373,7 +374,7 @@ export default function CommentSheet({
         ref={sheetRef}
         style={{
           position: 'fixed',
-          bottom: bottomOffset,
+          bottom: `calc(var(--bottom-nav-h) + ${bottomOffset}px)`,
           left: 0,
           right: 0,
           height: sheetState === 'full' ? '95dvh' : '55dvh',
@@ -382,7 +383,6 @@ export default function CommentSheet({
           display: 'flex',
           flexDirection: 'column',
           zIndex,
-          willChange: 'transform, bottom',
           transition: 'height 0.32s cubic-bezier(0.32, 0.72, 0, 1), bottom 0.18s ease-out',
           overflow: 'hidden',
         }}
@@ -495,7 +495,6 @@ export default function CommentSheet({
           flexShrink: 0,
           borderTop: '1px solid var(--border)',
           padding: '10px 12px',
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)',
           background: 'var(--bg)',
           display: 'flex',
           alignItems: 'flex-end',
