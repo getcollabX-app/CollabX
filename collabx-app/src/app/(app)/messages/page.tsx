@@ -500,10 +500,18 @@ function MessagesPage() {
       date: bkDate, time: bkFromTime, notes: bkIdea.trim() || null,
     })
     const content = JSON.stringify({ date: bkDate, time: bkFromTime, end_time: bkToTime || null, notes: bkIdea.trim() || null, amount: 0 })
-    await supabase.from('messages').insert({
+    // Try with booking columns (requires booking_flow.sql §4 migration).
+    // If DB not yet migrated, PostgREST returns PGRST204 → fall back to plain
+    // content message so the booking always appears in chat.
+    const { error: msgErr } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content,
       message_type: 'booking_request', booking_request_id: bkReq.id, is_ghost: false,
     })
+    if (msgErr) {
+      await supabase.from('messages').insert({
+        conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
+      })
+    }
     setBookingRequests(prev => ({ ...prev, [bkReq.id]: bkReq }))
     fetch('/api/notify/booking', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
