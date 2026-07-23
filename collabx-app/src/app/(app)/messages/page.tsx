@@ -20,17 +20,39 @@ function formatMsgTime(iso: string): string {
 
 // ── Booking card components ──────────────────────────────────────────────────
 
+function isBookingContent(content: string): boolean {
+  try { const p = JSON.parse(content); return p && typeof p === 'object' && 'date' in p && 'time' in p } catch { return false }
+}
+
 function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCounter }: {
   msg: any; req: any | null; siblingIds: string[]; userId: string
   onAccept: () => void; onDecline: () => void; onCounter: () => void
 }) {
-  if (!req) return (
-    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '16px', padding: '14px 16px', opacity: 0.6 }}>
-      <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Loading…</span>
-    </div>
-  )
   let cardData: any = {}
   try { cardData = JSON.parse(msg.content) } catch {}
+
+  // No booking_request_id in DB yet — show card from content only (no action buttons)
+  if (!req) {
+    if (!cardData.date) return (
+      <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '16px', padding: '14px 16px', opacity: 0.6 }}>
+        <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Loading…</span>
+      </div>
+    )
+    return (
+      <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
+        <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px' }}>
+          <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Request</span>
+        </div>
+        <div style={{ padding: '12px 14px' }}>
+          <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '3px' }}>
+            📅 {cardData.date}{cardData.time ? ` · ${cardData.time}` : ''}{cardData.end_time ? ` – ${cardData.end_time}` : ''}
+          </div>
+          {cardData.notes && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '6px', lineHeight: 1.4, fontStyle: 'italic' }}>{cardData.notes}</div>}
+        </div>
+      </div>
+    )
+  }
+
   const isLatest = siblingIds[siblingIds.length - 1] === msg.id
   const isMine = msg.sender_id === userId
   const status: string = req.status
@@ -42,7 +64,7 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
     <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
       <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>
-          {msg.message_type === 'booking_request' ? 'Booking Request' : 'Counter Offer'}
+          {(!msg.message_type || msg.message_type === 'booking_request') ? 'Booking Request' : 'Counter Offer'}
         </span>
         <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: isLatest ? (COLOR[status] ?? '#9B6FE8') : 'var(--text-muted)', background: 'rgba(155,111,232,0.08)', padding: '2px 7px', borderRadius: '99px' }}>
           {isLatest ? (LABEL[status] ?? status) : 'Superseded'}
@@ -954,14 +976,14 @@ function MessagesPage() {
                   {messages.map((msg, i) => {
                     // ── Booking card types ──────────────────────────────────
                     const mt = msg.message_type
-                    if ((mt && mt !== 'text') || msg.booking_request_id) {
+                    if ((mt && mt !== 'text') || msg.booking_request_id || isBookingContent(msg.content)) {
                       const req = msg.booking_request_id ? bookingRequests[msg.booking_request_id] : null
                       const sibIds = msg.booking_request_id
                         ? messages.filter((m: any) => m.booking_request_id === msg.booking_request_id).map((m: any) => m.id)
                         : []
                       return (
                         <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
-                          {(mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed')) && (
+                          {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed')) && (
                             <BookingCard
                               msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
                               onAccept={() => handleAccept(msg.booking_request_id)}
@@ -1086,8 +1108,8 @@ function MessagesPage() {
 
                 {/* ── Booking popup modal ───────────────────────────────── */}
                 {showBookingPopup && (
-                  <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowBookingPopup(false)}>
-                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '20px 20px calc(env(safe-area-inset-bottom) + 24px)', maxHeight: '90dvh', overflowY: 'auto' }}>
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)', paddingBottom: 'var(--bottom-nav-h)' }} onClick={() => setShowBookingPopup(false)}>
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '20px 20px 24px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto' }}>
                       <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 18px' }} />
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px' }}>
                         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Book a Collab</span>

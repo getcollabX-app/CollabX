@@ -255,6 +255,11 @@ html.dark .card-lift:hover {
   z-index: 100 !important;
 }
 
+/* On desktop the nav is hidden — zero out nav height so bottom-sheets fill to edge */
+@media (min-width: 1024px) {
+  :root { --bottom-nav-h: 0px; }
+}
+
 /* ── Desktop sidebar layout ─────────────────────────────────── */
 
 /* Logged-out: sidenav-loggedout is visible at ≥769px — offset content */
