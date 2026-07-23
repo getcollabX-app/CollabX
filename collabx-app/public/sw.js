@@ -1,4 +1,4 @@
-const CACHE_NAME = 'collabx-v9'
+const CACHE_NAME = 'collabx-v10'
 
 const PRECACHE = [
   '/manifest.json',

@@ -30,29 +30,27 @@ function normalizeMsg(msg: any): any {
   return msg
 }
 
-function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCounter }: {
-  msg: any; req: any | null; siblingIds: string[]; userId: string
-  onAccept: () => void; onDecline: () => void; onCounter: () => void
+function BookingCard({ msg, req, siblingIds, userId, onOpen }: {
+  msg: any; req: any | null; siblingIds: string[]; userId: string; onOpen: () => void
 }) {
   let cardData: any = {}
   try { cardData = typeof msg.content === 'string' ? JSON.parse(msg.content) : (msg.content ?? {}) } catch {}
   const mt = msg.message_type
+  const isCounter = mt === 'booking_counter'
   const isLatest = req ? siblingIds[siblingIds.length - 1] === msg.id : false
   const isMine = msg.sender_id === userId
   const status: string = req?.status ?? ''
-  const actionable = req && isLatest && (status === 'pending' || status === 'countered') && !isMine
   const STATUS_LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
   const STATUS_COLOR: Record<string, string> = { pending: '#a78bfa', countered: '#f59e0b', declined: '#ef4444', accepted: '#34d399', paid: '#34d399', confirmed: '#34d399' }
   let dateDisplay = ''
   if (cardData.date) {
     try { const d = new Date(cardData.date + 'T00:00:00'); dateDisplay = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) } catch { dateDisplay = cardData.date }
   }
-  const isCounter = mt === 'booking_counter'
   const ctrAmt = isCounter && cardData.amount && parseFloat(cardData.amount) > 0 ? `$${parseFloat(cardData.amount).toFixed(0)}` : null
+  const city = cardData.location || req?.location || null
   const br = isMine ? '18px 4px 18px 18px' : '4px 18px 18px 18px'
   return (
-    <div style={{ width: '248px', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: br, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
-      {/* Header row */}
+    <div onClick={onOpen} style={{ width: '248px', cursor: 'pointer', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: br, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
       <div style={{ padding: '12px 14px 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
           {isCounter ? 'Counter Offer' : 'Booking Request'}
@@ -63,10 +61,8 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
           </span>
         )}
       </div>
-      {/* Divider */}
       <div style={{ margin: '8px 14px', height: '1px', background: 'rgba(255,255,255,0.06)' }} />
-      {/* Content */}
-      <div style={{ padding: '0 14px 14px' }}>
+      <div style={{ padding: '0 14px 12px' }}>
         {ctrAmt && <div style={{ fontSize: '34px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1, marginBottom: '6px' }}>{ctrAmt}</div>}
         {dateDisplay ? (
           <div style={{ fontSize: ctrAmt ? '15px' : '26px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.15, marginBottom: '6px' }}>{dateDisplay}</div>
@@ -74,33 +70,106 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
           <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '6px' }}>Loading…</div>
         ) : null}
         {cardData.time && (
-          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.38)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px' }}>
+          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.38)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px', marginBottom: city ? '8px' : 0 }}>
             {cardData.time}{cardData.end_time ? ` – ${cardData.end_time}` : ''}
           </div>
         )}
-        {cardData.notes && (
-          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.22)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.45, marginTop: '9px', paddingTop: '9px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-            "{cardData.notes}"
+        {city && (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'rgba(155,111,232,0.7)', fontFamily: 'Nunito Sans, sans-serif', background: 'rgba(155,111,232,0.1)', padding: '3px 8px', borderRadius: '99px', border: '1px solid rgba(155,111,232,0.2)' }}>
+            📍 {city}
           </div>
-        )}
-        {req && !actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
-          <div style={{ marginTop: '10px', fontSize: '11px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>Awaiting response…</div>
         )}
       </div>
-      {/* Action buttons */}
-      {actionable && (
-        <>
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '10px 12px' }}>
-            <button onClick={onAccept} style={{ width: '100%', padding: '11px', borderRadius: '11px', border: 'none', background: '#fff', color: '#08060f', fontSize: '14px', fontWeight: 700, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
-              Accept
-            </button>
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '8px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>
+          {isMine && isLatest && (status === 'pending' || status === 'countered') ? 'Awaiting response…' : 'Tap for details'}
+        </span>
+        <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.14)' }}>›</span>
+      </div>
+    </div>
+  )
+}
+
+function BookingDetailModal({ msgId, messages, bookingRequests, userId, onClose, onAccept, onDecline, onCounter }: {
+  msgId: string; messages: any[]; bookingRequests: Record<string, any>; userId: string
+  onClose: () => void; onAccept: (id: string) => void; onDecline: (id: string) => void; onCounter: (id: string) => void
+}) {
+  const msg = messages.find((m: any) => m.id === msgId)
+  if (!msg) return null
+  let data: any = {}
+  try { data = typeof msg.content === 'string' ? JSON.parse(msg.content) : (msg.content ?? {}) } catch {}
+  const req = msg.booking_request_id ? bookingRequests[msg.booking_request_id] : null
+  const sibIds = msg.booking_request_id ? messages.filter((m: any) => m.booking_request_id === msg.booking_request_id).map((m: any) => m.id) : []
+  const isLatest = req ? sibIds[sibIds.length - 1] === msgId : false
+  const isMine = msg.sender_id === userId
+  const status: string = req?.status ?? ''
+  const actionable = req && isLatest && (status === 'pending' || status === 'countered') && !isMine
+  const mt = msg.message_type
+  const isCounter = mt === 'booking_counter'
+  const ctrAmt = isCounter && data.amount && parseFloat(data.amount) > 0 ? `$${parseFloat(data.amount).toFixed(0)}` : null
+  const city = data.location || req?.location || null
+  const notes = data.notes || null
+  let dateDisplay = ''
+  if (data.date) {
+    try { const d = new Date(data.date + 'T00:00:00'); dateDisplay = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) } catch { dateDisplay = data.date }
+  }
+  const STATUS_LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
+  const STATUS_COLOR: Record<string, string> = { pending: '#a78bfa', countered: '#f59e0b', declined: '#ef4444', accepted: '#34d399', paid: '#34d399', confirmed: '#34d399' }
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 650, background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }} onClick={onClose}>
+      <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '320px', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: '24px', overflow: 'hidden', boxShadow: '0 24px 64px rgba(0,0,0,0.85)', border: '1px solid rgba(139,92,246,0.22)' }}>
+        <div style={{ padding: '18px 18px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
+            {isCounter ? 'Counter Offer' : 'Booking Request'}
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {req && status && (
+              <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? '#a78bfa') : 'rgba(255,255,255,0.18)' }}>
+                {isLatest ? (STATUS_LABEL[status] ?? status) : 'Old'}
+              </span>
+            )}
+            <button onClick={onClose} style={{ background: 'rgba(255,255,255,0.06)', border: 'none', borderRadius: '50%', width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.4)', fontSize: '18px', cursor: 'pointer', lineHeight: 1, padding: 0, flexShrink: 0 }}>×</button>
           </div>
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex' }}>
-            <button onClick={onDecline} style={{ flex: 1, padding: '12px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.06)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Decline</button>
-            <button onClick={onCounter} style={{ flex: 1, padding: '12px 8px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.32)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Adjust</button>
-          </div>
-        </>
-      )}
+        </div>
+        <div style={{ margin: '12px 18px 0', height: '1px', background: 'rgba(255,255,255,0.06)' }} />
+        <div style={{ padding: '14px 18px 18px' }}>
+          {ctrAmt && <div style={{ fontSize: '42px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1, marginBottom: '10px' }}>{ctrAmt}</div>}
+          {dateDisplay && <div style={{ fontSize: '22px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.25, marginBottom: '8px' }}>{dateDisplay}</div>}
+          {data.time && (
+            <div style={{ fontSize: '15px', color: 'rgba(255,255,255,0.45)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '12px' }}>
+              {data.time}{data.end_time ? ` – ${data.end_time}` : ''}
+            </div>
+          )}
+          {city && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+              <span style={{ fontSize: '14px' }}>📍</span>
+              <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.55)', fontFamily: 'Nunito Sans, sans-serif' }}>{city}</span>
+            </div>
+          )}
+          {notes && (
+            <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)', padding: '12px 14px' }}>
+              <div style={{ fontSize: '9px', letterSpacing: '0.8px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.18)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '6px' }}>Notes</div>
+              <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.55 }}>{notes}</div>
+            </div>
+          )}
+          {isMine && isLatest && (status === 'pending' || status === 'countered') && (
+            <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(255,255,255,0.16)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', textAlign: 'center' }}>Awaiting response…</div>
+          )}
+        </div>
+        {actionable && (
+          <>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '12px 16px' }}>
+              <button onClick={() => { onAccept(msg.booking_request_id); onClose() }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#fff', color: '#08060f', fontSize: '15px', fontWeight: 700, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
+                Accept
+              </button>
+            </div>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex' }}>
+              <button onClick={() => { onDecline(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.05)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Decline</button>
+              <button onClick={() => { onCounter(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Suggest Adjustment</button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -222,6 +291,7 @@ function MessagesPage() {
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
+  const [bookingDetailId, setBookingDetailId] = useState<string | null>(null)
   const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
   const [counterAmount, setCounterAmount] = useState('')
   const [counterDate, setCounterDate] = useState('')
@@ -1200,9 +1270,7 @@ function MessagesPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: '10px', marginBottom: '4px' }}>
                       {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed') || isBookingContent(msg.content)) && (
                         <BookingCard msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
-                          onAccept={() => handleAccept(msg.booking_request_id)}
-                          onDecline={() => handleDecline(msg.booking_request_id)}
-                          onCounter={() => { setShowCounterModal(msg.booking_request_id); setCounterAmount('') }}
+                          onOpen={() => setBookingDetailId(msg.id)}
                         />
                       )}
                       {mt === 'collab_fee' && <CollabFeeCard msg={msg} req={req} userId={user?.id ?? ''} paying={payingRequestId === msg.booking_request_id} onPay={() => handlePayBooking(msg.booking_request_id)} />}
@@ -1283,6 +1351,20 @@ function MessagesPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Booking detail modal */}
+      {bookingDetailId && (
+        <BookingDetailModal
+          msgId={bookingDetailId}
+          messages={messages}
+          bookingRequests={bookingRequests}
+          userId={user?.id ?? ''}
+          onClose={() => setBookingDetailId(null)}
+          onAccept={handleAccept}
+          onDecline={handleDecline}
+          onCounter={(id) => { setShowCounterModal(id); setCounterAmount('') }}
+        />
       )}
 
       {/* Counter offer modal */}

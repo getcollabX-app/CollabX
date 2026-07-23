@@ -43,6 +43,7 @@ export default function BookingPopup({
   const [date, setDate]         = useState('')
   const [fromTime, setFromTime] = useState('')
   const [toTime, setToTime]     = useState('')
+  const [location, setLocation] = useState('')
   const [idea, setIdea]         = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError]       = useState<string | null>(null)
@@ -100,6 +101,7 @@ export default function BookingPopup({
         date,
         time: fromTime,
         end_time: toTime || null,
+        location: location.trim() || null,
         notes: idea.trim() || null,
         amount: 0,
       })
@@ -183,6 +185,18 @@ export default function BookingPopup({
             <span style={label}>To</span>
             <input type="time" value={toTime} onChange={e => setToTime(e.target.value)} style={timeInput} />
           </div>
+        </div>
+
+        {/* Location */}
+        <div style={{ marginBottom: '14px' }}>
+          <span style={label}>Location / City</span>
+          <input
+            type="text"
+            value={location}
+            onChange={e => setLocation(e.target.value)}
+            placeholder="e.g. Los Angeles, CA"
+            style={timeInput}
+          />
         </div>
 
         {/* Collab idea */}

@@ -66,6 +66,13 @@ try {
   var GUARD = 'cx_pg_guard';
   var HIDDEN_KEY = 'cx_hidden_at';
 
+  // Set --vh immediately so first paint uses the correct height.
+  // dvh can resolve to 0 on the very first frame in iOS PWA standalone mode.
+  function setVh() {
+    document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
+  }
+  setVh();
+
   function doReload() {
     try {
       if (sessionStorage.getItem(GUARD)) return;
@@ -87,11 +94,8 @@ try {
   // Registered inside 'load' to skip the iOS cold-launch hidden→visible
   // visibilitychange transition (fires before load, hiddenAt would be 0).
   window.addEventListener('load', function() {
-    // ── iOS PWA first-paint fix ───────────────────────────────────────────────
-    // dvh can resolve to 0 on the very first frame in standalone mode.
-    // Set --vh once from window.innerHeight so CSS has a reliable fallback.
-    var vh = window.innerHeight * 0.01;
-    document.documentElement.style.setProperty('--vh', vh + 'px');
+    setVh();
+    window.addEventListener('resize', setVh);
 
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
@@ -147,7 +151,7 @@ try {
 
         {/* Service worker registration */}
         <Script id="sw-register" strategy="afterInteractive">{`
-console.log('BUILD v9-auto-reload');
+console.log('BUILD v10-booking-modal');
 if ('serviceWorker' in navigator) {
   var swRegistration = null;
   var lastUpdateCheck = 0;
