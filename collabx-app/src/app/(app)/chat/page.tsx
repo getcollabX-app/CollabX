@@ -42,38 +42,62 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
   const status: string = req?.status ?? ''
   const actionable = req && isLatest && (status === 'pending' || status === 'countered') && !isMine
   const STATUS_LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
-  const STATUS_COLOR: Record<string, string> = { pending: 'rgba(155,111,232,0.9)', countered: '#f59e0b', declined: '#ef4444', accepted: '#22c55e', paid: '#22c55e', confirmed: '#22c55e' }
+  const STATUS_COLOR: Record<string, string> = { pending: '#a78bfa', countered: '#f59e0b', declined: '#ef4444', accepted: '#34d399', paid: '#34d399', confirmed: '#34d399' }
   let dateDisplay = ''
   if (cardData.date) {
     try { const d = new Date(cardData.date + 'T00:00:00'); dateDisplay = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) } catch { dateDisplay = cardData.date }
   }
   const isCounter = mt === 'booking_counter'
   const ctrAmt = isCounter && cardData.amount && parseFloat(cardData.amount) > 0 ? `$${parseFloat(cardData.amount).toFixed(0)}` : null
+  const br = isMine ? '18px 4px 18px 18px' : '4px 18px 18px 18px'
   return (
-    <div style={{ maxWidth: '260px', margin: '6px auto', background: '#1c1528', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.06)' }}>
-      <div style={{ padding: '14px 16px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.35)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.6px', textTransform: 'uppercase' }}>{isCounter ? 'Counter Offer' : 'Booking Request'}</span>
-        {req && status && <span style={{ fontSize: '10px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? 'rgba(155,111,232,0.9)') : 'rgba(255,255,255,0.25)' }}>{isLatest ? (STATUS_LABEL[status] ?? status) : 'Superseded'}</span>}
-      </div>
-      <div style={{ padding: '4px 16px 16px' }}>
-        {ctrAmt && <div style={{ fontSize: '28px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.1, marginBottom: '6px' }}>{ctrAmt}</div>}
-        {dateDisplay ? (
-          <div style={{ fontSize: ctrAmt ? '14px' : '22px', fontFamily: ctrAmt ? 'Nunito Sans, sans-serif' : 'Georgia, serif', fontStyle: ctrAmt ? 'normal' : 'italic', fontWeight: 300, color: ctrAmt ? 'rgba(255,255,255,0.7)' : '#fff', lineHeight: 1.2, marginBottom: '5px' }}>{dateDisplay}</div>
-        ) : !req ? <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.3)', fontFamily: 'Nunito Sans, sans-serif' }}>Loading…</div> : null}
-        {cardData.time && <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '2px' }}>{cardData.time}{cardData.end_time ? ` – ${cardData.end_time}` : ''}</div>}
-        {cardData.notes && <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.32)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.45, marginTop: '8px' }}>"{cardData.notes}"</div>}
-        {req && !actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
-          <div style={{ marginTop: '10px', fontSize: '11px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>Awaiting response…</div>
+    <div style={{ width: '248px', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: br, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
+      {/* Header row */}
+      <div style={{ padding: '12px 14px 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
+          {isCounter ? 'Counter Offer' : 'Booking Request'}
+        </span>
+        {req && status && (
+          <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? '#a78bfa') : 'rgba(255,255,255,0.18)' }}>
+            {isLatest ? (STATUS_LABEL[status] ?? status) : 'Old'}
+          </span>
         )}
       </div>
+      {/* Divider */}
+      <div style={{ margin: '8px 14px', height: '1px', background: 'rgba(255,255,255,0.06)' }} />
+      {/* Content */}
+      <div style={{ padding: '0 14px 14px' }}>
+        {ctrAmt && <div style={{ fontSize: '34px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1, marginBottom: '6px' }}>{ctrAmt}</div>}
+        {dateDisplay ? (
+          <div style={{ fontSize: ctrAmt ? '15px' : '26px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.15, marginBottom: '6px' }}>{dateDisplay}</div>
+        ) : !req ? (
+          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '6px' }}>Loading…</div>
+        ) : null}
+        {cardData.time && (
+          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.38)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px' }}>
+            {cardData.time}{cardData.end_time ? ` – ${cardData.end_time}` : ''}
+          </div>
+        )}
+        {cardData.notes && (
+          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.22)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.45, marginTop: '9px', paddingTop: '9px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+            "{cardData.notes}"
+          </div>
+        )}
+        {req && !actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
+          <div style={{ marginTop: '10px', fontSize: '11px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>Awaiting response…</div>
+        )}
+      </div>
+      {/* Action buttons */}
       {actionable && (
         <>
-          <div style={{ padding: '0 14px 10px' }}>
-            <button onClick={onAccept} style={{ width: '100%', padding: '12px 0', borderRadius: '12px', border: 'none', background: 'rgba(255,255,255,0.92)', color: '#111', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Accept</button>
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '10px 12px' }}>
+            <button onClick={onAccept} style={{ width: '100%', padding: '11px', borderRadius: '11px', border: 'none', background: '#fff', color: '#08060f', fontSize: '14px', fontWeight: 700, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
+              Accept
+            </button>
           </div>
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex' }}>
-            <button onClick={onDecline} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.07)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Decline</button>
-            <button onClick={onCounter} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Suggest Adjustment</button>
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex' }}>
+            <button onClick={onDecline} style={{ flex: 1, padding: '12px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.06)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Decline</button>
+            <button onClick={onCounter} style={{ flex: 1, padding: '12px 8px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.32)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Adjust</button>
           </div>
         </>
       )}
@@ -1173,7 +1197,7 @@ function MessagesPage() {
                 return (
                   <Fragment key={msg.id}>
                     {showDateDivider && <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{formatDayLabel(msg.created_at)}</div>}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: '10px', marginBottom: '4px' }}>
                       {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed') || isBookingContent(msg.content)) && (
                         <BookingCard msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
                           onAccept={() => handleAccept(msg.booking_request_id)}
@@ -1184,7 +1208,7 @@ function MessagesPage() {
                       {mt === 'collab_fee' && <CollabFeeCard msg={msg} req={req} userId={user?.id ?? ''} paying={payingRequestId === msg.booking_request_id} onPay={() => handlePayBooking(msg.booking_request_id)} />}
                       {mt === 'booking_declined' && <DeclinedCard />}
                       {mt === 'booking_confirmed' && <ConfirmedCard req={req} />}
-                      {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px', textAlign: 'center' }}>{formatMsgTime(msg.created_at)}</span>}
+                      {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>}
                     </div>
                   </Fragment>
                 )
