@@ -1033,6 +1033,17 @@ function MessagesPage() {
                     </div>
                   )}
                   {messages.map((msg, i) => {
+                    // ── DIAGNOSTIC (remove after fix confirmed) ─────────────
+                    if (isBookingContent(msg.content)) {
+                      return (
+                        <div key={msg.id} style={{ margin: '8px 0', padding: '10px 14px', background: 'rgba(155,111,232,0.15)', borderRadius: '12px', border: '1px solid rgba(155,111,232,0.4)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', color: '#9B6FE8' }}>
+                          <div style={{ fontWeight: 700, marginBottom: '4px' }}>📋 Booking JSON detected</div>
+                          <div>mt: {String(msg.message_type ?? 'undefined')}</div>
+                          <div>br_id: {String(msg.booking_request_id ?? 'null')}</div>
+                          <div style={{ wordBreak: 'break-all', opacity: 0.7, marginTop: '2px' }}>{typeof msg.content === 'string' ? msg.content.slice(0, 60) : JSON.stringify(msg.content).slice(0, 60)}</div>
+                        </div>
+                      )
+                    }
                     // ── Booking card types ──────────────────────────────────
                     const mt = msg.message_type
                     if ((mt && mt !== 'text') || msg.booking_request_id || isBookingContent(msg.content)) {
