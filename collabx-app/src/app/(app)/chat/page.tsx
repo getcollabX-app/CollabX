@@ -13,6 +13,123 @@ import PushNudge from '@/components/PushNudge'
 
 type StoryState = 'unviewed' | 'viewed' | 'none'
 
+const PLATFORM_FEE_RATE = 0.06
+
+function isBookingContent(content: unknown): boolean {
+  try {
+    const p = typeof content === 'string' ? JSON.parse(content) : content
+    return p != null && typeof p === 'object' && 'date' in (p as object) && 'time' in (p as object)
+  } catch { return false }
+}
+
+function normalizeMsg(msg: any): any {
+  if (msg.message_type && msg.message_type !== 'text') return msg
+  if (isBookingContent(msg.content) && (!msg.message_type || msg.message_type === 'text')) {
+    return { ...msg, message_type: 'booking_request' }
+  }
+  return msg
+}
+
+function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCounter }: {
+  msg: any; req: any | null; siblingIds: string[]; userId: string
+  onAccept: () => void; onDecline: () => void; onCounter: () => void
+}) {
+  let cardData: any = {}
+  try { cardData = typeof msg.content === 'string' ? JSON.parse(msg.content) : (msg.content ?? {}) } catch {}
+  const mt = msg.message_type
+  const isLatest = req ? siblingIds[siblingIds.length - 1] === msg.id : false
+  const isMine = msg.sender_id === userId
+  const status: string = req?.status ?? ''
+  const actionable = req && isLatest && (status === 'pending' || status === 'countered') && !isMine
+  const STATUS_LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
+  const STATUS_COLOR: Record<string, string> = { pending: 'rgba(155,111,232,0.9)', countered: '#f59e0b', declined: '#ef4444', accepted: '#22c55e', paid: '#22c55e', confirmed: '#22c55e' }
+  let dateDisplay = ''
+  if (cardData.date) {
+    try { const d = new Date(cardData.date + 'T00:00:00'); dateDisplay = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) } catch { dateDisplay = cardData.date }
+  }
+  const isCounter = mt === 'booking_counter'
+  const ctrAmt = isCounter && cardData.amount && parseFloat(cardData.amount) > 0 ? `$${parseFloat(cardData.amount).toFixed(0)}` : null
+  return (
+    <div style={{ maxWidth: '260px', margin: '6px auto', background: '#1c1528', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ padding: '14px 16px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.35)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.6px', textTransform: 'uppercase' }}>{isCounter ? 'Counter Offer' : 'Booking Request'}</span>
+        {req && status && <span style={{ fontSize: '10px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? 'rgba(155,111,232,0.9)') : 'rgba(255,255,255,0.25)' }}>{isLatest ? (STATUS_LABEL[status] ?? status) : 'Superseded'}</span>}
+      </div>
+      <div style={{ padding: '4px 16px 16px' }}>
+        {ctrAmt && <div style={{ fontSize: '28px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.1, marginBottom: '6px' }}>{ctrAmt}</div>}
+        {dateDisplay ? (
+          <div style={{ fontSize: ctrAmt ? '14px' : '22px', fontFamily: ctrAmt ? 'Nunito Sans, sans-serif' : 'Georgia, serif', fontStyle: ctrAmt ? 'normal' : 'italic', fontWeight: 300, color: ctrAmt ? 'rgba(255,255,255,0.7)' : '#fff', lineHeight: 1.2, marginBottom: '5px' }}>{dateDisplay}</div>
+        ) : !req ? <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.3)', fontFamily: 'Nunito Sans, sans-serif' }}>Loading…</div> : null}
+        {cardData.time && <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '2px' }}>{cardData.time}{cardData.end_time ? ` – ${cardData.end_time}` : ''}</div>}
+        {cardData.notes && <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.32)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.45, marginTop: '8px' }}>"{cardData.notes}"</div>}
+        {req && !actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
+          <div style={{ marginTop: '10px', fontSize: '11px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>Awaiting response…</div>
+        )}
+      </div>
+      {actionable && (
+        <>
+          <div style={{ padding: '0 14px 10px' }}>
+            <button onClick={onAccept} style={{ width: '100%', padding: '12px 0', borderRadius: '12px', border: 'none', background: 'rgba(255,255,255,0.92)', color: '#111', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Accept</button>
+          </div>
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex' }}>
+            <button onClick={onDecline} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.07)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Decline</button>
+            <button onClick={onCounter} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Suggest Adjustment</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function CollabFeeCard({ msg, req, userId, paying, onPay }: { msg: any; req: any | null; userId: string; paying: boolean; onPay: () => void }) {
+  if (!req) return null
+  const status: string = req.status
+  const subtotal = parseFloat(String(req.amount))
+  const fee = Math.round(subtotal * PLATFORM_FEE_RATE * 100) / 100
+  const total = subtotal + fee
+  const canPay = userId === req.booker_id && status === 'accepted'
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Collab Fee</span>
+        {(status === 'paid' || status === 'confirmed') && <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: '#0d9488', background: 'rgba(13,148,136,0.1)', padding: '2px 7px', borderRadius: '99px' }}>Paid</span>}
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '7px' }}><span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Subtotal</span><span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>${subtotal.toFixed(2)}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', marginBottom: '10px', borderBottom: '1px solid var(--border)' }}><span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Platform fee</span><span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>${fee.toFixed(2)}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: canPay ? '12px' : '0' }}><span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Total</span><span style={{ fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)' }}>${total.toFixed(2)}</span></div>
+        {canPay && <button onClick={onPay} disabled={paying} style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: paying ? 'var(--border)' : '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: paying ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', opacity: paying ? 0.6 : 1 }}>{paying ? 'Redirecting…' : `Pay $${total.toFixed(2)}`}</button>}
+      </div>
+    </div>
+  )
+}
+
+function ConfirmedCard({ req }: { req: any | null }) {
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(13,148,136,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(13,148,136,0.1)', borderBottom: '1px solid rgba(13,148,136,0.15)', padding: '10px 14px' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Confirmed</span>
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.5 }}>Payment received.{req?.date ? ` See you on ${req.date}.` : ' The booking is confirmed.'}</div>
+      </div>
+    </div>
+  )
+}
+
+function DeclinedCard() {
+  return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '16px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(239,68,68,0.07)', borderBottom: '1px solid rgba(239,68,68,0.15)', padding: '10px 14px' }}>
+        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Declined</span>
+      </div>
+      <div style={{ padding: '12px 14px' }}>
+        <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>This booking request was declined.</span>
+      </div>
+    </div>
+  )
+}
+
 interface RosterCreator {
   creator_id: string
   display_name: string | null
@@ -79,6 +196,14 @@ function MessagesPage() {
   const touchSwipingIdRef = useRef<string | null>(null)
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
+
+  const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
+  const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
+  const [counterAmount, setCounterAmount] = useState('')
+  const [counterDate, setCounterDate] = useState('')
+  const [counterTime, setCounterTime] = useState('')
+  const [submittingCounter, setSubmittingCounter] = useState(false)
+  const [payingRequestId, setPayingRequestId] = useState<string | null>(null)
 
   const showToastMsg = (msg: string) => {
     setToast(msg)
@@ -197,10 +322,17 @@ function MessagesPage() {
         event: 'INSERT', schema: 'public', table: 'messages',
         filter: `conversation_id=eq.${selectedConv.id}`,
       }, (payload: any) => {
+        const incoming = normalizeMsg(payload.new)
         setMessages(prev => {
-          if (prev.some((m: any) => m.id === payload.new.id)) return prev
-          return [...prev, payload.new]
+          const idx = prev.findIndex((m: any) => m.id === incoming.id)
+          if (idx === -1) return [...prev, incoming]
+          const existing = prev[idx]
+          if (!existing.booking_request_id && incoming.booking_request_id) {
+            const next = [...prev]; next[idx] = incoming; return next
+          }
+          return prev
         })
+        if (incoming.booking_request_id) loadBookingRequests([incoming])
       }).subscribe()
     })
     return () => handle.unregister()
@@ -323,10 +455,25 @@ function MessagesPage() {
     }
   }
 
+  const loadBookingRequests = async (msgs: any[]) => {
+    const ids = [...new Set(msgs.filter((m: any) => m.booking_request_id).map((m: any) => m.booking_request_id))] as string[]
+    if (!ids.length) return
+    const { data } = await supabase.from('booking_requests').select('*').in('id', ids)
+    if (data) {
+      const map: Record<string, any> = {}
+      data.forEach((r: any) => { map[r.id] = r })
+      setBookingRequests(prev => ({ ...prev, ...map }))
+    }
+  }
+
   const fetchMessages = async (convId: string) => {
     const { data } = await supabase
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
-    if (data) setMessages(data)
+    if (data) {
+      const normalized = data.map(normalizeMsg)
+      setMessages(normalized)
+      loadBookingRequests(normalized)
+    }
   }
 
   useEffect(() => {
@@ -413,6 +560,57 @@ function MessagesPage() {
       // Text stays in input so the user can retry without retyping
       showToastMsg('Message failed to send — tap to retry')
     }
+  }
+
+  const handleAccept = async (requestId: string) => {
+    if (!user || !selectedConv) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    const { error } = await supabase.from('booking_requests').update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('id', requestId)
+    if (error) return
+    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'accepted' } }))
+    await supabase.from('messages').insert({ conversation_id: selectedConv.id, sender_id: user.id, content: JSON.stringify({ amount: req.amount }), message_type: 'collab_fee', booking_request_id: requestId, is_ghost: false })
+    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'accepted', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
+  }
+
+  const handleDecline = async (requestId: string) => {
+    if (!user || !selectedConv) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    const { error } = await supabase.from('booking_requests').update({ status: 'declined', updated_at: new Date().toISOString() }).eq('id', requestId)
+    if (error) return
+    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'declined' } }))
+    await supabase.from('messages').insert({ conversation_id: selectedConv.id, sender_id: user.id, content: '{}', message_type: 'booking_declined', booking_request_id: requestId, is_ghost: false })
+    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'declined', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
+  }
+
+  const handleCounter = async (requestId: string) => {
+    if (!user || !selectedConv || !counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    setSubmittingCounter(true)
+    const newAmount = parseFloat(counterAmount)
+    await supabase.from('booking_offers').insert({ booking_request_id: requestId, offered_by: user.id, amount: newAmount, date: counterDate || null, time: counterTime || null, notes: req.notes })
+    await supabase.from('booking_requests').update({ status: 'countered', amount: newAmount, updated_at: new Date().toISOString() }).eq('id', requestId)
+    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'countered', amount: newAmount } }))
+    const content = JSON.stringify({ amount: newAmount, date: counterDate || null, time: counterTime || null })
+    await supabase.from('messages').insert({ conversation_id: selectedConv.id, sender_id: user.id, content, message_type: 'booking_counter', booking_request_id: requestId, is_ghost: false })
+    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'countered', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
+    setSubmittingCounter(false); setShowCounterModal(null); setCounterAmount(''); setCounterDate(''); setCounterTime('')
+  }
+
+  const handlePayBooking = async (requestId: string) => {
+    if (!user || payingRequestId) return
+    const req = bookingRequests[requestId]
+    if (!req) return
+    setPayingRequestId(requestId)
+    try {
+      const { startCheckout } = await import('@/lib/checkout')
+      const subtotal = parseFloat(String(req.amount))
+      const fee = Math.round(subtotal * PLATFORM_FEE_RATE * 100) / 100
+      const total = subtotal + fee
+      await startCheckout({ type: 'booking', referenceId: requestId, amountCents: Math.round(total * 100), description: `Collab booking — $${subtotal.toFixed(2)}`, returnPath: `/chat?conv=${selectedConv?.id}`, userId: user.id })
+    } catch { setPayingRequestId(null) }
   }
 
   const retryMessage = async (msg: any) => {
@@ -963,6 +1161,36 @@ function MessagesPage() {
               const msgDateStr = msg.created_at ? new Date(msg.created_at).toDateString() : null
               const prevDateStr = prevMsg?.created_at ? new Date(prevMsg.created_at).toDateString() : null
               const showDateDivider = msgDateStr && msgDateStr !== prevDateStr
+
+              // ── Booking card types ──────────────────────────────────────────
+              const mt = msg.message_type
+              const isBooking = (mt && mt !== 'text') || msg.booking_request_id || isBookingContent(msg.content)
+              if (isBooking) {
+                const req = msg.booking_request_id ? bookingRequests[msg.booking_request_id] : null
+                const sibIds = msg.booking_request_id
+                  ? messages.filter((m: any) => m.booking_request_id === msg.booking_request_id).map((m: any) => m.id)
+                  : []
+                return (
+                  <Fragment key={msg.id}>
+                    {showDateDivider && <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{formatDayLabel(msg.created_at)}</div>}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
+                      {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed') || isBookingContent(msg.content)) && (
+                        <BookingCard msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
+                          onAccept={() => handleAccept(msg.booking_request_id)}
+                          onDecline={() => handleDecline(msg.booking_request_id)}
+                          onCounter={() => { setShowCounterModal(msg.booking_request_id); setCounterAmount('') }}
+                        />
+                      )}
+                      {mt === 'collab_fee' && <CollabFeeCard msg={msg} req={req} userId={user?.id ?? ''} paying={payingRequestId === msg.booking_request_id} onPay={() => handlePayBooking(msg.booking_request_id)} />}
+                      {mt === 'booking_declined' && <DeclinedCard />}
+                      {mt === 'booking_confirmed' && <ConfirmedCard req={req} />}
+                      {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px', textAlign: 'center' }}>{formatMsgTime(msg.created_at)}</span>}
+                    </div>
+                  </Fragment>
+                )
+              }
+
+              // ── Regular message ─────────────────────────────────────────────
               return (
                 <Fragment key={msg.id}>
                   {showDateDivider && (
@@ -975,10 +1203,7 @@ function MessagesPage() {
                     <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '6px' }}>
                       <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
                       {msg.payload?.story_thumbnail_url && (
-                        <div
-                          onClick={() => handleStoryReplyTap(msg)}
-                          style={{ width: '120px', flexShrink: 0, aspectRatio: '9/16', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer' }}
-                        >
+                        <div onClick={() => handleStoryReplyTap(msg)} style={{ width: '120px', flexShrink: 0, aspectRatio: '9/16', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer' }}>
                           {msg.payload.story_thumbnail_url.match(/\.(mp4|mov|webm)/i)
                             ? <video src={msg.payload.story_thumbnail_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted playsInline />
                             : <img src={msg.payload.story_thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -986,41 +1211,17 @@ function MessagesPage() {
                         </div>
                       )}
                       {msg.content ? (
-                        <div className="cx-msg" style={{
-                          padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
-                          background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                          color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
-                          borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                          border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                          fontFamily: 'Nunito Sans, sans-serif',
-                        }}>
+                        <div className="cx-msg" style={{ padding: '10px 14px', fontSize: '14px', lineHeight: 1.55, background: isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'), color: isMine ? '#fff' : 'var(--text)', borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', border: !isMine && !ghostMode ? '1px solid var(--border)' : 'none', fontFamily: 'Nunito Sans, sans-serif' }}>
                           {msg.content}
                         </div>
                       ) : null}
                     </div>
                   ) : (
-                    <div className="cx-msg" style={{
-                      maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55,
-                      background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'),
-                      color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'),
-                      borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
-                      border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'),
-                      fontFamily: 'Nunito Sans, sans-serif',
-                    }}>
-                      {msg.content ? (
-                        <span>{msg.content}</span>
-                      ) : msg.payload?.type === 'story_reply' ? (
+                    <div className="cx-msg" style={{ maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55, background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'), color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'), borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'), fontFamily: 'Nunito Sans, sans-serif' }}>
+                      {msg.content ? <span>{msg.content}</span> : msg.payload?.type === 'story_reply' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          {msg.payload.story_thumbnail_url && (
-                            <img
-                              src={msg.payload.story_thumbnail_url}
-                              alt=""
-                              style={{ width: '60px', height: '80px', objectFit: 'cover', borderRadius: '6px' }}
-                            />
-                          )}
-                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Nunito Sans, sans-serif' }}>
-                            Replied to your story
-                          </span>
+                          {msg.payload.story_thumbnail_url && <img src={msg.payload.story_thumbnail_url} alt="" style={{ width: '60px', height: '80px', objectFit: 'cover', borderRadius: '6px' }} />}
+                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Nunito Sans, sans-serif' }}>Replied to your story</span>
                         </div>
                       ) : null}
                     </div>
@@ -1056,6 +1257,25 @@ function MessagesPage() {
                 </svg>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Counter offer modal */}
+      {showCounterModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'var(--bottom-nav-h)' }} onClick={() => setShowCounterModal(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '20px 20px 32px' }}>
+            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 20px' }} />
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', marginBottom: '18px' }}>Suggest Adjustment</p>
+            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Counter Amount ($)</label>
+            <input type="number" value={counterAmount} onChange={e => setCounterAmount(e.target.value)} placeholder="0.00" style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '16px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />
+            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Suggested Date (optional)</label>
+            <input type="date" value={counterDate} onChange={e => setCounterDate(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />
+            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Suggested Time (optional)</label>
+            <input type="time" value={counterTime} onChange={e => setCounterTime(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '20px' }} />
+            <button onClick={() => handleCounter(showCounterModal)} disabled={!counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: (!counterAmount || parseFloat(counterAmount) <= 0) ? 'var(--border)' : '#9B6FE8', color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>
+              {submittingCounter ? 'Sending…' : 'Send Counter'}
+            </button>
           </div>
         </div>
       )}
