@@ -147,7 +147,7 @@ try {
 
         {/* Service worker registration */}
         <Script id="sw-register" strategy="afterInteractive">{`
-console.log('BUILD e8bb836-check');
+console.log('BUILD booking-fix-v2');
 if ('serviceWorker' in navigator) {
   var swRegistration = null;
   var lastUpdateCheck = 0;

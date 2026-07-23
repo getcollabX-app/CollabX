@@ -20,8 +20,19 @@ function formatMsgTime(iso: string): string {
 
 // ── Booking card components ──────────────────────────────────────────────────
 
-function isBookingContent(content: string): boolean {
-  try { const p = JSON.parse(content); return p && typeof p === 'object' && 'date' in p && 'time' in p } catch { return false }
+function isBookingContent(content: unknown): boolean {
+  try {
+    const p = typeof content === 'string' ? JSON.parse(content) : content
+    return p != null && typeof p === 'object' && 'date' in (p as object) && 'time' in (p as object)
+  } catch { return false }
+}
+
+function normalizeMsg(msg: any): any {
+  if (msg.message_type && msg.message_type !== 'text') return msg
+  if (isBookingContent(msg.content) && (!msg.message_type || msg.message_type === 'text')) {
+    return { ...msg, message_type: msg.booking_request_id ? 'booking_request' : 'booking_request' }
+  }
+  return msg
 }
 
 function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCounter }: {
@@ -306,12 +317,19 @@ function MessagesPage() {
         event: 'INSERT', schema: 'public', table: 'messages',
         filter: `conversation_id=eq.${selectedConv.id}`,
       }, (payload: any) => {
+        const incoming = normalizeMsg(payload.new)
         setMessages(prev => {
-          if (prev.some((m: any) => m.id === payload.new.id)) return prev
-          return [...prev, payload.new]
+          const idx = prev.findIndex((m: any) => m.id === incoming.id)
+          if (idx === -1) return [...prev, incoming]
+          // Only overwrite if realtime brings more info (has booking fields)
+          const existing = prev[idx]
+          if (!existing.booking_request_id && incoming.booking_request_id) {
+            const next = [...prev]; next[idx] = incoming; return next
+          }
+          return prev
         })
-        if (payload.new.booking_request_id) {
-          loadBookingRequests([payload.new])
+        if (incoming.booking_request_id) {
+          loadBookingRequests([incoming])
         }
       }).subscribe()
     })
@@ -365,8 +383,9 @@ function MessagesPage() {
     const { data } = await supabase
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
     if (data) {
-      setMessages(data)
-      loadBookingRequests(data)
+      const normalized = data.map(normalizeMsg)
+      setMessages(normalized)
+      loadBookingRequests(normalized)
     }
   }
 
@@ -532,9 +551,17 @@ function MessagesPage() {
         message_type: 'booking_request',
         booking_request_id: bkReq.id,
       }
-      setMessages(prev => prev.some((m: any) => m.id === synthetic.id) ? prev : [...prev, synthetic])
+      setMessages(prev => {
+        const idx = prev.findIndex((m: any) => m.id === synthetic.id)
+        if (idx === -1) return [...prev, synthetic]
+        const next = [...prev]; next[idx] = synthetic; return next
+      })
     } else {
-      setMessages(prev => prev.some((m: any) => m.id === newMsg.id) ? prev : [...prev, newMsg])
+      setMessages(prev => {
+        const idx = prev.findIndex((m: any) => m.id === newMsg.id)
+        if (idx === -1) return [...prev, newMsg]
+        const next = [...prev]; next[idx] = newMsg; return next
+      })
     }
     setBookingRequests(prev => ({ ...prev, [bkReq.id]: bkReq }))
     fetch('/api/notify/booking', {
@@ -1041,6 +1068,23 @@ function MessagesPage() {
                       )
                     }
                     // ── Regular text bubble ─────────────────────────────────
+                    // Last resort: booking JSON should never render as plain text
+                    if (isBookingContent(msg.content)) {
+                      const _req = msg.booking_request_id ? bookingRequests[msg.booking_request_id] : null
+                      const _sib = msg.booking_request_id
+                        ? messages.filter((m: any) => m.booking_request_id === msg.booking_request_id).map((m: any) => m.id)
+                        : []
+                      return (
+                        <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
+                          <BookingCard msg={{ ...msg, message_type: msg.message_type || 'booking_request' }} req={_req} siblingIds={_sib} userId={user?.id ?? ''}
+                            onAccept={() => handleAccept(msg.booking_request_id)}
+                            onDecline={() => handleDecline(msg.booking_request_id)}
+                            onCounter={() => { setShowCounterModal(msg.booking_request_id); setCounterAmount('') }}
+                          />
+                          {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px', textAlign: 'center' }}>{formatMsgTime(msg.created_at)}</span>}
+                        </div>
+                      )
+                    }
                     const isMine = msg.sender_id === user?.id
                     const prevMsg = messages[i - 1]
                     const differentSender = i > 0 && (prevMsg?.sender_id !== msg.sender_id || (prevMsg?.message_type && prevMsg.message_type !== 'text'))
