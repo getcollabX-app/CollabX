@@ -147,7 +147,7 @@ try {
 
         {/* Service worker registration */}
         <Script id="sw-register" strategy="afterInteractive">{`
-console.log('BUILD booking-fix-v2');
+console.log('BUILD v9-auto-reload');
 if ('serviceWorker' in navigator) {
   var swRegistration = null;
   var lastUpdateCheck = 0;
@@ -176,9 +176,9 @@ if ('serviceWorker' in navigator) {
     if (!previousController) return;
     if (refreshing) return;
     refreshing = true;
-    // Show update banner instead of force-reloading — a mid-session reload
-    // races with auth recovery and leaves the app in a broken user=null state.
-    window.dispatchEvent(new CustomEvent('sw-update-available'));
+    // Auth lives in localStorage so it survives a reload fine.
+    // Delay 800ms so any in-flight auth writes can complete first.
+    setTimeout(function() { window.location.reload(); }, 800);
   });
 
   document.addEventListener('visibilitychange', function() {
