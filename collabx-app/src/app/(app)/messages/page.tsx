@@ -31,70 +31,89 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
   let cardData: any = {}
   try { cardData = JSON.parse(msg.content) } catch {}
 
-  // No booking_request_id in DB yet — show card from content only (no action buttons)
-  if (!req) {
-    if (!cardData.date) return (
-      <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '16px', padding: '14px 16px', opacity: 0.6 }}>
-        <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Loading…</span>
-      </div>
-    )
-    return (
-      <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
-        <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px' }}>
-          <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Request</span>
-        </div>
-        <div style={{ padding: '12px 14px' }}>
-          <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '3px' }}>
-            📅 {cardData.date}{cardData.time ? ` · ${cardData.time}` : ''}{cardData.end_time ? ` – ${cardData.end_time}` : ''}
-          </div>
-          {cardData.notes && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '6px', lineHeight: 1.4, fontStyle: 'italic' }}>{cardData.notes}</div>}
-        </div>
-      </div>
-    )
+  const mt = msg.message_type
+  const isLatest = req ? siblingIds[siblingIds.length - 1] === msg.id : false
+  const isMine = msg.sender_id === userId
+  const status: string = req?.status ?? ''
+  const actionable = req && isLatest && (status === 'pending' || status === 'countered') && !isMine
+
+  const STATUS_LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
+  const STATUS_COLOR: Record<string, string> = { pending: 'rgba(155,111,232,0.9)', countered: '#f59e0b', declined: '#ef4444', accepted: '#22c55e', paid: '#22c55e', confirmed: '#22c55e' }
+
+  let dateDisplay = ''
+  if (cardData.date) {
+    try {
+      const d = new Date(cardData.date + 'T00:00:00')
+      dateDisplay = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    } catch { dateDisplay = cardData.date }
   }
 
-  const isLatest = siblingIds[siblingIds.length - 1] === msg.id
-  const isMine = msg.sender_id === userId
-  const status: string = req.status
-  const actionable = isLatest && (status === 'pending' || status === 'countered') && !isMine
-  const LABEL: Record<string, string> = { pending: 'Pending', countered: 'Counter offer', declined: 'Declined', accepted: 'Accepted', paid: 'Paid', confirmed: 'Confirmed' }
-  const COLOR: Record<string, string> = { pending: '#9B6FE8', countered: '#f59e0b', declined: '#ef4444', accepted: '#0d9488', paid: '#0d9488', confirmed: '#0d9488' }
-  const displayAmount = cardData.amount ?? req.amount
+  const isCounter = mt === 'booking_counter'
+  const counterAmount = isCounter && cardData.amount && parseFloat(cardData.amount) > 0 ? `$${parseFloat(cardData.amount).toFixed(0)}` : null
+
   return (
-    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
-      <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>
-          {(!msg.message_type || msg.message_type === 'booking_request') ? 'Booking Request' : 'Counter Offer'}
+    <div style={{ maxWidth: '260px', margin: '6px auto', background: '#1c1528', borderRadius: '20px', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.06)' }}>
+      {/* Label row */}
+      <div style={{ padding: '14px 16px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.35)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.6px', textTransform: 'uppercase' }}>
+          {isCounter ? 'Counter Offer' : 'Booking Request'}
         </span>
-        <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: isLatest ? (COLOR[status] ?? '#9B6FE8') : 'var(--text-muted)', background: 'rgba(155,111,232,0.08)', padding: '2px 7px', borderRadius: '99px' }}>
-          {isLatest ? (LABEL[status] ?? status) : 'Superseded'}
-        </span>
-      </div>
-      <div style={{ padding: '12px 14px' }}>
-        <div style={{ fontSize: '24px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)', marginBottom: '8px' }}>
-          ${parseFloat(String(displayAmount)).toFixed(2)}
-        </div>
-        {cardData.date && (
-          <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '3px' }}>
-            📅 {cardData.date}
-            {cardData.time ? ` · ${cardData.time}` : ''}
-            {cardData.end_time ? ` – ${cardData.end_time}` : ''}
-          </div>
-        )}
-        {cardData.location && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '3px' }}>📍 {cardData.location}</div>}
-        {cardData.duration && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '3px' }}>⏱ {cardData.duration}</div>}
-        {cardData.notes && <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '6px', lineHeight: 1.4, fontStyle: 'italic' }}>{cardData.notes}</div>}
-        {actionable && (
-          <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
-            <button onClick={onAccept} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Accept</button>
-            <button onClick={onDecline} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Decline</button>
-            <button onClick={onCounter} style={{ flex: 1, padding: '8px 0', borderRadius: '8px', border: '1px solid rgba(155,111,232,0.3)', background: 'rgba(155,111,232,0.06)', color: '#9B6FE8', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Offer</button>
-          </div>
-        )}
-        {!actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
-          <div style={{ marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>Awaiting response…</div>
+        {req && status && (
+          <span style={{ fontSize: '10px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? 'rgba(155,111,232,0.9)') : 'rgba(255,255,255,0.25)' }}>
+            {isLatest ? (STATUS_LABEL[status] ?? status) : 'Superseded'}
+          </span>
         )}
       </div>
+
+      {/* Main info */}
+      <div style={{ padding: '4px 16px 16px' }}>
+        {counterAmount && (
+          <div style={{ fontSize: '28px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.1, marginBottom: '6px' }}>
+            {counterAmount}
+          </div>
+        )}
+        {dateDisplay ? (
+          <div style={{ fontSize: counterAmount ? '14px' : '22px', fontFamily: counterAmount ? 'Nunito Sans, sans-serif' : 'Georgia, serif', fontStyle: counterAmount ? 'normal' : 'italic', fontWeight: 300, color: counterAmount ? 'rgba(255,255,255,0.7)' : '#fff', lineHeight: 1.2, marginBottom: '5px' }}>
+            {dateDisplay}
+          </div>
+        ) : !req ? (
+          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.3)', fontFamily: 'Nunito Sans, sans-serif' }}>Loading…</div>
+        ) : null}
+        {cardData.time && (
+          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '2px' }}>
+            {cardData.time}{cardData.end_time ? ` – ${cardData.end_time}` : ''}
+          </div>
+        )}
+        {cardData.notes && (
+          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.32)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.45, marginTop: '8px' }}>
+            "{cardData.notes}"
+          </div>
+        )}
+        {req && !actionable && isLatest && isMine && (status === 'pending' || status === 'countered') && (
+          <div style={{ marginTop: '10px', fontSize: '11px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>
+            Awaiting response…
+          </div>
+        )}
+      </div>
+
+      {/* Action buttons */}
+      {actionable && (
+        <>
+          <div style={{ padding: '0 14px 10px' }}>
+            <button onClick={onAccept} style={{ width: '100%', padding: '12px 0', borderRadius: '12px', border: 'none', background: 'rgba(255,255,255,0.92)', color: '#111', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
+              Accept
+            </button>
+          </div>
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex' }}>
+            <button onClick={onDecline} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.07)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>
+              Decline
+            </button>
+            <button onClick={onCounter} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>
+              Suggest Adjustment
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }
