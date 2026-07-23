@@ -1000,6 +1000,7 @@ function MessagesPage() {
                       GHOST SESSION ACTIVE
                     </div>
                   )}
+                  <div style={{ fontSize: '8px', color: 'rgba(155,111,232,0.4)', fontFamily: 'monospace', marginTop: '1px' }}>v11</div>
                 </div>
 
                 {/* Ghost banner */}
@@ -1015,22 +1016,6 @@ function MessagesPage() {
                 )}
 
                 {/* Messages */}
-                {/* ── MEGA DIAG v2 (fixed overlay, no isBookingContent) ── */}
-                {messages.length > 0 && (
-                  <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 58px)', left: '6px', right: '6px', background: 'rgba(0,0,10,0.95)', borderRadius: '10px', padding: '6px 10px', zIndex: 99999, fontFamily: 'monospace', fontSize: '9px', color: '#00ff88', maxHeight: '110px', overflow: 'auto', border: '1px solid rgba(0,255,136,0.4)' }}>
-                    <div style={{ color: '#ff0', marginBottom: '2px' }}>DBG BUILD-v10 | {messages.length} msgs</div>
-                    {messages.slice(0, 5).map((m, i) => {
-                      const c = m.content
-                      const hasDate = c != null && ((typeof c === 'string' && (c.includes('"date"') || c.includes("'date'"))) || (typeof c === 'object' && 'date' in (c as object)))
-                      const preview = c == null ? 'NULL' : (typeof c === 'string' ? c.slice(0, 30) : (typeof c === 'object' ? '{OBJ}' + JSON.stringify(c).slice(0, 22) : String(c).slice(0, 30)))
-                      return (
-                        <div key={i} style={{ color: hasDate ? '#ffa500' : '#00ff88' }}>
-                          [{i}] t:{typeof c}|mt:{String(m.message_type ?? '?')}|dt:{String(hasDate)}|{preview}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
                 <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {messages.length === 0 && (
                     <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Nunito Sans, sans-serif' }}>
@@ -1167,6 +1152,21 @@ function MessagesPage() {
                       </div>
                     )
                   })}
+                  {/* ── DBG v11: in-flow panel, always at bottom of messages ── */}
+                  <div style={{ background: '#0a001a', borderRadius: '10px', padding: '8px 12px', fontFamily: 'monospace', fontSize: '9px', color: '#00ff88', border: '1px solid rgba(0,255,136,0.35)', marginTop: '8px', flexShrink: 0 }}>
+                    <div style={{ color: '#ff0', marginBottom: '3px', fontWeight: 'bold' }}>▶ DBG v11 | {messages.length} msgs</div>
+                    {messages.length === 0 && <div>no messages in state</div>}
+                    {messages.slice(0, 6).map((m, i) => {
+                      const c = m.content
+                      const hasDate = c != null && ((typeof c === 'string' && c.includes('"date"')) || (typeof c === 'object' && c !== null && 'date' in (c as object)))
+                      const prev = c == null ? 'NULL' : (typeof c === 'string' ? c.slice(0, 28) : (typeof c === 'object' ? '{OBJ:' + JSON.stringify(c).slice(0, 18) + '}' : String(c).slice(0, 28)))
+                      return (
+                        <div key={i} style={{ color: hasDate ? '#ffa500' : '#00ff88', lineHeight: 1.6 }}>
+                          [{i}] t:{typeof c}|mt:{m.message_type ?? '?'}|dt:{String(hasDate)}|&quot;{prev}&quot;
+                        </div>
+                      )
+                    })}
+                  </div>
                   <div ref={messagesEndRef} />
                 </div>
 
