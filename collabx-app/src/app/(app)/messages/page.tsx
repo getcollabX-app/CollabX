@@ -991,7 +991,7 @@ function MessagesPage() {
                         : []
                       return (
                         <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
-                          {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed')) && (
+                          {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed') || (mt === 'text' && isBookingContent(msg.content))) && (
                             <BookingCard
                               msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
                               onAccept={() => handleAccept(msg.booking_request_id)}
