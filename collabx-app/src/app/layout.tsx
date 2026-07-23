@@ -154,6 +154,11 @@ if ('serviceWorker' in navigator) {
 
   navigator.serviceWorker.register('/sw.js').then(function(reg) {
     swRegistration = reg;
+    // If a new SW is already waiting (e.g. installed while app was backgrounded),
+    // surface the update toast immediately on this page load.
+    if (reg.waiting) {
+      window.dispatchEvent(new CustomEvent('sw-update-available'));
+    }
     reg.addEventListener('updatefound', function() {
       var newWorker = reg.installing;
       if (!newWorker) return;
