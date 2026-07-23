@@ -7,6 +7,7 @@ import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supaba
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
+import { DateField } from '@/components/CalendarPicker'
 
 const PLATFORM_FEE_RATE = 0.06
 
@@ -186,12 +187,9 @@ function MessagesPage() {
   const [creatorListing, setCreatorListing] = useState<any>(null)
   const [showBookingPopup, setShowBookingPopup] = useState(false)
   const [bkDate, setBkDate] = useState('')
-  const [bkTime, setBkTime] = useState('')
-  const [bkLocation, setBkLocation] = useState('')
-  const [bkDuration, setBkDuration] = useState('')
-  const [bkNotes, setBkNotes] = useState('')
-  const [bkAmount, setBkAmount] = useState('')
-  const [bkOfferMode, setBkOfferMode] = useState(false)
+  const [bkFromTime, setBkFromTime] = useState('')
+  const [bkToTime, setBkToTime] = useState('')
+  const [bkIdea, setBkIdea] = useState('')
   const [submittingBk, setSubmittingBk] = useState(false)
   const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
   const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
@@ -271,6 +269,9 @@ function MessagesPage() {
           if (prev.some((m: any) => m.id === payload.new.id)) return prev
           return [...prev, payload.new]
         })
+        if (payload.new.booking_request_id) {
+          loadBookingRequests([payload.new])
+        }
       }).subscribe()
     })
     return () => handle.unregister()
@@ -459,35 +460,24 @@ function MessagesPage() {
       }).catch(() => {})
       return
     }
-    setBkDate(''); setBkTime(''); setBkLocation(''); setBkDuration(''); setBkNotes(''); setBkAmount('')
-    setBkOfferMode(!hasRate && acceptsOffers)
+    setBkDate(''); setBkFromTime(''); setBkToTime(''); setBkIdea('')
     setShowBookingPopup(true)
   }
 
   const sendBookingRequest = async () => {
-    if (!user || !selectedConv || submittingBk) return
+    if (!user || !selectedConv || submittingBk || !bkDate || !bkFromTime) return
     const creatorId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
-    const hasRate = creatorListing?.creator_rates?.[0]?.amount
-    let amount = 0
-    if (!bkOfferMode && hasRate) {
-      amount = parseFloat(String(hasRate))
-    } else {
-      if (!bkAmount || parseFloat(bkAmount) <= 0) return
-      amount = parseFloat(bkAmount)
-    }
     setSubmittingBk(true)
     const { data: bkReq, error } = await supabase.from('booking_requests').insert({
       booker_id: user.id, creator_id: creatorId, conversation_id: selectedConv.id,
-      date: bkDate || null, time: bkTime || null, location: bkLocation || null,
-      duration: bkDuration || null, notes: bkNotes || null, amount,
+      date: bkDate, time: bkFromTime, notes: bkIdea.trim() || null, amount: 0,
     }).select().single()
     if (error || !bkReq) { setSubmittingBk(false); return }
     await supabase.from('booking_offers').insert({
-      booking_request_id: bkReq.id, offered_by: user.id, amount,
-      date: bkDate || null, time: bkTime || null, location: bkLocation || null,
-      duration: bkDuration || null, notes: bkNotes || null,
+      booking_request_id: bkReq.id, offered_by: user.id, amount: 0,
+      date: bkDate, time: bkFromTime, notes: bkIdea.trim() || null,
     })
-    const content = JSON.stringify({ amount, date: bkDate || null, time: bkTime || null, location: bkLocation || null, duration: bkDuration || null, notes: bkNotes || null })
+    const content = JSON.stringify({ date: bkDate, time: bkFromTime, end_time: bkToTime || null, notes: bkIdea.trim() || null, amount: 0 })
     await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content,
       message_type: 'booking_request', booking_request_id: bkReq.id, is_ghost: false,
@@ -964,14 +954,14 @@ function MessagesPage() {
                   {messages.map((msg, i) => {
                     // ── Booking card types ──────────────────────────────────
                     const mt = msg.message_type
-                    if (mt && mt !== 'text') {
+                    if ((mt && mt !== 'text') || msg.booking_request_id) {
                       const req = msg.booking_request_id ? bookingRequests[msg.booking_request_id] : null
                       const sibIds = msg.booking_request_id
                         ? messages.filter((m: any) => m.booking_request_id === msg.booking_request_id).map((m: any) => m.id)
                         : []
                       return (
                         <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', marginTop: '10px', marginBottom: '4px' }}>
-                          {(mt === 'booking_request' || mt === 'booking_counter') && (
+                          {(mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed')) && (
                             <BookingCard
                               msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
                               onAccept={() => handleAccept(msg.booking_request_id)}
@@ -1097,60 +1087,43 @@ function MessagesPage() {
                 {/* ── Booking popup modal ───────────────────────────────── */}
                 {showBookingPopup && (
                   <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowBookingPopup(false)}>
-                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px calc(24px + env(safe-area-inset-bottom))', maxHeight: '85dvh', overflowY: 'auto' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '20px 20px calc(env(safe-area-inset-bottom) + 24px)', maxHeight: '90dvh', overflowY: 'auto' }}>
+                      <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 18px' }} />
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px' }}>
                         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Book a Collab</span>
                         <button onClick={() => setShowBookingPopup(false)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', lineHeight: 1 }}>×</button>
                       </div>
-                      {creatorListing?.booker_note && (
-                        <div style={{ background: 'rgba(155,111,232,0.08)', border: '1px solid rgba(155,111,232,0.2)', borderRadius: '10px', padding: '12px 14px', marginBottom: '18px' }}>
-                          <p style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: 0, lineHeight: 1.5 }}>{creatorListing.booker_note}</p>
-                        </div>
-                      )}
-                      {/* Amount section */}
-                      {(() => {
-                        const hasRate = creatorListing?.creator_rates?.[0]?.amount
-                        const acceptsOffers = creatorListing?.ask_for_offers_creators
-                        const hasBoth = hasRate && acceptsOffers
-                        return (
-                          <div style={{ marginBottom: '16px' }}>
-                            <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 8px' }}>Amount</p>
-                            {!bkOfferMode && hasRate ? (
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '12px 14px' }}>
-                                <span style={{ fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'italic', color: 'var(--text)' }}>${parseFloat(hasRate).toFixed(2)}</span>
-                                {hasBoth && <button onClick={() => setBkOfferMode(true)} style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>Make an offer instead</button>}
-                              </div>
-                            ) : (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--card)', border: '1px solid var(--teal)', borderRadius: '10px', padding: '12px 14px' }}>
-                                <span style={{ fontSize: '18px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0 }}>$</span>
-                                <input type="number" min="1" inputMode="numeric" value={bkAmount} onChange={e => setBkAmount(e.target.value)} placeholder="0" autoFocus style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '18px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }} />
-                                {hasBoth && <button onClick={() => setBkOfferMode(false)} style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, flexShrink: 0 }}>Use fixed rate</button>}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })()}
-                      {[
-                        { label: 'Date', value: bkDate, setter: setBkDate, type: 'date' },
-                        { label: 'Time', value: bkTime, setter: setBkTime, type: 'time' },
-                        { label: 'Location', value: bkLocation, setter: setBkLocation, type: 'text' },
-                        { label: 'Duration', value: bkDuration, setter: setBkDuration, type: 'text' },
-                      ].map(({ label, value, setter, type }) => (
-                        <div key={label} style={{ marginBottom: '12px' }}>
-                          <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>{label}</p>
-                          <input type={type} value={value} onChange={e => setter(e.target.value)} placeholder={label} style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', outline: 'none', boxSizing: 'border-box' }} />
-                        </div>
-                      ))}
-                      <div style={{ marginBottom: '20px' }}>
-                        <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>Notes</p>
-                        <textarea value={bkNotes} onChange={e => setBkNotes(e.target.value)} placeholder="Any additional details…" rows={3} style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', outline: 'none', resize: 'none', boxSizing: 'border-box' }} />
+
+                      {/* Date */}
+                      <div style={{ marginBottom: '14px' }}>
+                        <p style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>Date</p>
+                        <DateField value={bkDate} onChange={setBkDate} />
                       </div>
+
+                      {/* From / To times */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+                        <div>
+                          <p style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>Collab from</p>
+                          <input type="time" value={bkFromTime} onChange={e => setBkFromTime(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' }} />
+                        </div>
+                        <div>
+                          <p style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>To</p>
+                          <input type="time" value={bkToTime} onChange={e => setBkToTime(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' }} />
+                        </div>
+                      </div>
+
+                      {/* Collab idea */}
+                      <div style={{ marginBottom: '22px' }}>
+                        <p style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 6px' }}>Collab idea</p>
+                        <textarea value={bkIdea} onChange={e => setBkIdea(e.target.value.slice(0, 300))} placeholder="Describe your idea…" rows={3} style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', outline: 'none', resize: 'none', boxSizing: 'border-box' }} />
+                      </div>
+
                       <button
                         onClick={sendBookingRequest}
-                        disabled={submittingBk || (bkOfferMode && !(parseFloat(bkAmount) > 0))}
-                        style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '15px', fontWeight: 500, cursor: submittingBk ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', opacity: submittingBk ? 0.6 : 1 }}
+                        disabled={submittingBk || !bkDate || !bkFromTime}
+                        style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: bkDate && bkFromTime ? '#9B6FE8' : 'var(--border)', color: bkDate && bkFromTime ? '#fff' : 'var(--text-muted)', fontSize: '15px', fontWeight: 600, cursor: (submittingBk || !bkDate || !bkFromTime) ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.3px', opacity: submittingBk ? 0.6 : 1 }}
                       >
-                        {submittingBk ? 'Sending…' : 'Send Request'}
+                        {submittingBk ? 'Sending…' : 'Send'}
                       </button>
                     </div>
                   </div>

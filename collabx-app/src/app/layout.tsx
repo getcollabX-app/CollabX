@@ -57,7 +57,8 @@ try {
           2. Heartbeat gap >20 s           → JS was suspended (backgrounded)
           3. Full process kill             → localStorage timestamp older than 60 s
 
-          Layout uses native dvh throughout — no JS viewport variable needed.
+          Layout uses dvh throughout; --vh is set once on load as an iOS PWA
+          first-paint correction (dvh can be 0 on first frame in standalone mode).
           Guard (cx_pg_guard in sessionStorage) prevents reload loops.
         */}
         <script dangerouslySetInnerHTML={{ __html: `
@@ -86,6 +87,12 @@ try {
   // Registered inside 'load' to skip the iOS cold-launch hidden→visible
   // visibilitychange transition (fires before load, hiddenAt would be 0).
   window.addEventListener('load', function() {
+    // ── iOS PWA first-paint fix ───────────────────────────────────────────────
+    // dvh can resolve to 0 on the very first frame in standalone mode.
+    // Set --vh once from window.innerHeight so CSS has a reliable fallback.
+    var vh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', vh + 'px');
+
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
         try {

@@ -441,7 +441,7 @@ export default function MyProfilePage() {
           qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
           qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
           qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
-          qt((supabase as any).from('swipe_likes').select('id', { count: 'exact', head: true }).eq('swiped_id', user.id), 'profile.swipe-likes'),
+          (supabase as any).from('swipe_likes').select('id', { count: 'exact', head: true }).eq('swiped_id', user.id).then((r: any) => r, () => ({ count: 0 })),
         ]),
       ])
       const profileData = profileRes.data as any
