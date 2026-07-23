@@ -1015,6 +1015,22 @@ function MessagesPage() {
                 )}
 
                 {/* Messages */}
+                {/* ── MEGA DIAG v2 (fixed overlay, no isBookingContent) ── */}
+                {messages.length > 0 && (
+                  <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 58px)', left: '6px', right: '6px', background: 'rgba(0,0,10,0.95)', borderRadius: '10px', padding: '6px 10px', zIndex: 99999, fontFamily: 'monospace', fontSize: '9px', color: '#00ff88', maxHeight: '110px', overflow: 'auto', border: '1px solid rgba(0,255,136,0.4)' }}>
+                    <div style={{ color: '#ff0', marginBottom: '2px' }}>DBG BUILD-v10 | {messages.length} msgs</div>
+                    {messages.slice(0, 5).map((m, i) => {
+                      const c = m.content
+                      const hasDate = c != null && ((typeof c === 'string' && (c.includes('"date"') || c.includes("'date'"))) || (typeof c === 'object' && 'date' in (c as object)))
+                      const preview = c == null ? 'NULL' : (typeof c === 'string' ? c.slice(0, 30) : (typeof c === 'object' ? '{OBJ}' + JSON.stringify(c).slice(0, 22) : String(c).slice(0, 30)))
+                      return (
+                        <div key={i} style={{ color: hasDate ? '#ffa500' : '#00ff88' }}>
+                          [{i}] t:{typeof c}|mt:{String(m.message_type ?? '?')}|dt:{String(hasDate)}|{preview}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
                 <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {messages.length === 0 && (
                     <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Nunito Sans, sans-serif' }}>
@@ -1033,14 +1049,20 @@ function MessagesPage() {
                     </div>
                   )}
                   {messages.map((msg, i) => {
-                    // ── DIAGNOSTIC (remove after fix confirmed) ─────────────
-                    if (isBookingContent(msg.content)) {
+                    // ── DIAGNOSTIC v2: raw check, no isBookingContent ────────
+                    const _c = msg.content
+                    const _hasDate = _c != null && (
+                      (typeof _c === 'string' && (_c.includes('"date"') || _c.includes("'date'"))) ||
+                      (typeof _c === 'object' && 'date' in (_c as object))
+                    )
+                    if (_hasDate) {
                       return (
                         <div key={msg.id} style={{ margin: '8px 0', padding: '10px 14px', background: 'rgba(155,111,232,0.15)', borderRadius: '12px', border: '1px solid rgba(155,111,232,0.4)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', color: '#9B6FE8' }}>
-                          <div style={{ fontWeight: 700, marginBottom: '4px' }}>📋 Booking JSON detected</div>
-                          <div>mt: {String(msg.message_type ?? 'undefined')}</div>
+                          <div style={{ fontWeight: 700, marginBottom: '4px' }}>📋 BOOKING MSG (raw check)</div>
+                          <div>mt: {String(msg.message_type ?? 'undefined')} | content type: {typeof msg.content}</div>
                           <div>br_id: {String(msg.booking_request_id ?? 'null')}</div>
-                          <div style={{ wordBreak: 'break-all', opacity: 0.7, marginTop: '2px' }}>{typeof msg.content === 'string' ? msg.content.slice(0, 60) : JSON.stringify(msg.content).slice(0, 60)}</div>
+                          <div>ibc: {String(isBookingContent(msg.content))}</div>
+                          <div style={{ wordBreak: 'break-all', opacity: 0.7, marginTop: '2px' }}>{typeof msg.content === 'string' ? msg.content.slice(0, 80) : JSON.stringify(msg.content).slice(0, 80)}</div>
                         </div>
                       )
                     }
