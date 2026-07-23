@@ -519,17 +519,22 @@ function MessagesPage() {
       date: bkDate, time: bkFromTime, notes: bkIdea.trim() || null,
     })
     const content = JSON.stringify({ date: bkDate, time: bkFromTime, end_time: bkToTime || null, notes: bkIdea.trim() || null, amount: 0 })
-    // Try with booking columns (requires booking_flow.sql §4 migration).
-    // If DB not yet migrated, PostgREST returns PGRST204 → fall back to plain
-    // content message so the booking always appears in chat.
-    const { error: msgErr } = await supabase.from('messages').insert({
+    const { data: newMsg, error: msgErr } = await supabase.from('messages').insert({
       conversation_id: selectedConv.id, sender_id: user.id, content,
       message_type: 'booking_request', booking_request_id: bkReq.id, is_ghost: false,
-    })
-    if (msgErr) {
-      await supabase.from('messages').insert({
+    }).select().single()
+    if (msgErr || !newMsg) {
+      const { data: fallback } = await supabase.from('messages').insert({
         conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
-      })
+      }).select().single()
+      const synthetic = {
+        ...(fallback ?? { id: `local-${Date.now()}`, conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false, created_at: new Date().toISOString() }),
+        message_type: 'booking_request',
+        booking_request_id: bkReq.id,
+      }
+      setMessages(prev => prev.some((m: any) => m.id === synthetic.id) ? prev : [...prev, synthetic])
+    } else {
+      setMessages(prev => prev.some((m: any) => m.id === newMsg.id) ? prev : [...prev, newMsg])
     }
     setBookingRequests(prev => ({ ...prev, [bkReq.id]: bkReq }))
     fetch('/api/notify/booking', {

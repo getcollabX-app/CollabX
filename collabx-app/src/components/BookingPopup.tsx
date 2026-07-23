@@ -103,19 +103,20 @@ export default function BookingPopup({
         notes: idea.trim() || null,
         amount: 0,
       })
-      const { error: msgErr } = await supabase.from('messages').insert({
+      await supabase.from('messages').insert({
         conversation_id: convId,
         sender_id: user.id,
         content,
         message_type: 'booking_request',
         booking_request_id: (bkReq as any).id,
         is_ghost: false,
+      }).select().single().then(({ error: msgErr }) => {
+        if (msgErr) {
+          supabase.from('messages').insert({
+            conversation_id: convId, sender_id: user.id, content, is_ghost: false,
+          }).then(() => {})
+        }
       })
-      if (msgErr) {
-        await supabase.from('messages').insert({
-          conversation_id: convId, sender_id: user.id, content, is_ghost: false,
-        })
-      }
 
       fetch('/api/notify/booking', {
         method: 'POST',
