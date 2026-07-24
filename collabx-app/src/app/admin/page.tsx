@@ -33,6 +33,19 @@ async function fetchProfileMap(ids: string[]): Promise<Record<string, any>> {
   return Object.fromEntries((data ?? []).map(p => [p.id, p]))
 }
 
+async function adminFetch(path: string, options?: RequestInit) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token ?? ''
+  return fetch(path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...((options?.headers as Record<string, string>) ?? {}),
+    },
+  })
+}
+
 // ── Shared UI ────────────────────────────────────────────────────────────────
 
 function Spinner() {
@@ -104,7 +117,7 @@ function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void
         supabase.from('profiles').select('id', { count: 'exact', head: true }).in('user_type', ['creator', 'verified_creator']),
         supabase.from('bookings').select('id', { count: 'exact', head: true }),
         (supabase.from('purchases' as any).select('amount_cents').eq('type', 'token_purchase').eq('status', 'completed') as any),
-        (supabase.from('verifications' as any).select('id', { count: 'exact', head: true }).eq('status', 'pending') as any),
+        adminFetch('/api/admin/verifications?status=pending').then(r => r.json()).then((j: any) => ({ count: (j.data ?? []).length })),
         supabase.from('token_transactions').select('id, created_at, amount, type, from_user_id').order('created_at', { ascending: false }).limit(10),
       ])
 
@@ -372,14 +385,9 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
 
   const loadVerifications = useCallback(async () => {
     setBusy(true)
-    let q: any = supabase.from('verifications' as any).select('*').order('created_at', { ascending: false })
-    if (subTab === 'pending') q = q.eq('status', 'pending')
-    else q = q.in('status', ['approved', 'rejected'])
-    const { data } = await q
-    const rows: any[] = data ?? []
-    const profileIds = [...new Set(rows.map((r: any) => r.profile_id).filter(Boolean))] as string[]
-    const profileMap = await fetchProfileMap(profileIds)
-    setItems(rows.map((r: any) => ({ ...r, profile: profileMap[r.profile_id] ?? null })))
+    const res = await adminFetch(`/api/admin/verifications?status=${subTab === 'pending' ? 'pending' : 'reviewed'}`)
+    const j = await res.json()
+    setItems(j.data ?? [])
     setBusy(false)
   }, [subTab])
 
@@ -387,8 +395,11 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
 
   const approve = async (v: any) => {
     setProcessing(v.id)
-    await (supabase.from('verifications' as any).update({ status: 'approved' }).eq('id', v.id) as any)
-    await (supabase.from('profiles').update({ cx_verified: true, verification_status: 'verified', user_type: 'verified_creator' } as any).eq('id', v.profile_id) as any)
+    const res = await adminFetch('/api/admin/verifications', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'approve', id: v.id, profile_id: v.profile_id }),
+    })
+    if (!res.ok) { showToast('Approve failed'); setProcessing(null); return }
     setItems(prev => prev.filter((x: any) => x.id !== v.id))
     showToast('Creator approved!')
     setProcessing(null)
@@ -396,8 +407,11 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
 
   const reject = async (v: any) => {
     setProcessing(v.id)
-    await (supabase.from('verifications' as any).update({ status: 'rejected' }).eq('id', v.id) as any)
-    await (supabase.from('profiles').update({ verification_status: 'rejected' } as any).eq('id', v.profile_id) as any)
+    const res = await adminFetch('/api/admin/verifications', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'reject', id: v.id, profile_id: v.profile_id }),
+    })
+    if (!res.ok) { showToast('Reject failed'); setProcessing(null); return }
     setItems(prev => prev.filter((x: any) => x.id !== v.id))
     showToast('Creator rejected')
     setProcessing(null)
