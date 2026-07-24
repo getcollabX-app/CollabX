@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef, type RefObject, type MutableRefObject, type Dispatch, type SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
+import ProfileSkeleton from '@/components/ProfileSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
@@ -135,8 +136,8 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
   onClose: () => void; onDeleted: () => void
 }) {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div style={{ width: '100%', maxWidth: '400px', background: 'var(--card)', borderRadius: '16px', border: '1px solid rgba(239,68,68,0.2)', padding: '28px' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '400px', background: 'var(--card)', borderRadius: '16px', border: '1px solid rgba(239,68,68,0.2)', padding: '28px' }}>
         <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', marginBottom: '8px' }}>Delete your account?</h3>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Nunito Sans, sans-serif' }}>This permanently deletes your account and all data. Cannot be undone.</p>
         {deleteError && <div style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '8px', padding: '9px 12px', marginBottom: '14px', fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif' }}>{deleteError}</div>}
@@ -1055,7 +1056,7 @@ export default function MyProfilePage() {
 
   // ── Guards ────────────────────────────────────────────────────────────────────
 
-  if (loading || !user) return <AuthLoadingScreen />
+  if (loading || !user) return <ProfileSkeleton />
 
   if (!profile) return (
     <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>

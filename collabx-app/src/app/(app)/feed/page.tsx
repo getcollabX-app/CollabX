@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
+import FeedSkeleton from '@/components/FeedSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
@@ -1844,7 +1845,7 @@ export default function FeedPage() {
 
   // ── Auth / loading gates ───────────────────────────────────────────────────
 
-  if (authLoading) return <AuthLoadingScreen />
+  if (authLoading) return <FeedSkeleton />
 
   if (!user) {
     return (
@@ -1911,7 +1912,7 @@ export default function FeedPage() {
     )
   }
 
-  if (feedLoading) return <AuthLoadingScreen />
+  if (feedLoading) return <FeedSkeleton />
 
   if (!hasRoster) {
     return (

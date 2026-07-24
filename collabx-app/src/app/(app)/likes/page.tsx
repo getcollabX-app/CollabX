@@ -596,12 +596,15 @@ export default function LikesPage() {
 
       {/* Match overlay */}
       {showMatchOverlay && (
-        <div style={{
+        <div
+          onClick={() => setShowMatchOverlay(false)}
+          style={{
           position: 'fixed', inset: 0, zIndex: 900,
           background: 'linear-gradient(135deg, #1a0533 0%, #2d1465 50%, #1a0533 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           padding: '24px',
         }}>
+          <div onClick={e => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', maxWidth: '340px' }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: '32px' }}>
             <div style={{ width: '90px', height: '90px', borderRadius: '50%', border: '3px solid #9B5CF6', overflow: 'hidden', flexShrink: 0, zIndex: 2 }}>
               {(myProfile as any)?.avatar_url ? (
@@ -650,6 +653,7 @@ export default function LikesPage() {
             >
               Keep browsing
             </button>
+          </div>
           </div>
         </div>
       )}

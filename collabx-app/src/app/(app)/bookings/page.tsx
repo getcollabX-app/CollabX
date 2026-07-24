@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
@@ -819,7 +819,29 @@ function BookingsContent() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [router])
 
-  if (loading || bookingsStatus === 'loading') return <AuthLoadingScreen />
+  if (loading || bookingsStatus === 'loading') return (
+    <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', flexDirection: 'column', zIndex: 1 }}>
+      <div style={{ height: 52, flexShrink: 0, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', padding: '0 16px' }}>
+        <div className="skeleton" style={{ width: 90, height: 15, borderRadius: 7 }} />
+      </div>
+      <div style={{ display: 'flex', gap: 12, padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+        {[0,1,2].map(i => <div key={i} className="skeleton" style={{ width: 80, height: 30, borderRadius: 20 }} />)}
+      </div>
+      <div style={{ flex: 1, overflow: 'hidden' }}>
+        {[0,1,2,3].map(i => (
+          <div key={i} style={{ margin: '12px 16px', padding: '16px', borderRadius: 14, border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+              <div className="skeleton" style={{ width: 130, height: 14, borderRadius: 7 }} />
+              <div className="skeleton" style={{ width: 60, height: 14, borderRadius: 7 }} />
+            </div>
+            <div className="skeleton" style={{ width: '70%', height: 12, borderRadius: 6, marginBottom: 8 }} />
+            <div className="skeleton" style={{ width: '50%', height: 12, borderRadius: 6 }} />
+          </div>
+        ))}
+      </div>
+      <div style={{ height: 'calc(60px + env(safe-area-inset-bottom))', flexShrink: 0 }} />
+    </div>
+  )
 
   if (isCreator) {
     return (

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 
@@ -117,7 +117,7 @@ export default function SupportPage() {
       )
   }
 
-  if (loading) return <AuthLoadingScreen />
+  if (loading) return <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', zIndex: 1 }} />
   if (!user) { router.push('/signin'); return null }
 
   return (

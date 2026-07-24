@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo, Fragment } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
+import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
@@ -758,7 +759,7 @@ function MessagesPage() {
     setMobileView('list')
   }
 
-  if (loading) return <AuthLoadingScreen />
+  if (loading) return <ChatSkeleton />
 
   const searchBarHeight = 53
   const topBarH = 48

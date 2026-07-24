@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef, useCallback, Suspense, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
+import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import { qt } from '@/lib/queryWithTimeout'
@@ -681,7 +682,7 @@ function MessagesPage() {
     setMobileView('list')
   }
 
-  if (loading) return <AuthLoadingScreen />
+  if (loading) return <ChatSkeleton />
 
   if (fetchError) return (
     <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
