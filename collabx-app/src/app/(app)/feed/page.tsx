@@ -1669,53 +1669,21 @@ export function FeedPage() {
         if (amount <= 0 || !user) return
         pendingTipsRef.current[reel.id] = 0
 
-        try {
-          const [userTokRes, creatorTokRes] = await Promise.all([
-            supabase.from('tokens').upsert({ user_id: user.id, balance: 0, total_earned: 0 } as any, { onConflict: 'user_id', ignoreDuplicates: true }).select('balance').single(),
-            supabase
-              .from('tokens')
-              .select('balance, total_earned')
-              .eq('user_id', reel.creator_id)
-              .maybeSingle(),
-          ])
-          const userBal = Math.max(0, ((userTokRes.data as any)?.balance ?? 0) - amount)
-          const creatorBal = ((creatorTokRes.data as any)?.balance ?? 0) + amount
-          const creatorEarned = ((creatorTokRes.data as any)?.total_earned ?? 0) + amount
-
-          await Promise.all([
-            supabase
-              .from('tokens')
-              .upsert({ user_id: user.id, balance: userBal } as any, { onConflict: 'user_id' })
-              .then(() => {}, () => {}),
-            supabase
-              .from('tokens')
-              .upsert(
-                {
-                  user_id: reel.creator_id,
-                  balance: creatorBal,
-                  total_earned: creatorEarned,
-                } as any,
-                { onConflict: 'user_id' },
-              )
-              .then(() => {}, () => {}),
-            supabase
-              .from('token_transactions')
-              .insert({
-                from_user_id: user.id,
-                to_user_id: reel.creator_id,
-                amount,
-                type: 'tip',
-                reference_id: reel.id,
-                reference_type: 'reel',
-              } as any)
-              .then(() => {}, () => {}),
-          ])
-        } catch {
-          // silent
+        const { error: rpcErr } = await supabase.rpc('transfer_tokens' as any, {
+          p_to_user_id: reel.creator_id,
+          p_amount: amount,
+          p_type: 'tip',
+          p_reference_id: reel.id,
+          p_reference_type: 'reel',
+        })
+        if (rpcErr) {
+          setTokenBalance(b => b + amount)
+          const msg = (rpcErr as any)?.message?.toLowerCase?.() ?? ''
+          showToast(msg.includes('insufficient') ? 'Not enough tokens' : 'Tip failed — try again')
         }
       }, 500)
     },
-    [user, tokenBalance],
+    [user, tokenBalance, showToast],
   )
 
   // ── Save / bookmark reel

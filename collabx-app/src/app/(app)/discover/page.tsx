@@ -491,23 +491,30 @@ export function DiscoverPage() {
       cardRef.current.style.transition = 'transform 0.3s ease, opacity 0.3s ease'
       cardRef.current.style.opacity = '0'
     }
-    await Promise.allSettled([
-      supabase.rpc('increment_token_balance' as any, { p_user_id: user.id, p_amount: -GIFT_TOKENS }),
-      supabase.rpc('increment_token_balance' as any, { p_user_id: creator.profile_id, p_amount: GIFT_TOKENS }),
-      supabase.from('token_transactions' as any).insert({
-        from_user_id: user.id,
-        to_user_id: creator.profile_id,
-        amount: GIFT_TOKENS,
-        type: 'gift',
-        reference_type: 'discover_swipe',
-        reference_id: creator.profile_id,
-      }),
-      supabase.from('swipe_likes' as any).upsert(
-        { swiper_id: user.id, swiped_id: creator.profiles.id, swipe_type: 'up' },
-        { onConflict: 'swiper_id,swiped_id' }
-      ),
-    ])
     setTokenBalance(prev => prev - GIFT_TOKENS)
+    void supabase.from('swipe_likes' as any).upsert(
+      { swiper_id: user.id, swiped_id: creator.profiles.id, swipe_type: 'up' },
+      { onConflict: 'swiper_id,swiped_id' }
+    ).then(() => {}, () => {})
+    const { error: rpcErr } = await supabase.rpc('transfer_tokens' as any, {
+      p_to_user_id: creator.profile_id,
+      p_amount: GIFT_TOKENS,
+      p_type: 'gift',
+      p_reference_type: 'discover_swipe',
+    })
+    if (rpcErr) {
+      setTokenBalance(prev => prev + GIFT_TOKENS)
+      const msg = (rpcErr as any)?.message?.toLowerCase?.() ?? ''
+      showToast(msg.includes('insufficient') ? 'Not enough tokens' : 'Gift failed — try again')
+      if (cardRef.current) {
+        cardRef.current.style.transform = 'none'
+        cardRef.current.style.opacity = '1'
+        cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease'
+      }
+      dragXRef.current = 0
+      dragYRef.current = 0
+      return
+    }
     setGiftCreatorName(creator.profiles.display_name ?? 'Creator')
     setShowGiftOverlay(true)
     setTimeout(() => {
