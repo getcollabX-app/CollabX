@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
   const status = new URL(req.url).searchParams.get('status') ?? 'pending'
   let q = supabaseAdmin
     .from('verifications' as any)
-    .select('id, profile_id, status, selfie_url, platform_handles, created_at')
-    .order('created_at', { ascending: false })
+    .select('id, profile_id, status, selfie_url, x_handle, onlyfans_handle, fansly_handle, chaturbate_handle, submitted_at')
+    .order('submitted_at', { ascending: false })
   q = status === 'pending'
     ? (q as any).eq('status', 'pending')
     : (q as any).in('status', ['approved', 'rejected'])

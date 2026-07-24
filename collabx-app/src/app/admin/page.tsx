@@ -441,7 +441,7 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
                   <Avatar url={p?.avatar_url} name={p?.display_name} size={40} />
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>{p?.display_name ?? 'Unknown'}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Submitted {fmtDate(v.created_at)}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Submitted {fmtDate(v.submitted_at)}</div>
                   </div>
                   <span style={{ padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', background: `${statusColor(v.status)}22`, color: statusColor(v.status), border: `1px solid ${statusColor(v.status)}44`, fontWeight: 500, flexShrink: 0 }}>
                     {v.status}
@@ -454,11 +454,14 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
                   </div>
                 )}
 
-                {v.platform_handles && (
+                {(v.x_handle || v.onlyfans_handle || v.fansly_handle || v.chaturbate_handle) && (
                   <div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '2px' }}>Platform handles</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
-                      {typeof v.platform_handles === 'string' ? v.platform_handles : JSON.stringify(v.platform_handles)}
+                    <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      {v.x_handle && <span>X: {v.x_handle}</span>}
+                      {v.onlyfans_handle && <span>OnlyFans: {v.onlyfans_handle}</span>}
+                      {v.fansly_handle && <span>Fansly: {v.fansly_handle}</span>}
+                      {v.chaturbate_handle && <span>Chaturbate: {v.chaturbate_handle}</span>}
                     </div>
                   </div>
                 )}
