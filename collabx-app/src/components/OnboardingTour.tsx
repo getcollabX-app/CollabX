@@ -733,7 +733,7 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
   const isDiscoverStep = step === 1
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9500, transform: 'translateZ(0)', willChange: 'transform' }}>
       <style>{TOUR_CSS}</style>
 
       {/* Full-screen page replica — no pointer events */}
@@ -779,8 +779,8 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
         </div>
       )}
 
-      {/* Nav row: < on left, > on right — both always visible */}
-      <div style={{ position: 'absolute', bottom: '16px', left: '16px', right: '16px', zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* Nav row: < on left, > on right — lifted above the real app BottomNav */}
+      <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 76px)', left: '16px', right: '16px', zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         {/* < button — always rendered, just dimmed on step 0 */}
         <button
           onClick={retreat}

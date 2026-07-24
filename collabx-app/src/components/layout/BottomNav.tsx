@@ -71,9 +71,6 @@ export default function BottomNav() {
   const [chatDot, setChatDot] = useState(false)
   const [pressedHref, setPressedHref] = useState<string | null>(null)
 
-  useEffect(() => {
-    console.log('[REMOUNT] BottomNav mount t=' + Date.now())
-  }, [])
 
   // Prefetch all nav routes so first tap is as fast as a return tap
   useEffect(() => {
@@ -171,6 +168,8 @@ export default function BottomNav() {
           display: 'flex', alignItems: 'stretch',
           paddingBottom: 'env(safe-area-inset-bottom)',
           transform: 'translateZ(0)',
+          touchAction: 'manipulation',
+          WebkitTapHighlightColor: 'transparent',
         }}
       >
         {NAV_ITEMS.map(({ href, label, icon }) => {

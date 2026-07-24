@@ -22,7 +22,8 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
+import { useAuth } from '@/context/AuthContext'
+import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
@@ -991,7 +992,7 @@ export default function DiscoverPage() {
     })
   ), [creators, currentIndex, isRevealed, isDragging, photoIndex, topTransform, topTransition, topOpacity, commitSwipe, onPointerDown, onPointerMove, onPointerUp, bioExpanded, setBioExpanded])
 
-  if (fetching) return <AuthLoadingScreen />
+  if (fetching) return <DiscoverSkeleton />
 
   if (fetchError) return (
     <div style={{ background: 'var(--bg)', minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
@@ -1338,13 +1339,15 @@ export default function DiscoverPage() {
 
       {/* ── Gift overlay ──────────────────────────────────────────────────── */}
       {showMatchOverlay && (
-        <div style={{
+        <div onClick={() => setShowMatchOverlay(false)} style={{
           position: 'fixed', inset: 0, zIndex: 900,
           background: 'linear-gradient(135deg, #1a0533 0%, #2d1465 50%, #1a0533 100%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           animation: 'giftIn 0.3s ease forwards',
           padding: '24px',
         }}>
+          {/* Tap outside the content to dismiss */}
+          <div onClick={e => e.stopPropagation()} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', maxWidth: '340px' }}>
           {/* Avatars */}
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: '32px' }}>
             <div style={{ width: '90px', height: '90px', borderRadius: '50%', border: '3px solid #9B5CF6', overflow: 'hidden', flexShrink: 0, position: 'relative', zIndex: 2 }}>
@@ -1398,6 +1401,7 @@ export default function DiscoverPage() {
             </button>
             {user && <PushNudge userId={user.id} copy="Get notified when matches message you" dark />}
           </div>
+          </div>{/* stop-propagation wrapper */}
         </div>
       )}
 
