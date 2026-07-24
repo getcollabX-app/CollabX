@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 
-export const ONBOARDING_TOUR_KEY = 'cx_tour_v1_done'
+export const tourKey = (userId: string) => `cx_tour_v1_done_${userId}`
 
 const FOX = '/fox-logo.png'
 

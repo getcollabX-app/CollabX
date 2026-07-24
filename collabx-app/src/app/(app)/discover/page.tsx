@@ -32,7 +32,7 @@ import { UPSWIPE_COST, COIN_PACKAGES } from '@/lib/coins'
 import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
 import VerifiedBadge from '@/components/VerifiedBadge'
-import OnboardingTour, { ONBOARDING_TOUR_KEY } from '@/components/OnboardingTour'
+import OnboardingTour, { tourKey } from '@/components/OnboardingTour'
 
 type CreatorProfile = {
   id: string
@@ -167,8 +167,9 @@ export default function DiscoverPage() {
 
   const [showTour, setShowTour] = useState(false)
   useEffect(() => {
-    try { if (!localStorage.getItem(ONBOARDING_TOUR_KEY)) setShowTour(true) } catch {}
-  }, [])
+    if (!user?.id) return
+    try { if (!localStorage.getItem(tourKey(user.id))) setShowTour(true) } catch {}
+  }, [user?.id])
 
   // Filter state
   const [showFilter, setShowFilter] = useState(false)
@@ -1554,7 +1555,7 @@ export default function DiscoverPage() {
       )}
 
       {/* Onboarding tour — shown once on first visit */}
-      {showTour && <OnboardingTour onDone={() => { try { localStorage.setItem(ONBOARDING_TOUR_KEY, '1') } catch {} setShowTour(false) }} />}
+      {showTour && <OnboardingTour onDone={() => { try { if (user?.id) localStorage.setItem(tourKey(user.id), '1') } catch {} setShowTour(false) }} />}
     </div>
   )
 }
