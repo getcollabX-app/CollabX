@@ -51,16 +51,8 @@ const TOUR_CSS = `
     100% { opacity: 0; }
   }
   @keyframes cxGlow {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(155,111,232,0.7), 0 0 24px rgba(155,111,232,0.4); }
-    50%       { box-shadow: 0 0 0 8px rgba(155,111,232,0), 0 0 40px rgba(155,111,232,0.7); }
-  }
-  @keyframes cxGlowGold {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.7), 0 0 24px rgba(245,158,11,0.4); }
-    50%       { box-shadow: 0 0 0 8px rgba(245,158,11,0), 0 0 40px rgba(245,158,11,0.7); }
-  }
-  @keyframes cxGlowGreen {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.7), 0 0 24px rgba(34,197,94,0.4); }
-    50%       { box-shadow: 0 0 0 8px rgba(34,197,94,0), 0 0 40px rgba(34,197,94,0.7); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.85), 0 0 20px rgba(255,255,255,0.35); }
+    50%       { box-shadow: 0 0 0 10px rgba(255,255,255,0), 0 0 38px rgba(255,255,255,0.6); }
   }
   @keyframes cxSparkle {
     0%, 100% { opacity: 0.2; transform: scale(0.7); }
@@ -119,32 +111,29 @@ function Spotlight({ cfg }: { cfg: SpotConfig }) {
     ? { position: 'absolute', top: t, right: rpx - PAD, width: w + PAD * 2, height: h, border: `2px solid ${color}`, borderRadius: r, animation: 'cxGlow 2s ease-in-out infinite', zIndex: 17, pointerEvents: 'none' }
     : { position: 'absolute', top: t, left: lpx - PAD, width: w + PAD * 2, height: h, border: `2px solid ${color}`, borderRadius: r, animation: 'cxGlow 2s ease-in-out infinite', zIndex: 17, pointerEvents: 'none' }
 
-  // Callout bubble
+  // Callout bubble — solid, clearly visible, not blending into app
+  const BG = '#0d0010'
   const calloutStyle: React.CSSProperties = {
     position: 'absolute',
     zIndex: 18,
-    background: 'rgba(10,0,20,0.92)',
-    backdropFilter: 'blur(12px)',
-    border: `1px solid ${color}44`,
-    borderRadius: '14px',
-    padding: '10px 16px',
-    color: '#fff',
-    fontSize: '13px',
+    background: BG,
+    border: '2px solid rgba(255,255,255,0.88)',
+    borderRadius: '12px',
+    padding: '13px 18px',
+    color: '#ffffff',
+    fontSize: '14px',
     fontFamily: 'Nunito Sans, sans-serif',
-    lineHeight: 1.55,
-    maxWidth: '240px',
+    fontWeight: 500,
+    lineHeight: 1.65,
+    maxWidth: '270px',
     textAlign: cfg.calloutAlign ?? 'center',
     animation: 'cxCallout 0.3s ease-out',
     pointerEvents: 'none',
-    boxShadow: `0 4px 24px rgba(0,0,0,0.5)`,
+    boxShadow: '0 8px 36px rgba(0,0,0,0.7)',
   }
 
-  // Arrow nub
-  const arrowUp = `border-bottom: 8px solid rgba(10,0,20,0.92); border-left: 7px solid transparent; border-right: 7px solid transparent;`
-  const arrowDown = `border-top: 8px solid rgba(10,0,20,0.92); border-left: 7px solid transparent; border-right: 7px solid transparent;`
-
   // Position callout
-  const calloutTop = cfg.calloutPos === 'below' ? b + 14 : t - 14 - 80
+  const calloutTop = cfg.calloutPos === 'below' ? b + 14 : t - 14 - 100
   const calloutRight = isRightAnchored ? Math.max(rpx - 20, 12) : undefined
   const calloutLeft = !isRightAnchored ? Math.max(lpx - 20, 12) : undefined
 
@@ -170,11 +159,15 @@ function Spotlight({ cfg }: { cfg: SpotConfig }) {
       {/* Callout bubble */}
       <div style={{ ...calloutStyle, top: calloutTop, right: calloutRight, left: calloutLeft }}>
         {cfg.callout}
-        {/* Arrow nub */}
+        {/* Arrow nub pointing toward the highlighted element */}
         <div style={{
           position: 'absolute',
-          left: '50%', transform: 'translateX(-50%)',
-          ...(cfg.calloutPos === 'below' ? { top: -8, borderBottom: '8px solid rgba(10,0,20,0.92)', borderLeft: '7px solid transparent', borderRight: '7px solid transparent' } : { bottom: -8, borderTop: '8px solid rgba(10,0,20,0.92)', borderLeft: '7px solid transparent', borderRight: '7px solid transparent' }),
+          left: isRightAnchored ? 'auto' : '50%',
+          right: isRightAnchored ? '20px' : 'auto',
+          transform: isRightAnchored ? 'none' : 'translateX(-50%)',
+          ...(cfg.calloutPos === 'below'
+            ? { top: -9, borderBottom: `9px solid ${BG}`, borderLeft: '8px solid transparent', borderRight: '8px solid transparent' }
+            : { bottom: -9, borderTop: `9px solid ${BG}`, borderLeft: '8px solid transparent', borderRight: '8px solid transparent' }),
           width: 0, height: 0,
         }} />
       </div>
@@ -591,21 +584,21 @@ function FinalPage() {
 
 // ─── Spotlight configs per step/substep ───────────────────────────────────────
 function getSpotlight(step: number, subStep: number): SpotConfig | null {
-  // Step 1: Discover — spotlight the card buttons (X and ✓) so user sees how to swipe
+  // Step 1: Discover — spotlight the action button row
   if (step === 1) return {
-    topPx: 54, heightPx: 58,  // just the action button row near the bottom of card
-    leftPx: 20, widthPx: 248,  // spans the button row area
-    color: '#9B6FE8',
-    callout: 'Tilt the card left to PASS  ·  right to JOIN',
+    topPx: 54, heightPx: 58,
+    leftPx: 20, widthPx: 248,
+    color: '#ffffff',
+    callout: 'Tilt the card left to PASS or right to JOIN — go with your gut, it only takes a second.',
     calloutPos: 'above',
   }
 
-  // Step 2: Likes — spotlight the gold card section
+  // Step 2: Likes — spotlight gold card section (ring is white, cards themselves stay gold)
   if (step === 2) return {
     topPx: 56, heightPx: 320,
     leftPx: 12, widthPx: 284,
-    color: '#f59e0b',
-    callout: '★ Creators who gifted you are always visible — no unlock needed',
+    color: '#ffffff',
+    callout: 'These creators liked you back ✨ The ones with the gold ring gifted you — they always show up first and are never locked behind a paywall.',
     calloutPos: 'below',
   }
 
@@ -614,30 +607,30 @@ function getSpotlight(step: number, subStep: number): SpotConfig | null {
     if (subStep === 0) return {
       topPx: 54, heightPx: 50,
       rightPx: 6, widthPx: 105,
-      color: '#f59e0b',
-      callout: 'Tap COLLAB on any creator to send a booking request',
+      color: '#ffffff',
+      callout: 'See a creator you vibe with? Hit COLLAB — it opens a booking form so you can lock in a date, time, and idea right then.',
       calloutPos: 'below',
     }
-    if (subStep === 1) return null  // popup just appeared, no extra spotlight
-    if (subStep === 2) return {     // spotlight date field inside popup
+    if (subStep === 1) return null
+    if (subStep === 2) return {
       topPx: 316, heightPx: 50,
       leftPx: 12, widthPx: 280,
-      color: '#9B6FE8',
-      callout: 'Pick your date',
+      color: '#ffffff',
+      callout: 'Pick the date you want to meet up. We filled in August 15 — tap to change it to whatever works for you.',
       calloutPos: 'below',
     }
-    if (subStep === 3) return {     // spotlight time fields
+    if (subStep === 3) return {
       topPx: 390, heightPx: 50,
       leftPx: 12, widthPx: 280,
-      color: '#9B6FE8',
-      callout: 'Set your time slot',
+      color: '#ffffff',
+      callout: 'Set your collab window. 2 PM to 4 PM gives you a solid block to create together — adjust it to your schedule.',
       calloutPos: 'below',
     }
-    if (subStep === 4) return {     // spotlight send button
+    if (subStep === 4) return {
       topPx: 580, heightPx: 52,
       leftPx: 12, widthPx: 280,
-      color: '#9B6FE8',
-      callout: 'Write your idea — then hit Send to book them',
+      color: '#ffffff',
+      callout: '"Wanna Collab? 👀" — a short idea is all you need. Hit Send and the request lands in their inbox instantly.',
       calloutPos: 'above',
     }
   }
@@ -647,16 +640,16 @@ function getSpotlight(step: number, subStep: number): SpotConfig | null {
     if (subStep === 0) return {
       topPx: 78, heightPx: 168,
       leftPx: 8, widthPx: 268,
-      color: '#9B6FE8',
-      callout: 'Your booking request lands in the chat as a card they can accept',
+      color: '#ffffff',
+      callout: 'Your request shows up as a booking card in their chat. They can see the date, time, location, and your idea — and accept it right here.',
       calloutPos: 'below',
     }
-    if (subStep === 1) return null  // notification is the spotlight
+    if (subStep === 1) return null
     if (subStep === 2) return {
       topPx: 56, heightPx: 74,
       leftPx: 0, widthPx: 340,
-      color: '#9B6FE8',
-      callout: '"Another Collab??" just accepted — all your chats live here',
+      color: '#ffffff',
+      callout: '🎉 Another Collab?? just accepted your request! Every conversation and booking lives here — manage everything from one place.',
       calloutPos: 'below',
     }
   }
@@ -665,7 +658,7 @@ function getSpotlight(step: number, subStep: number): SpotConfig | null {
 }
 
 function getInstruction(step: number, subStep: number): string {
-  if (step === 3 && subStep === 1) return 'The booking form slides up — fill in your collab details'
+  if (step === 3 && subStep === 1) return 'A booking form slides up. Fill in the details below and send your request directly to the creator.'
   return ''
 }
 
@@ -751,17 +744,17 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
 
       {/* Discover step: floating callout over the animated card */}
       {isDiscoverStep && (
-        <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 18, textAlign: 'center', pointerEvents: 'none', animation: 'cxCallout 0.4s ease-out' }}>
-          <div style={{ background: 'rgba(10,0,20,0.88)', backdropFilter: 'blur(12px)', border: '1px solid rgba(155,111,232,0.35)', borderRadius: '14px', padding: '12px 20px', color: '#fff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, maxWidth: '260px', whiteSpace: 'pre-line' }}>
-            {'Just tilt the card left and right\n⬅️ red = PASS  ·  green = JOIN ➡️'}
+        <div style={{ position: 'absolute', top: '46%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 18, textAlign: 'center', pointerEvents: 'none', animation: 'cxCallout 0.4s ease-out' }}>
+          <div style={{ background: '#0d0010', border: '2px solid rgba(255,255,255,0.88)', borderRadius: '12px', padding: '13px 20px', color: '#ffffff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, lineHeight: 1.65, maxWidth: '270px', whiteSpace: 'pre-line', boxShadow: '0 8px 36px rgba(0,0,0,0.7)' }}>
+            {'Tilt the card left ⬅️ to PASS\nTilt right ➡️ to JOIN\nJust go with your gut — lightning fast.'}
           </div>
         </div>
       )}
 
       {/* Extra instruction pill (e.g. popup just appeared) */}
       {extraInstruction && !spotlight && (
-        <div style={{ position: 'absolute', bottom: '72px', left: '20px', right: '20px', zIndex: 18, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <div style={{ background: 'rgba(10,0,20,0.88)', backdropFilter: 'blur(12px)', border: '1px solid rgba(155,111,232,0.25)', borderRadius: '12px', padding: '10px 18px', color: '#fff', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.5, textAlign: 'center', maxWidth: '280px', animation: 'cxCallout 0.3s ease-out' }}>
+        <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 148px)', left: '20px', right: '20px', zIndex: 18, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+          <div style={{ background: '#0d0010', border: '2px solid rgba(255,255,255,0.88)', borderRadius: '12px', padding: '13px 18px', color: '#ffffff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, lineHeight: 1.65, textAlign: 'center', maxWidth: '280px', animation: 'cxCallout 0.3s ease-out', boxShadow: '0 8px 36px rgba(0,0,0,0.7)' }}>
             {extraInstruction}
           </div>
         </div>
