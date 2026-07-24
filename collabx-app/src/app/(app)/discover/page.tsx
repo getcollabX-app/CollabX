@@ -1554,7 +1554,7 @@ export default function DiscoverPage() {
       )}
 
       {/* Onboarding tour — shown once on first visit */}
-      {showTour && <OnboardingTour onDone={() => setShowTour(false)} />}
+      {showTour && <OnboardingTour onDone={() => { try { localStorage.setItem(ONBOARDING_TOUR_KEY, '1') } catch {} setShowTour(false) }} />}
     </div>
   )
 }
