@@ -73,6 +73,19 @@ try {
   }
   setVh();
 
+  // iOS PWA: env(safe-area-inset-bottom) resolves to 0 on frame 1, then jumps
+  // to the real value on frame 2. Hide the root until SAB has settled, then
+  // fade in so the first visible frame is always the settled layout.
+  if (window.navigator.standalone) {
+    document.documentElement.style.opacity = '0';
+    requestAnimationFrame(function() {
+      requestAnimationFrame(function() {
+        document.documentElement.style.transition = 'opacity 180ms ease';
+        document.documentElement.style.opacity = '1';
+      });
+    });
+  }
+
   function doReload() {
     try {
       if (sessionStorage.getItem(GUARD)) return;
