@@ -161,48 +161,70 @@ function LikesVisual() {
   )
 }
 
-// ── 3. Feed ───────────────────────────────────────────────────────────────────
+// ── 3. Feed (full-screen vertical Reels) ─────────────────────────────────────
 function FeedVisual() {
   return (
     <PhoneFrame>
-      {/* Header */}
-      <div style={{ padding: '3px 10px 3px', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '9px', fontFamily: 'Georgia, serif', fontStyle: 'italic', color: '#fff' }}>Feed</span>
-        <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
-      </div>
-      {/* Stories row */}
-      <div style={{ display: 'flex', gap: '8px', padding: '5px 8px 5px', overflowX: 'hidden', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-        {[['A','#9B5CF6,#6d28d9',true], ['B','rgba(255,255,255,0.1),rgba(255,255,255,0.06)',false], ['C','rgba(255,255,255,0.1),rgba(255,255,255,0.06)',false], ['D','rgba(255,255,255,0.1),rgba(255,255,255,0.06)',false]].map(([l, g, active], i) => (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-            <div style={{ width: '26px', height: '26px', borderRadius: '50%', background: `linear-gradient(135deg, ${g})`, border: `1.5px solid ${active ? '#9B5CF6' : 'rgba(255,255,255,0.1)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontSize: '8px', color: '#fff', fontFamily: 'sans-serif', fontWeight: 700 }}>{l}</span>
-            </div>
-            <span style={{ fontSize: '5px', color: 'rgba(255,255,255,0.3)', fontFamily: 'sans-serif' }}>story</span>
-          </div>
-        ))}
-      </div>
-      {/* Posts */}
-      {[{name:'Aria M.', grad:'#2a1040,#0d0720', likes:'142', cmts:'18'}, {name:'Nova K.', grad:'#0d2040,#051525', likes:'87', cmts:'9'}].map((post, i) => (
-        <div key={i} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 8px 2px' }}>
-            <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: `linear-gradient(135deg, ${post.grad})`, border: '1px solid rgba(255,255,255,0.15)', flexShrink: 0 }} />
-            <span style={{ fontSize: '6.5px', color: 'rgba(255,255,255,0.65)', fontFamily: 'sans-serif', fontWeight: 600 }}>{post.name}</span>
-          </div>
-          <div style={{ margin: '0 6px 3px', height: '62px', borderRadius: '7px', background: `linear-gradient(135deg, ${post.grad})`, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div style={{ width: 0, height: 0, borderTop: '5px solid transparent', borderBottom: '5px solid transparent', borderLeft: '9px solid rgba(255,255,255,0.55)', marginLeft: '2px' }} />
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 8px 4px' }}>
-            {[['♥', post.likes], ['💬', post.cmts], ['↗', '']].map(([ic, count], j) => (
-              <div key={j} style={{ display: 'flex', alignItems: 'center', gap: '2.5px' }}>
-                <span style={{ fontSize: '9px', opacity: 0.45 }}>{ic}</span>
-                {count && <span style={{ fontSize: '5px', color: 'rgba(255,255,255,0.3)', fontFamily: 'sans-serif' }}>{count}</span>}
-              </div>
-            ))}
+      {/* Full-bleed video fill — the reel takes the whole screen */}
+      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(160deg, #1a0d38 0%, #0d0520 50%, #060210 100%)' }}>
+        {/* Subtle video texture lines */}
+        <div style={{ position: 'absolute', inset: 0, opacity: 0.07, backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.6) 0px, rgba(255,255,255,0.6) 1px, transparent 1px, transparent 18px)' }} />
+
+        {/* Centred play icon */}
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 0, height: 0, borderTop: '6px solid transparent', borderBottom: '6px solid transparent', borderLeft: '11px solid rgba(255,255,255,0.6)', marginLeft: '2px' }} />
           </div>
         </div>
-      ))}
+
+        {/* Right-side action column (like TikTok / IG Reels) */}
+        <div style={{ position: 'absolute', right: '7px', bottom: '52px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+          {/* Avatar */}
+          <div style={{ position: 'relative', marginBottom: '2px' }}>
+            <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: 'linear-gradient(135deg, #9B5CF6, #6d28d9)', border: '1.5px solid #fff' }} />
+            <div style={{ position: 'absolute', bottom: '-4px', left: '50%', transform: 'translateX(-50%)', width: '10px', height: '10px', borderRadius: '50%', background: '#9B5CF6', border: '1px solid #0a0712', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span style={{ fontSize: '6px', color: '#fff', lineHeight: 1 }}>+</span>
+            </div>
+          </div>
+          {/* Heart */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+            <span style={{ fontSize: '16px', filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>♥</span>
+            <span style={{ fontSize: '5.5px', color: 'rgba(255,255,255,0.55)', fontFamily: 'sans-serif', fontWeight: 600 }}>142</span>
+          </div>
+          {/* Comment */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" strokeLinecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span style={{ fontSize: '5.5px', color: 'rgba(255,255,255,0.55)', fontFamily: 'sans-serif', fontWeight: 600 }}>18</span>
+          </div>
+          {/* Share */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span style={{ fontSize: '5.5px', color: 'rgba(255,255,255,0.55)', fontFamily: 'sans-serif', fontWeight: 600 }}>Share</span>
+          </div>
+        </div>
+
+        {/* Bottom creator info + caption */}
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: '46px', padding: '0 8px 10px', background: 'linear-gradient(0deg, rgba(0,0,0,0.75) 0%, transparent 100%)', paddingTop: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+            <span style={{ fontSize: '7.5px', color: '#fff', fontFamily: 'sans-serif', fontWeight: 700 }}>@aria.creates</span>
+            <div style={{ background: 'rgba(155,92,246,0.4)', borderRadius: '3px', padding: '1px 4px' }}>
+              <span style={{ fontSize: '4.5px', color: '#c4b5fd', fontFamily: 'sans-serif', fontWeight: 700 }}>✓ VERIFIED</span>
+            </div>
+          </div>
+          <span style={{ fontSize: '6px', color: 'rgba(255,255,255,0.6)', fontFamily: 'sans-serif', lineHeight: 1.4 }}>Behind the scenes from today's shoot ✨</span>
+          {/* Progress bar */}
+          <div style={{ marginTop: '6px', height: '2px', background: 'rgba(255,255,255,0.2)', borderRadius: '1px', overflow: 'hidden' }}>
+            <div style={{ width: '38%', height: '100%', background: '#fff', borderRadius: '1px' }} />
+          </div>
+        </div>
+
+        {/* Scroll hint dots on right edge */}
+        <div style={{ position: 'absolute', right: '2px', top: '50%', transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          {[1,0,0].map((active, i) => (
+            <div key={i} style={{ width: '2px', height: active ? '10px' : '4px', borderRadius: '1px', background: active ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.18)' }} />
+          ))}
+        </div>
+      </div>
     </PhoneFrame>
   )
 }
@@ -330,7 +352,7 @@ const STEPS = [
   {
     tag: 'Feed',
     title: 'Exclusive Content',
-    desc: 'Watch reels and stories from creators you follow. React, comment, or slide into their DMs directly from any post.',
+    desc: 'Scroll through full-screen reels from creators you follow. Like, comment, share, or tap their name to open their profile.',
     accent: '#60a5fa',
     Visual: FeedVisual,
   },
