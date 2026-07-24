@@ -1066,7 +1066,7 @@ function UploadPanel({
 
 // ── Main Feed Page ─────────────────────────────────────────────────────────────
 
-export default function FeedPage() {
+export function FeedPage() {
   const router = useRouter()
   const { user, profile, loading: authLoading } = useAuth()
   const isCreator =
@@ -2782,3 +2782,5 @@ export default function FeedPage() {
     </>
   )
 }
+
+export default function Page() { return null }

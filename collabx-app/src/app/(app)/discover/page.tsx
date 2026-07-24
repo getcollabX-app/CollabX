@@ -138,7 +138,7 @@ function PhotoLayer({ creator, photoUrl, isTop }: { creator: Creator; photoUrl?:
 
 const TEMP_DISABLE_SEEN_FILTER = true
 
-export default function DiscoverPage() {
+export function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
   const router = useRouter()
 
@@ -1563,3 +1563,5 @@ export default function DiscoverPage() {
     </div>
   )
 }
+
+export default function Page() { return null }

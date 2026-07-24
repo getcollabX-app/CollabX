@@ -46,7 +46,7 @@ const ChevronLeft = () => (
   </svg>
 )
 
-export default function LikesPage() {
+export function LikesPage() {
   const { user, profile: myProfile } = useAuth()
   const router = useRouter()
 
@@ -778,3 +778,5 @@ function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: Like
     </div>
   )
 }
+
+export default function Page() { return null }

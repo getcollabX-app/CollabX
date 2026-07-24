@@ -234,7 +234,7 @@ function SavedReelsGrid({ userId }: { userId: string }) {
 
 type ContentTab = 'reels' | 'cards' | 'saved'
 
-export default function MyProfilePage() {
+export function MyProfilePage() {
   const { user, profile, loading, refreshProfile, signOut } = useAuth()
   const router = useRouter()
 
@@ -2188,3 +2188,5 @@ function StoryCreatorPanel({
     </div>
   )
 }
+
+export default function Page() { return null }

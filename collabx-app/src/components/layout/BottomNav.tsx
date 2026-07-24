@@ -165,7 +165,7 @@ export default function BottomNav() {
           height: 'calc(60px + env(safe-area-inset-bottom))',
           background: 'var(--bg)',
           borderTop: '1px solid var(--border)',
-          display: 'flex', alignItems: 'stretch',
+          display: 'flex', alignItems: 'flex-start',
           paddingBottom: 'env(safe-area-inset-bottom)',
           transform: 'translateZ(0)',
           touchAction: 'manipulation',
@@ -184,6 +184,7 @@ export default function BottomNav() {
                 onPointerDown={(e) => { e.preventDefault(); setShowPrompt(true) }}
                 style={{
                   flex: 1,
+                  height: '60px',
                   display: 'flex', flexDirection: 'column',
                   alignItems: 'center', justifyContent: 'center',
                   gap: '3px',
@@ -211,6 +212,7 @@ export default function BottomNav() {
               onPointerDown={(e) => { e.preventDefault(); handlePress(href) }}
               style={{
                 flex: 1,
+                height: '60px',
                 display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
                 gap: '3px',
