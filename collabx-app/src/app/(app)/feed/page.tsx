@@ -1506,29 +1506,41 @@ export default function FeedPage() {
     return () => handle.unregister()
   }, [user?.id])
 
-  // ── HLS.js setup — before IntersectionObserver so src is ready when autoplay fires
+  // ── Set up a single video by index (idempotent, ref-based) ───────────────────
+  const setupVideoAtIdx = useCallback((idx: number) => {
+    const reel = reelsRef.current[idx]
+    const video = videoRefs.current[idx]
+    if (!reel || !video || !reel.video_url) return
+    // Skip if already wired up
+    if (hlsInstancesRef.current[idx] || video.src) return
+    if (Hls.isSupported() && reel.video_url.includes('.m3u8')) {
+      const hls = new Hls()
+      hlsInstancesRef.current[idx] = hls
+      hls.loadSource(reel.video_url)
+      hls.attachMedia(video)
+    } else {
+      video.src = reel.video_url
+    }
+    video.playbackRate = reel.speed ?? 1
+    video.volume = reel.original_volume ?? 1
+  }, [])
+
+  // ── HLS.js setup — only initialise current ± 1 window, load rest on scroll
   useEffect(() => {
+    // Tear down stale instances from a previous reels batch
     hlsInstancesRef.current.forEach(h => h?.destroy())
     hlsInstancesRef.current = []
-    reels.forEach((reel, idx) => {
-      const video = videoRefs.current[idx]
-      if (!video || !reel.video_url) return
-      if (Hls.isSupported() && reel.video_url.includes('.m3u8')) {
-        const hls = new Hls({ enableWorker: false })
-        hlsInstancesRef.current[idx] = hls
-        hls.loadSource(reel.video_url)
-        hls.attachMedia(video)
-      } else {
-        video.src = reel.video_url
-      }
-      video.playbackRate = reel.speed ?? 1
-      video.volume = reel.original_volume ?? 1
-    })
+    videoRefs.current.forEach(v => { if (v && v.src) { v.pause(); v.removeAttribute('src'); v.load() } })
+    // Initialise the first visible window only
+    const cur = currentIdxRef.current
+    for (let i = Math.max(0, cur - 1); i <= Math.min(reels.length - 1, cur + 2); i++) {
+      setupVideoAtIdx(i)
+    }
     return () => {
       hlsInstancesRef.current.forEach(h => h?.destroy())
       hlsInstancesRef.current = []
     }
-  }, [reels])
+  }, [reels, setupVideoAtIdx])
 
   // ── IntersectionObserver: autoplay visible video + track seen
   useEffect(() => {
@@ -1587,12 +1599,16 @@ export default function FeedPage() {
 
   const currentIdxRef = useRef(0)
 
-  // ── Scroll → load more (stable — uses only refs)
+  // ── Scroll → lazy-load adjacent videos + load more pages
   const handleScroll = useCallback(() => {
     const el = containerRef.current
     if (!el) return
     const idx = Math.round(el.scrollTop / window.innerHeight)
     currentIdxRef.current = idx
+    // Initialise the window around the new position
+    for (let i = Math.max(0, idx - 1); i <= Math.min(reelsLengthRef.current - 1, idx + 2); i++) {
+      setupVideoAtIdx(i)
+    }
     if (
       !isFetchingRef.current &&
       hasMoreRef.current &&
@@ -1603,7 +1619,7 @@ export default function FeedPage() {
       setLoadingMore(true)
       void fetchReels(rosterIdsRef.current, reelsLengthRef.current)
     }
-  }, [fetchReels])
+  }, [fetchReels, setupVideoAtIdx])
 
   // ── Like toggle
   const handleLike = useCallback(
@@ -2095,7 +2111,7 @@ export default function FeedPage() {
                   poster={reel.thumbnail_url ?? undefined}
                   loop
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   style={{
                     position: 'absolute',
                     inset: 0,
