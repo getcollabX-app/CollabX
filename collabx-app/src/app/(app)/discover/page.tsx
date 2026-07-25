@@ -48,9 +48,8 @@ type CreatorProfile = {
   cx_verified: boolean | null
   discovery_card_urls: string[] | null
   gender?: string | null
-  date_of_birth?: string | null
-  latitude?: number | null
-  longitude?: number | null
+  age?: number | null
+  distance_miles?: number | null
 }
 
 type Creator = {
@@ -80,23 +79,36 @@ function Toast({ message }: { message: string }) {
   )
 }
 
-// ─── Distance / age helpers ───────────────────────────────────────────────────
+// ─── RPC row → Creator mapper ────────────────────────────────────────────────
 
-function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 3958.8
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLon = (lon2 - lon1) * Math.PI / 180
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function calculateAge(dob: string | null): number | null {
-  if (!dob) return null
-  const [y, m, d] = dob.split('-').map(Number)
-  const today = new Date()
-  let age = today.getFullYear() - y
-  if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--
-  return age
+function rpcRowToCreator(row: any): Creator {
+  const c: any = {
+    id: row.id,
+    profile_id: row.profile_id,
+    content_type: row.content_type ?? null,
+    categories: row.categories ?? null,
+    rating: row.rating ?? null,
+    roster_price: row.roster_price ?? null,
+    roster_perks: row.roster_perks ?? null,
+    is_boosted: row.is_boosted ?? false,
+    profiles: {
+      id: row.profile_id,
+      display_name: row.display_name ?? null,
+      city: row.city ?? null,
+      bio: row.bio ?? null,
+      avatar_url: row.avatar_url ?? null,
+      base_rate: row.base_rate ?? null,
+      rates: row.rates ?? null,
+      subscription_price: row.subscription_price ?? null,
+      available_now: row.available_now ?? null,
+      cx_verified: row.cx_verified ?? null,
+      discovery_card_urls: row.discovery_card_urls ?? null,
+      gender: row.gender ?? null,
+      age: row.age ?? null,
+      distance_miles: row.distance_miles ?? null,
+    },
+  }
+  return c as Creator
 }
 
 // ─── Photo layer (card background) ───────────────────────────────────────────
@@ -238,6 +250,7 @@ export default function DiscoverPage() {
   const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>(cacheKey, async () => {
     // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
+    let likerIds: string[] = []
     let mySwipedIds = new Set<string>()
     if (user) {
       const [likersResult, mySwipesResult] = await Promise.all([
@@ -249,19 +262,10 @@ export default function DiscoverPage() {
         mySwipedIdsRef.current = mySwipedIds
       }
       const likersData = likersResult.data
-      if (likersData && (likersData as any[]).length > 0) {
-        const likerIds = (likersData as any[])
-          .map((r: any) => r.swiper_id)
-          .filter((id: string) => !mySwipedIds.has(id))
-        if (likerIds.length > 0) {
-          const { data: likerListings } = await supabase
-            .from('creator_listings')
-            .select('id, profile_id, categories, roster_price, roster_perks, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
-            .eq('visible', true)
-            .in('profile_id', likerIds)
-          if (likerListings) likerCreators = likerListings as unknown as Creator[]
-        }
-      }
+      // likerIds populated here; likerCreators will be extracted from main deck after RPC
+      likerIds = (likersData && (likersData as any[]).length > 0)
+        ? (likersData as any[]).map((r: any) => r.swiper_id).filter((id: string) => !mySwipedIds.has(id))
+        : []
     }
     const injectLikers = (deck: Creator[]): Creator[] => {
       if (likerCreators.length === 0 || deck.length < 3) return deck
@@ -283,16 +287,21 @@ export default function DiscoverPage() {
       return result
     }
 
-    // Direct query — always use this path to guarantee discovery_card_urls is returned
+    // Deck via SECURITY DEFINER RPC — returns computed age/distance, no raw PII
     let fallbackData: any = null
     let fallbackErr: any = null
     try {
-      const fallbackResult: any = await qt(supabase
-        .from('creator_listings')
-        .select('id, profile_id, categories, roster_price, roster_perks, is_boosted, boost_expires_at, created_at, profiles!inner(id, display_name, avatar_url, bio, city, base_rate, rates, subscription_price, available_now, discovery_card_urls, cx_verified, gender, date_of_birth, latitude, longitude)')
-        .eq('visible', true)
-        .order('is_boosted', { ascending: false })
-        .order('created_at', { ascending: false }), 3000, 'discover.creators')
+      const fallbackResult: any = await qt(
+        (supabase as any).rpc('discover_creators', {
+          p_viewer_lat: null,
+          p_viewer_lng: null,
+          p_gender: null,
+          p_age_min: 18,
+          p_age_max: 120,
+          p_max_distance_mi: null,
+        }),
+        3000, 'discover.creators'
+      )
       fallbackData = fallbackResult.data
       fallbackErr = fallbackResult.error
     } catch {
@@ -302,7 +311,15 @@ export default function DiscoverPage() {
     }
 
     if (fallbackErr) return null
-    const fallbackFiltered = (fallbackData ?? []).filter((c: any) => c.profile_id !== user?.id) as unknown as Creator[]
+    const mapped = ((fallbackData ?? []) as any[]).map(rpcRowToCreator)
+    const fallbackFiltered = mapped.filter((c) => c.profile_id !== user?.id)
+
+    // Build liker creators from main deck (avoids separate query and strips PII)
+    if (likerIds.length > 0) {
+      const likerIdSet = new Set(likerIds)
+      likerCreators = fallbackFiltered.filter(c => likerIdSet.has(c.profile_id))
+    }
+
     const fallbackFinal = fallbackFiltered.filter(c =>
       !rosterIds.has(c.profile_id) &&
       !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
@@ -311,8 +328,8 @@ export default function DiscoverPage() {
     )
 
     // Boosted creators stay first; shuffle the rest for variety across sessions
-    const boosted = fallbackFinal.filter((c: any) => c.is_boosted)
-    const rest = fallbackFinal.filter((c: any) => !c.is_boosted)
+    const boosted = fallbackFinal.filter((c: any) => (c as any).is_boosted)
+    const rest = fallbackFinal.filter((c: any) => !(c as any).is_boosted)
     for (let i = rest.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[rest[i], rest[j]] = [rest[j], rest[i]]
@@ -374,41 +391,40 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     if (!user) return
-    supabase.from('profiles').select('latitude, longitude').eq('id', user.id).maybeSingle()
+    supabase.from('my_profile_private').select('latitude, longitude').maybeSingle()
       .then(({ data }) => {
         if ((data as any)?.latitude) setUserLat((data as any).latitude)
         if ((data as any)?.longitude) setUserLng((data as any).longitude)
       }, () => {})
   }, [user])
 
-  const applyFilters = useCallback((raw: Creator[]) => {
-    let filtered = raw
-    if (filterGender) {
-      filtered = filtered.filter(c => (c.profiles as any).gender === filterGender)
-    }
-    if (filterAgeMin !== 18 || filterAgeMax !== 60) {
-      filtered = filtered.filter(c => {
-        const age = calculateAge((c.profiles as any).date_of_birth ?? null)
-        if (age === null) return true
-        return age >= filterAgeMin && age <= filterAgeMax
-      })
-    }
-    if (filterDistanceMiles > 0 && userLat !== null && userLng !== null) {
-      filtered = filtered.filter(c => {
-        const clat = (c.profiles as any).latitude
-        const clng = (c.profiles as any).longitude
-        if (clat == null || clng == null) return true
-        return haversineDistance(userLat, userLng, clat, clng) <= filterDistanceMiles
-      })
-    }
+  const applyFilters = useCallback(async () => {
+    const { data, error } = await (supabase as any).rpc('discover_creators', {
+      p_viewer_lat: userLat,
+      p_viewer_lng: userLng,
+      p_gender: filterGender || null,
+      p_age_min: filterAgeMin,
+      p_age_max: filterAgeMax,
+      p_max_distance_mi: filterDistanceMiles > 0 ? filterDistanceMiles : null,
+    })
+    if (error) return
+    const filtered = ((data ?? []) as any[])
+      .map(rpcRowToCreator)
+      .filter(c =>
+        c.profile_id !== user?.id &&
+        !rosterIds.has(c.profile_id) &&
+        !(!TEMP_DISABLE_SEEN_FILTER && seenIdsRef.current.has(c.profile_id)) &&
+        !blockedIdsRef.current.has(c.profile_id) &&
+        !mySwipedIdsRef.current.has(c.profile_id)
+      )
     setCreators(filtered)
     setCurrentIndex(0)
-  }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng])
+  }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng, user?.id, rosterIds])
 
   useEffect(() => {
     if (!user) return
-    supabase.from('profiles').select('token_balance').eq('id', user.id).maybeSingle()
-      .then(({ data }) => { if (data) setTokenBalance((data as any).token_balance ?? 0) }, () => {})
+    supabase.from('tokens').select('balance').eq('user_id', user.id).maybeSingle()
+      .then(({ data }) => { if (data) setTokenBalance((data as any).balance ?? 0) }, () => {})
   }, [user])
 
   useEffect(() => {
@@ -1333,7 +1349,7 @@ export default function DiscoverPage() {
             </div>
 
             <button
-              onClick={() => { applyFilters(rawCreatorsRef.current); setShowFilter(false) }}
+              onClick={async () => { await applyFilters(); setShowFilter(false) }}
               style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#9B5CF6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '15px', cursor: 'pointer' }}
             >
               Apply Filters

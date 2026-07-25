@@ -23,10 +23,8 @@ interface CreatorProfile {
   cx_verified: boolean | null
   city: string | null
   location: string | null
-  card_show_age: boolean | null
   card_show_bio: boolean | null
   card_show_height: boolean | null
-  date_of_birth: string | null
   height_cm: number | null
   discovery_card_urls: string[] | null
   available_now: boolean | null
@@ -71,15 +69,6 @@ function cmToFtIn(cm: number): string {
   const ft = Math.floor(totalInches / 12)
   const inches = totalInches % 12
   return `${ft}'${inches}"`
-}
-
-function getAge(dob: string): number {
-  const birth = new Date(dob)
-  const today = new Date()
-  let age = today.getFullYear() - birth.getFullYear()
-  const m = today.getMonth() - birth.getMonth()
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
-  return age
 }
 
 function isVideoUrl(url: string): boolean {
@@ -207,7 +196,7 @@ function PublicProfilePage() {
       followingRes,
       taggedTagsRes,
     ] = await Promise.all([
-      qt(supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_age, card_show_bio, card_show_height, date_of_birth, height_cm, available_now').eq('id', profileId).single(), 3000, 'profile.profile'),
+      qt(supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_bio, card_show_height, height_cm, available_now').eq('id', profileId).single(), 3000, 'profile.profile'),
       qt(supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(), 3000, 'profile.listing'),
       qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(), 3000, 'profile.tokens'),
       qt<any>((supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 3000, 'profile.stories'),
@@ -433,12 +422,10 @@ function PublicProfilePage() {
             {creator.cx_verified && <VerifiedBadge />}
           </div>
 
-          {/* Age + height */}
-          {((creator.card_show_age && creator.date_of_birth) || (creator.card_show_height && creator.height_cm)) && (
+          {/* Height */}
+          {creator.card_show_height && creator.height_cm && (
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
-              {creator.card_show_age && creator.date_of_birth ? getAge(creator.date_of_birth) : ''}
-              {creator.card_show_age && creator.date_of_birth && creator.card_show_height && creator.height_cm ? ' · ' : ''}
-              {creator.card_show_height && creator.height_cm ? cmToFtIn(creator.height_cm) : ''}
+              {cmToFtIn(creator.height_cm)}
             </p>
           )}
 

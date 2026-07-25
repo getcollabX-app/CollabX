@@ -92,14 +92,15 @@ export default function EditInfoPage() {
     if (!user) return
     setFetching(true)
     try {
-      const [{ data: pd }, { data: ld }] = await Promise.all([
-        qt(supabase.from('profiles').select('display_name, bio, phone, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 3000, 'edit.profile'),
+      const [{ data: pd }, { data: ld }, { data: pvt }] = await Promise.all([
+        qt(supabase.from('profiles').select('display_name, bio, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 3000, 'edit.profile'),
         qt(supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(), 3000, 'edit.listing'),
+        qt(supabase.from('my_profile_private').select('phone').maybeSingle(), 3000, 'edit.private'),
       ])
       if (pd) {
         setDisplayName((pd as any).display_name ?? '')
         setBio((pd as any).bio ?? '')
-        setPhone((pd as any).phone ?? '')
+        setPhone((pvt as any)?.phone ?? '')
         setCity((pd as any).city ?? '')
         setStateRegion((pd as any).state ?? '')
         if ((pd as any).height_cm) {

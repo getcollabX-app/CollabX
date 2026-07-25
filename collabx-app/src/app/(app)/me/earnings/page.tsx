@@ -102,7 +102,7 @@ export default function EarningsPage() {
 
   useEffect(() => {
     if (!user) return
-    qt(supabase.from('profiles').select('payout_method').eq('id', user.id).single(), 3000, 'earnings.payout').then(({ data }) => {
+    qt(supabase.from('my_profile_private').select('payout_method').maybeSingle(), 3000, 'earnings.payout').then(({ data }) => {
       if ((data as any)?.payout_method) {
         const pm = (data as any).payout_method as PayoutData
         setPayoutData(pm)
