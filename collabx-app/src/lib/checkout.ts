@@ -9,7 +9,7 @@ export async function startCheckout({
   returnPath,
   userId,
 }: {
-  type: 'booking' | 'boost_credits' | 'content_access'
+  type: 'booking' | 'boost_credits'
   referenceId: string
   amountCents: number
   quantity?: number
