@@ -323,7 +323,11 @@ function UsersTab({ showToast }: { showToast: (m: string) => void }) {
   useEffect(() => { loadUsers(0) }, [loadUsers])
 
   const toggleSuspend = async (userId: string, cur: boolean) => {
-    await (supabase.from('profiles').update({ suspended: !cur } as any).eq('id', userId))
+    const res = await adminFetch('/api/admin/users/suspend', {
+      method: 'POST',
+      body: JSON.stringify({ profile_id: userId, suspended: !cur }),
+    })
+    if (!res.ok) { showToast('Action failed'); return }
     setUsers(prev => prev.map((u: any) => u.id === userId ? { ...u, suspended: !cur } : u))
     showToast(!cur ? 'User suspended' : 'User unsuspended')
   }
