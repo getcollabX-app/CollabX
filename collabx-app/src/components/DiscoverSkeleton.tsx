@@ -2,16 +2,23 @@
 
 export default function DiscoverSkeleton() {
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', flexDirection: 'column', zIndex: 1 }}>
-      {/* Top bar */}
-      <div style={{ height: '52px', flexShrink: 0, borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px' }}>
+    <div style={{ height: '100%', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+      {/* Top bar — mirrors the real discover-container */}
+      <div className="discover-container" style={{
+        position: 'fixed', top: 0, left: 0, right: 0, height: '52px', zIndex: 50,
+        background: 'var(--bg)', borderBottom: '1px solid var(--border)',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px',
+      }}>
         <div className="skeleton" style={{ width: 28, height: 28, borderRadius: '50%' }} />
         <div className="skeleton" style={{ width: 80, height: 16, borderRadius: 8 }} />
         <div className="skeleton" style={{ width: 28, height: 28, borderRadius: '50%' }} />
       </div>
 
-      {/* Card area */}
-      <div style={{ flex: 1, margin: '10px 20px', position: 'relative', minHeight: 0 }}>
+      {/* Spacer matching the fixed top bar */}
+      <div style={{ height: 52, flexShrink: 0 }} />
+
+      {/* Card area — same margins as real discover card area */}
+      <div style={{ flex: 1, margin: '8px 8px 0', position: 'relative', minHeight: 0 }}>
         {/* Back card 2 */}
         <div className="skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 20, transform: 'scale(0.92) translateY(16px)', opacity: 0.4 }} />
         {/* Back card 1 */}
@@ -30,9 +37,6 @@ export default function DiscoverSkeleton() {
           </div>
         </div>
       </div>
-
-      {/* Nav spacer */}
-      <div style={{ height: 'calc(60px + env(safe-area-inset-bottom))', flexShrink: 0 }} />
     </div>
   )
 }
