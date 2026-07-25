@@ -1442,7 +1442,7 @@ function MessagesPage() {
   )
 }
 
-export function ChatPageWrapper() {
+export default function ChatPageWrapper() {
   return (
     <Suspense>
       <MessagesPage />
@@ -1450,4 +1450,3 @@ export function ChatPageWrapper() {
   )
 }
 
-export default function Page() { return null }
