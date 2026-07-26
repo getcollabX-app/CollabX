@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, rebuildClient } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
 
@@ -289,9 +289,82 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Background-return reload is handled by the synchronous <head> script in
-  // layout.tsx — registering it here (inside useEffect) would miss the event
-  // because useEffect runs after React hydration, which is too late.
+  // Resume-recovery: rebuild the Supabase client on background-return without
+  // reloading. Triggers: visibility gap >5s, heartbeat gap >20s, process-kill
+  // >60s. Falls back to reload (with GUARD) only if getSession fails post-rebuild.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const HIDDEN_KEY = 'cx_hidden_at'
+    const GUARD = 'cx_pg_guard'
+    let lastTick = Date.now()
+    let recovering = false
+
+    // Process-kill (app killed >60s ago): cold start already re-initialised
+    // everything — just clear the stale key so the next visibility check isn't
+    // confused by an old timestamp.
+    try {
+      const lastHidden = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10)
+      if (lastHidden && Date.now() - lastHidden > 60000) {
+        localStorage.removeItem(HIDDEN_KEY)
+      }
+    } catch {}
+
+    async function handleResume() {
+      if (recovering || intentionalSignOutRef.current) return
+      recovering = true
+      console.log('[RESUME] recover-in-place t=' + Date.now())
+      try {
+        // Swap to a fresh Supabase client. The Proxy re-routes all new queries
+        // immediately; in-flight REST on the old client completes normally.
+        rebuildClient()
+        // Re-subscribe auth on the new client. Fires INITIAL_SESSION →
+        // handleAuthChange which re-validates user/session/profile via the
+        // cache path so the UI never blanks during recovery.
+        subscribeToAuthRef.current()
+        // Health check: if getSession fails on the new client, fall back to reload.
+        const { error } = await supabase.auth.getSession()
+        if (error) throw error
+      } catch {
+        console.warn('[RESUME] client recovery failed — reloading')
+        try {
+          if (!sessionStorage.getItem(GUARD)) {
+            sessionStorage.setItem(GUARD, '1')
+            window.location.reload()
+          }
+        } catch { window.location.reload() }
+      } finally {
+        recovering = false
+      }
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        try {
+          const hiddenAt = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10)
+          if (hiddenAt) {
+            const gap = Date.now() - hiddenAt
+            localStorage.removeItem(HIDDEN_KEY)
+            if (gap > 5000) handleResume()
+          }
+        } catch {}
+      } else {
+        try { localStorage.setItem(HIDDEN_KEY, String(Date.now())) } catch {}
+      }
+    }
+
+    const hbInterval = setInterval(() => {
+      const now = Date.now()
+      const gap = now - lastTick
+      lastTick = now
+      if (gap > 20000 && document.visibilityState === 'visible') handleResume()
+    }, 5000)
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      clearInterval(hbInterval)
+    }
+  }, [])
 
   const signOut = async () => {
     intentionalSignOutRef.current = true

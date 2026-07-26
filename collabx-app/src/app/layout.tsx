@@ -50,21 +50,19 @@ try {
 } catch(e) {}
 ` }} />
         {/*
-          iOS PWA background-return reload guard.
+          iOS PWA resume guard.
 
-          Three triggers to force a clean reload after iOS suspends the PWA:
-          1. BFCache / iOS snapshot restore → pageshow persisted=true
-          2. Heartbeat gap >20 s           → JS was suspended (backgrounded)
-          3. Full process kill             → localStorage timestamp older than 60 s
+          BFCache restore → reload (synchronous, must fire before React hydration).
+          All other resume triggers (visibility gap >5s, heartbeat gap >20s,
+          process-kill >60s) are handled by AuthContext via rebuildClient()
+          for recover-in-place — no reload on normal background-return.
 
-          Layout uses dvh throughout; --vh is set once on load as an iOS PWA
-          first-paint correction (dvh can be 0 on first frame in standalone mode).
+          --vh is set and corrected here (settle loop + resize/visualViewport listeners).
           Guard (cx_pg_guard in sessionStorage) prevents reload loops.
         */}
         <script dangerouslySetInnerHTML={{ __html: `
 (function () {
   var GUARD = 'cx_pg_guard';
-  var HIDDEN_KEY = 'cx_hidden_at';
 
   // Set --vh immediately so first paint uses the correct height.
   // dvh can resolve to 0 on the very first frame in iOS PWA standalone mode.
@@ -109,14 +107,16 @@ try {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
-  // ── 1. BFCache / iOS snapshot restore ───────────────────────
+  // ── BFCache / iOS snapshot restore ──────────────────────────
+  // Fires synchronously before React hydration. BFCache-restored JS state is
+  // frozen — cannot be safely recovered in-place — reload is the only option.
+  // Visibility gap, heartbeat, and process-kill are handled in React (AuthContext)
+  // via rebuildClient() so normal background-returns never reload.
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) doReload();
   });
 
-  // ── 2. Heartbeat ─────────────────────────────────────────────
-  // Registered inside 'load' to skip the iOS cold-launch hidden→visible
-  // visibilitychange transition (fires before load, hiddenAt would be 0).
+  // ── setVh listeners ─────────────────────────────────────────
   window.addEventListener('load', function() {
     setVh();
     window.addEventListener('resize', setVh);
@@ -124,40 +124,7 @@ try {
       window.visualViewport.addEventListener('resize', setVh);
       window.visualViewport.addEventListener('scroll', setVh);
     }
-
-    document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'visible') {
-        try {
-          var hiddenAt = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
-          if (hiddenAt) {
-            localStorage.removeItem(HIDDEN_KEY);
-            if (Date.now() - hiddenAt > 5000) { doReload(); return; }
-          }
-        } catch(e) {}
-      } else {
-        try { localStorage.setItem(HIDDEN_KEY, String(Date.now())); } catch(e) {}
-      }
-    });
-
-    var lastTick = Date.now();
-    setInterval(function() {
-      var now = Date.now();
-      var gap = now - lastTick;
-      lastTick = now;
-      if (gap > 20000 && document.visibilityState === 'visible') {
-        doReload();
-      }
-    }, 5000);
   });
-
-  // ── 3. Full process kill ─────────────────────────────────────
-  try {
-    var lastHidden = parseInt(localStorage.getItem(HIDDEN_KEY) || '0', 10);
-    if (lastHidden && Date.now() - lastHidden > 60000) {
-      localStorage.removeItem(HIDDEN_KEY);
-      doReload();
-    }
-  } catch(e) {}
 })();
 ` }} />
       </head>
