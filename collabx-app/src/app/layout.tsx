@@ -74,6 +74,16 @@ try {
   }
   setVh();
 
+  // Settle-window correction: on iOS standalone cold open the viewport height
+  // is unsettled for the first ~500ms. Run setVh each rAF frame until the
+  // window closes so --vh converges before the opacity fade reveals content.
+  var settleStart = Date.now();
+  function settleVh() {
+    setVh();
+    if (Date.now() - settleStart < 500) requestAnimationFrame(settleVh);
+  }
+  requestAnimationFrame(settleVh);
+
   // iOS PWA: env(safe-area-inset-bottom) resolves to 0 on frame 1, then jumps
   // to the real value on frame 2. Hide the root until SAB has settled, then
   // fade in so the first visible frame is always the settled layout.
