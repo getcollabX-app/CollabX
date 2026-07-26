@@ -69,7 +69,8 @@ try {
   // Set --vh immediately so first paint uses the correct height.
   // dvh can resolve to 0 on the very first frame in iOS PWA standalone mode.
   function setVh() {
-    document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
+    var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--vh', (h * 0.01) + 'px');
   }
   setVh();
 
@@ -109,6 +110,10 @@ try {
   window.addEventListener('load', function() {
     setVh();
     window.addEventListener('resize', setVh);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', setVh);
+      window.visualViewport.addEventListener('scroll', setVh);
+    }
 
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
