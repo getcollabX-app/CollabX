@@ -130,6 +130,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authSubRef           = useRef<{ unsubscribe: () => void } | null>(null)
   const subscribeToAuthRef   = useRef<() => void>(() => {})
   const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Tracks whether we currently have a loaded profile. fetchProfile will not
+  // overwrite a non-null profile with null on transient network errors — this
+  // prevents the Me page from flashing a sign-out state during resume/error.
+  const profileRef           = useRef<Profile | null>(_initCache ? (_initCache.profile as Profile) : null)
 
   async function fetchProfile(userId: string) {
     try {
@@ -157,18 +161,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (isMounted.current) {
         if (data) {
+          profileRef.current = data as Profile
           setProfile(data as Profile)
           setTier(getTier((data as any).lifetime_spend ?? 0))
           try {
             localStorage.setItem('cx_auth_profile', JSON.stringify({ userId, profile: data, savedAt: Date.now() }))
           } catch {}
         } else {
-          setProfile(null)
+          // Only blank profile if nothing is currently loaded — don't clobber
+          // a cached value when the DB returns empty after a transient error.
+          if (!profileRef.current) setProfile(null)
         }
       }
     } catch (e) {
       console.error('fetchProfile error:', e)
-      if (isMounted.current) setProfile(null)
+      if (isMounted.current && !profileRef.current) setProfile(null)
     }
   }
 
@@ -247,6 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setLoading(false)
           }
         } else {
+          profileRef.current = null
           setSession(null)
           setUser(null)
           setProfile(null)
@@ -262,6 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           hadUserRef.current = true
           await fetchProfile(session.user.id)
         } else {
+          profileRef.current = null
           setProfile(null)
           setTier('Member')
           if (hadUserRef.current && !intentionalSignOutRef.current) {
@@ -369,6 +378,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     intentionalSignOutRef.current = true
     hadUserRef.current = false
+    profileRef.current = null
     try { localStorage.removeItem('cx_auth_profile') } catch {}
     setUser(null)
     setSession(null)
