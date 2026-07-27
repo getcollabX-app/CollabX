@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useClientGeneration } from '@/hooks/useClientGeneration'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
@@ -92,6 +93,15 @@ export default function LikesPage() {
   useEffect(() => { if (likesCache) setLikesAccessUntil(likesCache.likesAccessUntil) }, [likesCache])
   const hasLikesAccess = !!likesAccessUntil && new Date(likesAccessUntil) > new Date()
   const loading = likesStatus === 'loading'
+
+  const gen = useClientGeneration()
+  const mountGenRef = useRef(gen)
+  useEffect(() => {
+    if (gen === mountGenRef.current) return
+    mountGenRef.current = gen
+    reloadLikes()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gen])
 
   const [toast, setToast] = useState('')
   const [checkoutLoading, setCheckoutLoading] = useState(false)

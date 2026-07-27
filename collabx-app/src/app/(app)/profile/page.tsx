@@ -7,6 +7,7 @@ import ProfileSkeleton from '@/components/ProfileSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
+import { useClientGeneration } from '@/hooks/useClientGeneration'
 import { goExternal } from '@/lib/externalRedirect'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -422,7 +423,7 @@ export default function MyProfilePage() {
     }
   }, [profile])
 
-  const { data: profileCache } = usePageData<{
+  const { data: profileCache, reload: reloadProfile } = usePageData<{
     tokenBalance: number; fansCount: number; followingCount: number; reelsCount: number
     reelsList: { id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]
     hasStories: boolean; rtagsCount: number; rosterCount: number; likesCount: number
@@ -491,6 +492,15 @@ export default function MyProfilePage() {
       setRosterCount(d.rosterCount); setLikesCount(d.likesCount)
     }
   }, [profileCache])
+
+  const gen = useClientGeneration()
+  const mountGenRef = useRef(gen)
+  useEffect(() => {
+    if (gen === mountGenRef.current) return
+    mountGenRef.current = gen
+    reloadProfile()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gen])
 
   useEffect(() => {
     if (!user) return

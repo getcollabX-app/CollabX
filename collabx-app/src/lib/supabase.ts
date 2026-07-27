@@ -29,6 +29,13 @@ let _client = makeClient()
 let clientGeneration = 0
 export function getClientGeneration(): number { return clientGeneration }
 
+// Generation listeners — called after every rebuildClient() so React can re-run data fetches.
+const _generationListeners = new Set<() => void>()
+export function subscribeClientGeneration(fn: () => void): () => void {
+  _generationListeners.add(fn)
+  return () => { _generationListeners.delete(fn) }
+}
+
 // ── Managed channel registry ───────────────────────────────────────────────────
 // Every channel created via createManagedChannel is registered here.
 // rebuildClient() tears down all old channels and recreates them on the new client
@@ -120,6 +127,9 @@ export function rebuildClient(): void {
     try { old.getChannels().forEach(ch => { try { old.removeChannel(ch) } catch {} }) } catch {}
     try { old.realtime.disconnect() } catch {}
   }, 0)
+
+  // Notify React hooks so pages re-run their primary data fetches on the new client.
+  _generationListeners.forEach(fn => { try { fn() } catch {} })
 }
 
 export async function isClientHealthy(): Promise<boolean> {

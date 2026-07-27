@@ -7,6 +7,7 @@ import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
+import { useClientGeneration } from '@/hooks/useClientGeneration'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -369,7 +370,7 @@ function MessagesPage() {
   const loadingConvs = convsStatus === 'loading' && conversations.length === 0
 
   const chatRosterKey = user?.id ? `cx_chat_roster_${user.id}` : 'cx_chat_roster_anon'
-  const { data: rosterCache } = usePageData<RosterCreator[]>(chatRosterKey, async () => {
+  const { data: rosterCache, reload: reloadRoster } = usePageData<RosterCreator[]>(chatRosterKey, async () => {
     if (!user) return null
     return fetchRosterStoriesData()
   })
@@ -377,6 +378,16 @@ function MessagesPage() {
   useEffect(() => {
     if (rosterCache) { setRosterCreators(rosterCache); setLoadingStories(false) }
   }, [rosterCache])
+
+  const gen = useClientGeneration()
+  const mountGenRef = useRef(gen)
+  useEffect(() => {
+    if (gen === mountGenRef.current) return
+    mountGenRef.current = gen
+    reloadConvs()
+    reloadRoster()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gen])
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')

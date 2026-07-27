@@ -8,6 +8,7 @@ import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
+import { useClientGeneration } from '@/hooks/useClientGeneration'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { REEL_GIFT_COST } from '@/lib/coins'
@@ -1420,6 +1421,15 @@ export default function FeedPage() {
   }, [feedData])
 
   const feedLoading = feedStatus === 'loading' && reels.length === 0
+
+  const gen = useClientGeneration()
+  const mountGenRef = useRef(gen)
+  useEffect(() => {
+    if (gen === mountGenRef.current) return
+    mountGenRef.current = gen
+    reloadFeed()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gen])
 
   // ── Fetch additional reels pages (load more only)
   const fetchReels = useCallback(

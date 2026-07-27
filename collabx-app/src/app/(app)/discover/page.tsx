@@ -27,6 +27,7 @@ import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
+import { useClientGeneration } from '@/hooks/useClientGeneration'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
 import { UPSWIPE_COST, COIN_PACKAGES } from '@/lib/coins'
@@ -305,8 +306,7 @@ export default function DiscoverPage() {
       fallbackData = fallbackResult.data
       fallbackErr = fallbackResult.error
     } catch {
-      console.error('Discover query hung — Supabase client likely corrupted. Forcing page reload.')
-      setTimeout(() => window.location.reload(), 1500)
+      console.error('[Discover] RPC hung — skipping; gen-watch will retry on next rebuild.')
       return
     }
 
@@ -337,6 +337,15 @@ export default function DiscoverPage() {
     rawCreatorsRef.current = fallbackFiltered
     return injectLikers([...boosted, ...rest])
   })
+
+  const gen = useClientGeneration()
+  const mountGenRef = useRef(gen)
+  useEffect(() => {
+    if (gen === mountGenRef.current) return
+    mountGenRef.current = gen
+    reloadDiscover()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gen])
 
   useEffect(() => {
     console.log('[REMOUNT] DiscoverPage mount t=' + Date.now())

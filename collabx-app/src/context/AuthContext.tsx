@@ -134,6 +134,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // overwrite a non-null profile with null on transient network errors — this
   // prevents the Me page from flashing a sign-out state during resume/error.
   const profileRef           = useRef<Profile | null>(_initCache ? (_initCache.profile as Profile) : null)
+  // Always points to the latest refreshProfile closure (has current user in scope).
+  const refreshProfileRef    = useRef<() => Promise<void>>(async () => {})
 
   async function fetchProfile(userId: string) {
     try {
@@ -182,6 +184,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshProfile = async () => {
     if (user) await fetchProfile(user.id)
   }
+  refreshProfileRef.current = refreshProfile
 
   useEffect(() => {
     isMounted.current = true
@@ -330,6 +333,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // handleAuthChange which re-validates user/session/profile via the
         // cache path so the UI never blanks during recovery.
         subscribeToAuthRef.current()
+        // Belt-and-suspenders profile refresh — guarantees Me page shows fresh
+        // data even if INITIAL_SESSION cache-hit path skips the DB round-trip.
+        refreshProfileRef.current()
         // Health check: if getSession fails on the new client, fall back to reload.
         const { error } = await supabase.auth.getSession()
         if (error) throw error
