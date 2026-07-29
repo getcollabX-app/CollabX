@@ -64,36 +64,70 @@ try {
 (function () {
   var GUARD = 'cx_pg_guard';
 
-  // Set --vh immediately so first paint uses the correct height.
-  // dvh can resolve to 0 on the very first frame in iOS PWA standalone mode.
-  function setVh() {
+  // Sentinel reads env(safe-area-inset-*) as resolved px numbers so JS can
+  // set --safe-top/--safe-bottom/--nav-height from the same source as --app-height.
+  // env() is not directly readable from JS; getComputedStyle on a padded element
+  // gives the resolved pixel value after the browser applies safe-area geometry.
+  var sentinel = document.createElement('div');
+  sentinel.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none;';
+  document.documentElement.appendChild(sentinel);
+
+  // Set ALL geometry vars from one read so nav and content always share one source.
+  function setGeometry() {
     var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    document.documentElement.style.setProperty('--vh', (h * 0.01) + 'px');
+    var cs = getComputedStyle(sentinel);
+    var st = parseFloat(cs.paddingTop) || 0;
+    var sb = parseFloat(cs.paddingBottom) || 0;
+    var root = document.documentElement;
+    root.style.setProperty('--app-height', h + 'px');
+    root.style.setProperty('--safe-top', st + 'px');
+    root.style.setProperty('--safe-bottom', sb + 'px');
+    root.style.setProperty('--nav-height', (60 + sb) + 'px');
+    root.style.setProperty('--vh', (h * 0.01) + 'px');
+    return { h: h, sb: sb };
   }
-  setVh();
 
-  // Settle-window correction: on iOS standalone cold open the viewport height
-  // is unsettled for the first ~500ms. Run setVh each rAF frame until the
-  // window closes so --vh converges before the opacity fade reveals content.
+  // Settle gate: in iOS PWA standalone mode env(SAB) = 0 on frames 0 and 1,
+  // then jumps to the real value on frame 2 (browser applies safe-area after
+  // the first layout pass). We skip rAF 1 as a warm-up, then reveal on the
+  // first rAF where both h and sb equal the previous frame — guaranteed to be
+  // at least rAF 2. Hard cap at 600ms so the gate can never hang.
   var settleStart = Date.now();
-  function settleVh() {
-    setVh();
-    if (Date.now() - settleStart < 500) requestAnimationFrame(settleVh);
-  }
-  requestAnimationFrame(settleVh);
+  var SETTLE_CAP_MS = 600;
+  var isStandalone = !!window.navigator.standalone;
+  var revealed = !isStandalone;
+  var frameCount = 0;
+  var lastH = null, lastSb = null;
 
-  // iOS PWA: env(safe-area-inset-bottom) resolves to 0 on frame 1, then jumps
-  // to the real value on frame 2. Hide the root until SAB has settled, then
-  // fade in so the first visible frame is always the settled layout.
-  if (window.navigator.standalone) {
-    document.documentElement.style.opacity = '0';
-    requestAnimationFrame(function() {
-      requestAnimationFrame(function() {
-        document.documentElement.style.transition = 'opacity 180ms ease';
-        document.documentElement.style.opacity = '1';
-      });
-    });
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    document.documentElement.style.transition = 'opacity 180ms ease';
+    document.documentElement.style.opacity = '1';
   }
+
+  function settleLoop() {
+    var r = setGeometry();
+    frameCount++;
+    if (!revealed) {
+      var stable = frameCount >= 2 && r.h === lastH && r.sb === lastSb;
+      lastH = r.h;
+      lastSb = r.sb;
+      if (stable || Date.now() - settleStart >= SETTLE_CAP_MS) {
+        reveal();
+      } else {
+        requestAnimationFrame(settleLoop);
+      }
+    }
+  }
+
+  if (isStandalone) {
+    document.documentElement.style.opacity = '0';
+  }
+  var r0 = setGeometry();
+  lastH = r0.h;
+  lastSb = r0.sb;
+  requestAnimationFrame(settleLoop);
 
   function doReload() {
     try {
@@ -107,22 +141,19 @@ try {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
-  // ── BFCache / iOS snapshot restore ──────────────────────────
-  // Fires synchronously before React hydration. BFCache-restored JS state is
-  // frozen — cannot be safely recovered in-place — reload is the only option.
-  // Visibility gap, heartbeat, and process-kill are handled in React (AuthContext)
-  // via rebuildClient() so normal background-returns never reload.
+  // BFCache / iOS snapshot restore: reload synchronously before React hydration.
+  // Normal background-returns are handled in React (AuthContext) via rebuildClient().
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) doReload();
   });
 
-  // ── setVh listeners ─────────────────────────────────────────
+  // Keep geometry current on all subsequent viewport changes.
   window.addEventListener('load', function() {
-    setVh();
-    window.addEventListener('resize', setVh);
+    setGeometry();
+    window.addEventListener('resize', setGeometry);
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', setVh);
-      window.visualViewport.addEventListener('scroll', setVh);
+      window.visualViewport.addEventListener('resize', setGeometry);
+      window.visualViewport.addEventListener('scroll', setGeometry);
     }
   });
 })();

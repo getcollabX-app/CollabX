@@ -130,7 +130,7 @@ export default function BottomNav() {
           />
           <div style={{
             position: 'fixed',
-            bottom: 'calc(60px + env(safe-area-inset-bottom) + 8px)',
+            bottom: 'calc(var(--nav-height) + 8px)',
             left: '16px', right: '16px',
             zIndex: 101,
             background: 'var(--card)',
@@ -162,11 +162,11 @@ export default function BottomNav() {
         className="bottom-nav"
         style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 100,
-          height: 'calc(60px + env(safe-area-inset-bottom))',
+          height: 'var(--nav-height)',
           background: 'var(--bg)',
           borderTop: '1px solid var(--border)',
           display: 'flex', alignItems: 'flex-start',
-          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingBottom: 'var(--safe-bottom)',
           transform: 'translateZ(0)',
           touchAction: 'manipulation',
           WebkitTapHighlightColor: 'transparent',

@@ -1050,10 +1050,10 @@ export default function DiscoverPage() {
 
       {/* Full top bar */}
       <div className="discover-container" style={{
-        position: 'fixed', top: 0, left: 0, right: 0, height: 'calc(52px + env(safe-area-inset-top))', zIndex: 50,
+        position: 'fixed', top: 0, left: 0, right: 0, height: 'calc(52px + var(--safe-top))', zIndex: 50,
         background: 'var(--bg)', borderBottom: '1px solid var(--border)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: 'env(safe-area-inset-top) 16px 0',
+        padding: 'var(--safe-top) 16px 0',
       }}>
         <div style={{ width: 28, height: 28, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
           <img src="/fox-logo.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1085,7 +1085,7 @@ export default function DiscoverPage() {
         </button>
       </div>
       {/* Spacer for fixed top bar */}
-      <div style={{ height: 'calc(52px + env(safe-area-inset-top))', flexShrink: 0 }} />
+      <div style={{ height: 'calc(52px + var(--safe-top))', flexShrink: 0 }} />
 
       {/* ── Incomplete-setup banner (creators only) ───────────────────────── */}
       {user && setupComplete === false && !setupBannerDismissed && (
