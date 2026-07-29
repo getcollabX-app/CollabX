@@ -423,14 +423,14 @@ export default function MyProfilePage() {
     }
   }, [profile])
 
-  const { data: profileCache, reload: reloadProfile } = usePageData<{
+  const { data: profileCache, status: profileStatus, reload: reloadProfile } = usePageData<{
     tokenBalance: number; fansCount: number; followingCount: number; reelsCount: number
     reelsList: { id: string; video_url: string; thumbnail_url: string | null; caption: string | null; token_count: number }[]
     hasStories: boolean; rtagsCount: number; rosterCount: number; likesCount: number
     cardUrls: string[]; previewUrls: string[]; vaultUrls: string[]; postsCount: number; unlockPrice: string
     likesTotal: number; viewsTotal: number; cardCount: number
   }>('cx_profile_cache', async () => {
-    if (!user || !profile) return null
+    if (!user || !profile) throw new Error('auth-not-ready')
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
     try {
       const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes, swipeLikesRes]] = await Promise.all([
@@ -468,7 +468,7 @@ export default function MyProfilePage() {
         cardUrls: cUrls, previewUrls: pUrls, vaultUrls: vUrls, postsCount, unlockPrice,
         likesTotal, viewsTotal, cardCount,
       }
-    } catch { return null }
+    } catch (e) { throw e }
   })
 
   useEffect(() => {
@@ -1088,6 +1088,15 @@ export default function MyProfilePage() {
         <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>Your account type isn&apos;t configured yet.</p>
         <button onClick={() => router.push('/creator/setup')} style={{ padding: '12px 24px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '10px', display: 'block', width: '100%', fontWeight: 500 }}>Creator Setup</button>
         <button onClick={async () => { await signOut() }} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'block', width: '100%' }}>Sign Out</button>
+      </div>
+    </div>
+  )
+
+  if (profileStatus === 'error' && !profileCache) return (
+    <div style={{ background: 'var(--bg)', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div style={{ textAlign: 'center' }}>
+        <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Couldn&apos;t load profile data</p>
+        <button onClick={reloadProfile} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'block', width: '100%' }}>Retry</button>
       </div>
     </div>
   )

@@ -327,13 +327,13 @@ function MessagesPage() {
 
   const chatConvsKey = user?.id ? `cx_chat_convs_${user.id}` : 'cx_chat_convs_anon'
   const { data: convsCache, status: convsStatus, reload: reloadConvs } = usePageData<any[]>(chatConvsKey, async () => {
-    if (!user) return null
+    if (!user) throw new Error('auth-not-ready')
     const { data: convData, error: convErr } = await qt(supabase
       .from('conversations')
       .select('*')
       .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
       .order('created_at', { ascending: false }), 'chat.convs')
-    if (convErr || !convData) return null
+    if (convErr || !convData) throw new Error(convErr?.message ?? 'fetch-failed')
     const enriched = await Promise.all(convData.map(async (conv) => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await qt(supabase
@@ -371,7 +371,7 @@ function MessagesPage() {
 
   const chatRosterKey = user?.id ? `cx_chat_roster_${user.id}` : 'cx_chat_roster_anon'
   const { data: rosterCache, reload: reloadRoster } = usePageData<RosterCreator[]>(chatRosterKey, async () => {
-    if (!user) return null
+    if (!user) throw new Error('auth-not-ready')
     return fetchRosterStoriesData()
   })
 
@@ -935,6 +935,12 @@ function MessagesPage() {
                 </div>
               </div>
             ))}
+          </div>
+        ) : convsStatus === 'error' && conversations.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '60px 24px' }}>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '24px' }}>Check your connection and try again</p>
+            <button onClick={reloadConvs} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Retry</button>
           </div>
         ) : displayConversations.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 24px' }}>

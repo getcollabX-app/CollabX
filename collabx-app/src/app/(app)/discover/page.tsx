@@ -157,7 +157,7 @@ export default function DiscoverPage() {
 
   const [creators, setCreators] = useState<Creator[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [fetchError] = useState(false)
+  // fetchError derived below from discoveryStatus after usePageData call
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null)
   const [setupBannerDismissed, setSetupBannerDismissed] = useState(false)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
@@ -305,12 +305,12 @@ export default function DiscoverPage() {
       )
       fallbackData = fallbackResult.data
       fallbackErr = fallbackResult.error
-    } catch {
-      console.error('[Discover] RPC hung — skipping; gen-watch will retry on next rebuild.')
-      return
+    } catch (e) {
+      console.error('[Discover] RPC hung — retrying via pageData')
+      throw e
     }
 
-    if (fallbackErr) return null
+    if (fallbackErr) throw new Error(String(fallbackErr?.message ?? fallbackErr ?? 'fetch-error'))
     const mapped = ((fallbackData ?? []) as any[]).map(rpcRowToCreator)
     const fallbackFiltered = mapped.filter((c) => c.profile_id !== user?.id)
 
@@ -359,6 +359,7 @@ export default function DiscoverPage() {
   }, [discoveryData])
 
   const fetching = discoveryStatus === 'loading' && creators.length === 0
+  const fetchError = discoveryStatus === 'error' && creators.length === 0
 
   useEffect(() => {
     ;(supabase as any)

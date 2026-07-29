@@ -52,7 +52,7 @@ export default function LikesPage() {
   const router = useRouter()
 
   const { data: likesCache, status: likesStatus, reload: reloadLikes } = usePageData<{ likers: Liker[]; likesAccessUntil: string | null }>('cx_likes_cache', async () => {
-    if (!user) return null
+    if (!user) throw new Error('auth-not-ready')
     const [likesRes, accessRes, mySwipesRes] = await Promise.all([
       qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id), 'likes.swipes'),
       qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single(), 'likes.access'),
@@ -247,6 +247,17 @@ export default function LikesPage() {
       <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
         <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+      </div>
+    )
+  }
+
+  if (likesStatus === 'error' && likers.length === 0) {
+    return (
+      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+        <img src="/fox-logo.png" width="52" height="52" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
+        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+        <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '24px' }}>Check your connection and try again</p>
+        <button onClick={reloadLikes} style={{ padding: '12px 28px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>Retry</button>
       </div>
     )
   }

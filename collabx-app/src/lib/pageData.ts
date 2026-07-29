@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 
-type Status = 'loading' | 'ready'
+type Status = 'loading' | 'ready' | 'empty' | 'error'
 
 export interface PageDataResult<T> {
   data: T | null
@@ -43,19 +43,30 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
       try {
         const result = await fetcherRef.current()
         if (versionRef.current !== v) return
-        if (result == null) throw new Error('not-ready')  // retry after 2s delay
+        if (result == null) {
+          // null → genuinely empty, terminal (don't clobber existing ready data)
+          setStatus(prev => prev === 'ready' ? 'ready' : 'empty')
+          return
+        }
         const isEmpty = Array.isArray(result) && (result as unknown[]).length === 0
         setData(prev => {
           if (isEmpty && Array.isArray(prev) && (prev as unknown[]).length > 0) return prev
           return result
         })
-        setStatus('ready')
+        setStatus(prev => {
+          if (isEmpty && prev === 'ready') return 'ready'
+          return isEmpty ? 'empty' : 'ready'
+        })
         if (!isEmpty) writePageCache(key, result)
         return
       } catch {
         if (versionRef.current !== v) return
-        // first pass: loop continues after 2s sleep; second pass: exit silently
+        // first pass: loop continues after 2s; second pass: fall through to error
       }
+    }
+    // All retries exhausted — terminal error (don't clobber existing ready data)
+    if (versionRef.current === v) {
+      setStatus(prev => prev === 'ready' ? 'ready' : 'error')
     }
   }, [key])
 

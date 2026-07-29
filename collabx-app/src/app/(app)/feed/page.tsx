@@ -1310,7 +1310,7 @@ export default function FeedPage() {
     likedIds: string[]
     savedIds: string[]
   }>('cx_feed_cache', async () => {
-    if (authLoading || !user) return null
+    if (authLoading || !user) throw new Error('auth-not-ready')
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
 
     // Stage 1 (parallel): roster + user's liked reel IDs + tokens + saved + seen
@@ -1907,6 +1907,17 @@ export default function FeedPage() {
   }
 
   if (feedLoading) return <FeedSkeleton />
+
+  if (feedStatus === 'error' && reels.length === 0) {
+    return (
+      <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+        <img src="/fox-logo.png" width="56" height="56" style={{ objectFit: 'contain', marginBottom: '24px', opacity: 0.5 }} alt="" />
+        <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
+        <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', maxWidth: '260px', lineHeight: 1.6, marginBottom: '24px' }}>Check your connection and try again</p>
+        <button onClick={reloadFeed} style={{ padding: '12px 28px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}>Retry</button>
+      </div>
+    )
+  }
 
   if (!hasRoster) {
     return (
