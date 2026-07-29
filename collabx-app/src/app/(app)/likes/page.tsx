@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useClientGeneration } from '@/hooks/useClientGeneration'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
@@ -10,7 +9,7 @@ import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
 import PushNudge from '@/components/PushNudge'
 import VerifiedBadge from '@/components/VerifiedBadge'
-import { usePageData } from '@/lib/pageData'
+import { usePageData, notReady } from '@/lib/pageData'
 
 type Liker = {
   swiper_id: string
@@ -52,7 +51,7 @@ export default function LikesPage() {
   const router = useRouter()
 
   const { data: likesCache, status: likesStatus, reload: reloadLikes } = usePageData<{ likers: Liker[]; likesAccessUntil: string | null }>('cx_likes_cache', async () => {
-    if (!user) throw new Error('auth-not-ready')
+    if (!user) notReady()
     const [likesRes, accessRes, mySwipesRes] = await Promise.all([
       qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id), 'likes.swipes'),
       qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single(), 'likes.access'),
@@ -86,22 +85,13 @@ export default function LikesPage() {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     })
     return { likers: merged, likesAccessUntil: accessUntil }
-  })
+  }, [user?.id])
 
   const likers = likesCache?.likers ?? []
   const [likesAccessUntil, setLikesAccessUntil] = useState<string | null>(likesCache?.likesAccessUntil ?? null)
   useEffect(() => { if (likesCache) setLikesAccessUntil(likesCache.likesAccessUntil) }, [likesCache])
   const hasLikesAccess = !!likesAccessUntil && new Date(likesAccessUntil) > new Date()
   const loading = likesStatus === 'loading'
-
-  const gen = useClientGeneration()
-  const mountGenRef = useRef(gen)
-  useEffect(() => {
-    if (gen === mountGenRef.current) return
-    mountGenRef.current = gen
-    reloadLikes()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gen])
 
   const [toast, setToast] = useState('')
   const [checkoutLoading, setCheckoutLoading] = useState(false)

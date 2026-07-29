@@ -26,8 +26,7 @@ import { useAuth } from '@/context/AuthContext'
 import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
-import { usePageData } from '@/lib/pageData'
-import { useClientGeneration } from '@/hooks/useClientGeneration'
+import { usePageData, notReady } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
 import { UPSWIPE_COST, COIN_PACKAGES } from '@/lib/coins'
@@ -157,7 +156,6 @@ export default function DiscoverPage() {
 
   const [creators, setCreators] = useState<Creator[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
-  // fetchError derived below from discoveryStatus after usePageData call
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null)
   const [setupBannerDismissed, setSetupBannerDismissed] = useState(false)
   const [rosterIds, setRosterIds] = useState<Set<string>>(new Set())
@@ -249,6 +247,7 @@ export default function DiscoverPage() {
    */
   const cacheKey = user?.id ? `cx_discover_cache_v2_${user.id}` : 'cx_discover_cache_v2'
   const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>(cacheKey, async () => {
+    if (!user) notReady()
     // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
     let likerIds: string[] = []
@@ -336,16 +335,7 @@ export default function DiscoverPage() {
     }
     rawCreatorsRef.current = fallbackFiltered
     return injectLikers([...boosted, ...rest])
-  })
-
-  const gen = useClientGeneration()
-  const mountGenRef = useRef(gen)
-  useEffect(() => {
-    if (gen === mountGenRef.current) return
-    mountGenRef.current = gen
-    reloadDiscover()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gen])
+  }, [user?.id])
 
   useEffect(() => {
     console.log('[REMOUNT] DiscoverPage mount t=' + Date.now())

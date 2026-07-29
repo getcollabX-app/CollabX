@@ -1,6 +1,15 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { subscribeClientGeneration, getClientGeneration } from '@/lib/supabase'
+
+export const AUTH_NOT_READY = 'AUTH_NOT_READY'
+
+/** Throw from a fetcher when the required auth state isn't available yet.
+ *  usePageData will keep status 'loading' and re-run when deps change. */
+export function notReady(): never {
+  throw new Error(AUTH_NOT_READY)
+}
 
 type Status = 'loading' | 'ready' | 'empty' | 'error'
 
@@ -24,10 +33,17 @@ export function writePageCache<T>(key: string, data: T): void {
   try { localStorage.setItem(key, JSON.stringify({ data, savedAt: Date.now() })) } catch {}
 }
 
-export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): PageDataResult<T> {
+export function usePageData<T>(
+  key: string,
+  fetcher: () => Promise<T | null>,
+  deps: ReadonlyArray<unknown> = [],
+): PageDataResult<T> {
   const cached = readPageCache<T>(key)
   const [data, setData] = useState<T | null>(cached)
   const [status, setStatus] = useState<Status>(cached != null ? 'ready' : 'loading')
+  const [gen, setGen] = useState<number>(getClientGeneration)
+
+  useEffect(() => subscribeClientGeneration(() => setGen(g => g + 1)), [])
 
   const fetcherRef = useRef(fetcher)
   fetcherRef.current = fetcher
@@ -59,8 +75,14 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
         })
         if (!isEmpty) writePageCache(key, result)
         return
-      } catch {
+      } catch (e: unknown) {
         if (versionRef.current !== v) return
+        const msg = e instanceof Error ? e.message : String(e)
+        if (msg === AUTH_NOT_READY) {
+          // Not ready yet — stay 'loading', don't count as retry, wait for deps
+          setStatus(prev => prev === 'ready' ? 'ready' : 'loading')
+          return
+        }
         // first pass: loop continues after 2s; second pass: fall through to error
       }
     }
@@ -68,7 +90,8 @@ export function usePageData<T>(key: string, fetcher: () => Promise<T | null>): P
     if (versionRef.current === v) {
       setStatus(prev => prev === 'ready' ? 'ready' : 'error')
     }
-  }, [key])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, gen, ...deps])
 
   useEffect(() => { void runFetch() }, [runFetch])
 

@@ -6,8 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import ProfileSkeleton from '@/components/ProfileSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
-import { usePageData } from '@/lib/pageData'
-import { useClientGeneration } from '@/hooks/useClientGeneration'
+import { usePageData, notReady } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -430,7 +429,7 @@ export default function MyProfilePage() {
     cardUrls: string[]; previewUrls: string[]; vaultUrls: string[]; postsCount: number; unlockPrice: string
     likesTotal: number; viewsTotal: number; cardCount: number
   }>('cx_profile_cache', async () => {
-    if (!user || !profile) throw new Error('auth-not-ready')
+    if (!user || !profile) notReady()
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
     try {
       const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes, swipeLikesRes]] = await Promise.all([
@@ -469,7 +468,7 @@ export default function MyProfilePage() {
         likesTotal, viewsTotal, cardCount,
       }
     } catch (e) { throw e }
-  })
+  }, [user?.id, profile?.id])
 
   useEffect(() => {
     if (!profileCache) return
@@ -492,15 +491,6 @@ export default function MyProfilePage() {
       setRosterCount(d.rosterCount); setLikesCount(d.likesCount)
     }
   }, [profileCache])
-
-  const gen = useClientGeneration()
-  const mountGenRef = useRef(gen)
-  useEffect(() => {
-    if (gen === mountGenRef.current) return
-    mountGenRef.current = gen
-    reloadProfile()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gen])
 
   useEffect(() => {
     if (!user) return

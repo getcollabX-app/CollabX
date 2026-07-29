@@ -7,7 +7,7 @@ import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import { qt } from '@/lib/queryWithTimeout'
-import { usePageData } from '@/lib/pageData'
+import { usePageData, notReady } from '@/lib/pageData'
 import { DateField } from '@/components/CalendarPicker'
 
 const PLATFORM_FEE_RATE = 0.06
@@ -204,19 +204,19 @@ function MessagesPage() {
   const searchParams = useSearchParams()
 
   const { data: convsCached, status: convsStatus, reload: reloadConvs } = usePageData<any[]>('cx_messages_cache', async () => {
-    if (!user) return null
+    if (!user) notReady()
     const { data: convData, error } = await qt(supabase
       .from('conversations').select('*')
       .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
       .order('created_at', { ascending: false }), 6000, 'messages.convs')
-    if (error || !convData) return null
+    if (error || !convData) throw new Error(error?.message ?? 'fetch-failed')
     return await Promise.all(convData.map(async conv => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await qt(supabase
         .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 3000, 'messages.profile')
       return { ...conv, otherProfile: p }
     }))
-  })
+  }, [user?.id])
   const [conversations, setConversations] = useState<any[]>(convsCached ?? [])
   useEffect(() => { if (convsCached && convsCached.length > 0) setConversations(convsCached) }, [convsCached])
   const loadingConvs = convsStatus === 'loading' && conversations.length === 0

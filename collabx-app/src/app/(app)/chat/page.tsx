@@ -6,8 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
-import { usePageData } from '@/lib/pageData'
-import { useClientGeneration } from '@/hooks/useClientGeneration'
+import { usePageData, notReady } from '@/lib/pageData'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -327,7 +326,7 @@ function MessagesPage() {
 
   const chatConvsKey = user?.id ? `cx_chat_convs_${user.id}` : 'cx_chat_convs_anon'
   const { data: convsCache, status: convsStatus, reload: reloadConvs } = usePageData<any[]>(chatConvsKey, async () => {
-    if (!user) throw new Error('auth-not-ready')
+    if (!user) notReady()
     const { data: convData, error: convErr } = await qt(supabase
       .from('conversations')
       .select('*')
@@ -357,7 +356,7 @@ function MessagesPage() {
         const tb = new Date(b.lastMsg?.created_at ?? b.created_at).getTime()
         return tb - ta
       })
-  })
+  }, [user?.id])
 
   useEffect(() => {
     if (convsCache) {
@@ -371,23 +370,13 @@ function MessagesPage() {
 
   const chatRosterKey = user?.id ? `cx_chat_roster_${user.id}` : 'cx_chat_roster_anon'
   const { data: rosterCache, reload: reloadRoster } = usePageData<RosterCreator[]>(chatRosterKey, async () => {
-    if (!user) throw new Error('auth-not-ready')
+    if (!user) notReady()
     return fetchRosterStoriesData()
-  })
+  }, [user?.id])
 
   useEffect(() => {
     if (rosterCache) { setRosterCreators(rosterCache); setLoadingStories(false) }
   }, [rosterCache])
-
-  const gen = useClientGeneration()
-  const mountGenRef = useRef(gen)
-  useEffect(() => {
-    if (gen === mountGenRef.current) return
-    mountGenRef.current = gen
-    reloadConvs()
-    reloadRoster()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gen])
 
   useEffect(() => {
     if (!loading && !user) router.push('/signin')
