@@ -824,7 +824,7 @@ export default function DiscoverPage() {
               ? 'scale(0.96) translateY(8px)'
               : 'scale(0.92) translateY(16px)',
             transition: isTop ? topTransition : 'none',
-            opacity: isTop ? topOpacity : offset === 1 ? 0.8 : 0.6,
+            opacity: isTop ? topOpacity : isExiting ? 0 : offset === 1 ? 0.8 : 0.6,
             cursor: isTop ? (isDragging ? 'grabbing' : 'grab') : 'default',
             touchAction: isTop ? 'none' : 'auto',
             pointerEvents: isTop ? 'auto' : 'none',
