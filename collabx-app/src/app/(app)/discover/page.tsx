@@ -150,6 +150,7 @@ function PhotoLayer({ creator, photoUrl, isTop }: { creator: Creator; photoUrl?:
 
 
 const TEMP_DISABLE_SEEN_FILTER = true
+const DEBUG_SWIPE = true // instrumentation gate — flip to false to remove overlay
 
 export default function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
@@ -219,6 +220,12 @@ export default function DiscoverPage() {
   const blockedIdsRef = useRef<Set<string>>(new Set())
   const mySwipedIdsRef = useRef<Set<string>>(new Set())
   const transformProbed = useRef(false)
+
+  // ── Debug swipe overlay ───────────────────────────────────────────────────
+  const [swipeLog, setSwipeLog] = useState<string[]>([])
+  const swipeLogRef = useRef<string[]>([])
+  const nextCardRef = useRef<HTMLDivElement | null>(null)
+  const pendingMiddleRef = useRef<HTMLDivElement | null>(null)
 
   // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
   const [isDragging, setIsDragging] = useState(false)
@@ -621,6 +628,29 @@ export default function DiscoverPage() {
     const creator = creators[currentIndex]
     if (!creator) return
 
+    if (DEBUG_SWIPE) {
+      const exitEl = cardRef.current
+      const incomingEl = nextCardRef.current
+      pendingMiddleRef.current = incomingEl
+      const exitCS = exitEl ? window.getComputedStyle(exitEl) : null
+      const inCS = incomingEl ? window.getComputedStyle(incomingEl) : null
+      const count = document.querySelectorAll('.cx-swipe-card').length
+      const t = Date.now()
+      const lines = [
+        `[${t}] commitSwipe dir=${direction}`,
+        `  exit.transform=${exitCS?.transform ?? 'NO_EL'}`,
+        `  exit.transition=${exitCS?.transition ?? 'NO_EL'}`,
+        `  exit.opacity=${exitCS?.opacity ?? 'NO_EL'}`,
+        `  incoming.transform=${inCS?.transform ?? 'NO_EL'}`,
+        `  incoming.transition=${inCS?.transition ?? 'NO_EL'}`,
+        `  incoming.opacity=${inCS?.opacity ?? 'NO_EL'}`,
+        `  sameNodeCheck=pending domCards=${count}`,
+      ]
+      swipeLogRef.current = lines
+      lines.forEach(l => console.log('[SWIPE]', l))
+      setSwipeLog([...lines])
+    }
+
     if (direction === 'right' && !user) {
       setSignupModal(`Add ${creator.profiles.display_name ?? 'this creator'} to your Roster`)
       return
@@ -657,6 +687,33 @@ export default function DiscoverPage() {
       setCurrentIndex(prev => prev + 1)
       setIsExiting(false)
       setExitDirection(0)
+
+      if (DEBUG_SWIPE) {
+        // rAF x2: first frame React commits the render, second captures stable state
+        requestAnimationFrame(() => {
+          const newTopEl = cardRef.current
+          const isSame = newTopEl !== null && newTopEl === pendingMiddleRef.current
+          const newTopCS = newTopEl ? window.getComputedStyle(newTopEl) : null
+          const count = document.querySelectorAll('.cx-swipe-card').length
+          requestAnimationFrame(() => {
+            const newTopCS2 = newTopEl ? window.getComputedStyle(newTopEl) : null
+            const t = Date.now()
+            const afterLines = [
+              `[${t}] after-300ms+2rAF:`,
+              `  sameNode=${isSame}`,
+              `  newTop.transform(rAF1)=${newTopCS?.transform ?? 'NO_EL'}`,
+              `  newTop.transition(rAF1)=${newTopCS?.transition ?? 'NO_EL'}`,
+              `  newTop.opacity(rAF1)=${newTopCS?.opacity ?? 'NO_EL'}`,
+              `  newTop.transform(rAF2)=${newTopCS2?.transform ?? 'NO_EL'}`,
+              `  domCards=${count}`,
+            ]
+            const allLines = [...swipeLogRef.current, ...afterLines]
+            swipeLogRef.current = allLines
+            afterLines.forEach(l => console.log('[SWIPE]', l))
+            setSwipeLog([...allLines])
+          })
+        })
+      }
     }, 300)
   }, [isExiting, creators, currentIndex, handleSwipeLike, user])
 
@@ -812,7 +869,8 @@ export default function DiscoverPage() {
       return (
         <div
           key={c.id}
-          ref={isTop ? cardRef : undefined}
+          ref={isTop ? cardRef : offset === 1 ? nextCardRef : undefined}
+          className="cx-swipe-card"
           onPointerDown={isTop ? onPointerDown : undefined}
           onPointerMove={isTop ? onPointerMove : undefined}
           onPointerUp={isTop ? onPointerUp : undefined}
@@ -1590,6 +1648,34 @@ export default function DiscoverPage() {
 
       {/* Onboarding tour — shown once on first visit */}
       {showTour && <OnboardingTour onDone={() => { try { if (user?.id) localStorage.setItem(tourKey(user.id), '1') } catch {} setShowTour(false) }} />}
+
+      {/* ── SWIPE DEBUG OVERLAY — remove by setting DEBUG_SWIPE=false ────── */}
+      {DEBUG_SWIPE && swipeLog.length > 0 && (
+        <div style={{
+          position: 'fixed',
+          top: 'calc(var(--safe-top, 0px) + 62px)',
+          left: 8, right: 8,
+          zIndex: 9999,
+          pointerEvents: 'none',
+          background: 'rgba(0,0,0,0.85)',
+          borderRadius: 10,
+          padding: '10px 12px',
+          fontFamily: 'monospace',
+          fontSize: 10,
+          lineHeight: 1.5,
+          color: '#00ff88',
+          maxHeight: '46vh',
+          overflow: 'hidden',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-all',
+          border: '1px solid rgba(0,255,136,0.25)',
+        }}>
+          {swipeLog.join('\n')}
+          <div style={{ marginTop: 6, color: 'rgba(255,255,255,0.3)', fontSize: 9 }}>
+            [DEBUG — gate: DEBUG_SWIPE=false to remove]
+          </div>
+        </div>
+      )}
     </div>
   )
 }
