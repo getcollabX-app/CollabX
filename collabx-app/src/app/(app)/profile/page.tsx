@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, type RefObject, type MutableRefObject, type Dispatch, type SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
+import { useReadiness } from '@/context/ReadinessContext'
 import ProfileSkeleton from '@/components/ProfileSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
@@ -236,6 +237,7 @@ type ContentTab = 'reels' | 'cards' | 'saved'
 
 export default function MyProfilePage() {
   const { user, profile, loading, refreshProfile, signOut } = useAuth()
+  const { status: readinessStatus } = useReadiness()
   const router = useRouter()
 
   const [avatarUrl,    setAvatarUrl]    = useState<string | null>(null)
@@ -1058,14 +1060,17 @@ export default function MyProfilePage() {
 
   if (loading || !user) return <ProfileSkeleton />
 
-  if (!profile) return (
-    <div style={{ background: 'var(--bg)', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
-      <div style={{ textAlign: 'center' }}>
-        <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
-        <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'block', width: '100%' }}>Retry</button>
+  if (!profile) {
+    if (readinessStatus !== 'ready') return <ProfileSkeleton />
+    return (
+      <div style={{ background: 'var(--bg)', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+        <div style={{ textAlign: 'center' }}>
+          <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Setting up your profile…</p>
+          <button onClick={() => refreshProfile()} style={{ padding: '9px 20px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', display: 'block', width: '100%' }}>Retry</button>
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   // Diagnostic — check what user_type is actually resolving to
   console.log('[Me] profile.user_type:', profile.user_type, '→ isCreator:', isCreator)
@@ -1082,7 +1087,7 @@ export default function MyProfilePage() {
     </div>
   )
 
-  if (profileStatus === 'error' && !profileCache) return (
+  if (profileStatus === 'error' && !profileCache && readinessStatus === 'ready') return (
     <div style={{ background: 'var(--bg)', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
       <div style={{ textAlign: 'center' }}>
         <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px' }}>Couldn&apos;t load profile data</p>

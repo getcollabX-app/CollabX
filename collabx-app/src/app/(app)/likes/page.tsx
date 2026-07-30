@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext'
 import PushNudge from '@/components/PushNudge'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { usePageData, notReady } from '@/lib/pageData'
+import { useReadiness } from '@/context/ReadinessContext'
 
 type Liker = {
   swiper_id: string
@@ -48,6 +49,7 @@ const ChevronLeft = () => (
 
 export default function LikesPage() {
   const { user, profile: myProfile } = useAuth()
+  const { status: readinessStatus } = useReadiness()
   const router = useRouter()
 
   const { data: likesCache, status: likesStatus, reload: reloadLikes } = usePageData<{ likers: Liker[]; likesAccessUntil: string | null }>('cx_likes_cache', async () => {
@@ -232,7 +234,7 @@ export default function LikesPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewingId, visibleLikers, hasLikesAccess, handleLikeBack, handlePass])
 
-  if (loading && likers.length === 0) {
+  if ((loading || readinessStatus !== 'ready') && likers.length === 0) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
@@ -391,7 +393,7 @@ export default function LikesPage() {
       )}
 
       {/* Empty state */}
-      {!loading && visibleLikers.length === 0 && (
+      {!loading && readinessStatus === 'ready' && visibleLikers.length === 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 24px', textAlign: 'center' }}>
           <div style={{
             width: '60px', height: '60px', borderRadius: '50%',

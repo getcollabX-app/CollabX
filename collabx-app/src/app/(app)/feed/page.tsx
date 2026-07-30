@@ -8,6 +8,7 @@ import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
+import { useReadiness } from '@/context/ReadinessContext'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { REEL_GIFT_COST } from '@/lib/coins'
@@ -1069,6 +1070,7 @@ function UploadPanel({
 export default function FeedPage() {
   const router = useRouter()
   const { user, profile, loading: authLoading } = useAuth()
+  const { status: readinessStatus } = useReadiness()
   const isCreator =
     profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -1899,6 +1901,7 @@ export default function FeedPage() {
   if (feedLoading) return <FeedSkeleton />
 
   if (feedStatus === 'error' && reels.length === 0) {
+    if (readinessStatus !== 'ready') return <FeedSkeleton />
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
         <img src="/fox-logo.png" width="56" height="56" style={{ objectFit: 'contain', marginBottom: '24px', opacity: 0.5 }} alt="" />
@@ -1910,6 +1913,7 @@ export default function FeedPage() {
   }
 
   if (!hasRoster) {
+    if (readinessStatus !== 'ready') return <FeedSkeleton />
     return (
       <div
         style={{
@@ -1975,6 +1979,7 @@ export default function FeedPage() {
   }
 
   if (!reels.length) {
+    if (readinessStatus !== 'ready') return <FeedSkeleton />
     return (
       <div
         style={{

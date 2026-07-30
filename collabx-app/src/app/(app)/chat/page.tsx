@@ -7,6 +7,7 @@ import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
+import { useReadiness } from '@/context/ReadinessContext'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
@@ -254,6 +255,7 @@ const THREE_WEEKS_MS = 21 * 24 * 60 * 60 * 1000
 
 function MessagesPage() {
   const { user, profile, loading } = useAuth()
+  const { status: readinessStatus } = useReadiness()
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -913,7 +915,7 @@ function MessagesPage() {
         {user && <PushNudge userId={user.id} copy="Never miss a message — turn on notifications" />}
 
         {/* Conversations list */}
-        {loadingConvs ? (
+        {loadingConvs || (readinessStatus !== 'ready' && conversations.length === 0) ? (
           <div style={{ padding: '8px 0' }}>
             {[...Array(5)].map((_, i) => (
               <div key={i} style={{ display: 'flex', gap: '14px', alignItems: 'center', padding: '12px 20px', borderBottom: '1px solid var(--border)' }}>

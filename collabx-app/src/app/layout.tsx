@@ -3,6 +3,7 @@ import Script from 'next/script'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
+import { ReadinessProvider } from '@/context/ReadinessContext'
 import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
 import PWAInstallPrompt from '@/components/PWAInstallPrompt'
@@ -104,6 +105,8 @@ try {
     revealed = true;
     document.documentElement.style.transition = 'opacity 180ms ease';
     document.documentElement.style.opacity = '1';
+    window.__cx_geo_settled = true;
+    window.dispatchEvent(new CustomEvent('cx-geo-settled'));
   }
 
   function settleLoop() {
@@ -161,17 +164,19 @@ try {
       </head>
       <body>
         <AuthProvider>
-          <DesktopGate />
-          <UpdateBanner />
-          <UpdateToast />
-          <VersionCheck />
-          <SideNav />
-          <div className="main-content">
-            {children}
-          </div>
-          <BottomNav />
-          <BFCacheHandler />
-          <PWAInstallPrompt />
+          <ReadinessProvider>
+            <DesktopGate />
+            <UpdateBanner />
+            <UpdateToast />
+            <VersionCheck />
+            <SideNav />
+            <div className="main-content">
+              {children}
+            </div>
+            <BottomNav />
+            <BFCacheHandler />
+            <PWAInstallPrompt />
+          </ReadinessProvider>
         </AuthProvider>
         <Analytics />
 

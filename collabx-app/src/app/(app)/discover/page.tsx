@@ -27,6 +27,7 @@ import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
+import { useReadiness } from '@/context/ReadinessContext'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
 import { UPSWIPE_COST, COIN_PACKAGES } from '@/lib/coins'
@@ -152,6 +153,7 @@ const TEMP_DISABLE_SEEN_FILTER = true
 
 export default function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
+  const { status: readinessStatus } = useReadiness()
   const router = useRouter()
 
   const [creators, setCreators] = useState<Creator[]>([])
@@ -1017,7 +1019,9 @@ export default function DiscoverPage() {
 
   if (fetching) return <DiscoverSkeleton />
 
-  if (fetchError) return (
+  if (fetchError) {
+    if (readinessStatus !== 'ready') return <DiscoverSkeleton />
+    return (
     <div style={{ background: 'var(--bg)', minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
@@ -1025,6 +1029,7 @@ export default function DiscoverPage() {
       <button onClick={reloadDiscover} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Retry</button>
     </div>
   )
+  }
 
   const handleMessage = () => {
     if (!current) return
@@ -1111,7 +1116,7 @@ export default function DiscoverPage() {
         </div>
       )}
 
-      {creators.length === 0 ? (
+      {creators.length === 0 && readinessStatus === 'ready' ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center' }}>
           <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.4 }} alt="" />
           <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 8px' }}>
@@ -1121,6 +1126,8 @@ export default function DiscoverPage() {
             Check back soon — creators are joining every day.
           </p>
         </div>
+      ) : creators.length === 0 ? (
+        null
       ) : isEnd ? (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', textAlign: 'center' }}>
           <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text)', margin: '0 0 8px' }}>
