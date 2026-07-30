@@ -231,6 +231,10 @@ export default function DiscoverPage() {
   const [isDragging, setIsDragging] = useState(false)
   const [isExiting, setIsExiting] = useState(false)
   const [exitDirection, setExitDirection] = useState(0)
+  // Tracks which specific creator card is mid-exit — exit transform gates on this id, not on
+  // isExiting alone, so an intermediate render where currentIndex already incremented but
+  // isExiting is still true cannot apply the exit position to the incoming card.
+  const [exitingCreatorId, setExitingCreatorId] = useState<string | null>(null)
 
   /*
    * get_weighted_creators() — run in Supabase SQL Editor:
@@ -659,6 +663,7 @@ export default function DiscoverPage() {
     const dir = direction === 'right' ? 1 : -1
     setExitDirection(dir)
     setIsExiting(true)
+    setExitingCreatorId(creator.id)
     setIsDragging(false)
     isDraggingRef.current = false
     isRevealedRef.current = false
@@ -687,6 +692,7 @@ export default function DiscoverPage() {
       setCurrentIndex(prev => prev + 1)
       setIsExiting(false)
       setExitDirection(0)
+      setExitingCreatorId(null)
 
       if (DEBUG_SWIPE) {
         // rAF x2: first frame React commits the render, second captures stable state
@@ -842,7 +848,11 @@ export default function DiscoverPage() {
   let topTransition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
   let topOpacity = 1
 
-  if (isExiting) {
+  // Gate exit transform on the specific creator being swiped — not just isExiting — so any
+  // intermediate render where currentIndex already advanced but isExiting is still true cannot
+  // paint the incoming card at the exit position and trigger the swing-back animation.
+  const topCreatorIsExiting = isExiting && creators[currentIndex]?.id === exitingCreatorId
+  if (topCreatorIsExiting) {
     topTransform = `translateX(${exitDirection * 150}%) rotate(${exitDirection * 20}deg)`
     topTransition = 'transform 0.3s ease, opacity 0.3s ease'
     topOpacity = 0
