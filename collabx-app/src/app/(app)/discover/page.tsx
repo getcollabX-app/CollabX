@@ -26,7 +26,7 @@ import { useAuth } from '@/context/AuthContext'
 import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
-import { usePageData, notReady } from '@/lib/pageData'
+import { usePageData } from '@/lib/pageData'
 import { useReadiness } from '@/context/ReadinessContext'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
@@ -220,6 +220,7 @@ export default function DiscoverPage() {
   const blockedIdsRef = useRef<Set<string>>(new Set())
   const mySwipedIdsRef = useRef<Set<string>>(new Set())
   const transformProbed = useRef(false)
+  const guestSwipesRef = useRef(0)
 
   // ── Debug swipe overlay ───────────────────────────────────────────────────
   const [swipeLog, setSwipeLog] = useState<string[]>([])
@@ -260,7 +261,6 @@ export default function DiscoverPage() {
    */
   const cacheKey = user?.id ? `cx_discover_cache_v2_${user.id}` : 'cx_discover_cache_v2'
   const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>(cacheKey, async () => {
-    if (!user) notReady()
     // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
     let likerIds: string[] = []
@@ -655,9 +655,20 @@ export default function DiscoverPage() {
       setSwipeLog([...lines])
     }
 
-    if (direction === 'right' && !user) {
-      setSignupModal(`Add ${creator.profiles.display_name ?? 'this creator'} to your Roster`)
-      return
+    if (!user) {
+      if (direction === 'right') {
+        setSignupModal(`Log in to collab with ${creator.profiles.display_name ?? 'this creator'}`)
+        if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
+        return
+      }
+      guestSwipesRef.current += 1
+      if (guestSwipesRef.current > 5) {
+        setSignupModal('Create a free account to keep swiping')
+        if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
+        return
+      }
+      // Within the 5-swipe guest limit: fall through — left swipe animates normally,
+      // DB writes below are all guarded by if(direction==='right') or if(user)
     }
 
     const dir = direction === 'right' ? 1 : -1

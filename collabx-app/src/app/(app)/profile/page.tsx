@@ -239,6 +239,8 @@ export default function MyProfilePage() {
   const { user, profile, loading, refreshProfile, signOut } = useAuth()
   const { status: readinessStatus } = useReadiness()
   const router = useRouter()
+  const autoRetryRef = useRef(false)
+  const [autoRetrying, setAutoRetrying] = useState(false)
 
   const [avatarUrl,    setAvatarUrl]    = useState<string | null>(null)
   const [bio,          setBio]          = useState<string | null>(null)
@@ -423,6 +425,14 @@ export default function MyProfilePage() {
       setCxVerified((profile as any).cx_verified ?? false)
     }
   }, [profile])
+
+  useEffect(() => {
+    if (!loading && user && !profile && readinessStatus === 'ready' && !autoRetryRef.current) {
+      autoRetryRef.current = true
+      setAutoRetrying(true)
+      refreshProfile().finally(() => setAutoRetrying(false))
+    }
+  }, [loading, user, profile, readinessStatus])
 
   const { data: profileCache, status: profileStatus, reload: reloadProfile } = usePageData<{
     tokenBalance: number; fansCount: number; followingCount: number; reelsCount: number
@@ -1061,7 +1071,7 @@ export default function MyProfilePage() {
   if (loading || !user) return <ProfileSkeleton />
 
   if (!profile) {
-    if (readinessStatus !== 'ready') return <ProfileSkeleton />
+    if (readinessStatus !== 'ready' || autoRetrying) return <ProfileSkeleton />
     return (
       <div style={{ background: 'var(--bg)', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div style={{ textAlign: 'center' }}>
