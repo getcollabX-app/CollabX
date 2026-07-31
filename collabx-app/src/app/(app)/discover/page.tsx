@@ -819,6 +819,15 @@ export default function DiscoverPage() {
       dragXRef.current = 0
       dragYRef.current = 0
       commitGiftRef.current?.(creators[currentIndex])
+    } else if (dy > 100 && Math.abs(dy) > Math.abs(dx)) {
+      // DIAGNOSTIC: isolated down-swipe — tests whether new code lands on device
+      dragXRef.current = 0
+      dragYRef.current = 0
+      if (cardRef.current) {
+        cardRef.current.style.transform = 'none'
+        cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
+      }
+      showToast('swipe down worked')
     } else if (Math.abs(dx) > 100) {
       dragXRef.current = 0
       dragYRef.current = 0
