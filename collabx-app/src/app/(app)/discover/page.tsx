@@ -228,14 +228,11 @@ export default function DiscoverPage() {
   const nextCardRef = useRef<HTMLDivElement | null>(null)
   const pendingMiddleRef = useRef<HTMLDivElement | null>(null)
 
-  // Card stack gesture state — only for exit animation and cursor style (2 changes per gesture max)
+  // Card stack gesture state — only for cursor style (1 change per gesture max)
   const [isDragging, setIsDragging] = useState(false)
-  const [isExiting, setIsExiting] = useState(false)
-  const [exitDirection, setExitDirection] = useState(0)
-  // Tracks which specific creator card is mid-exit — exit transform gates on this id, not on
-  // isExiting alone, so an intermediate render where currentIndex already incremented but
-  // isExiting is still true cannot apply the exit position to the incoming card.
-  const [exitingCreatorId, setExitingCreatorId] = useState<string | null>(null)
+  // Ref-based guard replaces isExiting state — prevents double-swipes during the exit animation
+  // without causing any React re-renders during the 0.3s exit window.
+  const swipingRef = useRef(false)
 
   /*
    * get_weighted_creators() — run in Supabase SQL Editor:
@@ -628,7 +625,7 @@ export default function DiscoverPage() {
   }, [user])
 
   const commitSwipe = useCallback((direction: 'left' | 'right') => {
-    if (isExiting) return
+    if (swipingRef.current) return
     const creator = creators[currentIndex]
     if (!creator) return
 
@@ -672,15 +669,60 @@ export default function DiscoverPage() {
     }
 
     const dir = direction === 'right' ? 1 : -1
-    setExitDirection(dir)
-    setIsExiting(true)
-    setExitingCreatorId(creator.id)
     setIsDragging(false)
     isDraggingRef.current = false
     isRevealedRef.current = false
     setIsRevealed(false)
     dragXRef.current = 0
     dragYRef.current = 0
+
+    // Animate the exiting card via direct DOM — no React state changes during the exit window,
+    // so the incoming card can never receive the exit transform and spring back.
+    swipingRef.current = true
+    const exitEl = cardRef.current
+    if (exitEl) {
+      exitEl.style.transition = 'transform 0.3s ease, opacity 0.3s ease'
+      exitEl.style.transform = `translateX(${dir * 150}%) rotate(${dir * 20}deg)`
+      exitEl.style.opacity = '0'
+      let settled = false
+      const advance = () => {
+        if (settled) return
+        settled = true
+        swipingRef.current = false
+        setCurrentIndex(prev => prev + 1)
+
+        if (DEBUG_SWIPE) {
+          requestAnimationFrame(() => {
+            const newTopEl = cardRef.current
+            const isSame = newTopEl !== null && newTopEl === pendingMiddleRef.current
+            const newTopCS = newTopEl ? window.getComputedStyle(newTopEl) : null
+            const count = document.querySelectorAll('.cx-swipe-card').length
+            requestAnimationFrame(() => {
+              const newTopCS2 = newTopEl ? window.getComputedStyle(newTopEl) : null
+              const t = Date.now()
+              const afterLines = [
+                `[${t}] after-transitionend+2rAF:`,
+                `  sameNode=${isSame}`,
+                `  newTop.transform(rAF1)=${newTopCS?.transform ?? 'NO_EL'}`,
+                `  newTop.transition(rAF1)=${newTopCS?.transition ?? 'NO_EL'}`,
+                `  newTop.opacity(rAF1)=${newTopCS?.opacity ?? 'NO_EL'}`,
+                `  newTop.transform(rAF2)=${newTopCS2?.transform ?? 'NO_EL'}`,
+                `  domCards=${count}`,
+              ]
+              const allLines = [...swipeLogRef.current, ...afterLines]
+              swipeLogRef.current = allLines
+              afterLines.forEach(l => console.log('[SWIPE]', l))
+              setSwipeLog([...allLines])
+            })
+          })
+        }
+      }
+      exitEl.addEventListener('transitionend', advance, { once: true })
+      setTimeout(advance, 350)
+    } else {
+      swipingRef.current = false
+      setCurrentIndex(prev => prev + 1)
+    }
 
     if (direction === 'right') handleSwipeLike(creator).catch((err) => {
       const ec = (err as any)?.code, em = (err as any)?.message, ed = (err as any)?.details
@@ -698,41 +740,7 @@ export default function DiscoverPage() {
         console.error('[Discover] seen_creators upsert failed:', err?.code, err?.message)
       })
     }
-
-    setTimeout(() => {
-      setCurrentIndex(prev => prev + 1)
-      setIsExiting(false)
-      setExitDirection(0)
-      setExitingCreatorId(null)
-
-      if (DEBUG_SWIPE) {
-        // rAF x2: first frame React commits the render, second captures stable state
-        requestAnimationFrame(() => {
-          const newTopEl = cardRef.current
-          const isSame = newTopEl !== null && newTopEl === pendingMiddleRef.current
-          const newTopCS = newTopEl ? window.getComputedStyle(newTopEl) : null
-          const count = document.querySelectorAll('.cx-swipe-card').length
-          requestAnimationFrame(() => {
-            const newTopCS2 = newTopEl ? window.getComputedStyle(newTopEl) : null
-            const t = Date.now()
-            const afterLines = [
-              `[${t}] after-300ms+2rAF:`,
-              `  sameNode=${isSame}`,
-              `  newTop.transform(rAF1)=${newTopCS?.transform ?? 'NO_EL'}`,
-              `  newTop.transition(rAF1)=${newTopCS?.transition ?? 'NO_EL'}`,
-              `  newTop.opacity(rAF1)=${newTopCS?.opacity ?? 'NO_EL'}`,
-              `  newTop.transform(rAF2)=${newTopCS2?.transform ?? 'NO_EL'}`,
-              `  domCards=${count}`,
-            ]
-            const allLines = [...swipeLogRef.current, ...afterLines]
-            swipeLogRef.current = allLines
-            afterLines.forEach(l => console.log('[SWIPE]', l))
-            setSwipeLog([...allLines])
-          })
-        })
-      }
-    }, 300)
-  }, [isExiting, creators, currentIndex, handleSwipeLike, user])
+  }, [creators, currentIndex, handleSwipeLike, user])
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -747,7 +755,7 @@ export default function DiscoverPage() {
 
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if (isExiting || !creators[currentIndex]) return
+    if (swipingRef.current || !creators[currentIndex]) return
     cardRectRef.current = e.currentTarget.getBoundingClientRect()
     dragStartXRef.current = e.clientX
     dragStartYRef.current = e.clientY
@@ -756,7 +764,7 @@ export default function DiscoverPage() {
     isDraggingRef.current = true
     setIsDragging(true)
     e.currentTarget.setPointerCapture(e.pointerId)
-  }, [isExiting, creators, currentIndex])
+  }, [creators, currentIndex])
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     if (!isDraggingRef.current || !cardRef.current) return
@@ -868,19 +876,11 @@ export default function DiscoverPage() {
   let topTransition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
   let topOpacity = 1
 
-  // Gate exit transform on the specific creator being swiped — not just isExiting — so any
-  // intermediate render where currentIndex already advanced but isExiting is still true cannot
-  // paint the incoming card at the exit position and trigger the swing-back animation.
-  const topCreatorIsExiting = isExiting && creators[currentIndex]?.id === exitingCreatorId
-  if (topCreatorIsExiting) {
-    topTransform = `translateX(${exitDirection * 150}%) rotate(${exitDirection * 20}deg)`
-    topTransition = 'transform 0.3s ease, opacity 0.3s ease'
-    topOpacity = 0
-  } else if (isRevealed) {
+  if (isRevealed) {
     topTransform = 'translateY(-75%)'
     topTransition = isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
   }
-  // isDragging case: card position managed by direct DOM manipulation via cardRef
+  // isDragging / exit: card position managed by direct DOM manipulation via cardRef
 
   // Memoized card stack — only re-renders when cards, index, or animation state changes,
   // not when toast/modal/msgTooltip/etc. change
@@ -914,7 +914,7 @@ export default function DiscoverPage() {
               ? 'scale(0.96) translateY(8px)'
               : 'scale(0.92) translateY(16px)',
             transition: isTop ? topTransition : 'none',
-            opacity: isTop ? topOpacity : isExiting ? 0 : offset === 1 ? 0.8 : 0.6,
+            opacity: isTop ? topOpacity : offset === 1 ? 0.8 : 0.6,
             cursor: isTop ? (isDragging ? 'grabbing' : 'grab') : 'default',
             touchAction: isTop ? 'none' : 'auto',
             pointerEvents: isTop ? 'auto' : 'none',
@@ -1228,8 +1228,7 @@ export default function DiscoverPage() {
             onClick={() => {
               isRevealedRef.current = false
               setIsRevealed(false)
-              setIsExiting(false)
-              setExitDirection(0)
+              swipingRef.current = false
               reloadDiscover()
             }}
             style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
