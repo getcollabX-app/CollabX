@@ -64,6 +64,28 @@ async function uploadWithTimeout(bucket: string, path: string, file: File, timeo
   ])
 }
 
+async function uploadPrivateWithTimeout(path: string, file: File, timeoutMs = 120000): Promise<string> {
+  const upload = async () => {
+    const { data, error } = await supabase.storage
+      .from('private-content')
+      .upload(path, file, { upsert: true, contentType: file.type })
+    if (error || !data) throw error ?? new Error('Upload failed')
+    return data.path
+  }
+  return Promise.race([
+    upload(),
+    new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Upload timed out')), timeoutMs)),
+  ])
+}
+
+async function signPrivateMedia(values: string[]): Promise<string[]> {
+  return Promise.all(values.map(async value => {
+    if (!value || /^https?:\/\//i.test(value)) return value
+    const { data } = await supabase.storage.from('private-content').createSignedUrl(value, 60 * 60)
+    return data?.signedUrl ?? ''
+  }))
+}
+
 async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Promise<File> {
   return new Promise((resolve) => {
     const img = new Image()
@@ -494,7 +516,10 @@ export default function MyProfilePage() {
       }
       hydrate(d.cardUrls, cardUrlsRef, setCardUrls, setCardStatus)
       hydrate(d.previewUrls, previewUrlsRef, setPreviewUrls, setPreviewStatus)
-      hydrate(d.vaultUrls, vaultUrlsRef, setVaultUrls, setVaultStatus)
+      vaultUrlsRef.current = d.vaultUrls
+      setVaultUrls(d.vaultUrls)
+      setVaultStatus(d.vaultUrls.map(u => (u ? 'done' : 'idle') as SlotStatus))
+      signPrivateMedia(d.vaultUrls).then(setVaultUrls).catch(() => {})
       setPostsCount(d.postsCount); setUnlockPrice(d.unlockPrice)
     } else {
       setRosterCount(d.rosterCount); setLikesCount(d.likesCount)
@@ -928,10 +953,15 @@ export default function MyProfilePage() {
         : file
       const path = `${user!.id}/${meta.pathPfx}/${Date.now()}-${toUpload.name}`
       const timeoutMs = section === 'cards' ? 60000 : isVideo ? 300000 : 120000
-      const url = await uploadWithTimeout('content', path, toUpload, timeoutMs)
+      const storedValue = section === 'vault'
+        ? await uploadPrivateWithTimeout(path, toUpload, timeoutMs)
+        : await uploadWithTimeout('content', path, toUpload, timeoutMs)
+      const displayValue = section === 'vault'
+        ? (await signPrivateMedia([storedValue]))[0]
+        : storedValue
       meta.ref.current = [...meta.ref.current]
-      meta.ref.current[index] = url
-      meta.setUrls([...meta.ref.current])
+      meta.ref.current[index] = storedValue
+      meta.setUrls(current => { const next = [...current]; next[index] = displayValue; return next })
       supabase.from('profiles').update({ [meta.col]: meta.ref.current.filter(Boolean) }).eq('id', user!.id).then()
       meta.setStatus(s => { const n = [...s]; n[index] = 'done'; return n })
       if (section === 'vault') setPostsCount(meta.ref.current.filter(Boolean).length)
