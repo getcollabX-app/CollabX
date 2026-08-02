@@ -24,6 +24,7 @@ type ReelData = {
   display_name: string | null
   avatar_url: string | null
   cx_verified: boolean | null
+  city: string | null
 }
 
 export default function ReelSharePage() {
@@ -46,7 +47,7 @@ export default function ReelSharePage() {
           .select(`
             id, creator_id, video_url, thumbnail_url, caption,
             filter_name, text_overlays, speed, original_volume, music_title,
-            profiles!reels_creator_id_fkey(display_name, avatar_url, cx_verified)
+            profiles!reels_creator_id_fkey(display_name, avatar_url, cx_verified, city)
           `)
           .eq('id', id)
           .single(),
@@ -60,6 +61,7 @@ export default function ReelSharePage() {
           display_name: p.display_name ?? null,
           avatar_url: p.avatar_url ?? null,
           cx_verified: p.cx_verified ?? null,
+          city: p.city ?? null,
         })
       }
       setLoading(false)
@@ -223,6 +225,12 @@ export default function ReelSharePage() {
               {reel.display_name ?? 'Creator'}
             </span>
             {reel.cx_verified && <VerifiedBadge />}
+            {reel.city && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 7px', borderRadius: '999px', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.2)', color: 'rgba(255,255,255,0.9)', fontSize: '10px', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap' }}>
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                {reel.city}
+              </span>
+            )}
           </div>
         </div>
         {reel.caption && (

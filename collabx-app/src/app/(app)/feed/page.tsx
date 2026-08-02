@@ -39,6 +39,56 @@ type FeedReel = {
   speed: number | null
   original_volume: number | null
   music_title: string | null
+  city?: string | null
+  candidate_type?: 'organic' | 'boost' | 'recent'
+  is_boosted?: boolean
+}
+
+function mapFeedReel(r: any): FeedReel {
+  return {
+    id: r.id, creator_id: r.creator_id, video_url: r.video_url ?? null,
+    thumbnail_url: r.thumbnail_url ?? null, caption: r.caption ?? null,
+    token_count: r.token_count ?? 0, like_count: r.like_count ?? 0,
+    comment_count: r.comment_count ?? 0, created_at: r.created_at,
+    display_name: r.display_name ?? r.profiles?.display_name ?? null,
+    avatar_url: r.avatar_url ?? r.profiles?.avatar_url ?? null,
+    cx_verified: r.cx_verified ?? r.profiles?.cx_verified ?? null,
+    filter_name: r.filter_name ?? null, text_overlays: r.text_overlays ?? null,
+    speed: r.speed ?? null, original_volume: r.original_volume ?? null,
+    music_title: r.music_title ?? null, city: r.city ?? r.profiles?.city ?? null,
+    candidate_type: r.candidate_type ?? 'recent', is_boosted: Boolean(r.is_boosted),
+  }
+}
+
+function interleaveReelPools(rows: any[]): FeedReel[] {
+  const organic = rows.filter(r => r.candidate_type === 'organic')
+  const boost = rows.filter(r => r.candidate_type === 'boost')
+  const recent = rows.filter(r => r.candidate_type !== 'organic' && r.candidate_type !== 'boost')
+  const result: any[] = []
+  let lastDiscoveryType: 'boost' | 'recent' = 'recent'
+  const takeAny = () => organic.shift() ?? boost.shift() ?? recent.shift()
+  while (organic.length || boost.length || recent.length) {
+    const group: any[] = []
+    for (let i = 0; i < 2 && organic.length; i++) group.push(organic.shift())
+    const preferred = lastDiscoveryType === 'boost' ? recent : boost
+    const alternate = lastDiscoveryType === 'boost' ? boost : recent
+    const discovery = preferred.shift() ?? alternate.shift()
+    if (discovery) {
+      group.push(discovery)
+      lastDiscoveryType = discovery.candidate_type === 'boost' ? 'boost' : 'recent'
+    }
+    while (group.length < 3) {
+      const next = takeAny()
+      if (!next) break
+      group.push(next)
+    }
+    for (let i = group.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[group[i], group[j]] = [group[j], group[i]]
+    }
+    result.push(...group)
+  }
+  return result.map(mapFeedReel)
 }
 
 type BookingListing = {
@@ -1104,7 +1154,7 @@ export default function FeedPage() {
   const justFinishedHoldRef = useRef(false)
   const originalSpeedRef = useRef<Record<number, number>>({})
   const userIdRef = useRef<string | undefined>(undefined)
-  const seenTimersRef = useRef<Map<HTMLVideoElement, ReturnType<typeof setTimeout>>>(new Map())
+  const seenRecordedIdsRef = useRef<Set<string>>(new Set())
   const reelsRef = useRef<FeedReel[]>([])
 
   useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
@@ -1280,8 +1330,34 @@ export default function FeedPage() {
     rosterIds: string[]
     likedIds: string[]
     savedIds: string[]
-  }>('cx_feed_cache', async () => {
+    usingSeenFallback?: boolean
+  }>('cx_feed_cache_v2', async () => {
     if (authLoading || !user) notReady()
+    {
+    const [feedRes, rosterCountRes, likedRes, tokenRes, savedRes] = await Promise.all([
+      qt<any>((supabase as any).rpc('get_reel_feed', { p_limit: 200 }), 5000, 'feed.secure'),
+      qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 3000, 'feed.roster-count'),
+      qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 3000, 'feed.myliked'),
+      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 3000, 'feed.tokens'),
+      qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 3000, 'feed.saved'),
+    ])
+    if (feedRes.error) throw feedRes.error
+    const payload = feedRes.data as any
+    const rows = Array.isArray(payload?.reels) ? payload.reels : []
+    hasMoreRef.current = false
+    setTokenBalance((tokenRes.data as any)?.balance ?? 0)
+    return {
+      reels: interleaveReelPools(rows),
+      hasRoster: ((rosterCountRes as any).count ?? 0) > 0,
+      rosterIds: [],
+      likedIds: ((likedRes.data ?? []) as any[]).map((l: any) => l.reference_id),
+      savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id),
+      usingSeenFallback: Boolean(payload?.using_seen_fallback),
+    }
+    }
+
+    /* Legacy scored feed retained temporarily for rollback reference. The
+       authoritative return above is the only authenticated production path. */
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
 
     // Stage 1 (parallel): roster + user's liked reel IDs + tokens + saved + seen
@@ -1380,16 +1456,23 @@ export default function FeedPage() {
       likedIds: likedReelIds,
       savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id),
     }
-  }, [user?.id])
+  }, [user?.id], { replaceWithEmpty: true })
 
   useEffect(() => {
     if (!feedData) return
-    setReels(feedData.reels)
+    let nextReels = feedData.reels
+    if (!feedData.usingSeenFallback && user?.id) {
+      try {
+        const localSeen = new Set<string>(JSON.parse(localStorage.getItem(`cx_seen_reels:${user.id}`) ?? '[]'))
+        nextReels = feedData.reels.filter(reel => !localSeen.has(reel.id))
+      } catch {}
+    }
+    setReels(nextReels)
     setHasRoster(feedData.hasRoster)
     rosterIdsRef.current = feedData.rosterIds
     setLikedIds(new Set(feedData.likedIds ?? []))
     setSavedIds(new Set(feedData.savedIds ?? []))
-  }, [feedData])
+  }, [feedData, user?.id])
 
   const feedLoading = feedStatus === 'loading' && reels.length === 0
 
@@ -1516,7 +1599,7 @@ export default function FeedPage() {
 
   // ── IntersectionObserver: autoplay visible video + track seen
   useEffect(() => {
-    const seenTimers = seenTimersRef.current
+    const seenRecordedIds = seenRecordedIdsRef.current
     const observer = new IntersectionObserver(
       entries => {
         entries.forEach(entry => {
@@ -1525,20 +1608,28 @@ export default function FeedPage() {
             video.play().catch(() => {})
             const uid = userIdRef.current
             const reelId = video.dataset.reelId
-            if (uid && reelId && !seenTimers.has(video)) {
-              const t = setTimeout(() => {
-                seenTimers.delete(video)
-                void (supabase as any).from('seen_reels').upsert(
-                  { user_id: uid, reel_id: reelId, seen_at: new Date().toISOString() },
-                  { onConflict: 'user_id,reel_id' },
-                ).then(() => {}, () => {})
-              }, 3000)
-              seenTimers.set(video, t)
+            if (uid && reelId && !seenRecordedIds.has(reelId)) {
+              seenRecordedIds.add(reelId)
+              try {
+                const key = `cx_seen_reels:${uid}`
+                const ids = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
+                ids.add(reelId)
+                localStorage.setItem(key, JSON.stringify([...ids].slice(-500)))
+              } catch {}
+              const rollbackSeen = () => {
+                seenRecordedIds.delete(reelId)
+                try {
+                  const key = `cx_seen_reels:${uid}`
+                  const ids = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
+                  ids.delete(reelId)
+                  localStorage.setItem(key, JSON.stringify([...ids]))
+                } catch {}
+              }
+              void (supabase as any).rpc('record_reel_seen', { p_reel_id: reelId })
+                .then(({ error }: any) => { if (error) rollbackSeen() }, rollbackSeen)
             }
           } else {
             video.pause()
-            const t = seenTimers.get(video)
-            if (t) { clearTimeout(t); seenTimers.delete(video) }
           }
         })
       },
@@ -1548,8 +1639,6 @@ export default function FeedPage() {
     return () => {
       observer.disconnect()
       videoRefs.current.forEach(v => v?.pause())
-      seenTimers.forEach(t => clearTimeout(t))
-      seenTimers.clear()
     }
   }, [reels])
 
@@ -2300,6 +2389,12 @@ export default function FeedPage() {
                     {reel.display_name ?? 'Creator'}
                   </span>
                   {reel.cx_verified && <VerifiedBadge />}
+                  {reel.city && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 7px', borderRadius: '999px', background: 'rgba(0,0,0,0.38)', border: '1px solid rgba(255,255,255,0.22)', color: 'rgba(255,255,255,0.9)', fontSize: '10px', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px' }}>
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                      {reel.city}
+                    </span>
+                  )}
                 </div>
 
                 {reel.caption && (
