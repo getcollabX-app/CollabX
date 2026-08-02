@@ -150,7 +150,7 @@ function PhotoLayer({ creator, photoUrl, isTop }: { creator: Creator; photoUrl?:
 
 
 const TEMP_DISABLE_SEEN_FILTER = true
-const DEBUG_SWIPE = true // instrumentation gate — flip to false to remove overlay
+const DEBUG_SWIPE = false // instrumentation gate — flip to false to remove overlay
 
 export default function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
@@ -1251,11 +1251,12 @@ export default function DiscoverPage() {
         /* ── Card area ──────────────────────────────────────────────────── */
         <div className="discover-card-area" style={{ flex: 1, position: 'relative', overflow: 'hidden', margin: '8px 8px 0' }}>
 
-          {/* LAYER 1 — Profile content (revealed beneath card stack) */}
+          {/* LAYER 1 — Profile content (revealed beneath card stack via isRevealed) */}
           <div style={{
             position: 'absolute', inset: 0,
             overflowY: isRevealed ? 'auto' : 'hidden',
             overflowX: 'hidden',
+            visibility: isRevealed ? 'visible' : 'hidden',
             WebkitOverflowScrolling: 'touch' as any,
           }}>
             {current && (
