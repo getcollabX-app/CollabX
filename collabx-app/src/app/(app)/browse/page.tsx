@@ -50,14 +50,17 @@ export default function BrowsePage() {
   const router = useRouter()
 
   const { data: creatorsData, status: creatorsStatus } = usePageData<any[]>('cx_browse_cache', async () => {
-    fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
     const { data, error } = await qt(supabase.from('creator_listings').select('*, profile:profiles(id, display_name, user_type, avatar_url, location, city, travel_willing, discovery_card_urls, cx_verified)').eq('visible', true)
-      .order('is_boosted', { ascending: false })
-      .order('boost_expires_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false }), 6000, 'browse.creators')
     if (error || !data) return null
     const userId = (await qt(supabase.auth.getUser(), 3000, 'browse.user')).data.user?.id
-    return userId ? data.filter((c: any) => c.profile_id !== userId) : data
+    const visible = userId ? data.filter((c: any) => c.profile_id !== userId) : data
+    const now = Date.now()
+    return visible.sort((a: any, b: any) => {
+      const aActive = Boolean(a.is_boosted && a.boost_expires_at && new Date(a.boost_expires_at).getTime() > now)
+      const bActive = Boolean(b.is_boosted && b.boost_expires_at && new Date(b.boost_expires_at).getTime() > now)
+      return Number(bActive) - Number(aActive)
+    })
   })
 
   const creators = creatorsData ?? []
