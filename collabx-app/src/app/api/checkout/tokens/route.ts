@@ -10,14 +10,18 @@ const supabase = createClient(
 
 export async function POST(req: NextRequest) {
   try {
-    const { packageId, customAmount, userId, returnPath } = await req.json()
+    const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { data: authData, error: authError } = await supabase.auth.getUser(token)
+    const userId = authData.user?.id
+    if (authError || !userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { packageId, customAmount, returnPath } = await req.json()
 
-    if (!userId || !returnPath) {
+    if (!returnPath || !returnPath.startsWith('/') || returnPath.startsWith('//')) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
     const origin =
-      req.headers.get('origin') ??
       process.env.NEXT_PUBLIC_APP_URL ??
       'https://collabxapp.com'
 
@@ -28,6 +32,8 @@ export async function POST(req: NextRequest) {
       }
       const priceCents = Math.round(amount * 0.014 * 100)
 
+      const { data: purchase, error: purchaseError } = await supabase.from('purchases').insert({ user_id: userId, type: 'token_purchase', amount_cents: priceCents, quantity: amount, status: 'pending' }).select('id').single()
+      if (purchaseError || !purchase) return NextResponse.json({ error: 'Failed to create purchase record' }, { status: 500 })
       const session = await getStripe().checkout.sessions.create({
         mode: 'payment',
         line_items: [
@@ -44,14 +50,13 @@ export async function POST(req: NextRequest) {
           },
         ],
         metadata: {
-          type: 'token_purchase',
-          user_id: userId,
-          token_amount: String(amount),
-          package_id: 'custom',
+          purchase_id: purchase.id,
         },
         success_url: `${origin}${returnPath}?tokens=success`,
         cancel_url: `${origin}${returnPath}?tokens=cancelled`,
       })
+
+      await supabase.from('purchases').update({ stripe_session_id: session.id }).eq('id', purchase.id)
 
       return NextResponse.json({ url: session.url })
     }
@@ -71,6 +76,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Package not found' }, { status: 404 })
     }
 
+    const { data: purchase, error: purchaseError } = await supabase.from('purchases').insert({ user_id: userId, type: 'token_purchase', reference_id: packageId, amount_cents: pkg.price_cents, quantity: pkg.token_amount, status: 'pending' }).select('id').single()
+    if (purchaseError || !purchase) return NextResponse.json({ error: 'Failed to create purchase record' }, { status: 500 })
     const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
       line_items: [
@@ -87,14 +94,13 @@ export async function POST(req: NextRequest) {
         },
       ],
       metadata: {
-        type: 'token_purchase',
-        user_id: userId,
-        token_amount: String(pkg.token_amount),
-        package_id: packageId,
+        purchase_id: purchase.id,
       },
       success_url: `${origin}${returnPath}?tokens=success`,
       cancel_url: `${origin}${returnPath}?tokens=cancelled`,
     })
+
+    await supabase.from('purchases').update({ stripe_session_id: session.id }).eq('id', purchase.id)
 
     return NextResponse.json({ url: session.url })
   } catch (e: any) {

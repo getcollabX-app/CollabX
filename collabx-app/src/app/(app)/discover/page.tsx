@@ -1659,11 +1659,7 @@ export default function DiscoverPage() {
                     if (buyingGiftPkgId) return
                     setBuyingGiftPkgId(pkg.id)
                     try {
-                      const res = await fetch('/api/checkout/tokens', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ packageId: pkg.id, userId: user!.id, returnPath: '/discover' }),
-                      })
+                      const res = await authenticatedPost('/api/checkout/tokens', { packageId: pkg.id, returnPath: '/discover' })
                       const json = await res.json()
                       if (json.url) { goExternal(json.url) }
                       else { showToast(json.error ?? 'Checkout failed'); setBuyingGiftPkgId(null) }

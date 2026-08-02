@@ -10,14 +10,42 @@ const supabase = createClient(
 
 export async function POST(req: NextRequest) {
   try {
-    const { type, referenceId, amountCents, quantity, description, returnPath, userId } = await req.json()
+    const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { data: authData, error: authError } = await supabase.auth.getUser(token)
+    const userId = authData.user?.id
+    if (authError || !userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-    if (!type || !amountCents || !description || !returnPath || !userId) {
+    const { type, referenceId, returnPath } = await req.json()
+    let amountCents: number
+    let quantity: number | null = null
+    let description: string
+
+    if (!type || !returnPath || !returnPath.startsWith('/') || returnPath.startsWith('//')) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
+    if (type === 'likes_access') {
+      amountCents = 499
+      description = 'See who likes you on CollabX'
+    } else if (type === 'booking' && referenceId) {
+      const [{ data: request }, { data: booking }] = await Promise.all([
+        supabase.from('booking_requests').select('booker_id, amount, status').eq('id', referenceId).maybeSingle(),
+        supabase.from('bookings').select('booker_id, total_amount, counter_offer_fee, payment_status').eq('id', referenceId).maybeSingle(),
+      ])
+      if (request) {
+        if (request.booker_id !== userId || request.status !== 'accepted') return NextResponse.json({ error: 'Booking is not payable' }, { status: 403 })
+        amountCents = Math.round(Number(request.amount) * 1.06 * 100)
+      } else if (booking) {
+        if (booking.booker_id !== userId || booking.payment_status === 'paid') return NextResponse.json({ error: 'Booking is not payable' }, { status: 403 })
+        amountCents = Math.round(Number(booking.counter_offer_fee ?? booking.total_amount) * 1.08 * 100)
+      } else return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+      description = 'CollabX booking'
+    } else {
+      return NextResponse.json({ error: 'Unsupported checkout type' }, { status: 400 })
+    }
+
     const origin =
-      req.headers.get('origin') ??
       process.env.NEXT_PUBLIC_APP_URL ??
       'https://collabxapp.com'
 
@@ -28,7 +56,7 @@ export async function POST(req: NextRequest) {
         type,
         reference_id: referenceId ?? null,
         amount_cents: amountCents,
-        quantity: quantity ?? null,
+        quantity,
         status: 'pending',
       })
       .select('id')
@@ -57,7 +85,6 @@ export async function POST(req: NextRequest) {
         purchase_id: purchase.id,
         type,
         reference_id: referenceId ?? '',
-        quantity: quantity?.toString() ?? '',
       },
     })
 

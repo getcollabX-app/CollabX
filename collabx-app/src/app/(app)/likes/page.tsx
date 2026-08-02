@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 import { cardImageUrl } from '@/lib/cardImageUrl'
 import { qt } from '@/lib/queryWithTimeout'
 import { useAuth } from '@/context/AuthContext'
@@ -181,17 +182,7 @@ export default function LikesPage() {
     if (!user || checkoutLoading) return
     setCheckoutLoading(true)
     try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'likes_access',
-          amountCents: 499,
-          description: 'See who likes you on CollabX',
-          returnPath: '/likes',
-          userId: user.id,
-        }),
-      })
+      const res = await authenticatedPost('/api/checkout', { type: 'likes_access', returnPath: '/likes' })
       const json = await res.json()
       if (json.url) { goExternal(json.url) }
       else { showToast(json.error ?? 'Checkout failed'); setCheckoutLoading(false) }

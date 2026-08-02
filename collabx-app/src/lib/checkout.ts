@@ -1,4 +1,5 @@
 import { goExternal } from './externalRedirect'
+import { authenticatedPost } from './authenticatedApi'
 
 export async function startCheckout({
   type,
@@ -17,11 +18,7 @@ export async function startCheckout({
   returnPath: string
   userId: string
 }): Promise<void> {
-  const res = await fetch('/api/checkout', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type, referenceId, amountCents, quantity, description, returnPath, userId }),
-  })
+  const res = await authenticatedPost('/api/checkout', { type, referenceId, returnPath })
   const json = await res.json()
   if (!res.ok || !json.url) throw new Error(json.error ?? 'Checkout failed')
   goExternal(json.url)

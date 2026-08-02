@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { QRCodeSVG } from 'qrcode.react'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 const COINBASE_APP_ID = process.env.NEXT_PUBLIC_COINBASE_APP_ID ?? 'YOUR_APP_ID'
 
@@ -62,18 +63,7 @@ export default function PaymentPage() {
     setBooking(b)
 
     // 2. Get NOWPayments USDC address
-    const res = await fetch('/api/checkout/booking', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        bookingId: b.id,
-        creatorId: b.creator_id,
-        bookerId: b.booker_id,
-        totalAmount: b.total_amount,
-        contentType: b.content_type,
-        shootDate: b.shoot_date,
-      }),
-    })
+    const res = await authenticatedPost('/api/checkout/booking', { bookingId: b.id })
 
     if (!res.ok) {
       const { error } = await res.json().catch(() => ({ error: 'Payment service unavailable' }))

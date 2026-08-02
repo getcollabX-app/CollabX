@@ -9,6 +9,7 @@ import { supabase, createManagedChannel } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { goExternal } from '@/lib/externalRedirect'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
@@ -587,11 +588,7 @@ export default function MyProfilePage() {
     if (buyingTokenId || !user) return
     setBuyingTokenId(pkg.id)
     try {
-      const res = await fetch('/api/checkout/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ packageId: pkg.id, userId: user.id, returnPath: '/profile' }),
-      })
+      const res = await authenticatedPost('/api/checkout/tokens', { packageId: pkg.id, returnPath: '/profile' })
       const json = await res.json()
       if (json.url) {
         goExternal(json.url)
@@ -1841,11 +1838,7 @@ function TokenShopSheet({
     if (buyingCustom || !customValid) return
     setBuyingCustom(true)
     try {
-      const res = await fetch('/api/checkout/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customAmount: parsedCustom, userId, returnPath: '/profile' }),
-      })
+      const res = await authenticatedPost('/api/checkout/tokens', { customAmount: parsedCustom, returnPath: '/profile' })
       const json = await res.json()
       if (json.url) {
         goExternal(json.url)

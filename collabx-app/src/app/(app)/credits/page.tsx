@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 import { COIN_PACKAGES } from '@/lib/coins'
 
 type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
@@ -99,11 +100,7 @@ export default function CreditsPage() {
     if (buyingCustom || !customValid || !user) return
     setBuyingCustom(true)
     try {
-      const res = await fetch('/api/checkout/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customAmount: parsedCustom, userId: user.id, returnPath: '/credits' }),
-      })
+      const res = await authenticatedPost('/api/checkout/tokens', { customAmount: parsedCustom, returnPath: '/credits' })
       const json = await res.json()
       if (json.url) {
         goExternal(json.url)
@@ -121,11 +118,7 @@ export default function CreditsPage() {
     if (buyingTokenId || !user) return
     setBuyingTokenId(pkg.id)
     try {
-      const res = await fetch('/api/checkout/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ packageId: pkg.id, userId: user.id, returnPath: '/credits' }),
-      })
+      const res = await authenticatedPost('/api/checkout/tokens', { packageId: pkg.id, returnPath: '/credits' })
       const json = await res.json()
       if (json.url) {
         goExternal(json.url)

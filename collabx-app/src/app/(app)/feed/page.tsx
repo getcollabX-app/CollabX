@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import FeedSkeleton from '@/components/FeedSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { useReadiness } from '@/context/ReadinessContext'
@@ -267,11 +268,7 @@ function TokenPopup({
     if (buyingCustom || !customValid) return
     setBuyingCustom(true)
     try {
-      const res = await fetch('/api/checkout/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customAmount: parsedCustom, userId, returnPath: '/feed' }),
-      })
+      const res = await authenticatedPost('/api/checkout/tokens', { customAmount: parsedCustom, returnPath: '/feed' })
       const json = await res.json()
       if (json.url) {
         goExternal(json.url)
@@ -1262,11 +1259,7 @@ export default function FeedPage() {
     if (buyingTokenId || !user) return
     setBuyingTokenId(pkg.id)
     try {
-      const res = await fetch('/api/checkout/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ packageId: pkg.id, userId: user.id, returnPath: '/feed' }),
-      })
+      const res = await authenticatedPost('/api/checkout/tokens', { packageId: pkg.id, returnPath: '/feed' })
       const json = await res.json()
       if (json.url) {
         goExternal(json.url)
