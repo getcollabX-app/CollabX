@@ -392,15 +392,14 @@ export default function DiscoverPage() {
       !mySwipedIds.has(c.profile_id)
     )
 
-    // Boosted creators stay first; shuffle the rest for variety across sessions
-    const boosted = fallbackFinal.filter((c: any) => (c as any).is_boosted)
-    const rest = fallbackFinal.filter((c: any) => !(c as any).is_boosted)
-    for (let i = rest.length - 1; i > 0; i--) {
+    // Degraded fallback cannot verify authoritative active_boosts, so it does
+    // not grant paid placement. Shuffle all eligible rows for session variety.
+    for (let i = fallbackFinal.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
-      ;[rest[i], rest[j]] = [rest[j], rest[i]]
+      ;[fallbackFinal[i], fallbackFinal[j]] = [fallbackFinal[j], fallbackFinal[i]]
     }
     rawCreatorsRef.current = fallbackFiltered
-    return injectLikers([...boosted, ...rest])
+    return injectLikers(fallbackFinal)
   }, [user?.id], { replaceWithEmpty: true })
 
   useEffect(() => {
