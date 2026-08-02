@@ -18,6 +18,8 @@ import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
 import type { VideoMetadata, TextOverlay } from '@/components/VideoEditor'
 import CommentSheet from '@/components/CommentSheet'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
+import EntitlementControls from '@/components/EntitlementControls'
+import { useEntitlements } from '@/hooks/useEntitlements'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -1095,6 +1097,7 @@ export default function FeedPage() {
   const router = useRouter()
   const { user, profile, loading: authLoading } = useAuth()
   const { status: readinessStatus } = useReadiness()
+  const { summary: entitlements, reload: reloadEntitlements } = useEntitlements(user?.id)
   const isCreator =
     profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -1123,6 +1126,7 @@ export default function FeedPage() {
   const [showVideoEditor,  setShowVideoEditor]  = useState(false)
   const [editorFile,       setEditorFile]       = useState<File | null>(null)
   const [showTokenPopup, setShowTokenPopup] = useState(false)
+  const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
   const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
   const [bookingReel, setBookingReel] = useState<FeedReel | null>(null)
   const [bookingListing, setBookingListing] = useState<BookingListing | null>(null)
@@ -2090,7 +2094,7 @@ export default function FeedPage() {
     <>
       <style>{GLOBAL_CSS}</style>
 
-      {/* Top-right: search + notifications (+ creator upload) */}
+      {/* Top-right: entitlements + search + notifications */}
       <div
         style={{
           position: 'fixed',
@@ -2102,6 +2106,15 @@ export default function FeedPage() {
           gap: '8px',
         }}
       >
+        <EntitlementControls
+          summary={entitlements}
+          mode={entitlementMode}
+          setMode={setEntitlementMode}
+          reload={reloadEntitlements}
+          onMessage={message => setToast(message)}
+          returnPath="/feed"
+          dark
+        />
         {/* Search */}
         <button
           onClick={() => showToast('Search coming soon')}
