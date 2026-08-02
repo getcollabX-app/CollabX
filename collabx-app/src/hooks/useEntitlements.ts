@@ -27,14 +27,28 @@ export function useEntitlements(userId?: string) {
     return error ? null : data as EntitlementSummary
   }, [userId])
 
-  useEffect(() => { void reload() }, [reload])
+  useEffect(() => {
+    setSummary(EMPTY)
+    setLoading(Boolean(userId))
+    void reload()
+  }, [userId, reload])
+
+  useEffect(() => {
+    const endsAt = summary.active_boost?.ends_at
+    if (!endsAt) return
+    const delay = Math.max(0, new Date(endsAt).getTime() - Date.now()) + 500
+    const timer = window.setTimeout(() => void reload(), delay)
+    return () => window.clearTimeout(timer)
+  }, [summary.active_boost?.ends_at, reload])
+
   useEffect(() => {
     if (!userId) return
     const params = new URLSearchParams(window.location.search)
     if (params.get('purchase') !== 'success') return
-    const first = window.setTimeout(() => void reload(), 500)
-    const second = window.setTimeout(() => void reload(), 2500)
-    return () => { window.clearTimeout(first); window.clearTimeout(second) }
+    const timers = [500, 1500, 3000, 6000, 10000].map(delay =>
+      window.setTimeout(() => void reload(), delay)
+    )
+    return () => timers.forEach(timer => window.clearTimeout(timer))
   }, [userId, reload])
 
   return { summary, loading, reload }
