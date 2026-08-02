@@ -8,7 +8,7 @@ const supabaseAdmin = createClient(
   { auth: { autoRefreshToken: false, persistSession: false } },
 )
 
-const RETURN_PATHS = new Set(['/discover', '/feed', '/likes', '/profile'])
+const RETURN_PATHS = new Set(['/discover', '/feed', '/likes', '/profile', '/me/dashboard'])
 
 export async function POST(req: NextRequest) {
   try {

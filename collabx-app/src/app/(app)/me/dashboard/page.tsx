@@ -6,6 +6,8 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
 import { qt } from '@/lib/queryWithTimeout'
+import EntitlementControls from '@/components/EntitlementControls'
+import { useEntitlements } from '@/hooks/useEntitlements'
 
 function timeAgo(ts: string) {
   const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000)
@@ -25,26 +27,25 @@ const STATUS_DOT: Record<string, string> = {
 export default function CreatorDashboardPage() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
-  const [boosting] = useState(false)
+  const { summary: entitlements, reload: reloadEntitlements } = useEntitlements(user?.id)
+  const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
+  const [entitlementMessage, setEntitlementMessage] = useState<string | null>(null)
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const { data: dashData, status: dashStatus } = usePageData<{
     totalEarned: number; inEscrow: number; totalBookings: number; rosterSize: number
     statusCounts: { pending: number; confirmed: number; completed: number; cancelled: number }
-    isBoosted: boolean; boostExpiresAt: string | null
     recentBookings: any[]; recentTxns: any[]
   }>('cx_dashboard_cache', async () => {
     if (!user) return null
-    const [txnRes, bookingRes, rosterRes, listingRes] = await Promise.allSettled([
+    const [txnRes, bookingRes, rosterRes] = await Promise.allSettled([
       qt(supabase.from('token_transactions' as any).select('amount').eq('to_user_id', user.id).in('type', ['purchase', 'gift']), 3000, 'dash.txns'),
       qt(supabase.from('bookings').select('status, amount_cents, payment_status').eq('creator_id', user.id), 3000, 'dash.bookings'),
       qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 3000, 'dash.roster'),
-      qt(supabase.from('creator_listings').select('is_boosted, boost_expires_at').eq('profile_id', user.id).maybeSingle(), 3000, 'dash.listing'),
     ])
     let totalEarned = 0, inEscrow = 0, totalBookings = 0, rosterSize = 0
     let statusCounts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
-    let isBoosted = false, boostExpiresAt: string | null = null
     if (txnRes.status === 'fulfilled' && txnRes.value.data) {
       totalEarned = Math.round((txnRes.value.data as any[]).reduce((s, r) => s + (r.amount ?? 0), 0) / 100 * 100) / 100
     }
@@ -57,11 +58,6 @@ export default function CreatorDashboardPage() {
       statusCounts = counts
     }
     if (rosterRes.status === 'fulfilled') rosterSize = (rosterRes.value as any).count ?? 0
-    if (listingRes.status === 'fulfilled' && listingRes.value.data) {
-      const d = listingRes.value.data as any
-      isBoosted = d.is_boosted ?? false
-      boostExpiresAt = d.boost_expires_at ?? null
-    }
     const [booksDetail, txnsDetail] = await Promise.allSettled([
       qt(supabase.from('bookings').select('id, status, amount_cents, shoot_date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }).limit(5), 3000, 'dash.recent-bookings'),
       qt(supabase.from('token_transactions' as any).select('id, type, amount, created_at').eq('to_user_id', user.id).order('created_at', { ascending: false }).limit(5), 3000, 'dash.recent-txns'),
@@ -78,7 +74,7 @@ export default function CreatorDashboardPage() {
       recentBookings = rows.map(r => ({ ...r, booker: profileMap[r.booker_id] ?? null }))
     }
     if (txnsDetail.status === 'fulfilled' && txnsDetail.value.data) recentTxns = txnsDetail.value.data as any[]
-    return { totalEarned, inEscrow, totalBookings, rosterSize, statusCounts, isBoosted, boostExpiresAt, recentBookings, recentTxns }
+    return { totalEarned, inEscrow, totalBookings, rosterSize, statusCounts, recentBookings, recentTxns }
   })
 
   const totalEarned = dashData?.totalEarned ?? 0
@@ -86,8 +82,6 @@ export default function CreatorDashboardPage() {
   const totalBookings = dashData?.totalBookings ?? 0
   const rosterSize = dashData?.rosterSize ?? 0
   const statusCounts = dashData?.statusCounts ?? { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
-  const isBoosted = dashData?.isBoosted ?? false
-  const boostExpiresAt = dashData?.boostExpiresAt ?? null
   const recentBookings = dashData?.recentBookings ?? []
   const recentTxns = dashData?.recentTxns ?? []
 
@@ -99,9 +93,9 @@ export default function CreatorDashboardPage() {
   if (loading || dashStatus === 'loading') return <AuthLoadingScreen />
   if (!user || !profile || !isCreator) return null
 
-  const boostActive = isBoosted && !!boostExpiresAt && new Date(boostExpiresAt) > new Date()
-  const boostTimeLeft = boostExpiresAt ? (() => {
-    const ms = new Date(boostExpiresAt).getTime() - Date.now()
+  const boostActive = Boolean(entitlements.active_boost && new Date(entitlements.active_boost.ends_at) > new Date())
+  const boostTimeLeft = entitlements.active_boost?.ends_at ? (() => {
+    const ms = new Date(entitlements.active_boost.ends_at).getTime() - Date.now()
     if (ms <= 0) return null
     const h = Math.floor(ms / 3600000)
     const m = Math.floor((ms % 3600000) / 60000)
@@ -170,14 +164,17 @@ export default function CreatorDashboardPage() {
                 <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>Appear at the top of Discover</div>
               </div>
               <button
-                onClick={() => router.push('/credits')}
-                disabled={boosting}
+                onClick={() => setEntitlementMode('boosts')}
                 style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
               >
                 Activate Boost
               </button>
             </div>
           )}
+          <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>
+            <EntitlementControls summary={entitlements} mode={entitlementMode} setMode={setEntitlementMode} reload={reloadEntitlements} returnPath="/me/dashboard" onMessage={setEntitlementMessage} />
+          </div>
+          {entitlementMessage && <p style={{ margin: '8px 0 0', textAlign: 'right', color: 'var(--text-muted)', fontSize: '12px' }}>{entitlementMessage}</p>}
         </div>
 
         {/* Recent Bookings */}

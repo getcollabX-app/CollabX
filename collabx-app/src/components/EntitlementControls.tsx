@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 import type { EntitlementSummary } from '@/hooks/useEntitlements'
 
 type Mode = 'superlikes' | 'boosts' | null
-type Props = { summary: EntitlementSummary; mode: Mode; setMode: (mode: Mode) => void; reload: () => Promise<unknown>; returnPath: '/discover' | '/feed'; dark?: boolean; onMessage?: (message: string) => void }
+type Props = { summary: EntitlementSummary; mode: Mode; setMode: (mode: Mode) => void; reload: () => Promise<unknown>; returnPath: '/discover' | '/feed' | '/me/dashboard'; dark?: boolean; onMessage?: (message: string) => void }
 
 const SUPERLIKES = [
   { code: 'superlikes_4', label: '4 Superlikes', price: '$1.99' },
