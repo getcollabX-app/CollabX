@@ -23,10 +23,10 @@ interface PayoutData {
 interface Transaction {
   id: string
   created_at: string
-  amount: number
-  type: string
-  reference_type: string | null
-  from_user_id: string | null
+  amount_cents: number
+  entry_type: string
+  booking_id: string | null
+  booking_request_id: string | null
 }
 
 const METHODS: { key: PayoutMethod; label: string; icon: string; placeholder: string; field: keyof PayoutData }[] = [
@@ -66,22 +66,16 @@ export default function EarningsPage() {
     totalEarned: number
     transactions: Transaction[]
     hasMore: boolean
-  }>('cx_earnings_cache', async () => {
+  }>('cx_earnings_cache_v2', async () => {
     if (!user) return null
-    const [tokRes, txRes] = await Promise.all([
-      qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 3000, 'earnings.tokens'),
-      qt(supabase.from('token_transactions')
-        .select('id, created_at, amount, type, reference_type, from_user_id')
-        .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
-        .order('created_at', { ascending: false })
-        .limit(21), 3000, 'earnings.txns'),
-    ])
-    const txns = (txRes.data ?? []) as Transaction[]
+    const { data, error } = await qt(supabase.rpc('get_earnings_summary' as any, { p_offset: 0, p_limit: 20 } as any), 3000, 'earnings.summary')
+    if (error) throw error
+    const summary = (data ?? {}) as any
     return {
-      balance: (tokRes.data as any)?.balance ?? 0,
-      totalEarned: (tokRes.data as any)?.total_earned ?? 0,
-      transactions: txns.slice(0, 20),
-      hasMore: txns.length > 20,
+      balance: summary.balance_cents ?? 0,
+      totalEarned: summary.total_earned_cents ?? 0,
+      transactions: summary.transactions ?? [],
+      hasMore: summary.has_more ?? false,
     }
   })
 
@@ -118,15 +112,12 @@ export default function EarningsPage() {
   const loadMore = async () => {
     if (!user || loadingMore) return
     setLoadingMore(true)
-    const { data } = await supabase.from('token_transactions')
-      .select('id, created_at, amount, type, reference_type, from_user_id')
-      .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
-      .order('created_at', { ascending: false })
-      .range(txOffset.current, txOffset.current + 20)
-    const more = (data ?? []) as Transaction[]
-    setTransactions(prev => [...prev, ...more.slice(0, 20)])
-    setHasMore(more.length > 20)
-    txOffset.current += Math.min(more.length, 20)
+    const { data } = await supabase.rpc('get_earnings_summary' as any, { p_offset: txOffset.current, p_limit: 20 } as any)
+    const summary = (data ?? {}) as any
+    const more = (summary.transactions ?? []) as Transaction[]
+    setTransactions(prev => [...prev, ...more])
+    setHasMore(summary.has_more ?? false)
+    txOffset.current += more.length
     setLoadingMore(false)
   }
 
@@ -148,16 +139,11 @@ export default function EarningsPage() {
     if (!cents || cents < 100 || cents > balance) return
     setWithdrawing(true)
     try {
-      await supabase.from('profiles').update({ payout_method: { ...payoutData, method: selectedMethod } } as any).eq('id', user.id)
-      await supabase.from('token_transactions').insert({
-        from_user_id: user.id,
-        to_user_id: null,
-        amount: cents,
-        type: 'withdrawal',
-        reference_type: 'payout',
-      } as any)
-      await supabase.from('tokens').upsert({ user_id: user.id, balance: balance - cents } as any, { onConflict: 'user_id' })
-      setBalance(b => b - cents)
+      const snapshot = { ...payoutData, method: selectedMethod }
+      const { data, error } = await supabase.rpc('request_earnings_withdrawal' as any, { p_amount_cents: cents, p_payout_snapshot: snapshot } as any)
+      if (error) throw error
+      void supabase.from('profiles').update({ payout_method: snapshot } as any).eq('id', user.id)
+      setBalance((data as any)?.balance_cents ?? (balance - cents))
       setSuccess(true)
       setShowWithdraw(false)
       reloadEarnings()
@@ -168,24 +154,21 @@ export default function EarningsPage() {
   }
 
   const formatType = (tx: Transaction) => {
-    if (tx.type === 'withdrawal') return 'Withdrawal'
-    if (tx.type === 'booking') return tx.from_user_id === user?.id ? 'Booking sent' : 'Booking received'
-    if (tx.type === 'tip') return 'Tip received'
-    if (tx.type === 'unlock') return 'Content unlock'
-    if (tx.type === 'boost') return 'Boost credits'
-    return tx.type ?? 'Transaction'
+    if (tx.entry_type === 'booking_credit') return 'Booking received'
+    if (tx.entry_type === 'withdrawal_hold') return 'Withdrawal requested'
+    if (tx.entry_type === 'withdrawal_complete') return 'Withdrawal completed'
+    if (tx.entry_type === 'withdrawal_reversal') return 'Withdrawal returned'
+    if (tx.entry_type === 'admin_adjustment') return 'Balance adjustment'
+    return 'Transaction'
   }
 
   const txIcon = (tx: Transaction) => {
-    if (tx.type === 'withdrawal') return '↑'
-    if (tx.type === 'booking') return tx.from_user_id === user?.id ? '📅' : '📅'
-    if (tx.type === 'tip') return '⭐'
-    if (tx.type === 'unlock') return '🔓'
-    if (tx.type === 'boost') return '🚀'
+    if (tx.entry_type.startsWith('withdrawal')) return '↑'
+    if (tx.entry_type === 'booking_credit') return '📅'
     return '•'
   }
 
-  const isDebit = (tx: Transaction) => tx.type === 'withdrawal' || tx.from_user_id === user?.id
+  const isDebit = (tx: Transaction) => tx.amount_cents < 0
 
   const dollars = (balance / 100).toFixed(2)
   const maxWithdraw = (balance / 100).toFixed(2)
@@ -218,9 +201,6 @@ export default function EarningsPage() {
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '20px', padding: '28px 24px 20px', marginBottom: '12px', textAlign: 'center' }}>
           <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.9px', margin: '0 0 10px' }}>Available Balance</p>
           <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '52px', color: 'var(--text)', margin: 0, lineHeight: 1 }}>${dollars}</p>
-          {balance > 0 && (
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '6px 0 0' }}>({balance.toLocaleString()} tokens)</p>
-          )}
           {totalEarned > 0 && (
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
               ${(totalEarned / 100).toFixed(2)} total earned
@@ -249,8 +229,8 @@ export default function EarningsPage() {
             <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(34,197,94,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', animation: 'scaleIn 0.3s ease' }}>
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
-            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--text)', margin: '0 0 8px', fontWeight: 300 }}>Payment on the way</p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 24px', lineHeight: 1.5 }}>Your withdrawal is being processed. Payouts typically arrive within 3–5 business days.</p>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--text)', margin: '0 0 8px', fontWeight: 300 }}>Request submitted</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 24px', lineHeight: 1.5 }}>Your withdrawal is pending review. Payouts are typically processed within 3–5 business days.</p>
             <button onClick={() => setSuccess(false)} style={{ padding: '11px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Done</button>
           </div>
         )}
@@ -373,10 +353,6 @@ export default function EarningsPage() {
                     <span style={{ fontSize: '14px', color: 'var(--text)', fontWeight: 600 }}>${parseFloat(withdrawAmount).toFixed(2)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Tokens</span>
-                    <span style={{ fontSize: '14px', color: 'var(--text)' }}>{withdrawCents.toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                     <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Method</span>
                     <span style={{ fontSize: '14px', color: 'var(--text)' }}>{selectedMethodDef.icon} {selectedMethodDef.label}</span>
                   </div>
@@ -430,10 +406,7 @@ export default function EarningsPage() {
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div style={{ fontSize: '14px', fontWeight: 600, color: debit ? 'var(--red)' : 'var(--green)' }}>
-                        {debit ? '−' : '+'}${(tx.amount / 100).toFixed(2)}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        {tx.amount.toLocaleString()} tokens
+                        {debit ? '−' : '+'}${(Math.abs(tx.amount_cents) / 100).toFixed(2)}
                       </div>
                     </div>
                   </div>
