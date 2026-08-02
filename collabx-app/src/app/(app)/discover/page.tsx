@@ -31,7 +31,6 @@ import { authenticatedPost } from '@/lib/authenticatedApi'
 import { useReadiness } from '@/context/ReadinessContext'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
-import { UPSWIPE_COST, COIN_PACKAGES } from '@/lib/coins'
 import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
 import VerifiedBadge from '@/components/VerifiedBadge'
@@ -208,18 +207,10 @@ export default function DiscoverPage() {
   const [msgTooltip, setMsgTooltip] = useState(false)
   const [isRevealed, setIsRevealed] = useState(false)
   const [signupModal, setSignupModal] = useState<string | null>(null)
-  const [tokenBalance, setTokenBalance] = useState(0)
-  const [showGiftOverlay, setShowGiftOverlay] = useState(false)
-  const [giftCreatorName, setGiftCreatorName] = useState('')
   const [showMatchOverlay, setShowMatchOverlay] = useState(false)
   const [matchCreatorName, setMatchCreatorName] = useState('')
   const [matchCreatorAvatar, setMatchCreatorAvatar] = useState<string | null>(null)
   const [matchCreatorId, setMatchCreatorId] = useState('')
-  const [showInsufficientTokensModal, setShowInsufficientTokensModal] = useState(false)
-  const [buyingGiftPkgId, setBuyingGiftPkgId] = useState<string | null>(null)
-  const [giftTokenPkgs, setGiftTokenPkgs] = useState<Array<{id: string; token_amount: number; price_cents: number; label: string | null}>>(
-    COIN_PACKAGES.map(p => ({ ...p }))
-  )
   const [bioExpanded, setBioExpanded] = useState(false)
 
   const [showTour, setShowTour] = useState(false)
@@ -259,7 +250,6 @@ export default function DiscoverPage() {
   const overlayRightRef = useRef<HTMLDivElement>(null)
   const overlayLeftRef = useRef<HTMLDivElement>(null)
   const overlayUpRef = useRef<HTMLDivElement>(null)
-  const tokenBalanceRef = useRef(0)
   const commitGiftRef = useRef<((c: Creator) => void) | null>(null)
   const seenIdsRef = useRef<Set<string>>(new Set())
   const blockedIdsRef = useRef<Set<string>>(new Set())
@@ -439,18 +429,6 @@ export default function DiscoverPage() {
   const fetchError = discoveryStatus === 'error' && creators.length === 0
 
   useEffect(() => {
-    ;(supabase as any)
-      .from('token_packages')
-      .select('id, token_amount, price_cents, label')
-      .eq('is_active', true)
-      .order('token_amount', { ascending: true })
-      .limit(2)
-      .then(({ data }: any) => {
-        if (data && data.length > 0) setGiftTokenPkgs(data)
-      })
-  }, [])
-
-  useEffect(() => {
     if (!user) return
     Promise.all([
       supabase.from('roster').select('creator_id').eq('fan_id', user.id),
@@ -535,12 +513,6 @@ export default function DiscoverPage() {
   }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng, user, rosterIds, reloadDiscover])
 
   useEffect(() => {
-    if (!user) return
-    supabase.from('tokens').select('balance').eq('user_id', user.id).maybeSingle()
-      .then(({ data }) => { if (data) setTokenBalance((data as any).balance ?? 0) }, () => {})
-  }, [user])
-
-  useEffect(() => {
     setPhotoIndex(0)
     photoIndexRef.current = 0
     setBioExpanded(false)
@@ -594,7 +566,6 @@ export default function DiscoverPage() {
     if (nextUrl) { const i = new Image(); i.src = cardImageUrl(nextUrl, 800, 'cover') }
   }, [photoIndex, currentIndex, creators])
 
-  tokenBalanceRef.current = tokenBalance
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -698,54 +669,6 @@ export default function DiscoverPage() {
       setTimeout(() => { setIsDragging(false); setCurrentIndex(prev => prev + 1); dragXRef.current = 0; dragYRef.current = 0 }, 350)
       return
     }
-    const GIFT_TOKENS = UPSWIPE_COST
-    if (tokenBalanceRef.current < GIFT_TOKENS) {
-      setShowInsufficientTokensModal(true)
-      if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
-      dragXRef.current = 0
-      dragYRef.current = 0
-      setIsDragging(false)
-      return
-    }
-    if (cardRef.current) {
-      cardRef.current.style.transform = 'translateY(-120%) scale(0.9)'
-      cardRef.current.style.transition = 'transform 0.3s ease, opacity 0.3s ease'
-      cardRef.current.style.opacity = '0'
-    }
-    setTokenBalance(prev => prev - GIFT_TOKENS)
-    void supabase.from('swipe_likes' as any).upsert(
-      { swiper_id: user.id, swiped_id: creator.profiles.id, swipe_type: 'up' },
-      { onConflict: 'swiper_id,swiped_id' }
-    ).then(() => {}, () => {})
-    const { error: rpcErr } = await supabase.rpc('transfer_tokens' as any, {
-      p_to_user_id: creator.profile_id,
-      p_amount: GIFT_TOKENS,
-      p_type: 'gift',
-      p_reference_type: 'discover_swipe',
-    })
-    if (rpcErr) {
-      setTokenBalance(prev => prev + GIFT_TOKENS)
-      const msg = (rpcErr as any)?.message?.toLowerCase?.() ?? ''
-      showToast(msg.includes('insufficient') ? 'Not enough tokens' : 'Gift failed — try again')
-      if (cardRef.current) {
-        cardRef.current.style.transform = 'none'
-        cardRef.current.style.opacity = '1'
-        cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease'
-      }
-      dragXRef.current = 0
-      dragYRef.current = 0
-      setIsDragging(false)
-      return
-    }
-    setGiftCreatorName(creator.profiles.display_name ?? 'Creator')
-    setShowGiftOverlay(true)
-    setTimeout(() => {
-      setShowGiftOverlay(false)
-      setIsDragging(false)
-      setCurrentIndex(prev => prev + 1)
-      dragXRef.current = 0
-      dragYRef.current = 0
-    }, 2000)
   }
   commitGiftRef.current = doGift
 
@@ -1761,35 +1684,6 @@ export default function DiscoverPage() {
         </div>
       )}
 
-      {showGiftOverlay && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 800,
-          background: 'linear-gradient(135deg, #F59E0B, #FCD34D, #FBBF24)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          animation: 'giftIn 0.3s ease forwards',
-        }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center', padding: '24px' }}>
-            <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 12 20 22 4 22 4 12"/>
-              <rect x="2" y="7" width="20" height="5"/>
-              <line x1="12" y1="22" x2="12" y2="7"/>
-              <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
-              <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
-            </svg>
-            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: '#fff', margin: 0 }}>
-              Gift Sent!
-            </p>
-            <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.9)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
-              {giftCreatorName}
-            </p>
-            <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.75)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
-              {UPSWIPE_COST} tokens gifted
-            </p>
-          </div>
-          <style>{`@keyframes giftIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }`}</style>
-        </div>
-      )}
-
       {/* ── Signup intercept modal ────────────────────────────────────────── */}
       {signupModal && (
         <div
@@ -1834,79 +1728,6 @@ export default function DiscoverPage() {
               Free to join · No credit card required
             </p>
           </div>
-        </div>
-      )}
-
-      {/* ── Insufficient tokens modal ──────────────────────────────────────── */}
-      {showInsufficientTokensModal && (
-        <div
-          onClick={() => setShowInsufficientTokensModal(false)}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 300,
-            background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'flex-end',
-          }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{
-              width: '100%', background: 'var(--bg)',
-              borderRadius: '20px 20px 0 0',
-              padding: '28px 20px calc(40px + env(safe-area-inset-bottom))',
-              animation: 'slideUp 0.3s ease',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
-              <svg width="48" height="48" viewBox="0 0 26 26">
-                <circle cx="13" cy="13" r="12" fill="#F59E0B" />
-                <text x="13" y="18" textAnchor="middle" fontSize="14" fill="#fff" fontFamily="Nunito Sans, sans-serif" fontWeight="700">✦</text>
-              </svg>
-            </div>
-            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)', textAlign: 'center', margin: '0 0 8px' }}>
-              Not enough tokens
-            </p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.5 }}>
-              You need {UPSWIPE_COST} tokens to send this gift.<br />You have {tokenBalance}.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {giftTokenPkgs.map(pkg => (
-                <button
-                  key={pkg.id}
-                  disabled={buyingGiftPkgId !== null}
-                  onClick={async () => {
-                    if (buyingGiftPkgId) return
-                    setBuyingGiftPkgId(pkg.id)
-                    try {
-                      const res = await authenticatedPost('/api/checkout/tokens', { packageId: pkg.id, returnPath: '/discover' })
-                      const json = await res.json()
-                      if (json.url) { goExternal(json.url) }
-                      else { showToast(json.error ?? 'Checkout failed'); setBuyingGiftPkgId(null) }
-                    } catch { showToast('Something went wrong'); setBuyingGiftPkgId(null) }
-                  }}
-                  style={{
-                    width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
-                    background: '#F59E0B', color: '#fff',
-                    fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, fontSize: '14px',
-                    cursor: buyingGiftPkgId ? 'not-allowed' : 'pointer',
-                    opacity: buyingGiftPkgId && buyingGiftPkgId !== pkg.id ? 0.5 : 1,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                  }}
-                >
-                  {buyingGiftPkgId === pkg.id && (
-                    <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />
-                  )}
-                  {buyingGiftPkgId === pkg.id ? 'Redirecting…' : `${pkg.token_amount} tokens — $${(pkg.price_cents / 100).toFixed(2)}`}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={() => setShowInsufficientTokensModal(false)}
-              style={{ width: '100%', marginTop: '14px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: '10px' }}
-            >
-              Cancel
-            </button>
-          </div>
-          <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
         </div>
       )}
 
