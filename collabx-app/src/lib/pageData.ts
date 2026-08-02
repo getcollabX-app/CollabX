@@ -19,10 +19,29 @@ export interface PageDataResult<T> {
   reload: () => void
 }
 
+const CACHE_SCHEMA = 'v3'
+const PUBLIC_CACHE_KEYS = new Set(['cx_browse_cache'])
+
+function cacheScope(key: string): string {
+  if (PUBLIC_CACHE_KEYS.has(key)) return 'public'
+  try {
+    const raw = localStorage.getItem('cx_auth_profile')
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed?.userId) return `user:${parsed.userId}`
+    }
+  } catch {}
+  return 'anonymous'
+}
+
+function storageKey(key: string): string {
+  return `cx-page:${CACHE_SCHEMA}:${cacheScope(key)}:${key}`
+}
+
 export function readPageCache<T>(key: string): T | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = localStorage.getItem(key)
+    const raw = localStorage.getItem(storageKey(key))
     if (!raw) return null
     const p = JSON.parse(raw)
     return p?.data != null ? (p.data as T) : null
@@ -30,7 +49,14 @@ export function readPageCache<T>(key: string): T | null {
 }
 
 export function writePageCache<T>(key: string, data: T): void {
-  try { localStorage.setItem(key, JSON.stringify({ data, savedAt: Date.now() })) } catch {}
+  try {
+    localStorage.setItem(storageKey(key), JSON.stringify({
+      schema: CACHE_SCHEMA,
+      scope: cacheScope(key),
+      data,
+      savedAt: Date.now(),
+    }))
+  } catch {}
 }
 
 export function usePageData<T>(
@@ -38,6 +64,7 @@ export function usePageData<T>(
   fetcher: () => Promise<T | null>,
   deps: ReadonlyArray<unknown> = [],
 ): PageDataResult<T> {
+  const scopedStorageKey = typeof window === 'undefined' ? key : storageKey(key)
   const cached = readPageCache<T>(key)
   const [data, setData] = useState<T | null>(cached)
   const [status, setStatus] = useState<Status>(cached != null ? 'ready' : 'loading')
@@ -91,7 +118,14 @@ export function usePageData<T>(
       setStatus(prev => prev === 'ready' ? 'ready' : 'error')
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, gen, ...deps])
+  }, [key, scopedStorageKey, gen, ...deps])
+
+  // An auth/account scope change must never retain another scope's snapshot.
+  useEffect(() => {
+    const next = readPageCache<T>(key)
+    setData(next)
+    setStatus(next != null ? 'ready' : 'loading')
+  }, [key, scopedStorageKey])
 
   useEffect(() => { void runFetch() }, [runFetch])
 

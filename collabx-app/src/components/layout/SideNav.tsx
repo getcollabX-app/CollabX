@@ -91,12 +91,12 @@ export default function SideNav() {
       <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', lineHeight: 1.5 }}>
         Sign in to discover and book creators
       </p>
-      <a href="/signin" style={{ padding: '10px 24px', borderRadius: '99px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
+      <Link href="/signin" style={{ padding: '10px 24px', borderRadius: '99px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
         Sign In
-      </a>
-      <a href="/signup" style={{ padding: '10px 24px', borderRadius: '99px', border: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
+      </Link>
+      <Link href="/signup" style={{ padding: '10px 24px', borderRadius: '99px', border: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none', width: '100%', textAlign: 'center', boxSizing: 'border-box', display: 'block' }}>
         Join as Creator
-      </a>
+      </Link>
     </aside>
   )
 

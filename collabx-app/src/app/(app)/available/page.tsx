@@ -6,6 +6,7 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import VerifiedBadge from '@/components/VerifiedBadge'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 
 export default function AvailableNowPage() {
   const { user, loading } = useAuth()
@@ -38,6 +39,8 @@ export default function AvailableNowPage() {
       setLoadingCreators(false)
     }
   }
+
+  useResumeRefresh(fetchAvailable)
 
   const handleMessage = async (creatorId: string) => {
     if (!user) return

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { AuthLoadingScreen, useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 
 const FILTERS = ['All', 'Available now', 'Solo', 'Couples', 'Editorial', 'Lifestyle', 'Travel']
 
@@ -29,8 +30,8 @@ export default function StudioPage() {
   const [fetchError, setFetchError] = useState(false)
   const [activeFilter, setActiveFilter] = useState('All')
 
-  const doFetch = async () => {
-    setFetching(true)
+  const doFetch = async (background = false) => {
+    if (!background) setFetching(true)
     setFetchError(false)
     try {
       const { data: rpcData, error: rpcErr } = await qt(supabase.rpc('get_weighted_creators'), 3000, 'studio.rpc')
@@ -77,6 +78,7 @@ export default function StudioPage() {
   }
 
   useEffect(() => { doFetch() }, [])
+  useResumeRefresh(() => doFetch(true))
 
 
   if (profile && profile.user_type !== 'studio' && profile.user_type !== 'brand') {

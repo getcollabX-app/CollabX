@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 
 type RateEntry = { duration: string; amount: string }
 
@@ -76,8 +77,8 @@ export default function ManageBookingsPage() {
   }, [user?.id, isCreator])
 
 
-  const fetchData = async () => {
-    setFetching(true)
+  const fetchData = async (background = false) => {
+    if (!background) setFetching(true)
     try {
     const { data } = await qt(supabase
       .from('creator_listings')
@@ -114,6 +115,10 @@ export default function ManageBookingsPage() {
     }
     } catch {} finally { setFetching(false) }
   }
+
+  useResumeRefresh(() => {
+    if (user && isCreator) return fetchData(true)
+  })
 
   const instantSave = (field: string, value: boolean) => {
     const p = supabase.from('creator_listings').update({ [field]: value } as any).eq('profile_id', user!.id)

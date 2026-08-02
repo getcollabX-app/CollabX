@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { cardImageUrl } from '@/lib/cardImageUrl'
 import StoryViewer from '@/components/StoryViewer'
@@ -183,8 +184,8 @@ function PublicProfilePage() {
   }, [profileId])
 
 
-  const fetchProfileData = async () => {
-    setLoading(true)
+  const fetchProfileData = async (background = false) => {
+    if (!background) setLoading(true)
     try {
     const [
       profileRes,
@@ -253,6 +254,12 @@ function PublicProfilePage() {
     const rosterRes = await supabase.from('roster').select('fan_id').eq('fan_id', user.id).eq('creator_id', profileId).in('status', ['trial', 'subscribed']).maybeSingle()
     setInRoster(!!rosterRes.data)
   }
+
+  useResumeRefresh(async () => {
+    if (!profileId) return
+    await fetchProfileData(true)
+    if (!authLoading && user) await fetchUserData()
+  })
 
   const handleAddRoster = async () => {
     if (!user) { setShowSignup(true); return }

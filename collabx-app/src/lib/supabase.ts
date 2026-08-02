@@ -36,6 +36,11 @@ export function subscribeClientGeneration(fn: () => void): () => void {
   return () => { _generationListeners.delete(fn) }
 }
 
+/** Ask mounted data consumers to revalidate without replacing the client. */
+export function refreshClientData(): void {
+  _generationListeners.forEach(fn => { try { fn() } catch {} })
+}
+
 // ── Managed channel registry ───────────────────────────────────────────────────
 // Every channel created via createManagedChannel is registered here.
 // rebuildClient() tears down all old channels and recreates them on the new client
@@ -104,7 +109,7 @@ export const supabase = new Proxy({} as SupabaseClient, {
 })
 
 // Swap the live client and recreate all registered channels on the new instance.
-export function rebuildClient(): void {
+export function rebuildClient(notifyWhenReady = true): void {
   if (typeof window === 'undefined') return
   console.log('[REMOUNT] rebuildClient gen=' + (clientGeneration + 1) + ' t=' + Date.now())
   const old = _client
@@ -129,7 +134,7 @@ export function rebuildClient(): void {
   }, 0)
 
   // Notify React hooks so pages re-run their primary data fetches on the new client.
-  _generationListeners.forEach(fn => { try { fn() } catch {} })
+  if (notifyWhenReady) refreshClientData()
 }
 
 export async function isClientHealthy(): Promise<boolean> {

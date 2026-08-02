@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 
 type RosterStatus = 'trial' | 'subscribed' | 'expired'
 type FilterTab = 'all' | RosterStatus
@@ -229,6 +230,10 @@ function RosterPageInner() {
       setFetching(false)
     }
   }
+
+  useResumeRefresh(() => {
+    if (user) return fetchAll()
+  })
 
   const toggleFavorite = useCallback(async (entry: RosterEntry) => {
     const newVal = !entry.is_favorite

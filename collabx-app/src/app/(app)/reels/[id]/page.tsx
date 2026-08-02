@@ -32,6 +32,7 @@ export default function ReelSharePage() {
   const { user } = useAuth()
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
+  const resumePlaybackRef = useRef(false)
   const [reel, setReel] = useState<ReelData | null>(null)
   const [loading, setLoading] = useState(true)
   const [playing, setPlaying] = useState(false)
@@ -93,6 +94,22 @@ export default function ReelSharePage() {
       hlsRef.current = null
     }
   }, [reel?.video_url])
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      const video = videoRef.current
+      if (!video) return
+      if (document.visibilityState === 'hidden') {
+        resumePlaybackRef.current = !video.paused
+        video.pause()
+      } else if (resumePlaybackRef.current) {
+        resumePlaybackRef.current = false
+        video.play().then(() => setPlaying(true)).catch(() => {})
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [])
 
   const togglePlay = () => {
     const video = videoRef.current

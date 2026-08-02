@@ -1,5 +1,5 @@
 'use client'
 
-// Reload-on-background logic lives in the synchronous <head> script in
-// layout.tsx so it fires before React hydration. Nothing to do here.
+// Kept as a compatibility mount point for older layouts. BFCache restoration
+// is intentionally handled without reload by AuthContext and AppResumeState.
 export default function BFCacheHandler() { return null }

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
-import { supabase, rebuildClient } from '@/lib/supabase'
+import { supabase, rebuildClient, refreshClientData } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
 
@@ -134,8 +134,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // overwrite a non-null profile with null on transient network errors — this
   // prevents the Me page from flashing a sign-out state during resume/error.
   const profileRef           = useRef<Profile | null>(_initCache ? (_initCache.profile as Profile) : null)
-  // Always points to the latest refreshProfile closure (has current user in scope).
-  const refreshProfileRef    = useRef<() => Promise<void>>(async () => {})
 
   async function fetchProfile(userId: string) {
     try {
@@ -184,7 +182,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshProfile = async () => {
     if (user) await fetchProfile(user.id)
   }
-  refreshProfileRef.current = refreshProfile
 
   useEffect(() => {
     isMounted.current = true
@@ -301,9 +298,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Resume-recovery: rebuild the Supabase client on background-return without
-  // reloading. Triggers: visibility gap >5s, heartbeat gap >20s, process-kill
-  // >60s. Falls back to reload (with GUARD) only if getSession fails post-rebuild.
+  // Preserve the rendered tree on return. Revalidate a healthy client in place;
+  // rebuild only after a concrete session-health failure, and reload last.
   useEffect(() => {
     if (typeof window === 'undefined') return
     const HIDDEN_KEY = 'cx_hidden_at'
@@ -326,30 +322,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       recovering = true
       console.log('[RESUME] recover-in-place t=' + Date.now())
       try {
-        // Swap to a fresh Supabase client. The Proxy re-routes all new queries
-        // immediately; in-flight REST on the old client completes normally.
-        rebuildClient()
-        // Re-subscribe auth on the new client. Fires INITIAL_SESSION →
-        // handleAuthChange which re-validates user/session/profile via the
-        // cache path so the UI never blanks during recovery.
-        subscribeToAuthRef.current()
-        // Belt-and-suspenders profile refresh — guarantees Me page shows fresh
-        // data even if INITIAL_SESSION cache-hit path skips the DB round-trip.
-        refreshProfileRef.current()
-        // Health check: if getSession fails on the new client, fall back to reload.
-        const { error } = await supabase.auth.getSession()
-        if (error) throw error
-      } catch {
-        console.warn('[RESUME] client recovery failed — reloading')
+        let current = await withTimeout(supabase.auth.getSession(), 3500)
+        if (current.error) throw current.error
+
+        const nowSec = Math.floor(Date.now() / 1000)
+        if (current.data.session && (current.data.session.expires_at ?? 0) - nowSec < 90) {
+          const refreshed = await withTimeout(supabase.auth.refreshSession(), 6000)
+          if (refreshed.error) throw refreshed.error
+          current = { data: { session: refreshed.data.session }, error: null }
+        }
+
+        if (current.data.session?.user) {
+          setSession(current.data.session)
+          setUser(current.data.session.user)
+          await fetchProfile(current.data.session.user.id)
+        } else {
+          profileRef.current = null
+          setSession(null)
+          setUser(null)
+          setProfile(null)
+          setTier('Member')
+          try { localStorage.removeItem('cx_auth_profile') } catch {}
+          if (hadUserRef.current && !intentionalSignOutRef.current) setSessionExpired(true)
+          hadUserRef.current = false
+        }
+        refreshClientData()
+        window.dispatchEvent(new CustomEvent('cx-resume', { detail: { rebuilt: false } }))
+      } catch (healthError) {
+        console.warn('[RESUME] health check failed; rebuilding client', healthError)
         try {
-          if (!sessionStorage.getItem(GUARD)) {
-            sessionStorage.setItem(GUARD, '1')
-            window.location.reload()
+          rebuildClient(false)
+          subscribeToAuthRef.current()
+          const replacement = await withTimeout(supabase.auth.getSession(), 6000)
+          if (replacement.error) throw replacement.error
+          if (replacement.data.session?.user) {
+            setSession(replacement.data.session)
+            setUser(replacement.data.session.user)
+            await fetchProfile(replacement.data.session.user.id)
+          } else {
+            profileRef.current = null
+            setSession(null)
+            setUser(null)
+            setProfile(null)
+            setTier('Member')
+            try { localStorage.removeItem('cx_auth_profile') } catch {}
+            if (hadUserRef.current && !intentionalSignOutRef.current) setSessionExpired(true)
+            hadUserRef.current = false
           }
-        } catch { window.location.reload() }
+          refreshClientData()
+          window.dispatchEvent(new CustomEvent('cx-resume', { detail: { rebuilt: true } }))
+        } catch {
+          console.warn('[RESUME] client rebuild failed — reloading')
+          try {
+            if (!sessionStorage.getItem(GUARD)) {
+              sessionStorage.setItem(GUARD, '1')
+              window.location.reload()
+            }
+          } catch { window.location.reload() }
+        }
       } finally {
         recovering = false
       }
+    }
+
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) handleResume()
+    }
+
+    function onOnline() {
+      if (document.visibilityState === 'visible') handleResume()
     }
 
     function onVisibilityChange() {
@@ -375,8 +416,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, 5000)
 
     document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('online', onOnline)
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('online', onOnline)
       clearInterval(hbInterval)
     }
   }, [])

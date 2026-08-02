@@ -1,144 +1,123 @@
-const CACHE_NAME = 'collabx-v10'
+const CACHE_VERSION = 'v11'
+const STATIC_CACHE = `collabx-static-${CACHE_VERSION}`
+const SHELL_CACHE = `collabx-shell-${CACHE_VERSION}`
+const PREVIOUS_COMPATIBLE_CACHES = new Set([
+  'collabx-v10',
+  STATIC_CACHE,
+  SHELL_CACHE,
+])
 
-const PRECACHE = [
+const SHELL_ASSETS = [
+  '/offline.html',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
+  '/apple-touch-icon.png',
+  '/fox-logo.png',
 ]
 
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE))
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL_ASSETS))
   )
-  self.skipWaiting()
+  // Updates deliberately remain waiting. The visible app owns activation so a
+  // worker can never replace a running payment, upload, recording, or mutation.
 })
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-      ))
-      .then(() => self.clients.claim())
-      .then(() =>
-        self.clients.matchAll({ includeUncontrolled: true }).then(clients =>
-          clients.forEach(client => client.postMessage({ type: 'SW_UPDATED' }))
-        )
-      )
-  )
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys()
+    await Promise.all(
+      keys
+        .filter(key => key.startsWith('collabx-') && !PREVIOUS_COMPATIBLE_CACHES.has(key))
+        .map(key => caches.delete(key))
+    )
+    await self.clients.claim()
+    const clients = await self.clients.matchAll({ includeUncontrolled: true })
+    clients.forEach(client => client.postMessage({ type: 'COLLABX_SW_ACTIVATED', version: CACHE_VERSION }))
+  })())
 })
 
-self.addEventListener('fetch', e => {
-  const { request } = e
+function isStaticAsset(_request, url) {
+  // Only immutable, build-addressed Next assets belong in the runtime cache.
+  // In particular, do not cache `/_next/image` or arbitrary same-origin images:
+  // they can be user-specific even though the browser labels them as images.
+  return url.pathname.startsWith('/_next/static/')
+}
+
+async function staticAssetResponse(request) {
+  const cached = await caches.match(request)
+  if (cached) return cached
+
+  const response = await fetch(request)
+  if (response.ok && response.type === 'basic') {
+    const cache = await caches.open(STATIC_CACHE)
+    await cache.put(request, response.clone())
+  }
+  return response
+}
+
+self.addEventListener('fetch', event => {
+  const { request } = event
   const url = new URL(request.url)
 
-  // Pass through non-GET and cross-origin
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
-  // Network-first for navigation requests (HTML documents) — guarantees fresh
-  // JS bundle references on every load; falls back to cached shell when offline
+  // Next navigation documents and RSC/flight responses can contain current
+  // route and authenticated state. They are always network-only so old HTML or
+  // RSC can never be mixed with a newer deployment. Offline receives a real,
+  // static document rather than an HTML response masquerading as RSC.
   if (request.mode === 'navigate') {
-    e.respondWith(
-      fetch(request)
-        .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE_NAME).then((c) => c.put(request, copy))
-          return res
-        })
-        .catch(() => caches.match(request).then(r => r || caches.match('/')))
+    event.respondWith(
+      fetch(request).catch(() => caches.match('/offline.html'))
     )
     return
   }
 
-  // Network-first for API routes
-  if (url.pathname.startsWith('/api/')) {
-    e.respondWith(
-      fetch(request).catch(() =>
-        new Response(JSON.stringify({ error: 'offline' }), {
-          status: 503,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      )
-    )
+  // API and Next flight requests are data, never application-shell assets.
+  const isRscRequest = request.headers.get('RSC') === '1' ||
+    request.headers.has('Next-Router-State-Tree') ||
+    url.searchParams.has('_rsc')
+
+  if (url.pathname.startsWith('/api/') || isRscRequest) {
+    event.respondWith(fetch(request))
     return
   }
 
-  // Cache-first for hashed static assets (_next/static)
-  if (url.pathname.startsWith('/_next/static/')) {
-    e.respondWith(
-      caches.match(request).then(cached => {
-        if (cached) return cached
-        return fetch(request).then(res => {
-          if (res.ok) {
-            const clone = res.clone()
-            caches.open(CACHE_NAME).then(c => c.put(request, clone))
-          }
-          return res
-        })
-      })
-    )
-    return
+  if (isStaticAsset(request, url)) {
+    event.respondWith(staticAssetResponse(request))
   }
-
-  // Define routes that should NEVER be cached (authenticated/dynamic app pages)
-  const NEVER_CACHE_PREFIXES = [
-    '/discover', '/feed', '/bookings', '/chat', '/profile',
-    '/me/', '/admin', '/creator/setup', '/signin', '/signup',
-    '/credits', '/roster', '/dashboard'
-  ]
-  const shouldNeverCache = NEVER_CACHE_PREFIXES.some(p => url.pathname.startsWith(p))
-
-  if (shouldNeverCache) {
-    // Pure network, no cache read or write at all — always fresh
-    e.respondWith(
-      fetch(request).catch(() =>
-        new Response('Offline — please check your connection.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/html' },
-        })
-      )
-    )
-    return
-  }
-
-  // Network-first WITH cache fallback for remaining (static/public) pages only
-  e.respondWith(
-    fetch(request)
-      .then(res => {
-        if (res.ok) {
-          const clone = res.clone()
-          caches.open(CACHE_NAME).then(c => c.put(request, clone))
-        }
-        return res
-      })
-      .catch(async () => {
-        const cached = await caches.match(request)
-        if (cached) return cached
-        return new Response('Offline — please check your connection.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/html' },
-        })
-      })
-  )
 })
 
-self.addEventListener('message', e => {
-  if (e.data?.type === 'SKIP_WAITING') self.skipWaiting()
+self.addEventListener('message', event => {
+  if (event.data?.type === 'COLLABX_ACTIVATE_UPDATE') {
+    self.skipWaiting()
+  }
 })
 
-self.addEventListener('push', (event) => {
+self.addEventListener('push', event => {
   const data = event.data?.json() ?? {}
   event.waitUntil(
     self.registration.showNotification(data.title || 'CollabX', {
       body: data.body || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
       data: { url: data.url || '/' },
     })
   )
 })
 
-self.addEventListener('notificationclick', (event) => {
+self.addEventListener('notificationclick', event => {
   event.notification.close()
-  event.waitUntil(clients.openWindow(event.notification.data?.url || '/'))
+  event.waitUntil((async () => {
+    const target = event.notification.data?.url || '/'
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const existing = windows.find(client => 'focus' in client)
+    if (existing) {
+      await existing.focus()
+      if ('navigate' in existing) await existing.navigate(target)
+      return
+    }
+    await self.clients.openWindow(target)
+  })())
 })

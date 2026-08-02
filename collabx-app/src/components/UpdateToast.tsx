@@ -1,26 +1,50 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 export default function UpdateToast() {
   const [visible, setVisible] = useState(false)
+  const [activating, setActivating] = useState(false)
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
 
   useEffect(() => {
-    const handler = () => setVisible(true)
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ registration?: ServiceWorkerRegistration }>).detail
+      if (detail?.registration) registrationRef.current = detail.registration
+      setVisible(true)
+    }
     window.addEventListener('sw-update-available', handler)
-    return () => window.removeEventListener('sw-update-available', handler)
+
+    const onControllerChange = () => {
+      if (sessionStorage.getItem('cx_sw_activation_requested') !== '1') return
+      sessionStorage.removeItem('cx_sw_activation_requested')
+      window.location.reload()
+    }
+    navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange)
+
+    return () => {
+      window.removeEventListener('sw-update-available', handler)
+      navigator.serviceWorker?.removeEventListener('controllerchange', onControllerChange)
+    }
   }, [])
 
   if (!visible) return null
 
-  const handleRefresh = () => {
-    navigator.serviceWorker.getRegistration().then(reg => {
+  const handleRefresh = async () => {
+    if (activating) return
+    if ((window as Window & { __collabxUploading?: boolean }).__collabxUploading) return
+    setActivating(true)
+    try {
+      const reg = registrationRef.current ?? await navigator.serviceWorker.getRegistration()
       if (reg?.waiting) {
-        reg.waiting.postMessage({ type: 'SKIP_WAITING' })
+        sessionStorage.setItem('cx_sw_activation_requested', '1')
+        reg.waiting.postMessage({ type: 'COLLABX_ACTIVATE_UPDATE' })
       } else {
         window.location.reload()
       }
-    }).catch(() => window.location.reload())
+    } catch {
+      setActivating(false)
+    }
   }
 
   return (
@@ -57,7 +81,7 @@ export default function UpdateToast() {
           fontFamily: 'Nunito Sans, sans-serif',
         }}
       >
-        Refresh
+        {activating ? 'Updating…' : 'Refresh'}
       </button>
     </div>
   )

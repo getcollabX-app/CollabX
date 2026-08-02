@@ -355,8 +355,19 @@ export default function DiscoverPage() {
     if (discoveryData) {
       console.log('[REMOUNT] discoveryData arrived count=' + (discoveryData as any[]).length + ' t=' + Date.now())
       setCreators(discoveryData)
+      try {
+        const savedId = localStorage.getItem(`cx_discover_position:${user?.id ?? 'guest'}`)
+        const savedIndex = discoveryData.findIndex(creator => creator.profile_id === savedId)
+        if (savedIndex >= 0) setCurrentIndex(savedIndex)
+      } catch {}
     }
-  }, [discoveryData])
+  }, [discoveryData, user?.id])
+
+  useEffect(() => {
+    const currentCreator = creators[currentIndex]
+    if (!currentCreator) return
+    try { localStorage.setItem(`cx_discover_position:${user?.id ?? 'guest'}`, currentCreator.profile_id) } catch {}
+  }, [creators, currentIndex, user?.id])
 
   const fetching = discoveryStatus === 'loading' && creators.length === 0
   const fetchError = discoveryStatus === 'error' && creators.length === 0
@@ -1708,4 +1719,3 @@ export default function DiscoverPage() {
     </div>
   )
 }
-

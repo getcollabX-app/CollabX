@@ -9,9 +9,8 @@ import SideNav from '@/components/layout/SideNav'
 import PWAInstallPrompt from '@/components/PWAInstallPrompt'
 import DesktopGate from '@/components/DesktopGate'
 import BFCacheHandler from '@/components/BFCacheHandler'
-import UpdateBanner from '@/components/UpdateBanner'
 import UpdateToast from '@/components/UpdateToast'
-import VersionCheck from '@/components/VersionCheck'
+import AppResumeState from '@/components/AppResumeState'
 
 export const metadata: Metadata = {
   title: 'CollabX — Book Your Fav Creators',
@@ -51,12 +50,8 @@ try {
 } catch(e) {}
 ` }} />
         {/*
-          iOS PWA resume guard.
-
-          BFCache restore → reload (synchronous, must fire before React hydration).
-          All other resume triggers (visibility gap >5s, heartbeat gap >20s,
-          process-kill >60s) are handled by AuthContext via rebuildClient()
-          for recover-in-place — no reload on normal background-return.
+          iOS PWA geometry bootstrap. Lifecycle recovery is coordinated by
+          AuthContext after hydration; valid BFCache snapshots are preserved.
 
           --vh is set and corrected here (settle loop + resize/visualViewport listeners).
           Guard (cx_pg_guard in sessionStorage) prevents reload loops.
@@ -88,11 +83,11 @@ try {
     return { h: h, sb: sb };
   }
 
-  // Settle gate: in iOS PWA standalone mode env(SAB) = 0 on frames 0 and 1,
+  // Settle loop: in iOS PWA standalone mode env(SAB) = 0 on frames 0 and 1,
   // then jumps to the real value on frame 2 (browser applies safe-area after
-  // the first layout pass). We skip rAF 1 as a warm-up, then reveal on the
+  // the first layout pass). We skip rAF 1 as a warm-up, then mark readiness on the
   // first rAF where both h and sb equal the previous frame — guaranteed to be
-  // at least rAF 2. Hard cap at 600ms so the gate can never hang.
+  // at least rAF 2. Hard cap at 600ms so readiness can never hang.
   var settleStart = Date.now();
   var SETTLE_CAP_MS = 600;
   var isStandalone = !!window.navigator.standalone;
@@ -103,8 +98,6 @@ try {
   function reveal() {
     if (revealed) return;
     revealed = true;
-    document.documentElement.style.transition = 'opacity 180ms ease';
-    document.documentElement.style.opacity = '1';
     window.__cx_geo_settled = true;
     window.dispatchEvent(new CustomEvent('cx-geo-settled'));
   }
@@ -124,31 +117,16 @@ try {
     }
   }
 
-  if (isStandalone) {
-    document.documentElement.style.opacity = '0';
-  }
+  // Never hide the application while iOS settles its safe-area values. The
+  // cached frame renders immediately and the variables converge underneath it.
   var r0 = setGeometry();
   lastH = r0.h;
   lastSb = r0.sb;
   requestAnimationFrame(settleLoop);
 
-  function doReload() {
-    try {
-      if (sessionStorage.getItem(GUARD)) return;
-      sessionStorage.setItem(GUARD, '1');
-    } catch(e) {}
-    window.location.reload();
-  }
-
   setTimeout(function() {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
-
-  // BFCache / iOS snapshot restore: reload synchronously before React hydration.
-  // Normal background-returns are handled in React (AuthContext) via rebuildClient().
-  window.addEventListener('pageshow', function(e) {
-    if (e.persisted) doReload();
-  });
 
   // Keep geometry current on all subsequent viewport changes.
   window.addEventListener('load', function() {
@@ -166,15 +144,14 @@ try {
         <AuthProvider>
           <ReadinessProvider>
             <DesktopGate />
-            <UpdateBanner />
             <UpdateToast />
-            <VersionCheck />
             <SideNav />
             <div className="main-content">
               {children}
             </div>
             <BottomNav />
             <BFCacheHandler />
+            <AppResumeState />
             <PWAInstallPrompt />
           </ReadinessProvider>
         </AuthProvider>
@@ -182,39 +159,26 @@ try {
 
         {/* Service worker registration */}
         <Script id="sw-register" strategy="afterInteractive">{`
-console.log('BUILD v10-booking-modal');
+console.log('BUILD v11-rendering-foundation');
 if ('serviceWorker' in navigator) {
   var swRegistration = null;
   var lastUpdateCheck = 0;
 
   navigator.serviceWorker.register('/sw.js').then(function(reg) {
     swRegistration = reg;
-    // If a new SW is already waiting (e.g. installed while app was backgrounded),
-    // surface the update toast immediately on this page load.
     if (reg.waiting) {
-      window.dispatchEvent(new CustomEvent('sw-update-available'));
+      window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { registration: reg } }));
     }
     reg.addEventListener('updatefound', function() {
       var newWorker = reg.installing;
       if (!newWorker) return;
       newWorker.addEventListener('statechange', function() {
         if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-          window.dispatchEvent(new CustomEvent('sw-update-available'));
+          window.dispatchEvent(new CustomEvent('sw-update-available', { detail: { registration: reg } }));
         }
       });
     });
   }).catch(function(err) { console.warn('SW registration failed:', err); });
-
-  var refreshing = false;
-  var previousController = navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', function() {
-    if (!previousController) return;
-    if (refreshing) return;
-    refreshing = true;
-    // Auth lives in localStorage so it survives a reload fine.
-    // Delay 800ms so any in-flight auth writes can complete first.
-    setTimeout(function() { window.location.reload(); }, 800);
-  });
 
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState !== 'visible') return;
