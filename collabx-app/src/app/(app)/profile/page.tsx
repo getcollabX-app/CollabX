@@ -482,7 +482,7 @@ export default function MyProfilePage() {
         qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
         qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
         qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
-        (supabase as any).from('swipe_likes').select('id', { count: 'exact', head: true }).eq('swiped_id', user.id).then((r: any) => r, () => ({ count: 0 })),
+        qt((supabase as any).rpc('get_incoming_like_count'), 'profile.incoming-likes'),
       ])
       const profileData = profile as any
       const tokenBalance = (tokensRes.data as any)?.balance ?? 0
@@ -494,7 +494,7 @@ export default function MyProfilePage() {
       const unlockPrice = (creatorUser && profileData?.content_unlock_price) ? String(profileData.content_unlock_price) : '9.99'
       const reelRows = (reelsRes.data as any[]) ?? []
       const reelLikes = reelRows.reduce((s: number, r: any) => s + (r.like_count ?? 0), 0)
-      const swipeLikes = (swipeLikesRes as any).count ?? 0
+      const swipeLikes = Number((swipeLikesRes as any).data) || 0
       const likesTotal = reelLikes + swipeLikes
       const viewsTotal = reelRows.reduce((s: number, r: any) => s + (r.views ?? 0), 0)
       const cardCount = cUrls.filter(Boolean).length

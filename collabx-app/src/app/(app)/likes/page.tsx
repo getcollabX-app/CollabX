@@ -53,47 +53,23 @@ export default function LikesPage() {
   const { status: readinessStatus } = useReadiness()
   const router = useRouter()
 
-  const { data: likesCache, status: likesStatus, reload: reloadLikes } = usePageData<{ likers: Liker[]; likesAccessUntil: string | null }>('cx_likes_cache', async () => {
+  const { data: likesCache, status: likesStatus, reload: reloadLikes } = usePageData<{ likers: Liker[]; likesAccessUntil: string | null; hasAccess: boolean; regularCount: number }>('cx_likes_cache_v2', async () => {
     if (!user) notReady()
-    const [likesRes, accessRes, mySwipesRes] = await Promise.all([
-      qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id), 'likes.swipes'),
-      qt(supabase.rpc('get_my_profile'), 'likes.access'),
-      qt(supabase.from('swipe_likes' as any).select('swiped_id').eq('swiper_id', user.id).eq('swipe_type', 'right'), 'likes.myswipes'),
-    ])
-    const accessUntil: string | null = (accessRes.data as any)?.likes_access_until ?? null
-    const matchedIds = new Set(((mySwipesRes.data ?? []) as any[]).map((s: any) => s.swiped_id))
-    const rows = ((likesRes.data ?? []) as Array<{ swiper_id: string; swipe_type: string; created_at: string }>)
-      .filter(r => !matchedIds.has(r.swiper_id))
-    if (rows.length === 0) return { likers: [], likesAccessUntil: accessUntil }
-
-    const swiperIds = rows.map(r => r.swiper_id)
-    const { data: profiles } = await qt(supabase
-      .from('profiles').select('id, display_name, avatar_url, discovery_card_urls, city, cx_verified')
-      .in('id', swiperIds), 'likes.profiles')
-    const profileMap = new Map(((profiles ?? []) as any[]).map((p: any) => [p.id, p]))
-    const merged: Liker[] = rows.map(r => {
-      const p = profileMap.get(r.swiper_id)
-      if (!p) return null
-      return {
-        swiper_id: r.swiper_id, swipe_type: r.swipe_type as 'right' | 'up',
-        created_at: r.created_at,
-        display_name: (p as any).display_name ?? null, avatar_url: (p as any).avatar_url ?? null,
-        discovery_card_urls: Array.isArray((p as any).discovery_card_urls) ? (p as any).discovery_card_urls : null,
-        city: (p as any).city ?? null, cx_verified: (p as any).cx_verified ?? null,
-      }
-    }).filter(Boolean) as Liker[]
-    merged.sort((a, b) => {
-      if (a.swipe_type === 'up' && b.swipe_type !== 'up') return -1
-      if (b.swipe_type === 'up' && a.swipe_type !== 'up') return 1
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })
-    return { likers: merged, likesAccessUntil: accessUntil }
+    const { data, error }: any = await qt((supabase as any).rpc('get_incoming_likes'), 'likes.secure')
+    if (error) throw error
+    return {
+      likers: Array.isArray(data?.likers) ? data.likers : [],
+      likesAccessUntil: data?.access_until ?? null,
+      hasAccess: Boolean(data?.has_access),
+      regularCount: Number(data?.regular_count) || 0,
+    }
   }, [user?.id])
 
   const likers = likesCache?.likers ?? []
   const [likesAccessUntil, setLikesAccessUntil] = useState<string | null>(likesCache?.likesAccessUntil ?? null)
   useEffect(() => { if (likesCache) setLikesAccessUntil(likesCache.likesAccessUntil) }, [likesCache])
-  const hasLikesAccess = !!likesAccessUntil && new Date(likesAccessUntil) > new Date()
+  const hasLikesAccess = Boolean(likesCache?.hasAccess) && !!likesAccessUntil && new Date(likesAccessUntil) > new Date()
+  const regularCount = likesCache?.regularCount ?? 0
   const loading = likesStatus === 'loading'
 
   const [toast, setToast] = useState('')
@@ -128,11 +104,10 @@ export default function LikesPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
-    const payment = params.get('payment')
+    const payment = params.get('purchase') ?? params.get('payment')
     if (!payment) return
     if (payment === 'success') {
-      setLikesAccessUntil(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString())
-      showToast('Likes unlocked!')
+      showToast('Gold purchase received — refreshing access')
       reloadLikes()
     } else if (payment === 'cancelled') {
       showToast('Purchase cancelled')
@@ -145,16 +120,21 @@ export default function LikesPage() {
     if (!user) return
     const swipedId = liker.swiper_id
 
-    const { error: swipeErr } = await supabase.from('swipe_likes' as any).upsert(
-      { swiper_id: user.id, swiped_id: swipedId, swipe_type: 'right' },
-      { onConflict: 'swiper_id,swiped_id' }
-    )
+    const { data: decision, error: swipeErr } = await (supabase as any).rpc('record_profile_decision', {
+      p_target_id: swipedId,
+      p_decision: 'right',
+    })
     if (swipeErr) {
       console.error('[Likes] swipe_likes failed:', (swipeErr as any)?.code, swipeErr.message)
       showToast("Like didn't save — try again")
       return
     }
 
+    if (!(decision as any)?.mutual) {
+      showToast('Like saved')
+      setDismissed(prev => new Set([...prev, swipedId]))
+      return
+    }
     const { error: matchErr } = await supabase.rpc('create_match', { other_id: swipedId })
     if (matchErr) {
       console.error('[Likes] create_match failed:', (matchErr as any)?.code, matchErr.message)
@@ -172,17 +152,18 @@ export default function LikesPage() {
   const handlePass = useCallback(async (liker: Liker) => {
     if (!user) return
     setDismissed(prev => new Set([...prev, liker.swiper_id]))
-    await supabase.from('seen_creators' as any).upsert(
-      { user_id: user.id, creator_id: liker.swiper_id, seen_at: new Date().toISOString() },
-      { onConflict: 'user_id,creator_id' }
-    )
-  }, [user])
+    const { error } = await (supabase as any).rpc('record_profile_decision', {
+      p_target_id: liker.swiper_id,
+      p_decision: 'left',
+    })
+    if (error) showToast("Pass didn't save — try again")
+  }, [user, showToast])
 
   const handleUnlock = async () => {
     if (!user || checkoutLoading) return
     setCheckoutLoading(true)
     try {
-      const res = await authenticatedPost('/api/checkout', { type: 'likes_access', returnPath: '/likes' })
+      const res = await authenticatedPost('/api/checkout/products', { productCode: 'gold_30d', returnPath: '/likes' })
       const json = await res.json()
       if (json.url) { goExternal(json.url) }
       else { showToast(json.error ?? 'Checkout failed'); setCheckoutLoading(false) }
@@ -190,6 +171,7 @@ export default function LikesPage() {
   }
 
   const visibleLikers = likers.filter(l => !dismissed.has(l.swiper_id) && l.swiper_id !== user?.id)
+  const incomingTotal = hasLikesAccess ? visibleLikers.length : visibleLikers.length + regularCount
 
   // The list that can be opened in the viewer
   const viewerList = hasLikesAccess
@@ -259,13 +241,13 @@ export default function LikesPage() {
       {/* Header */}
       <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px' }}>Likes You</span>
-        {visibleLikers.length > 0 && (
+        {incomingTotal > 0 && (
           <span style={{
             background: '#9B5CF6', color: '#fff', borderRadius: '99px',
             padding: '2px 8px', fontSize: '11px', fontWeight: 600,
             fontFamily: 'Nunito Sans, sans-serif',
           }}>
-            {visibleLikers.length}
+            {incomingTotal}
           </span>
         )}
       </div>
@@ -279,7 +261,7 @@ export default function LikesPage() {
       )}
 
       {/* Locked state — upswipers visible + gold, regular likers blurred + paywall card */}
-      {!hasLikesAccess && visibleLikers.length > 0 && (() => {
+      {!hasLikesAccess && incomingTotal > 0 && (() => {
         const upLikers = visibleLikers.filter(l => l.swipe_type === 'up')
         const regularLikers = visibleLikers.filter(l => l.swipe_type !== 'up')
         return (
@@ -341,7 +323,7 @@ export default function LikesPage() {
                     See who likes you
                   </p>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>
-                    {visibleLikers.length} {visibleLikers.length === 1 ? 'person' : 'people'} liked your profile
+                    {incomingTotal} {incomingTotal === 1 ? 'person' : 'people'} liked your profile
                   </p>
                   <button
                     onClick={handleUnlock}
@@ -358,7 +340,7 @@ export default function LikesPage() {
                     {checkoutLoading && (
                       <div style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />
                     )}
-                    {checkoutLoading ? 'Redirecting…' : 'Unlock for $4.99'}
+                    {checkoutLoading ? 'Redirecting…' : 'Get 30 days of Gold · $7.99'}
                   </button>
                 </div>
               </div>
@@ -384,7 +366,7 @@ export default function LikesPage() {
       )}
 
       {/* Empty state */}
-      {!loading && readinessStatus === 'ready' && visibleLikers.length === 0 && (
+      {!loading && readinessStatus === 'ready' && incomingTotal === 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 24px', textAlign: 'center' }}>
           <div style={{
             width: '60px', height: '60px', borderRadius: '50%',
