@@ -63,6 +63,8 @@ type Creator = {
   roster_price: number | null
   roster_perks: string | null
   profiles: CreatorProfile
+  candidate_type?: 'like' | 'boost' | 'organic'
+  is_boosted?: boolean
 }
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -85,7 +87,7 @@ function Toast({ message }: { message: string }) {
 
 function rpcRowToCreator(row: any): Creator {
   const c: any = {
-    id: row.id,
+    id: row.listing_id ?? row.id,
     profile_id: row.profile_id,
     content_type: row.content_type ?? null,
     categories: row.categories ?? null,
@@ -93,6 +95,7 @@ function rpcRowToCreator(row: any): Creator {
     roster_price: row.roster_price ?? null,
     roster_perks: row.roster_perks ?? null,
     is_boosted: row.is_boosted ?? false,
+    candidate_type: row.candidate_type ?? 'organic',
     profiles: {
       id: row.profile_id,
       display_name: row.display_name ?? null,
@@ -111,6 +114,40 @@ function rpcRowToCreator(row: any): Creator {
     },
   }
   return c as Creator
+}
+
+function interleaveDiscoveryCandidates(rows: any[]): Creator[] {
+  const pools = {
+    boost: rows.filter(row => row.candidate_type === 'boost'),
+    like: rows.filter(row => row.candidate_type === 'like'),
+    organic: rows.filter(row => row.candidate_type !== 'boost' && row.candidate_type !== 'like'),
+  }
+  const result: any[] = []
+  let bonusTurn: 'boost' | 'like' | 'organic' = 'organic'
+  const take = (pool: keyof typeof pools) => {
+    const next = pools[pool].shift()
+    if (next) result.push(next)
+    return Boolean(next)
+  }
+  while (pools.boost.length || pools.like.length || pools.organic.length) {
+    const largeBoostPool = pools.boost.length >= Math.max(2, pools.organic.length)
+    take('boost') || take('like') || take('organic')
+    if (largeBoostPool) take('boost') || take('like') || take('organic')
+    else take('like') || take('boost') || take('organic')
+    const availableBonus = (Object.keys(pools) as Array<keyof typeof pools>)
+      .filter(pool => pools[pool].length > 0 && pool !== bonusTurn)
+    const fallbackBonus = (Object.keys(pools) as Array<keyof typeof pools>)
+      .filter(pool => pools[pool].length > 0)
+    const bonusChoices = availableBonus.length > 0 ? availableBonus : fallbackBonus
+    const selectedBonus = bonusChoices[Math.floor(Math.random() * bonusChoices.length)]
+    if (selectedBonus) {
+      take(selectedBonus)
+      bonusTurn = selectedBonus
+    }
+    // An organic card closes every four-card group whenever one is available.
+    take('organic')
+  }
+  return result.map(rpcRowToCreator)
 }
 
 // ─── Photo layer (card background) ───────────────────────────────────────────
@@ -257,8 +294,29 @@ export default function DiscoverPage() {
    *     RANDOM()
    * $$;
    */
-  const cacheKey = user?.id ? `cx_discover_cache_v2_${user.id}` : 'cx_discover_cache_v2'
+  const cacheKey = user?.id ? `cx_discover_cache_v3_${user.id}` : 'cx_discover_cache_v3'
   const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>(cacheKey, async () => {
+    if (user) {
+      const { data, error }: any = await qt(
+        (supabase as any).rpc('get_discovery_candidates', { p_limit: 200 }),
+        5000,
+        'discover.candidates'
+      )
+      if (error) throw error
+      const payload = data as any
+      const preferences = payload?.preferences
+      if (preferences) {
+        const genders = Array.isArray(preferences.genders) ? preferences.genders : []
+        setFilterGender(genders.length === 1 ? genders[0] : '')
+        setFilterAgeMin(Number(preferences.age_min) || 18)
+        setFilterAgeMax(Number(preferences.age_max) || 60)
+        setFilterDistanceMiles(Number(preferences.max_distance_miles) || 50)
+      }
+      const deck = interleaveDiscoveryCandidates(Array.isArray(payload?.candidates) ? payload.candidates : [])
+      rawCreatorsRef.current = deck
+      return deck
+    }
+
     // Fetch who liked me + who I already swiped in parallel for deck injection
     let likerCreators: Creator[] = []
     let likerIds: string[] = []
@@ -346,7 +404,7 @@ export default function DiscoverPage() {
     }
     rawCreatorsRef.current = fallbackFiltered
     return injectLikers([...boosted, ...rest])
-  }, [user?.id])
+  }, [user?.id], { replaceWithEmpty: true })
 
   useEffect(() => {
     console.log('[REMOUNT] DiscoverPage mount t=' + Date.now())
@@ -421,6 +479,22 @@ export default function DiscoverPage() {
   }, [user])
 
   const applyFilters = useCallback(async () => {
+    if (user) {
+      const { error } = await (supabase as any).rpc('set_discovery_preferences', {
+        p_genders: filterGender ? [filterGender] : [],
+        p_age_min: filterAgeMin,
+        p_age_max: filterAgeMax,
+        p_max_distance_miles: filterDistanceMiles > 0 ? filterDistanceMiles : 50,
+      })
+      if (error) {
+        showToast('Could not save filters')
+        return
+      }
+      setCurrentIndex(0)
+      await reloadDiscover()
+      setShowFilter(false)
+      return
+    }
     const { data, error } = await (supabase as any).rpc('discover_creators', {
       p_viewer_lat: userLat,
       p_viewer_lng: userLng,
@@ -441,7 +515,7 @@ export default function DiscoverPage() {
       )
     setCreators(filtered)
     setCurrentIndex(0)
-  }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng, user?.id, rosterIds])
+  }, [filterGender, filterAgeMin, filterAgeMax, filterDistanceMiles, userLat, userLng, user, rosterIds, reloadDiscover])
 
   useEffect(() => {
     if (!user) return
@@ -594,20 +668,13 @@ export default function DiscoverPage() {
     if (!user) return
     const swipedId = creator.profiles.id
 
-    const { error: swipeErr } = await supabase.from('swipe_likes' as any).upsert(
-      { swiper_id: user.id, swiped_id: swipedId, swipe_type: 'right' },
-      { onConflict: 'swiper_id,swiped_id' }
-    )
+    const { data: decision, error: swipeErr } = await (supabase as any).rpc('record_profile_decision', {
+      p_target_id: swipedId,
+      p_decision: 'right',
+    })
     if (swipeErr) throw swipeErr
 
-    const { data: mutual } = await supabase
-      .from('swipe_likes' as any)
-      .select('id')
-      .eq('swiper_id', swipedId)
-      .eq('swiped_id', user.id)
-      .maybeSingle()
-
-    if (mutual) {
+    if ((decision as any)?.mutual) {
       const { error: matchErr } = await supabase.rpc('create_match', { other_id: swipedId })
       if (matchErr) {
         const ec = (matchErr as any)?.code, em = matchErr?.message
@@ -732,6 +799,18 @@ export default function DiscoverPage() {
       console.error('[Discover] swipe_likes insert failed for', creator.profile_id, '— code:', ec, 'message:', em, 'details:', ed)
       showToast("Swipe didn't save — try again")
     })
+
+    if (direction === 'left' && user) {
+      ;(supabase as any).rpc('record_profile_decision', {
+        p_target_id: creator.profiles.id,
+        p_decision: 'left',
+      }).then(({ error }: any) => {
+        if (error) {
+          console.error('[Discover] left decision failed:', error?.code, error?.message)
+          showToast("Swipe didn't save — try again")
+        }
+      })
+    }
 
     if (user) {
       const seenId = creator.profile_id
@@ -1406,7 +1485,7 @@ export default function DiscoverPage() {
               <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)' }}>Filters</span>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                 <button
-                  onClick={() => { setFilterGender(''); setFilterAgeMin(18); setFilterAgeMax(60); setFilterDistanceMiles(0); setCreators(rawCreatorsRef.current.filter(c => !rosterIds.has(c.profile_id))); setCurrentIndex(0) }}
+                  onClick={() => { setFilterGender(''); setFilterAgeMin(18); setFilterAgeMax(60); setFilterDistanceMiles(50) }}
                   style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}
                 >Reset</button>
                 <button
@@ -1451,7 +1530,7 @@ export default function DiscoverPage() {
             <div style={{ marginBottom: '28px' }}>
               <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif' }}>Distance</div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                {([{ label: 'Any', val: 0 }, { label: '25 mi', val: 25 }, { label: '50 mi', val: 50 }, { label: '100 mi', val: 100 }, { label: '250 mi', val: 250 }] as const).map(({ label, val }) => (
+                {([{ label: '25 mi', val: 25 }, { label: '50 mi', val: 50 }, { label: '100 mi', val: 100 }, { label: '250 mi', val: 250 }, { label: 'Anywhere', val: 500 }] as const).map(({ label, val }) => (
                   <button key={val} onClick={() => setFilterDistanceMiles(val)} style={{
                     padding: '8px 16px', borderRadius: '20px',
                     border: `1px solid ${filterDistanceMiles === val ? 'var(--teal)' : 'var(--border)'}`,
