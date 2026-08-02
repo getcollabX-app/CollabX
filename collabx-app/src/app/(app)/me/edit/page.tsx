@@ -92,15 +92,14 @@ export default function EditInfoPage() {
     if (!user) return
     setFetching(true)
     try {
-      const [{ data: pd }, { data: ld }, { data: pvt }] = await Promise.all([
+      const [{ data: pd }, { data: ld }] = await Promise.all([
         qt(supabase.rpc('get_my_profile'), 3000, 'edit.profile'),
         qt(supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(), 3000, 'edit.listing'),
-        qt(supabase.from('my_profile_private').select('phone').maybeSingle(), 3000, 'edit.private'),
       ])
       if (pd) {
         setDisplayName((pd as any).display_name ?? '')
         setBio((pd as any).bio ?? '')
-        setPhone((pvt as any)?.phone ?? '')
+        setPhone((pd as any)?.phone ?? '')
         setCity((pd as any).city ?? '')
         const locationParts = String((pd as any).location ?? '').split(',').map((part: string) => part.trim())
         setStateRegion(locationParts.length > 1 ? locationParts.slice(1).join(', ') : '')

@@ -412,7 +412,7 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     if (!user) return
-    supabase.from('my_profile_private').select('latitude, longitude').maybeSingle()
+    supabase.rpc('get_my_profile')
       .then(({ data }) => {
         if ((data as any)?.latitude) setUserLat((data as any).latitude)
         if ((data as any)?.longitude) setUserLng((data as any).longitude)

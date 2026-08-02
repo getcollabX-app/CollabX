@@ -38,11 +38,6 @@ function SignupForm() {
     if (signUpError) { setError(signUpError.message); setLoading(false); return }
 
     if (data.user) {
-      await supabase.from('profiles').upsert({
-        id: data.user.id,
-        display_name: displayName,
-        user_type: isCreator ? 'creator' : 'user',
-      })
       if (isCreator) {
         await supabase.from('creator_listings').insert({
           profile_id: data.user.id,

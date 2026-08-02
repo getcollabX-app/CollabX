@@ -683,23 +683,22 @@ export default function SetupPage() {
   const loadAndResume = async () => {
     if (!user) return
     try {
-      const [{ data: pd }, { data: ld }, { data: pvt }] = await Promise.all([
+      const [{ data: pd }, { data: ld }] = await Promise.all([
         supabase.rpc('get_my_profile'),
         supabase.from('creator_listings').select('*').eq('profile_id', user.id).maybeSingle(),
-        supabase.from('my_profile_private').select('date_of_birth, verification_selfie_url, phone').maybeSingle(),
       ])
       if (ld?.setup_complete) { router.push('/discover'); return }
 
       if (pd) {
         if (pd.avatar_url) setAvatarUrl(pd.avatar_url)
         if (pd.display_name) setDisplayName(pd.display_name)
-        if ((pvt as any)?.date_of_birth) {
-          const [y, m, d] = ((pvt as any).date_of_birth as string).split('-')
+        if ((pd as any)?.date_of_birth) {
+          const [y, m, d] = ((pd as any).date_of_birth as string).split('-')
           setDobYear(y); setDobMonth(m); setDobDay(d); setDobConfirmed(true)
         }
         if ((pd as any).card_show_age != null) setCardShowAge((pd as any).card_show_age)
-        if ((pvt as any)?.phone) {
-          const raw = ((pvt as any).phone as string).trim()
+        if ((pd as any)?.phone) {
+          const raw = ((pd as any).phone as string).trim()
           const matched = COUNTRY_CODES.find(c => raw.startsWith(c.code))
           if (matched) {
             setCountryCode(matched.code)
@@ -724,16 +723,16 @@ export default function SetupPage() {
           const arr = [...pd.discovery_card_urls as string[]]; while (arr.length < 6) arr.push('')
           setCardUrls(arr); setCardStatuses(arr.map(u => u ? 'done' : 'idle'))
         }
-        if ((pvt as any)?.verification_selfie_url) { setSelfieUrl((pvt as any).verification_selfie_url); setSelfieUploaded(true); setSelfieStatus('done') }
+        if ((pd as any)?.verification_selfie_url) { setSelfieUrl((pd as any).verification_selfie_url); setSelfieUploaded(true); setSelfieStatus('done') }
       }
 
       // Resume waterfall
       let start = 1
       if (pd?.display_name) start = 4
-      if ((pvt as any)?.date_of_birth) start = 5
+      if ((pd as any)?.date_of_birth) start = 5
       if ((pd as any)?.gender) start = 6
       if (Array.isArray((pd as any)?.interested_in) && (pd as any).interested_in.length > 0) start = 7
-      if ((pvt as any)?.phone) start = 8
+      if ((pd as any)?.phone) start = 8
       if (pd?.bio && (pd.bio as string).length > 0) start = 9
       if (pd?.city) start = 10
       if (pd?.discovery_card_urls && Array.isArray(pd.discovery_card_urls) && (pd.discovery_card_urls as string[]).filter(Boolean).length > 0) start = 11
@@ -940,7 +939,7 @@ export default function SetupPage() {
       )
       const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' })
       const url = await uploadWithRetry('content', `${user!.id}/verification/selfie-${Date.now()}.jpg`, file)
-      await supabase.from('profiles').update({ verification_selfie_url: url, verification_status: 'pending' } as any).eq('id', user!.id)
+      await supabase.from('profiles').update({ verification_selfie_url: url } as any).eq('id', user!.id)
       setSelfieUrl(url); setSelfieUploaded(true); setSelfieStatus('done')
     } catch (e: any) {
       setSelfieStatus('error'); setError(e.message ?? 'Failed to upload selfie')
@@ -964,7 +963,6 @@ export default function SetupPage() {
         onlyfans_handle: onlyfansHandle.trim() || null,
         additional_handles: cleanHandles.length > 0 ? cleanHandles : null,
       } as any)
-      await supabase.from('profiles').update({ verification_status: 'pending' } as any).eq('id', user!.id)
       stopCamera()
       await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
       setStep(14); window.scrollTo(0, 0)

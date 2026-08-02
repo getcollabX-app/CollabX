@@ -28,7 +28,17 @@ export default function StudioSignupPage() {
     setLoading(true)
     setError('')
 
-    const { data, error: signUpError } = await supabase.auth.signUp({ email, password })
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          display_name: companyName,
+          user_type: 'studio',
+          profile_bio: `Website: ${website || '—'}\nIntended use: ${intendedUse}`,
+        },
+      },
+    })
 
     if (signUpError) {
       setError(signUpError.message)
@@ -36,22 +46,7 @@ export default function StudioSignupPage() {
       return
     }
 
-    if (data.user) {
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        display_name: companyName,
-        user_type: 'studio',
-        bio: `Website: ${website || '—'}\nIntended use: ${intendedUse}`,
-      })
-
-      if (profileError) {
-        setError(profileError.message)
-        setLoading(false)
-        return
-      }
-
-      setSubmitted(true)
-    }
+    if (data.user) setSubmitted(true)
     setLoading(false)
   }
 
