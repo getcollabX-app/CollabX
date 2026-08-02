@@ -180,6 +180,18 @@ async function uploadWithTimeout(bucket: string, path: string, file: File, timeo
   ])
 }
 
+async function uploadPrivateWithRetry(path: string, file: File, retries = 3): Promise<string> {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const { data, error } = await supabase.storage
+      .from('private-content')
+      .upload(path, file, { upsert: true, contentType: file.type })
+    if (!error && data) return data.path
+    if (attempt === retries) throw error
+    await new Promise(resolve => setTimeout(resolve, attempt * 1000))
+  }
+  throw new Error('Upload failed after retries')
+}
+
 async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Promise<File> {
   return new Promise((resolve) => {
     const img = new Image()
@@ -938,9 +950,9 @@ export default function SetupPage() {
         captureCanvasRef.current!.toBlob(b => b ? resolve(b) : reject(new Error('No blob')), 'image/jpeg', 0.85)
       )
       const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' })
-      const url = await uploadWithRetry('content', `${user!.id}/verification/selfie-${Date.now()}.jpg`, file)
-      await supabase.from('profiles').update({ verification_selfie_url: url } as any).eq('id', user!.id)
-      setSelfieUrl(url); setSelfieUploaded(true); setSelfieStatus('done')
+      const path = await uploadPrivateWithRetry(`${user!.id}/verification/selfie-${Date.now()}.jpg`, file)
+      await supabase.from('profiles').update({ verification_selfie_url: path } as any).eq('id', user!.id)
+      setSelfieUrl(path); setSelfieUploaded(true); setSelfieStatus('done')
     } catch (e: any) {
       setSelfieStatus('error'); setError(e.message ?? 'Failed to upload selfie')
     }

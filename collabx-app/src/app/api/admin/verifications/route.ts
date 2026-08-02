@@ -39,7 +39,14 @@ export async function GET(req: NextRequest) {
   }
 
   const rows: any[] = data ?? []
-  const profileIds = [...new Set(rows.map((r: any) => r.profile_id).filter(Boolean))] as string[]
+  const rowsWithSignedSelfies = await Promise.all(rows.map(async (row: any) => {
+    if (!row.selfie_url || /^https?:\/\//i.test(row.selfie_url)) return row
+    const { data: signed } = await supabaseAdmin.storage
+      .from('private-content')
+      .createSignedUrl(row.selfie_url, 60 * 15)
+    return { ...row, selfie_url: signed?.signedUrl ?? null }
+  }))
+  const profileIds = [...new Set(rowsWithSignedSelfies.map((r: any) => r.profile_id).filter(Boolean))] as string[]
   let profileMap: Record<string, any> = {}
   if (profileIds.length) {
     const { data: profiles } = await supabaseAdmin
@@ -50,7 +57,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    data: rows.map((r: any) => ({ ...r, profile: profileMap[r.profile_id] ?? null })),
+    data: rowsWithSignedSelfies.map((r: any) => ({ ...r, profile: profileMap[r.profile_id] ?? null })),
   })
 }
 
