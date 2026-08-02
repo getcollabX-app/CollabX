@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
-import { supabase, rebuildClient, reconnectManagedChannels, refreshClientData } from '@/lib/supabase'
+import { supabase, rebuildClient, refreshClientData } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
 
@@ -90,9 +90,9 @@ const AuthContext = createContext<AuthContextType>({
   tier: 'Member',
 })
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(p: PromiseLike<T>, ms: number): Promise<T> {
   return Promise.race([
-    p,
+    Promise.resolve(p),
     new Promise<never>((_, rej) =>
       setTimeout(() => rej(new Error('timeout')), ms)),
   ])
@@ -130,20 +130,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authSubRef           = useRef<{ unsubscribe: () => void } | null>(null)
   const subscribeToAuthRef   = useRef<() => void>(() => {})
   const loadingTimerRef      = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const authEpochRef         = useRef(0)
   // Tracks whether we currently have a loaded profile. fetchProfile will not
   // overwrite a non-null profile with null on transient network errors — this
   // prevents the Me page from flashing a sign-out state during resume/error.
   const profileRef           = useRef<Profile | null>(_initCache ? (_initCache.profile as Profile) : null)
 
-  async function fetchProfile(userId: string) {
+  async function fetchProfile(userId: string, epoch = authEpochRef.current) {
     try {
-      const { data, error } = await supabase.rpc('get_my_profile')
+      const { data, error } = await withTimeout(supabase.rpc('get_my_profile'), 5000)
       if (error) throw error
       if (data && (data as unknown as Profile).id !== userId) {
         throw new Error('Owner profile RPC returned an unexpected user')
       }
 
-      if (isMounted.current) {
+      if (isMounted.current && epoch === authEpochRef.current) {
         if (data) {
           profileRef.current = data as Profile
           setProfile(data as Profile)
@@ -159,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e) {
       console.error('fetchProfile error:', e)
-      if (isMounted.current && !profileRef.current) setProfile(null)
+      if (isMounted.current && epoch === authEpochRef.current && !profileRef.current) setProfile(null)
     }
   }
 
@@ -287,9 +288,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return
     const HIDDEN_KEY = 'cx_hidden_at'
-    const GUARD = 'cx_pg_guard'
-    let lastTick = Date.now()
-    let recovering = false
+    let recoveryPromise: Promise<void> | null = null
+    let lastRecoveryAt = 0
 
     // Process-kill (app killed >60s ago): cold start already re-initialised
     // everything — just clear the stale key so the next visibility check isn't
@@ -301,50 +301,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
 
-    async function handleResume() {
-      if (recovering || intentionalSignOutRef.current) return
-      recovering = true
-      console.log('[RESUME] recover-in-place t=' + Date.now())
-      try {
-        let current = await withTimeout(supabase.auth.getSession(), 3500)
-        if (current.error) throw current.error
+    function handleResume(): Promise<void> {
+      if (intentionalSignOutRef.current) return Promise.resolve()
+      if (recoveryPromise) return recoveryPromise
+      if (Date.now() - lastRecoveryAt < 1500) return Promise.resolve()
 
-        const nowSec = Math.floor(Date.now() / 1000)
-        if (current.data.session && (current.data.session.expires_at ?? 0) - nowSec < 90) {
-          const refreshed = await withTimeout(supabase.auth.refreshSession(), 6000)
-          if (refreshed.error) throw refreshed.error
-          current = { data: { session: refreshed.data.session }, error: null }
-        }
-
-        if (current.data.session?.user) {
-          setSession(current.data.session)
-          setUser(current.data.session.user)
-          await fetchProfile(current.data.session.user.id)
-        } else {
-          profileRef.current = null
-          setSession(null)
-          setUser(null)
-          setProfile(null)
-          setTier('Member')
-          try { localStorage.removeItem('cx_auth_profile') } catch {}
-          if (hadUserRef.current && !intentionalSignOutRef.current) setSessionExpired(true)
-          hadUserRef.current = false
-        }
-        reconnectManagedChannels()
-        refreshClientData()
-        window.dispatchEvent(new CustomEvent('cx-resume', { detail: { rebuilt: false } }))
-      } catch (healthError) {
-        console.warn('[RESUME] health check failed; rebuilding client', healthError)
+      recoveryPromise = (async () => {
+        const epoch = ++authEpochRef.current
+        lastRecoveryAt = Date.now()
+        console.log('[RESUME] rebuilding data client t=' + lastRecoveryAt)
         try {
+          // Manual restoration is the sole authority until the replacement
+          // client is ready; this avoids racing INITIAL_SESSION from two clients.
+          authSubRef.current?.unsubscribe()
+          authSubRef.current = null
           rebuildClient(false)
-          subscribeToAuthRef.current()
-          const replacement = await withTimeout(supabase.auth.getSession(), 6000)
+
+          const replacement = await withTimeout(supabase.auth.getSession(), 5000)
           if (replacement.error) throw replacement.error
-          if (replacement.data.session?.user) {
-            setSession(replacement.data.session)
-            setUser(replacement.data.session.user)
-            await fetchProfile(replacement.data.session.user.id)
-          } else {
+          const nextSession = replacement.data.session
+
+          if (nextSession?.user && epoch === authEpochRef.current) {
+            hadUserRef.current = true
+            setSession(nextSession)
+            setUser(nextSession.user)
+            // Profile freshness must never block realtime or page recovery.
+            void fetchProfile(nextSession.user.id, epoch)
+          } else if (!nextSession && navigator.onLine && epoch === authEpochRef.current) {
             profileRef.current = null
             setSession(null)
             setUser(null)
@@ -354,20 +337,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (hadUserRef.current && !intentionalSignOutRef.current) setSessionExpired(true)
             hadUserRef.current = false
           }
-          refreshClientData()
-          window.dispatchEvent(new CustomEvent('cx-resume', { detail: { rebuilt: true } }))
-        } catch {
-          console.warn('[RESUME] client rebuild failed — reloading')
-          try {
-            if (!sessionStorage.getItem(GUARD)) {
-              sessionStorage.setItem(GUARD, '1')
-              window.location.reload()
-            }
-          } catch { window.location.reload() }
+        } catch (error) {
+          // Offline/timeouts retain the last confirmed identity and rendered data.
+          console.warn('[RESUME] replacement client temporarily unavailable', error)
+        } finally {
+          if (epoch === authEpochRef.current && isMounted.current) {
+            subscribeToAuthRef.current()
+            refreshClientData()
+            window.dispatchEvent(new CustomEvent('cx-resume', { detail: { rebuilt: true } }))
+          }
         }
-      } finally {
-        recovering = false
-      }
+      })().finally(() => { recoveryPromise = null })
+
+      return recoveryPromise
     }
 
     function onPageShow(event: PageTransitionEvent) {
@@ -393,13 +375,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const hbInterval = setInterval(() => {
-      const now = Date.now()
-      const gap = now - lastTick
-      lastTick = now
-      if (gap > 20000 && document.visibilityState === 'visible') handleResume()
-    }, 5000)
-
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('pageshow', onPageShow)
     window.addEventListener('online', onOnline)
@@ -407,7 +382,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('online', onOnline)
-      clearInterval(hbInterval)
     }
   }, [])
 

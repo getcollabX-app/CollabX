@@ -122,40 +122,34 @@ export default function ManageBookingsPage() {
 
   const instantSave = (field: string, value: boolean) => {
     const p = supabase.from('creator_listings').update({ [field]: value } as any).eq('profile_id', user!.id)
-    Promise.race([p, new Promise((_, r) => setTimeout(() => r('timeout'), 8000))]).catch(() => {})
+    qt(p, 8000, `me-bookings.${field}`).catch(() => {})
   }
 
   const saveCreatorFee = async () => {
     if (!(parseInt(creatorFeeDraft, 10) > 0)) return
     setSavingCreator(true)
-    const { error } = await supabase
-      .from('creator_listings')
-      .update({ creator_rates: [{ duration: 'collab', amount: creatorFeeDraft }] } as any)
-      .eq('profile_id', user!.id)
-    setSavingCreator(false)
-    if (!error) {
-      setCreatorFee(creatorFeeDraft)
-      setCreatorFeeEditing(false)
-    }
+    try {
+      const { error } = await qt(supabase.from('creator_listings')
+        .update({ creator_rates: [{ duration: 'collab', amount: creatorFeeDraft }] } as any)
+        .eq('profile_id', user!.id), 8000, 'me-bookings.creator-fee')
+      if (!error) { setCreatorFee(creatorFeeDraft); setCreatorFeeEditing(false) }
+    } catch {} finally { setSavingCreator(false) }
   }
 
   const saveBookerNote = async () => {
     if (!bookerNoteDraft.trim()) return
     setSavingNote(true)
-    const { error } = await supabase
-      .from('creator_listings')
-      .update({ booker_note: bookerNoteDraft.trim() } as any)
-      .eq('profile_id', user!.id)
-    setSavingNote(false)
-    if (!error) {
-      setBookerNote(bookerNoteDraft.trim())
-      setBookerNoteEditing(false)
-    }
+    try {
+      const { error } = await qt(supabase.from('creator_listings')
+        .update({ booker_note: bookerNoteDraft.trim() } as any)
+        .eq('profile_id', user!.id), 8000, 'me-bookings.note')
+      if (!error) { setBookerNote(bookerNoteDraft.trim()); setBookerNoteEditing(false) }
+    } catch {} finally { setSavingNote(false) }
   }
 
   const saveMinRating = (val: number | null) => {
     setCreatorMinRating(val)
-    supabase.from('creator_listings').update({ creator_min_rating: val } as any).eq('profile_id', user!.id).then(() => {})
+    qt(supabase.from('creator_listings').update({ creator_min_rating: val } as any).eq('profile_id', user!.id), 8000, 'me-bookings.min-rating').catch(() => {})
   }
 
   if (loading || fetching) return (

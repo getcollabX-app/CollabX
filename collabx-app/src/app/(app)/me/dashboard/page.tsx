@@ -63,8 +63,8 @@ export default function CreatorDashboardPage() {
       boostExpiresAt = d.boost_expires_at ?? null
     }
     const [booksDetail, txnsDetail] = await Promise.allSettled([
-      supabase.from('bookings').select('id, status, amount_cents, shoot_date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }).limit(5),
-      supabase.from('token_transactions' as any).select('id, type, amount, created_at').eq('to_user_id', user.id).order('created_at', { ascending: false }).limit(5),
+      qt(supabase.from('bookings').select('id, status, amount_cents, shoot_date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }).limit(5), 3000, 'dash.recent-bookings'),
+      qt(supabase.from('token_transactions' as any).select('id, type, amount, created_at').eq('to_user_id', user.id).order('created_at', { ascending: false }).limit(5), 3000, 'dash.recent-txns'),
     ])
     let recentBookings: any[] = [], recentTxns: any[] = []
     if (booksDetail.status === 'fulfilled' && booksDetail.value.data) {

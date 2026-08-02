@@ -565,14 +565,16 @@ function MessagesPage() {
   }
 
   const fetchMessages = async (convId: string) => {
-    const { data, error } = await supabase
-      .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
-    if (error) { showToastMsg('Messages could not refresh'); return }
-    if (data) {
-      const normalized = data.map(normalizeMsg)
-      setMessages(normalized)
-      loadBookingRequests(normalized)
-    }
+    try {
+      const { data, error } = await qt(supabase
+        .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true }), 5000, 'chat.messages')
+      if (error) { showToastMsg('Messages could not refresh'); return }
+      if (data) {
+        const normalized = data.map(normalizeMsg)
+        setMessages(normalized)
+        loadBookingRequests(normalized)
+      }
+    } catch { showToastMsg('Messages could not refresh') }
   }
 
   useResumeRefresh(async () => {
@@ -653,9 +655,15 @@ function MessagesPage() {
     }
 
     // No phantom bubble — append only on confirmed DB insert
-    const { data, error: sendErr } = await supabase.from('messages').insert({
-      conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
-    }).select().single()
+    let data: any = null
+    let sendErr: any = null
+    try {
+      const result = await qt(supabase.from('messages').insert({
+        conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
+      }).select().single(), 10000, 'chat.send')
+      data = result.data
+      sendErr = result.error
+    } catch (error) { sendErr = error }
     if (data) {
       setNewMessage('')
       setMessages(prev => [...prev, data])

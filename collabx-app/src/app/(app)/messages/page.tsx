@@ -382,14 +382,16 @@ function MessagesPage() {
 
 
   const fetchMessages = async (convId: string) => {
-    const { data, error } = await supabase
-      .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
-    if (error) { setFetchError(true); return }
-    if (data) {
-      const normalized = data.map(normalizeMsg)
-      setMessages(normalized)
-      loadBookingRequests(normalized)
-    }
+    try {
+      const { data, error } = await qt(supabase
+        .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true }), 5000, 'messages.thread')
+      if (error) { setFetchError(true); return }
+      if (data) {
+        const normalized = data.map(normalizeMsg)
+        setMessages(normalized)
+        loadBookingRequests(normalized)
+      }
+    } catch { setFetchError(true) }
   }
 
   useResumeRefresh(async () => {
@@ -459,9 +461,15 @@ function MessagesPage() {
     }
     setMessages(prev => [...prev, optimistic])
 
-    const { data, error: sendErr } = await supabase.from('messages').insert({
-      conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
-    }).select().single()
+    let data: any = null
+    let sendErr: any = null
+    try {
+      const result = await qt(supabase.from('messages').insert({
+        conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
+      }).select().single(), 10000, 'messages.send')
+      data = result.data
+      sendErr = result.error
+    } catch (error) { sendErr = error }
     if (data) {
       setMessages(prev => prev.map(m => m.id === optimistic.id ? data : m))
       const recipientId = selectedConv.participant_1 === user.id

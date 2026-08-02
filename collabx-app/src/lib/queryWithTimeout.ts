@@ -10,9 +10,15 @@ export async function qt<T>(
 ): Promise<T> {
   const ms = typeof msOrOp === 'number' ? msOrOp : 3000
   const label = (typeof msOrOp === 'string' ? msOrOp : op) ?? 'unknown'
-  return Promise.race([
-    Promise.resolve(builder),
-    new Promise<never>((_, rej) =>
-      setTimeout(() => rej(new Error(`query-timeout:${label}`)), ms)),
-  ])
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      Promise.resolve(builder),
+      new Promise<never>((_, rej) => {
+        timer = setTimeout(() => rej(new Error(`query-timeout:${label}`)), ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
 }
