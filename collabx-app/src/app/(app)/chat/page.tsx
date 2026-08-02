@@ -679,10 +679,9 @@ function MessagesPage() {
     if (!user || !selectedConv) return
     const req = bookingRequests[requestId]
     if (!req) return
-    const { error } = await supabase.from('booking_requests').update({ status: 'accepted', updated_at: new Date().toISOString() }).eq('id', requestId)
+    const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'accept' })
     if (error) return
-    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'accepted' } }))
-    await supabase.from('messages').insert({ conversation_id: selectedConv.id, sender_id: user.id, content: JSON.stringify({ amount: req.amount }), message_type: 'collab_fee', booking_request_id: requestId, is_ghost: false })
+    setBookingRequests(prev => ({ ...prev, [requestId]: data }))
     fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'accepted', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
   }
 
@@ -690,10 +689,9 @@ function MessagesPage() {
     if (!user || !selectedConv) return
     const req = bookingRequests[requestId]
     if (!req) return
-    const { error } = await supabase.from('booking_requests').update({ status: 'declined', updated_at: new Date().toISOString() }).eq('id', requestId)
+    const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'decline' })
     if (error) return
-    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'declined' } }))
-    await supabase.from('messages').insert({ conversation_id: selectedConv.id, sender_id: user.id, content: '{}', message_type: 'booking_declined', booking_request_id: requestId, is_ghost: false })
+    setBookingRequests(prev => ({ ...prev, [requestId]: data }))
     fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'declined', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
   }
 
@@ -703,11 +701,9 @@ function MessagesPage() {
     if (!req) return
     setSubmittingCounter(true)
     const newAmount = parseFloat(counterAmount)
-    await supabase.from('booking_offers').insert({ booking_request_id: requestId, offered_by: user.id, amount: newAmount, date: counterDate || null, time: counterTime || null, notes: req.notes })
-    await supabase.from('booking_requests').update({ status: 'countered', amount: newAmount, updated_at: new Date().toISOString() }).eq('id', requestId)
-    setBookingRequests(prev => ({ ...prev, [requestId]: { ...prev[requestId], status: 'countered', amount: newAmount } }))
-    const content = JSON.stringify({ amount: newAmount, date: counterDate || null, time: counterTime || null })
-    await supabase.from('messages').insert({ conversation_id: selectedConv.id, sender_id: user.id, content, message_type: 'booking_counter', booking_request_id: requestId, is_ghost: false })
+    const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'counter', p_amount: newAmount, p_date: counterDate || null, p_time: counterTime || null })
+    if (error) { setSubmittingCounter(false); return }
+    setBookingRequests(prev => ({ ...prev, [requestId]: data }))
     fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'countered', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
     setSubmittingCounter(false); setShowCounterModal(null); setCounterAmount(''); setCounterDate(''); setCounterTime('')
   }

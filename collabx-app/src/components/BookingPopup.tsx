@@ -73,52 +73,13 @@ export default function BookingPopup({
         convId = (created as any).id
       }
 
-      const { data: bkReq, error: bkErr } = await supabase
-        .from('booking_requests')
-        .insert({
-          booker_id: user.id,
-          creator_id: creatorId,
-          conversation_id: convId,
-          date,
-          time: fromTime,
-          notes: idea.trim() || null,
-          amount: 0,
-        })
-        .select().single()
+      const { data: bkReq, error: bkErr } = await (supabase as any).rpc('create_booking_request', {
+        p_creator_id: creatorId, p_conversation_id: convId, p_date: date, p_time: fromTime,
+        p_end_time: toTime || null, p_location: location.trim() || null,
+        p_duration: null, p_notes: idea.trim() || null,
+      })
 
       if (bkErr || !bkReq) throw bkErr ?? new Error('Could not create booking request')
-
-      await supabase.from('booking_offers').insert({
-        booking_request_id: (bkReq as any).id,
-        offered_by: user.id,
-        amount: 0,
-        date,
-        time: fromTime,
-        notes: idea.trim() || null,
-      })
-
-      const content = JSON.stringify({
-        date,
-        time: fromTime,
-        end_time: toTime || null,
-        location: location.trim() || null,
-        notes: idea.trim() || null,
-        amount: 0,
-      })
-      await supabase.from('messages').insert({
-        conversation_id: convId,
-        sender_id: user.id,
-        content,
-        message_type: 'booking_request',
-        booking_request_id: (bkReq as any).id,
-        is_ghost: false,
-      }).select().single().then(({ error: msgErr }) => {
-        if (msgErr) {
-          supabase.from('messages').insert({
-            conversation_id: convId, sender_id: user.id, content, is_ghost: false,
-          }).then(() => {})
-        }
-      })
 
       fetch('/api/notify/booking', {
         method: 'POST',
