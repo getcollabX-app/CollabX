@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { useMentionInput, type MentionProfile } from '@/hooks/useMentionInput'
 import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import { qt } from '@/lib/queryWithTimeout'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -160,29 +161,13 @@ export default function CommentSheet({
     const body = text.trim()
     const parentId = replyTo?.id ?? null
     try {
-      const { data: inserted, error } = await qt((supabase as any)
-        .from('comments')
-        .insert({ reel_id: reelId, author_id: user.id, parent_id: parentId, body })
-        .select('id').single(), 8000, 'comments.create') as any
+      const { data: inserted, error } = await qt((supabase as any).rpc('create_comment', {
+        p_reel_id: reelId, p_parent_id: parentId, p_body: body,
+        p_mentioned_user_ids: pendingMentionIds,
+      }), 8000, 'comments.create') as any
       if (error || !inserted) return
 
-      if (pendingMentionIds.length > 0) {
-        await qt((supabase as any).from('comment_mentions').insert(
-          pendingMentionIds.map((uid: string) => ({ comment_id: inserted.id, mentioned_user_id: uid }))
-        ), 8000, 'comments.mentions')
-      }
-
-      fetch('/api/notify/comment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          commentId: inserted.id, reelId, authorId: user.id,
-          authorName: (profile as any)?.display_name ?? 'Someone',
-          creatorId,
-          parentAuthorId: replyTo?.authorId,
-          mentionedUserIds: pendingMentionIds,
-        }),
-      }).catch(() => {})
+      authenticatedPost('/api/notify/comment', { commentId: inserted.id }).catch(() => {})
 
       clearInput()
       setReplyTo(null)
@@ -206,10 +191,13 @@ export default function CommentSheet({
     setLikedIds(prev => { const n = new Set(prev); isLiked ? n.delete(commentId) : n.add(commentId); return n })
     setComments(prev => prev.map(c => c.id === commentId ? { ...c, like_count: c.like_count + bump } : c))
     try {
-      const { error } = await qt(isLiked
-        ? (supabase as any).from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', user.id)
-        : (supabase as any).from('comment_likes').insert({ comment_id: commentId, user_id: user.id }), 8000, 'comments.like') as any
-      if (!error) return
+      const { data, error } = await qt((supabase as any).rpc('set_comment_like', {
+        p_comment_id: commentId, p_liked: !isLiked,
+      }), 8000, 'comments.like') as any
+      if (!error) {
+        if (data?.like_count != null) setComments(prev => prev.map(c => c.id === commentId ? { ...c, like_count: data.like_count } : c))
+        return
+      }
     } catch {}
     {
       setLikedIds(prev => { const n = new Set(prev); isLiked ? n.add(commentId) : n.delete(commentId); return n })
@@ -222,9 +210,9 @@ export default function CommentSheet({
   const handleDelete = async (commentId: string) => {
     if (!user) return
     try {
-      const { error } = await qt((supabase as any).from('comments')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('id', commentId).eq('author_id', user.id), 8000, 'comments.delete') as any
+      const { error } = await qt((supabase as any).rpc('soft_delete_comment', {
+        p_comment_id: commentId,
+      }), 8000, 'comments.delete') as any
       if (error) return
       setComments(prev => prev.filter(c => c.id !== commentId && c.parent_id !== commentId))
       setDeletingId(null)
