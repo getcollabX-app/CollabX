@@ -299,15 +299,11 @@ export const sendMessage = async (
   isGhost: boolean = false
 ) => {
   if (isGhost) return { data: null, error: null }
-  const { data, error } = await supabase
-    .from('messages')
-    .insert({
-      conversation_id: conversationId,
-      sender_id: senderId,
-      content,
-      is_ghost: false
-    })
-    .select()
-    .single()
+  void senderId // The database derives and verifies the sender from the authenticated session.
+  const { data, error } = await (supabase as any).rpc('send_chat_message', {
+    p_conversation_id: conversationId,
+    p_content: content,
+    p_payload: null,
+  })
   return { data, error }
 }

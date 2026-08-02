@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { DateField } from '@/components/CalendarPicker'
+import { getOrCreateConversation } from '@/lib/chatSecurity'
 
 export type RateEntry = { duration: string; amount: string }
 
@@ -55,23 +56,9 @@ export default function BookingPopup({
     setSubmitting(true)
     setError(null)
     try {
-      const { data: existing } = await supabase
-        .from('conversations')
-        .select('id')
-        .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
-        .maybeSingle()
-
-      let convId: string
-      if (existing) {
-        convId = (existing as any).id
-      } else {
-        const { data: created, error: convErr } = await supabase
-          .from('conversations')
-          .insert({ participant_1: user.id, participant_2: creatorId })
-          .select('id').single()
-        if (convErr || !created) throw convErr ?? new Error('Could not create conversation')
-        convId = (created as any).id
-      }
+      const { data: conversation, error: convErr } = await getOrCreateConversation(creatorId)
+      if (convErr || !conversation) throw convErr ?? new Error('Could not create conversation')
+      const convId = conversation.id as string
 
       const { data: bkReq, error: bkErr } = await (supabase as any).rpc('create_booking_request', {
         p_creator_id: creatorId, p_conversation_id: convId, p_date: date, p_time: fromTime,

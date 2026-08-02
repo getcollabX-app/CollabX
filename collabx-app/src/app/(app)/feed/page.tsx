@@ -16,6 +16,7 @@ import Hls from 'hls.js'
 import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
 import type { VideoMetadata, TextOverlay } from '@/components/VideoEditor'
 import CommentSheet from '@/components/CommentSheet'
+import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -494,34 +495,10 @@ function MessagePanel({
     if (!text.trim() || sending) return
     setSending(true)
     try {
-      const { data: existing } = await supabase
-        .from('conversations')
-        .select('id')
-        .or(
-          `and(participant_1.eq.${userId},participant_2.eq.${reel.creator_id}),` +
-            `and(participant_1.eq.${reel.creator_id},participant_2.eq.${userId})`,
-        )
-        .maybeSingle()
-
-      let convId: string
-      if (existing) {
-        convId = (existing as any).id
-      } else {
-        const { data: newConv, error } = await supabase
-          .from('conversations')
-          .insert({ participant_1: userId, participant_2: reel.creator_id, is_ghost: false } as any)
-          .select('id')
-          .single()
-        if (error || !newConv) throw new Error('Could not create conversation')
-        convId = (newConv as any).id
-      }
-
-      await supabase.from('messages').insert({
-        conversation_id: convId,
-        sender_id: userId,
-        content: text.trim(),
-        is_ghost: false,
-      } as any)
+      const { data: conversation, error: convErr } = await getOrCreateConversation(reel.creator_id)
+      if (convErr || !conversation) throw new Error('Could not create conversation')
+      const { error: msgErr } = await sendChatMessage(conversation.id, text.trim())
+      if (msgErr) throw msgErr
 
       onToast('Message sent')
       onClose()

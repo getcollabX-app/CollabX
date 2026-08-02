@@ -13,6 +13,7 @@ import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import PushNudge from '@/components/PushNudge'
+import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 
 type StoryState = 'unviewed' | 'viewed' | 'none'
 
@@ -528,22 +529,7 @@ function MessagesPage() {
     if (existing) { openConversation(existing); return }
     // DB pre-check with both orderings before inserting — prevents duplicate rows
     // when allConvs was stale or the other user created the conversation first
-    const { data: dbCheck } = await supabase
-      .from('conversations')
-      .select('*')
-      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
-      .limit(1)
-      .maybeSingle()
-    if (dbCheck) {
-      const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
-      openConversation({ ...dbCheck, otherProfile })
-      return
-    }
-    const { data: newConv } = await supabase
-      .from('conversations')
-      .insert({ participant_1: user.id, participant_2: creatorId })
-      .select().single()
+    const { data: newConv } = await getOrCreateConversation(creatorId)
     if (newConv) {
       const { data: otherProfile } = await supabase
         .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
@@ -658,9 +644,7 @@ function MessagesPage() {
     let data: any = null
     let sendErr: any = null
     try {
-      const result = await qt(supabase.from('messages').insert({
-        conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
-      }).select().single(), 10000, 'chat.send')
+      const result = await qt(sendChatMessage(selectedConv.id, content), 10000, 'chat.send')
       data = result.data
       sendErr = result.error
     } catch (error) { sendErr = error }
@@ -725,9 +709,7 @@ function MessagesPage() {
   const retryMessage = async (msg: any) => {
     if (!selectedConv || !user) return
     setMessages(prev => prev.map((m: any) => m.id === msg.id ? { ...m, failed: false } : m))
-    const { data, error: sendErr } = await supabase.from('messages').insert({
-      conversation_id: selectedConv.id, sender_id: user.id, content: msg.content, is_ghost: false,
-    }).select().single()
+    const { data, error: sendErr } = await sendChatMessage(selectedConv.id, msg.content)
     if (data) setMessages(prev => prev.map((m: any) => m.id === msg.id ? data : m))
     else if (sendErr) setMessages(prev => prev.map((m: any) => m.id === msg.id ? { ...m, failed: true } : m))
   }

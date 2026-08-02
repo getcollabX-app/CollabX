@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -199,30 +200,10 @@ export default function StoryViewer({
     const content = replyText.trim()
     setReplyErr(null)
 
-    const { data: existingConvs } = await supabase
-      .from('conversations')
-      .select('id')
-      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
-      .limit(1)
-
-    let convId: string
-    if (existingConvs && existingConvs.length > 0) {
-      convId = existingConvs[0].id
-    } else {
-      const { data: newConv } = await supabase
-        .from('conversations')
-        .insert({ participant_1: user.id, participant_2: creatorId })
-        .select('id').single()
-      if (!newConv) { setReplyErr('conv-create-failed'); return }
-      convId = newConv.id
-    }
-
-    const { error: msgErr } = await supabase.from('messages').insert({
-      conversation_id: convId,
-      sender_id: user.id,
-      content,
-      is_ghost: false,
-      payload: { type: 'story_reply', story_id: currentStory.id, story_thumbnail_url: currentStory.media_url },
+    const { data: conversation, error: convErr } = await getOrCreateConversation(creatorId)
+    if (convErr || !conversation) { setReplyErr('conv-create-failed'); return }
+    const { error: msgErr } = await sendChatMessage(conversation.id, content, {
+      type: 'story_reply', story_id: currentStory.id,
     })
 
     if (msgErr) {

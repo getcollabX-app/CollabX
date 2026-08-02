@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { useResumeRefresh } from '@/hooks/useResumeRefresh'
+import { getOrCreateConversation } from '@/lib/chatSecurity'
 
 export default function AvailableNowPage() {
   const { user, loading } = useAuth()
@@ -44,22 +45,8 @@ export default function AvailableNowPage() {
 
   const handleMessage = async (creatorId: string) => {
     if (!user) return
-    const { data: existing } = await supabase
-      .from('conversations')
-      .select('id')
-      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
-      .maybeSingle()
-
-    if (existing) {
-      router.push(`/chat?conv=${existing.id}`)
-      return
-    }
-    const { data: newConv } = await supabase
-      .from('conversations')
-      .insert({ participant_1: user.id, participant_2: creatorId, is_ghost: false })
-      .select()
-      .single()
-    if (newConv) router.push(`/chat?conv=${newConv.id}`)
+    const { data: conversation } = await getOrCreateConversation(creatorId)
+    if (conversation) router.push(`/chat?conv=${conversation.id}`)
   }
 
   if (loading) return <AuthLoadingScreen />

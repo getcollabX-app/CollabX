@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { useClientGeneration } from '@/hooks/useClientGeneration'
+import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 
 // Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
 const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
@@ -38,27 +39,9 @@ export default function SupportPage() {
 
     const init = async () => {
       try {
-      const { data: existing } = await qt(supabase
-        .from('conversations')
-        .select('id')
-        .or(
-          `and(participant_1.eq.${user.id},participant_2.eq.${ADMIN_USER_ID}),` +
-          `and(participant_1.eq.${ADMIN_USER_ID},participant_2.eq.${user.id})`,
-        )
-        .maybeSingle(), 6000, 'support.convs')
-
-      let id: string
-      if ((existing as any)?.id) {
-        id = (existing as any).id
-      } else {
-        const { data: newConv, error } = await supabase
-          .from('conversations')
-          .insert({ participant_1: user.id, participant_2: ADMIN_USER_ID } as any)
-          .select('id')
-          .single()
-        if (error || !newConv) { setConvLoading(false); return }
-        id = (newConv as any).id
-      }
+      const { data: conversation, error } = await qt(getOrCreateConversation(ADMIN_USER_ID), 6000, 'support.convs')
+      if (error || !conversation) { setConvLoading(false); return }
+      const id = conversation.id as string
 
       setConvId(id)
 
@@ -101,11 +84,7 @@ export default function SupportPage() {
     const optimistic = { id: optId, conversation_id: convId, sender_id: user.id, content, created_at: new Date().toISOString() }
     setMessages(prev => [...prev, optimistic])
 
-    supabase
-      .from('messages')
-      .insert({ conversation_id: convId, sender_id: user.id, content } as any)
-      .select()
-      .single()
+    sendChatMessage(convId, content)
       .then(
         ({ data }: any) => {
           if (data) setMessages(prev => prev.map((m: any) => m.id === optId ? data : m))

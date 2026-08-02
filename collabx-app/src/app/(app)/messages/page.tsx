@@ -10,6 +10,7 @@ import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import { DateField } from '@/components/CalendarPicker'
+import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 
 const PLATFORM_FEE_RATE = 0.06
 
@@ -354,23 +355,7 @@ function MessagesPage() {
     }
     // DB pre-check with both orderings before inserting — prevents duplicate rows
     // when allConvs was stale or the other user created the conversation first
-    const { data: dbCheck } = await supabase
-      .from('conversations')
-      .select('*')
-      .or(`and(participant_1.eq.${user.id},participant_2.eq.${creatorId}),and(participant_1.eq.${creatorId},participant_2.eq.${user.id})`)
-      .limit(1)
-      .maybeSingle()
-    if (dbCheck) {
-      const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
-      openConversation({ ...dbCheck, otherProfile })
-      return
-    }
-    const { data: newConv } = await supabase
-      .from('conversations')
-      .insert({ participant_1: user.id, participant_2: creatorId })
-      .select()
-      .single()
+    const { data: newConv } = await getOrCreateConversation(creatorId)
     if (newConv) {
       const { data: otherProfile } = await supabase
         .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
@@ -464,9 +449,7 @@ function MessagesPage() {
     let data: any = null
     let sendErr: any = null
     try {
-      const result = await qt(supabase.from('messages').insert({
-        conversation_id: selectedConv.id, sender_id: user.id, content, is_ghost: false,
-      }).select().single(), 10000, 'messages.send')
+      const result = await qt(sendChatMessage(selectedConv.id, content), 10000, 'messages.send')
       data = result.data
       sendErr = result.error
     } catch (error) { sendErr = error }
@@ -488,9 +471,7 @@ function MessagesPage() {
   const retryMessage = async (msg: any) => {
     if (!selectedConv || !user) return
     setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, failed: false } : m))
-    const { data, error: sendErr } = await supabase.from('messages').insert({
-      conversation_id: selectedConv.id, sender_id: user.id, content: msg.content, is_ghost: false,
-    }).select().single()
+    const { data, error: sendErr } = await sendChatMessage(selectedConv.id, msg.content)
     if (data) {
       setMessages(prev => prev.map(m => m.id === msg.id ? data : m))
     } else if (sendErr) {
@@ -525,10 +506,7 @@ function MessagesPage() {
     const acceptsOffers = creatorListing.ask_for_offers_creators
     if (!hasRate && !acceptsOffers) {
       // Creator hasn't set up bookings — inform booker and nudge creator
-      supabase.from('messages').insert({
-        conversation_id: selectedConv.id, sender_id: user!.id,
-        content: "This creator hasn't set up bookings yet.", is_ghost: false,
-      }).then(() => {})
+      sendChatMessage(selectedConv.id, "This creator hasn't set up bookings yet.").then(() => {})
       const creatorId = selectedConv.participant_1 === user!.id ? selectedConv.participant_2 : selectedConv.participant_1
       fetch('/api/notify/booking', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
