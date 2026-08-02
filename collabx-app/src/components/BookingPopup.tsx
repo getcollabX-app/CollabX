@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { DateField } from '@/components/CalendarPicker'
 import { getOrCreateConversation } from '@/lib/chatSecurity'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 export type RateEntry = { duration: string; amount: string }
 
@@ -68,11 +69,7 @@ export default function BookingPopup({
 
       if (bkErr || !bkReq) throw bkErr ?? new Error('Could not create booking request')
 
-      fetch('/api/notify/booking', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'created', creatorId, fanId: user.id, conversationId: convId }),
-      }).catch(() => {})
+      authenticatedPost('/api/notify/booking', { type: 'created', bookingId: bkReq.id }).catch(() => {})
 
       onSuccess()
     } catch (e: any) {

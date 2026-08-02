@@ -4,6 +4,7 @@ import { getStripe } from '@/lib/stripe'
 import { sendEmail, emailTemplate } from '@/lib/email'
 import { createNotification } from '@/lib/notify'
 import { sendPushToUser } from '@/lib/sendPush'
+import { deliverBookingNotification } from '@/lib/server/bookingNotifications'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -201,18 +202,9 @@ export async function POST(req: NextRequest) {
       }
 
       // Notify creator (paid) and booker (confirmed) — fire-and-forget
-      const convUrl = bkReq.conversation_id ? `/messages?conv=${bkReq.conversation_id}` : '/bookings'
       await Promise.allSettled([
-        fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? 'https://collabxapp.com'}/api/notify/booking`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'paid', creatorId: bkReq.creator_id, conversationId: bkReq.conversation_id }),
-        }),
-        fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? 'https://collabxapp.com'}/api/notify/booking`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'confirmed', fanId: bkReq.booker_id, conversationId: bkReq.conversation_id }),
-        }),
+        deliverBookingNotification(supabaseAdmin, { event: 'paid', eventId: bkReq.id, recipientId: bkReq.creator_id, conversationId: bkReq.conversation_id }),
+        deliverBookingNotification(supabaseAdmin, { event: 'confirmed', eventId: bkReq.id, recipientId: bkReq.booker_id, conversationId: bkReq.conversation_id }),
       ])
     }
   }

@@ -8,6 +8,7 @@ import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
 import { startCheckout } from '@/lib/checkout'
 import PushNudge from '@/components/PushNudge'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 type BookingStatus = 'pending' | 'awaiting_payment' | 'countered' | 'declined' | 'confirmed' | 'completed' | 'cancelled' | 'disputed'
 
@@ -125,7 +126,7 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
     const { error } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
     if (error) throw error
     setCancelPopupId(null)
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'fan_cancelled', creatorId: b.creator_id, bookingId: b.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'fan_cancelled', bookingId: b.id }).catch(() => {})
   })
 
   const markComplete = (b: Booking) => runFanAction(b.id, async () => {
@@ -429,7 +430,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
     runAction(b.id, async () => {
       const { error } = await supabase.from('bookings').update({ status: 'awaiting_payment' }).eq('id', b.id)
       if (error) throw error
-      fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'awaiting_payment', fanId: b.booker_id, bookingId: b.id }) }).catch(() => {})
+      authenticatedPost('/api/notify/booking', { type: 'awaiting_payment', bookingId: b.id }).catch(() => {})
     })
   }
 
@@ -437,14 +438,14 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
     const { error } = await supabase.from('bookings').update({ status: 'declined' }).eq('id', b.id)
     if (error) throw error
     setRejectPopupId(null)
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'declined', fanId: b.booker_id, bookingId: b.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'declined', bookingId: b.id }).catch(() => {})
   })
 
   const counterBooking = (b: Booking) => runAction(b.id, async () => {
     const { error } = await supabase.from('bookings').update({ status: 'countered', counter_offer_date: counterDate || null, counter_offer_time: counterTime || null, counter_offer_fee: counterFee ? parseFloat(counterFee) : null }).eq('id', b.id)
     if (error) throw error
     setCounterFormId(null); setCounterDate(''); setCounterTime(''); setCounterFee('')
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'countered', fanId: b.booker_id, bookingId: b.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'countered', bookingId: b.id }).catch(() => {})
   })
 
   const confirmShoot = (b: Booking) => runAction(b.id, async () => {
@@ -456,7 +457,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
     const { error } = await supabase.from('bookings').update({ status: 'cancelled' }).eq('id', b.id)
     if (error) throw error
     setCancelPopupId(null)
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'cancelled', fanId: b.booker_id, bookingId: b.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'cancelled', bookingId: b.id }).catch(() => {})
   })
 
   const renderBookerBadge = (b: Booking) => {

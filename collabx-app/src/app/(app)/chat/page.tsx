@@ -666,7 +666,7 @@ function MessagesPage() {
     const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'accept' })
     if (error) return
     setBookingRequests(prev => ({ ...prev, [requestId]: data }))
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'accepted', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'accepted', bookingId: requestId }).catch(() => {})
   }
 
   const handleDecline = async (requestId: string) => {
@@ -676,7 +676,7 @@ function MessagesPage() {
     const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'decline' })
     if (error) return
     setBookingRequests(prev => ({ ...prev, [requestId]: data }))
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'declined', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'declined', bookingId: requestId }).catch(() => {})
   }
 
   const handleCounter = async (requestId: string) => {
@@ -688,7 +688,7 @@ function MessagesPage() {
     const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'counter', p_amount: newAmount, p_date: counterDate || null, p_time: counterTime || null })
     if (error) { setSubmittingCounter(false); return }
     setBookingRequests(prev => ({ ...prev, [requestId]: data }))
-    fetch('/api/notify/booking', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'countered', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }) }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'countered', bookingId: requestId }).catch(() => {})
     setSubmittingCounter(false); setShowCounterModal(null); setCounterAmount(''); setCounterDate(''); setCounterTime('')
   }
 

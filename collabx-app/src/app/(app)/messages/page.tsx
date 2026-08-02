@@ -502,10 +502,7 @@ function MessagesPage() {
       // Creator hasn't set up bookings — inform booker and nudge creator
       sendChatMessage(selectedConv.id, "This creator hasn't set up bookings yet.").then(() => {})
       const creatorId = selectedConv.participant_1 === user!.id ? selectedConv.participant_2 : selectedConv.participant_1
-      fetch('/api/notify/booking', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'setup_reminder', creatorId, conversationId: selectedConv.id }),
-      }).catch(() => {})
+      authenticatedPost('/api/notify/booking', { type: 'setup_reminder', conversationId: selectedConv.id }).catch(() => {})
       return
     }
     setBkDate(''); setBkFromTime(''); setBkToTime(''); setBkIdea('')
@@ -524,10 +521,7 @@ function MessagesPage() {
     if (error || !bkReq) { setSubmittingBk(false); return }
     await fetchMessages(selectedConv.id)
     setBookingRequests(prev => ({ ...prev, [bkReq.id]: bkReq }))
-    fetch('/api/notify/booking', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'created', creatorId, fanId: user.id, conversationId: selectedConv.id }),
-    }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'created', bookingId: bkReq.id }).catch(() => {})
     setSubmittingBk(false)
     setShowBookingPopup(false)
   }
@@ -539,10 +533,7 @@ function MessagesPage() {
     const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'accept' })
     if (error) return
     setBookingRequests(prev => ({ ...prev, [requestId]: data }))
-    fetch('/api/notify/booking', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'accepted', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }),
-    }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'accepted', bookingId: requestId }).catch(() => {})
   }
 
   const handleDecline = async (requestId: string) => {
@@ -552,10 +543,7 @@ function MessagesPage() {
     const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'decline' })
     if (error) return
     setBookingRequests(prev => ({ ...prev, [requestId]: data }))
-    fetch('/api/notify/booking', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'declined', fanId: req.booker_id, creatorId: req.creator_id, conversationId: selectedConv.id }),
-    }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'declined', bookingId: requestId }).catch(() => {})
   }
 
   const handleCounter = async (requestId: string) => {
@@ -567,17 +555,7 @@ function MessagesPage() {
     const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'counter', p_amount: newAmount, p_date: counterDate || null, p_time: counterTime || null })
     if (error) { setSubmittingCounter(false); return }
     setBookingRequests(prev => ({ ...prev, [requestId]: data }))
-    const notifyTarget = user.id === req.creator_id ? req.booker_id : null
-    const notifyCreator = user.id === req.booker_id ? req.creator_id : null
-    fetch('/api/notify/booking', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'countered',
-        fanId: notifyTarget ?? req.booker_id,
-        creatorId: notifyCreator ?? req.creator_id,
-        conversationId: selectedConv.id,
-      }),
-    }).catch(() => {})
+    authenticatedPost('/api/notify/booking', { type: 'countered', bookingId: requestId }).catch(() => {})
     setSubmittingCounter(false)
     setShowCounterModal(null)
     setCounterAmount(''); setCounterDate(''); setCounterTime('')
