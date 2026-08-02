@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
@@ -46,7 +46,7 @@ export default function ArchivePage() {
   const isVideo = (url: string) =>
     url.includes('.mp4') || url.includes('.mov') || url.includes('.webm') || url.includes('video')
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--bg)' }}>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
 import { qt } from '@/lib/queryWithTimeout'
@@ -152,7 +152,7 @@ export default function ManageCardsPage() {
     showToastMsg('Card removed')
   }
 
-  if (loading || !user) return null
+  if (loading || !user) return <AuthLoadingScreen />
   if (pageLoading) return (
     <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ width: '28px', height: '28px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.8s linear infinite' }} />

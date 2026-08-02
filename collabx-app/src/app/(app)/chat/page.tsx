@@ -1040,6 +1040,12 @@ function MessagesPage() {
                       }
                       touchSwipingIdRef.current = null
                     }}
+                    onTouchCancel={(e) => {
+                      const el = e.currentTarget as HTMLDivElement
+                      el.style.transition = 'transform 0.2s'
+                      el.style.transform = isSwiped ? 'translateX(-80px)' : 'translateX(0)'
+                      touchSwipingIdRef.current = null
+                    }}
                   >
                     <div style={{ position: 'relative', flexShrink: 0 }}>
                       <div style={{
@@ -1146,6 +1152,12 @@ function MessagesPage() {
                           } else {
                             el.style.transform = 'translateX(0)'
                           }
+                          touchSwipingIdRef.current = null
+                        }}
+                        onTouchCancel={(e) => {
+                          const el = e.currentTarget as HTMLDivElement
+                          el.style.transition = 'transform 0.2s'
+                          el.style.transform = isSwiped ? 'translateX(-80px)' : 'translateX(0)'
                           touchSwipingIdRef.current = null
                         }}
                       >

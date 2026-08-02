@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
 import { qt } from '@/lib/queryWithTimeout'
@@ -195,7 +195,7 @@ export default function EarningsPage() {
   const selectedMethodDef = METHODS.find(m => m.key === selectedMethod)!
   const savedHandle = payoutData[selectedMethodDef.field] as string | undefined
 
-  if (loading) return null
+  if (loading) return <AuthLoadingScreen />
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--bg)', fontFamily: 'Nunito Sans, sans-serif' }}>

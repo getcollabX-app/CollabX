@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import RateBuilder, { Rate } from '@/components/RateBuilder'
 import ImageUpload from '@/components/ImageUpload'
@@ -175,7 +175,7 @@ export default function CreatorProfileManagementPage() {
     setSaving(false)
   }
 
-  if (loading || !profile) return null
+  if (loading || !profile) return <AuthLoadingScreen />
 
   const previewBg = 'linear-gradient(135deg,#1A1A2E,#2D1B2E)'
 

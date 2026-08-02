@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
+import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 
 const NON_RESTORABLE = [
   '/', '/dashboard', '/live', '/signin', '/signup', '/forgot-password',
@@ -37,13 +37,12 @@ export default function HomePage() {
 
   return (
     <div style={{
-      background: '#F5F0E8',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
+      position: 'fixed',
+      inset: 0,
+      zIndex: 150,
+      background: 'var(--bg)',
     }}>
-      <img src="/fox-logo.png" width="120" height="120"
-        style={{ objectFit: 'contain' }} alt="CollabX" />
+      <AuthLoadingScreen />
     </div>
   )
 }

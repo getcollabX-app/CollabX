@@ -513,6 +513,7 @@ export default function DiscoverPage() {
     if (!user) {
       setSignupModal(`Sign up to gift tokens to ${creator.profiles.display_name ?? 'this creator'}`)
       if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s ease' }
+      setIsDragging(false)
       return
     }
     const GIFT_TOKENS = UPSWIPE_COST
@@ -521,6 +522,7 @@ export default function DiscoverPage() {
       if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
       dragXRef.current = 0
       dragYRef.current = 0
+      setIsDragging(false)
       return
     }
     if (cardRef.current) {
@@ -550,12 +552,14 @@ export default function DiscoverPage() {
       }
       dragXRef.current = 0
       dragYRef.current = 0
+      setIsDragging(false)
       return
     }
     setGiftCreatorName(creator.profiles.display_name ?? 'Creator')
     setShowGiftOverlay(true)
     setTimeout(() => {
       setShowGiftOverlay(false)
+      setIsDragging(false)
       setCurrentIndex(prev => prev + 1)
       dragXRef.current = 0
       dragYRef.current = 0
@@ -680,7 +684,6 @@ export default function DiscoverPage() {
     }
 
     const dir = direction === 'right' ? 1 : -1
-    setIsDragging(false)
     isDraggingRef.current = false
     isRevealedRef.current = false
     setIsRevealed(false)
@@ -700,6 +703,7 @@ export default function DiscoverPage() {
         if (settled) return
         settled = true
         swipingRef.current = false
+        setIsDragging(false)
         setCurrentIndex(prev => prev + 1)
 
         if (DEBUG_SWIPE) {
@@ -732,6 +736,7 @@ export default function DiscoverPage() {
       setTimeout(advance, 350)
     } else {
       swipingRef.current = false
+      setIsDragging(false)
       setCurrentIndex(prev => prev + 1)
     }
 
@@ -805,12 +810,12 @@ export default function DiscoverPage() {
   const onPointerUp = useCallback(() => {
     if (!isDraggingRef.current) return
     isDraggingRef.current = false
-    setIsDragging(false)
 
     const dx = dragXRef.current
     const dy = dragYRef.current
 
     if (isRevealedRef.current) {
+      setIsDragging(false)
       if (dy > 60) {
         isRevealedRef.current = false
         setIsRevealed(false)
@@ -823,6 +828,7 @@ export default function DiscoverPage() {
 
     const totalMove = Math.sqrt(dx * dx + dy * dy)
     if (totalMove < 20) {
+      setIsDragging(false)
       const images = creators[currentIndex]?.profiles.discovery_card_urls
       const count = images?.length ?? 0
       if (count > 1 && cardRectRef.current) {
@@ -857,6 +863,7 @@ export default function DiscoverPage() {
         cardRef.current.style.transform = 'none'
         cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
       }
+      setIsDragging(false)
       showToast('swipe down worked')
     } else if (Math.abs(dx) > 100) {
       dragXRef.current = 0
@@ -867,6 +874,7 @@ export default function DiscoverPage() {
       if (dx > 0) commitSwipe('right')
       else commitSwipe('left')
     } else {
+      setIsDragging(false)
       dragXRef.current = 0
       dragYRef.current = 0
       if (cardRef.current) {
@@ -878,6 +886,20 @@ export default function DiscoverPage() {
       if (overlayUpRef.current) overlayUpRef.current.style.opacity = '0'
     }
   }, [creators, currentIndex, commitSwipe])
+
+  const onPointerCancel = useCallback(() => {
+    isDraggingRef.current = false
+    dragXRef.current = 0
+    dragYRef.current = 0
+    setIsDragging(false)
+    if (cardRef.current) {
+      cardRef.current.style.transform = isRevealedRef.current ? 'translateY(-75%)' : 'none'
+      cardRef.current.style.transition = 'transform 0.25s ease'
+    }
+    if (overlayRightRef.current) overlayRightRef.current.style.opacity = '0'
+    if (overlayLeftRef.current) overlayLeftRef.current.style.opacity = '0'
+    if (overlayUpRef.current) overlayUpRef.current.style.opacity = '0'
+  }, [])
 
   // ── Computed values (before early returns so useMemo can reference them) ──
   const isEnd = currentIndex >= creators.length
@@ -915,7 +937,7 @@ export default function DiscoverPage() {
           onPointerDown={isTop ? onPointerDown : undefined}
           onPointerMove={isTop ? onPointerMove : undefined}
           onPointerUp={isTop ? onPointerUp : undefined}
-          onPointerCancel={isTop ? onPointerUp : undefined}
+          onPointerCancel={isTop ? onPointerCancel : undefined}
           style={{
             position: 'absolute', inset: 0,
             borderRadius: '20px', overflow: 'hidden',
@@ -1114,7 +1136,7 @@ export default function DiscoverPage() {
         </div>
       )
     })
-  ), [creators, currentIndex, isRevealed, isDragging, photoIndex, topTransform, topTransition, topOpacity, commitSwipe, onPointerDown, onPointerMove, onPointerUp, bioExpanded, setBioExpanded])
+  ), [creators, currentIndex, isRevealed, isDragging, photoIndex, topTransform, topTransition, topOpacity, commitSwipe, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, bioExpanded, setBioExpanded])
 
   if (fetching) return <DiscoverSkeleton />
 
