@@ -19,6 +19,7 @@ type Settlement = {
   user_id: string
   reference_id: string | null
   quantity: number | null
+  product_code?: string | null
 }
 
 export async function POST(req: NextRequest) {
@@ -68,6 +69,29 @@ export async function POST(req: NextRequest) {
     if (booking) await Promise.allSettled([
       deliverBookingNotification(supabaseAdmin, { event: 'paid', eventId: booking.id, recipientId: booking.creator_id, conversationId: booking.conversation_id }),
       deliverBookingNotification(supabaseAdmin, { event: 'confirmed', eventId: booking.id, recipientId: booking.booker_id, conversationId: booking.conversation_id }),
+    ])
+  }
+
+  if (result.type === 'superlikes' || result.type === 'boosts' || result.type === 'gold') {
+    const label = result.type === 'superlikes'
+      ? `${result.quantity ?? 0} superlikes added`
+      : result.type === 'boosts'
+        ? `${result.quantity ?? 0} boost${result.quantity === 1 ? '' : 's'} added`
+        : 'CollabX Gold activated'
+    const { data: authData } = await supabaseAdmin.auth.admin.getUserById(result.user_id)
+    await Promise.allSettled([
+      createNotification(supabaseAdmin, {
+        userId: result.user_id,
+        type: 'purchase',
+        title: 'Purchase confirmed',
+        body: label,
+        referenceType: result.type,
+        referenceId: purchaseId,
+      }),
+      sendPushToUser(supabaseAdmin, result.user_id, { title: 'Purchase confirmed', body: label, url: result.type === 'gold' ? '/likes' : '/discover' }),
+      authData?.user?.email
+        ? sendEmail(authData.user.email, 'Your CollabX purchase is ready', emailTemplate('Purchase confirmed', label, 'Open CollabX', result.type === 'gold' ? 'https://collabxapp.com/likes' : 'https://collabxapp.com/discover'))
+        : Promise.resolve(),
     ])
   }
 
