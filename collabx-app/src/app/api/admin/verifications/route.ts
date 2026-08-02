@@ -66,24 +66,26 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'approve') {
-    const [vErr, pErr] = await Promise.all([
-      supabaseAdmin.from('verifications' as any).update({ status: 'approved' }).eq('id', id).then((r: any) => r.error),
-      supabaseAdmin.from('profiles').update({ cx_verified: true, verification_status: 'verified', user_type: 'verified_creator' } as any).eq('id', profile_id).then((r: any) => r.error),
-    ])
-    if (vErr || pErr) {
-      console.error('[admin/verifications approve]', vErr, pErr)
+    const { error } = await supabaseAdmin.rpc('review_verification' as any, {
+      p_verification_id: id,
+      p_profile_id: profile_id,
+      p_action: 'approve',
+    } as any)
+    if (error) {
+      console.error('[admin/verifications approve]', error)
       return NextResponse.json({ error: 'Approve failed' }, { status: 500 })
     }
     return NextResponse.json({ success: true })
   }
 
   if (action === 'reject') {
-    const [vErr, pErr] = await Promise.all([
-      supabaseAdmin.from('verifications' as any).update({ status: 'rejected' }).eq('id', id).then((r: any) => r.error),
-      supabaseAdmin.from('profiles').update({ verification_status: 'rejected' } as any).eq('id', profile_id).then((r: any) => r.error),
-    ])
-    if (vErr || pErr) {
-      console.error('[admin/verifications reject]', vErr, pErr)
+    const { error } = await supabaseAdmin.rpc('review_verification' as any, {
+      p_verification_id: id,
+      p_profile_id: profile_id,
+      p_action: 'reject',
+    } as any)
+    if (error) {
+      console.error('[admin/verifications reject]', error)
       return NextResponse.json({ error: 'Reject failed' }, { status: 500 })
     }
     return NextResponse.json({ success: true })
