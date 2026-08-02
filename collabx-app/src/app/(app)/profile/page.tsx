@@ -194,6 +194,7 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
 // ─── Saved Reels Grid ──────────────────────────────────────────────────────────
 
 function SavedReelsGrid({ userId }: { userId: string }) {
+  const router = useRouter()
   const [savedReels, setSavedReels] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -236,8 +237,14 @@ function SavedReelsGrid({ userId }: { userId: string }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
       {savedReels.map((reel: any) => (
-        <div key={reel.id} style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}>
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button
+          key={reel.id}
+          type="button"
+          onClick={() => router.push(`/reels/${reel.id}`)}
+          aria-label="Play saved reel"
+          style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)', border: 'none', padding: 0, cursor: 'pointer', width: '100%' }}
+        >
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, pointerEvents: 'none' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>
           </div>
           {reel.thumbnail_url && (
@@ -248,7 +255,7 @@ function SavedReelsGrid({ userId }: { userId: string }) {
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
             />
           )}
-        </div>
+        </button>
       ))}
     </div>
   )
