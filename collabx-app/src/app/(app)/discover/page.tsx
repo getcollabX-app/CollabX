@@ -232,6 +232,9 @@ export default function DiscoverPage() {
   const [filterDistanceMiles, setFilterDistanceMiles] = useState(0)
   const [userLat, setUserLat] = useState<number | null>(null)
   const [userLng, setUserLng] = useState<number | null>(null)
+  const [travelStatus, setTravelStatus] = useState<any>(null)
+  const [travelCity, setTravelCity] = useState('')
+  const [travelSaving, setTravelSaving] = useState(false)
   const rawCreatorsRef = useRef<Creator[]>([])
 
   // Per-card image carousel
@@ -478,6 +481,16 @@ export default function DiscoverPage() {
       }, () => {})
   }, [user])
 
+  useEffect(() => {
+    if (!user) return
+    ;(supabase as any).rpc('get_travel_status').then(({ data }: any) => {
+      if (!data) return
+      setTravelStatus(data)
+      const t = data.travel
+      setTravelCity(t?.city ? [t.city, t.region].filter(Boolean).join(', ') : '')
+    }, () => {})
+  }, [user?.id])
+
   const applyFilters = useCallback(async () => {
     if (user) {
       const { error } = await (supabase as any).rpc('set_discovery_preferences', {
@@ -582,6 +595,67 @@ export default function DiscoverPage() {
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2000)
+  }
+
+  const saveTravelLocation = async () => {
+    if (!user || travelSaving || !travelCity.trim()) return
+    setTravelSaving(true)
+    try {
+      const query = travelCity.trim()
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=1`)
+      const matches = await response.json()
+      if (!matches?.[0]?.lat || !matches?.[0]?.lon) {
+        showToast('City not found')
+        return
+      }
+      const [enteredCity, ...regionParts] = query.split(',').map(part => part.trim()).filter(Boolean)
+      const address = matches[0].address ?? {}
+      const city = address.city ?? address.town ?? address.village ?? enteredCity
+      const region = address.state ?? (regionParts.join(', ') || null)
+      const { data, error } = await (supabase as any).rpc('set_travel_location', {
+        p_city: city,
+        p_region: region,
+        p_country: address.country ?? null,
+        p_latitude: Number(matches[0].lat),
+        p_longitude: Number(matches[0].lon),
+        p_enabled: true,
+      })
+      if (error) throw error
+      setTravelStatus(data)
+      showToast(`Discovering in ${city}`)
+      setCurrentIndex(0)
+      await reloadDiscover()
+    } catch (error: any) {
+      showToast(String(error?.message ?? '').toLowerCase().includes('gold') ? 'Gold is required' : 'Could not set travel city')
+    } finally {
+      setTravelSaving(false)
+    }
+  }
+
+  const disableTravelLocation = async () => {
+    if (!user || travelSaving) return
+    setTravelSaving(true)
+    try {
+      const { data, error } = await (supabase as any).rpc('set_travel_location', {
+        p_city: '', p_region: null, p_country: null, p_latitude: null, p_longitude: null, p_enabled: false,
+      })
+      if (error) throw error
+      setTravelStatus(data)
+      showToast('Using your physical location')
+      setCurrentIndex(0)
+      await reloadDiscover()
+    } catch { showToast('Could not disable travel location') }
+    finally { setTravelSaving(false) }
+  }
+
+  const buyGold = async () => {
+    if (!user) return
+    try {
+      const res = await authenticatedPost('/api/checkout/products', { productCode: 'gold_30d', returnPath: '/discover' })
+      const json = await res.json()
+      if (json.url) goExternal(json.url)
+      else showToast(json.error ?? 'Checkout failed')
+    } catch { showToast('Checkout failed') }
   }
 
   const doGift = async (creator: Creator) => {
@@ -1540,6 +1614,27 @@ export default function DiscoverPage() {
                   }}>{label}</button>
                 ))}
               </div>
+            </div>
+
+            <div style={{ marginBottom: '22px', padding: '14px', borderRadius: '14px', border: '1px solid var(--border)', background: 'var(--card)' }}>
+              <div style={{ fontSize: '10px', fontWeight: 600, color: '#D4A72C', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '7px' }}>Gold travel location</div>
+              {travelStatus?.gold_active ? (
+                <>
+                  <p style={{ margin: '0 0 10px', color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.4, fontFamily: 'Nunito Sans, sans-serif' }}>
+                    {travelStatus?.travel?.enabled ? `Currently discovering in ${travelStatus.travel.city}` : `Using your physical location${travelStatus?.physical_city ? ` · ${travelStatus.physical_city}` : ''}`}
+                  </p>
+                  <input value={travelCity} onChange={event => setTravelCity(event.target.value)} placeholder="City, State" style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', outline: 'none', marginBottom: '9px' }} />
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button type="button" onClick={saveTravelLocation} disabled={travelSaving || !travelCity.trim()} style={{ flex: 1, padding: '9px', borderRadius: '9px', border: 'none', background: '#D4A72C', color: '#17110A', fontWeight: 700, fontSize: '12px', cursor: travelSaving ? 'wait' : 'pointer', opacity: travelSaving || !travelCity.trim() ? 0.55 : 1 }}>Set destination</button>
+                    {travelStatus?.travel?.enabled && <button type="button" onClick={disableTravelLocation} disabled={travelSaving} style={{ padding: '9px 12px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '12px', cursor: travelSaving ? 'wait' : 'pointer' }}>Use physical</button>}
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.4, fontFamily: 'Nunito Sans, sans-serif' }}>Set a destination before you arrive and appear in that city.</p>
+                  <button type="button" onClick={buyGold} style={{ flexShrink: 0, padding: '9px 12px', borderRadius: '9px', border: 'none', background: '#D4A72C', color: '#17110A', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}>Get Gold</button>
+                </div>
+              )}
             </div>
 
             <button
