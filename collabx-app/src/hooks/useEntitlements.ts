@@ -16,22 +16,23 @@ export type EntitlementSummary = {
 const EMPTY: EntitlementSummary = { superlikes: 0, boosts: 0, boost_arsenal: [], gold_active: false, gold_active_until: null, next_week_reset: null, active_boost: null }
 
 export function useEntitlements(userId?: string) {
-  const [summary, setSummary] = useState<EntitlementSummary>(EMPTY)
-  const [loading, setLoading] = useState(Boolean(userId))
+  const [snapshot, setSnapshot] = useState<{ userId?: string; summary: EntitlementSummary }>({ userId, summary: EMPTY })
+  const summary = snapshot.userId === userId ? snapshot.summary : EMPTY
+  const loading = Boolean(userId && snapshot.userId !== userId)
 
   const reload = useCallback(async () => {
-    if (!userId) { setSummary(EMPTY); setLoading(false); return EMPTY }
+    if (!userId) { setSnapshot({ userId, summary: EMPTY }); return EMPTY }
+    // Generated client types predate this deployed RPC; the response is normalized below.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase as any).rpc('get_entitlement_summary')
-    if (!error && data) setSummary({ ...EMPTY, ...data, boost_arsenal: Array.isArray(data.boost_arsenal) ? data.boost_arsenal : [] })
-    setLoading(false)
+    if (!error && data) setSnapshot({ userId, summary: { ...EMPTY, ...data, boost_arsenal: Array.isArray(data.boost_arsenal) ? data.boost_arsenal : [] } })
     return error ? null : data as EntitlementSummary
   }, [userId])
 
   useEffect(() => {
-    setSummary(EMPTY)
-    setLoading(Boolean(userId))
-    void reload()
-  }, [userId, reload])
+    const timer = window.setTimeout(() => void reload(), 0)
+    return () => window.clearTimeout(timer)
+  }, [reload])
 
   useEffect(() => {
     const endsAt = summary.active_boost?.ends_at
