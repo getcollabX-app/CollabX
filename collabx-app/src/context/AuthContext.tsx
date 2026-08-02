@@ -137,26 +137,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function fetchProfile(userId: string) {
     try {
-      let { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single()
-
-      if (!data || error) {
-        const { data: { user: authUser } } = await supabase.auth.getUser()
-        await supabase.from('profiles').upsert({
-          id: userId,
-          display_name: authUser?.user_metadata?.display_name || authUser?.email?.split('@')[0] || 'User',
-          user_type: authUser?.user_metadata?.user_type || 'user',
-        } as any, { onConflict: 'id', ignoreDuplicates: false })
-
-        const { data: retryData } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', userId)
-          .single()
-        data = retryData
+      const { data, error } = await supabase.rpc('get_my_profile')
+      if (error) throw error
+      if (data && (data as unknown as Profile).id !== userId) {
+        throw new Error('Owner profile RPC returned an unexpected user')
       }
 
       if (isMounted.current) {

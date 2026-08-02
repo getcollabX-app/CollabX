@@ -444,20 +444,17 @@ export default function MyProfilePage() {
     if (!user || !profile) notReady()
     const creatorUser = profile.user_type === 'creator' || profile.user_type === 'verified_creator'
     try {
-      const [profileRes, [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes, swipeLikesRes]] = await Promise.all([
-        qt(supabase.from('profiles').select('*, creator_listings(*)').eq('id', user.id).single(), 'profile.profile'),
-        Promise.all([
-          qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
-          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 'profile.fans'),
-          qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 'profile.following'),
-          qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
-          qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
-          qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
-          qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
-          (supabase as any).from('swipe_likes').select('id', { count: 'exact', head: true }).eq('swiped_id', user.id).then((r: any) => r, () => ({ count: 0 })),
-        ]),
+      const [tokensRes, fansRes, followingRes, reelsRes, storiesRes, reelTagsRes, likesRes, swipeLikesRes] = await Promise.all([
+        qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
+        qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 'profile.fans'),
+        qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 'profile.following'),
+        qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
+        qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
+        qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
+        qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
+        (supabase as any).from('swipe_likes').select('id', { count: 'exact', head: true }).eq('swiped_id', user.id).then((r: any) => r, () => ({ count: 0 })),
       ])
-      const profileData = profileRes.data as any
+      const profileData = profile as any
       const tokenBalance = (tokensRes.data as any)?.balance ?? 0
       const toArr = (raw: unknown) => { const arr = Array.isArray(raw) ? [...(raw as string[])] : []; while (arr.length < 6) arr.push(''); return arr }
       const cUrls = creatorUser && profileData ? toArr(profileData.discovery_card_urls) : Array(6).fill('')
@@ -2211,4 +2208,3 @@ function StoryCreatorPanel({
     </div>
   )
 }
-
