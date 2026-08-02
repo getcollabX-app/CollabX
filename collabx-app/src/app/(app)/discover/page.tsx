@@ -27,6 +27,7 @@ import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 import { useReadiness } from '@/context/ReadinessContext'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
@@ -619,23 +620,9 @@ export default function DiscoverPage() {
       setMatchCreatorAvatar(creator.profiles.avatar_url ?? null)
       setMatchCreatorId(swipedId)
       setShowMatchOverlay(true)
-      fetch('/api/notify/like', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          swipedId,
-          swiperId: user.id,
-          isMatch: true,
-          matcherName: (fanProfile as any)?.display_name ?? null,
-          swipedName: creator.profiles.display_name ?? null,
-        }),
-      }).catch(() => {})
+      authenticatedPost('/api/notify/like', { swipedId }).catch(() => {})
     } else {
-      fetch('/api/notify/like', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ swipedId, swiperId: user.id, isMatch: false }),
-      }).catch(() => {})
+      authenticatedPost('/api/notify/like', { swipedId }).catch(() => {})
     }
   }, [user])
 
