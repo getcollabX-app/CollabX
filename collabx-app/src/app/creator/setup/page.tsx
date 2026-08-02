@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 // ── types ─────────────────────────────────────────────────────────────────────
 
@@ -991,10 +992,7 @@ export default function SetupPage() {
     try {
       await supabase.from('creator_listings').upsert({ profile_id: user!.id, visible: true, setup_complete: true }, { onConflict: 'profile_id' })
       await supabase.from('profiles').update({ setup_step: 14 } as any).eq('id', user!.id)
-      fetch('/api/notify/welcome', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: user!.email, displayName: profile?.display_name ?? displayName }),
-      }).catch(() => {})
+      authenticatedPost('/api/notify/welcome', {}).catch(() => {})
       router.push('/discover')
     } catch (e: any) {
       setError(e.message ?? 'Something went wrong'); setSaving(false)
