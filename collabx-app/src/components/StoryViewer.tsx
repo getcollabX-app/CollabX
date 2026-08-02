@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -202,7 +203,7 @@ export default function StoryViewer({
 
     const { data: conversation, error: convErr } = await getOrCreateConversation(creatorId)
     if (convErr || !conversation) { setReplyErr('conv-create-failed'); return }
-    const { error: msgErr } = await sendChatMessage(conversation.id, content, {
+    const { data: sentMessage, error: msgErr } = await sendChatMessage(conversation.id, content, {
       type: 'story_reply', story_id: currentStory.id,
     })
 
@@ -216,11 +217,7 @@ export default function StoryViewer({
     setReplySent(true)
     setTimeout(() => setReplySent(false), 1500)
 
-    fetch('/api/notify/message', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recipientId: creatorId }),
-    }).catch(() => {})
+    if (sentMessage?.id) authenticatedPost('/api/notify/message', { messageId: sentMessage.id }).catch(() => {})
   }
 
   if (!currentStory) return null

@@ -14,6 +14,7 @@ import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import PushNudge from '@/components/PushNudge'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 type StoryState = 'unviewed' | 'viewed' | 'none'
 
@@ -651,8 +652,7 @@ function MessagesPage() {
     if (data) {
       setNewMessage('')
       setMessages(prev => [...prev, data])
-      const recipientId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
-      fetch('/api/notify/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientId, senderName: profile?.display_name ?? null, messagePreview: content.slice(0, 50) }) }).catch(() => {})
+      authenticatedPost('/api/notify/message', { messageId: data.id }).catch(() => {})
     } else if (sendErr) {
       // Text stays in input so the user can retry without retyping
       showToastMsg('Message failed to send — tap to retry')
