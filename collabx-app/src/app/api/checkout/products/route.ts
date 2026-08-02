@@ -46,27 +46,33 @@ export async function POST(req: NextRequest) {
     if (purchaseError || !purchase) return NextResponse.json({ error: 'Failed to create purchase' }, { status: 500 })
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://collabxapp.com'
-    const session = await getStripe().checkout.sessions.create({
-      mode: 'payment',
-      line_items: [{
-        price_data: {
-          currency: 'usd',
-          unit_amount: product.price_cents,
-          product_data: {
-            name: product.display_name,
-            description: product.purchase_type === 'gold'
-              ? '30 days of CollabX Gold access'
-              : product.purchase_type === 'boosts'
-                ? `${product.quantity} boost${product.quantity === 1 ? '' : 's'} · ${product.boost_minutes} minutes each`
-                : `${product.quantity} CollabX superlikes`,
+    let session
+    try {
+      session = await getStripe().checkout.sessions.create({
+        mode: 'payment',
+        line_items: [{
+          price_data: {
+            currency: 'usd',
+            unit_amount: product.price_cents,
+            product_data: {
+              name: product.display_name,
+              description: product.purchase_type === 'gold'
+                ? '30 days of CollabX Gold access'
+                : product.purchase_type === 'boosts'
+                  ? `${product.quantity} boost${product.quantity === 1 ? '' : 's'} · ${product.boost_minutes} minutes each`
+                  : `${product.quantity} CollabX superlikes`,
+            },
           },
-        },
-        quantity: 1,
-      }],
-      metadata: { purchase_id: purchase.id },
-      success_url: `${appUrl}${returnPath}?purchase=success`,
-      cancel_url: `${appUrl}${returnPath}?purchase=cancelled`,
-    })
+          quantity: 1,
+        }],
+        metadata: { purchase_id: purchase.id },
+        success_url: `${appUrl}${returnPath}?purchase=success`,
+        cancel_url: `${appUrl}${returnPath}?purchase=cancelled`,
+      })
+    } catch (error) {
+      await supabaseAdmin.from('purchases').update({ status: 'failed' }).eq('id', purchase.id).eq('status', 'pending')
+      throw error
+    }
 
     const { error: sessionSaveError } = await supabaseAdmin
       .from('purchases')
