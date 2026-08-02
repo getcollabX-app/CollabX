@@ -53,7 +53,7 @@ export default function StudioPage() {
 
       const { data, error } = await qt(supabase
         .from('creator_listings')
-        .select('*, profiles(*)')
+        .select('*, profiles(id, display_name, city, base_rate, avatar_url, available_now)')
         .eq('visible', true)
         .order('is_boosted', { ascending: false })
         .order('created_at', { ascending: false }), 3000, 'studio.listings')

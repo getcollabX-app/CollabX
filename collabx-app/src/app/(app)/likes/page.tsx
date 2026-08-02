@@ -56,7 +56,7 @@ export default function LikesPage() {
     if (!user) notReady()
     const [likesRes, accessRes, mySwipesRes] = await Promise.all([
       qt(supabase.from('swipe_likes' as any).select('swiper_id, swipe_type, created_at').eq('swiped_id', user.id), 'likes.swipes'),
-      qt(supabase.from('profiles').select('likes_access_until').eq('id', user.id).single(), 'likes.access'),
+      qt(supabase.rpc('get_my_profile'), 'likes.access'),
       qt(supabase.from('swipe_likes' as any).select('swiped_id').eq('swiper_id', user.id).eq('swipe_type', 'right'), 'likes.myswipes'),
     ])
     const accessUntil: string | null = (accessRes.data as any)?.likes_access_until ?? null
@@ -791,4 +791,3 @@ function LikerCard({ liker, locked, forceGoldRing, onTap, onLike, onPass }: Like
     </div>
   )
 }
-

@@ -93,7 +93,7 @@ export default function EditInfoPage() {
     setFetching(true)
     try {
       const [{ data: pd }, { data: ld }, { data: pvt }] = await Promise.all([
-        qt(supabase.from('profiles').select('display_name, bio, city, state, height_cm, card_show_age, card_show_bio, card_show_height, avatar_url').eq('id', user.id).single(), 3000, 'edit.profile'),
+        qt(supabase.rpc('get_my_profile'), 3000, 'edit.profile'),
         qt(supabase.from('creator_listings').select('categories').eq('profile_id', user.id).maybeSingle(), 3000, 'edit.listing'),
         qt(supabase.from('my_profile_private').select('phone').maybeSingle(), 3000, 'edit.private'),
       ])
@@ -102,7 +102,8 @@ export default function EditInfoPage() {
         setBio((pd as any).bio ?? '')
         setPhone((pvt as any)?.phone ?? '')
         setCity((pd as any).city ?? '')
-        setStateRegion((pd as any).state ?? '')
+        const locationParts = String((pd as any).location ?? '').split(',').map((part: string) => part.trim())
+        setStateRegion(locationParts.length > 1 ? locationParts.slice(1).join(', ') : '')
         if ((pd as any).height_cm) {
           const cm = (pd as any).height_cm as number
           const tot = Math.round(cm / 2.54)

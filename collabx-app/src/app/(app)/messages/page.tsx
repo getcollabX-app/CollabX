@@ -8,6 +8,7 @@ import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supaba
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import { DateField } from '@/components/CalendarPicker'
 
 const PLATFORM_FEE_RATE = 0.06
@@ -213,7 +214,7 @@ function MessagesPage() {
     return await Promise.all(convData.map(async conv => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await qt(supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 3000, 'messages.profile')
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', otherId).single(), 3000, 'messages.profile')
       return { ...conv, otherProfile: p }
     }))
   }, [user?.id])
@@ -361,7 +362,7 @@ function MessagesPage() {
       .maybeSingle()
     if (dbCheck) {
       const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
       openConversation({ ...dbCheck, otherProfile })
       return
     }
@@ -372,7 +373,7 @@ function MessagesPage() {
       .single()
     if (newConv) {
       const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
       const enriched = { ...newConv, otherProfile }
       setConversations(prev => [enriched, ...prev])
       openConversation(enriched)
@@ -381,14 +382,20 @@ function MessagesPage() {
 
 
   const fetchMessages = async (convId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
+    if (error) { setFetchError(true); return }
     if (data) {
       const normalized = data.map(normalizeMsg)
       setMessages(normalized)
       loadBookingRequests(normalized)
     }
   }
+
+  useResumeRefresh(async () => {
+    reloadConvs()
+    if (selectedConv && !ghostMode) await fetchMessages(selectedConv.id)
+  })
 
   const filteredConversations = useMemo(() => {
     if (!isCreator) return conversations

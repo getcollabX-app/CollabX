@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { useMentionInput, type MentionProfile } from '@/hooks/useMentionInput'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -126,12 +127,13 @@ export default function CommentSheet({
   // ── Fetch ──────────────────────────────────────────────────────────────────
 
   const loadComments = useCallback(async () => {
-    const { data } = await (supabase as any)
+    const { data, error } = await (supabase as any)
       .from('comments')
       .select('id, reel_id, author_id, parent_id, body, like_count, created_at, author:profiles!author_id(display_name, avatar_url), comment_mentions(mentioned_user_id, profiles!mentioned_user_id(display_name))')
       .eq('reel_id', reelId)
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
+    if (error) { setLoading(false); return }
     const rows: CommentRow[] = (data as CommentRow[] | null) ?? []
     setComments(rows)
     if (user && rows.length > 0) {
@@ -144,6 +146,7 @@ export default function CommentSheet({
   }, [reelId, user])
 
   useEffect(() => { loadComments() }, [loadComments])
+  useResumeRefresh(loadComments)
 
   // ── Submit ─────────────────────────────────────────────────────────────────
 

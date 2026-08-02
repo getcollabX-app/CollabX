@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 
 function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -61,6 +62,8 @@ export default function PreferencesPage() {
       setFetching(false)
     }
   }
+
+  useResumeRefresh(fetchData)
 
   const showToast = (msg: string) => {
     setToast(msg)

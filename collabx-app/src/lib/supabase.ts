@@ -57,6 +57,20 @@ interface ManagedEntry {
 
 const channelRegistry: ManagedEntry[] = []
 
+/** Recreate registered channels on the healthy client after an iOS suspension. */
+export function reconnectManagedChannels(): void {
+  if (typeof window === 'undefined') return
+  channelRegistry.forEach(entry => {
+    try { _client.removeChannel(entry.channel) } catch {}
+    const next = entry.options
+      ? (_client as any).channel(entry.name, entry.options)
+      : (_client as any).channel(entry.name)
+    ;(next as any).__cx_gen = clientGeneration
+    entry.channel = next
+    entry.configFn(next)
+  })
+}
+
 export interface ChannelHandle {
   /** Remove from registry and tear down the channel. Call on component unmount. */
   unregister(): void
@@ -183,31 +197,22 @@ export const getSession = async () => {
 }
 
 export const getProfile = async (userId: string) => {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .single()
-  return { data: data as Profile | null, error }
+  const { data, error } = await supabase.rpc('get_my_profile')
+  const own = data as Profile | null
+  if (own && own.id !== userId) return { data: null, error: new Error('Profile owner mismatch') }
+  return { data: own, error }
 }
 
 export const createProfile = async (profile: Partial<Profile>) => {
-  const { data, error } = await supabase
-    .from('profiles')
-    .insert(profile)
-    .select()
-    .single()
-  return { data, error }
+  const { error } = await supabase.from('profiles').insert(profile)
+  if (error) return { data: null, error }
+  return getProfile(String(profile.id ?? ''))
 }
 
 export const updateProfile = async (userId: string, updates: Partial<Profile>) => {
-  const { data, error } = await supabase
-    .from('profiles')
-    .update(updates)
-    .eq('id', userId)
-    .select()
-    .single()
-  return { data, error }
+  const { error } = await supabase.from('profiles').update(updates).eq('id', userId)
+  if (error) return { data: null, error }
+  return getProfile(userId)
 }
 
 export const getCreatorListings = async (filters?: {
@@ -219,7 +224,7 @@ export const getCreatorListings = async (filters?: {
 }) => {
   let query = supabase
     .from('creator_listings')
-    .select(`*, profile:profiles(*)`)
+    .select('*, profile:profiles(id, username, display_name, user_type, bio, location, city, base_rate, subscription_price, travel_willing, avatar_url, cx_verified, available_now, discovery_card_urls)')
     .eq('visible', true)
 
   if (filters?.city) query = query.eq('profile.city', filters.city)
@@ -234,8 +239,8 @@ export const getBookings = async (userId: string) => {
     .from('bookings')
     .select(`
       *,
-      booker:profiles!booker_id(*),
-      creator:profiles!creator_id(*)
+      booker:profiles!booker_id(id, display_name, avatar_url, user_type),
+      creator:profiles!creator_id(id, display_name, avatar_url, user_type)
     `)
     .or(`booker_id.eq.${userId},creator_id.eq.${userId}`)
     .order('created_at', { ascending: false })
@@ -270,8 +275,8 @@ export const getConversations = async (userId: string) => {
     .from('conversations')
     .select(`
       *,
-      participant_1_profile:profiles!participant_1(*),
-      participant_2_profile:profiles!participant_2(*)
+      participant_1_profile:profiles!participant_1(id, display_name, avatar_url, user_type),
+      participant_2_profile:profiles!participant_2(id, display_name, avatar_url, user_type)
     `)
     .or(`participant_1.eq.${userId},participant_2.eq.${userId}`)
     .order('created_at', { ascending: false })

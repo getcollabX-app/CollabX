@@ -51,7 +51,7 @@ export default function BrowsePage() {
 
   const { data: creatorsData, status: creatorsStatus } = usePageData<any[]>('cx_browse_cache', async () => {
     fetch('/api/boosts/expire', { method: 'POST' }).catch(() => {})
-    const { data, error } = await qt(supabase.from('creator_listings').select('*, profile:profiles(*)').eq('visible', true)
+    const { data, error } = await qt(supabase.from('creator_listings').select('*, profile:profiles(id, display_name, user_type, avatar_url, location, city, travel_willing, discovery_card_urls, cx_verified)').eq('visible', true)
       .order('is_boosted', { ascending: false })
       .order('boost_expires_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false }), 6000, 'browse.creators')

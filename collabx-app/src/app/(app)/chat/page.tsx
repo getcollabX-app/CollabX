@@ -7,6 +7,7 @@ import ChatSkeleton from '@/components/ChatSkeleton'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
+import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import { useReadiness } from '@/context/ReadinessContext'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
@@ -338,7 +339,7 @@ function MessagesPage() {
     const enriched = await Promise.all(convData.map(async (conv) => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await qt(supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', otherId).single(), 'chat.profile')
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', otherId).single(), 'chat.profile')
       return { ...conv, otherProfile: p }
     }))
     // Batch-fetch last message per conversation in one query
@@ -535,7 +536,7 @@ function MessagesPage() {
       .maybeSingle()
     if (dbCheck) {
       const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
       openConversation({ ...dbCheck, otherProfile })
       return
     }
@@ -545,7 +546,7 @@ function MessagesPage() {
       .select().single()
     if (newConv) {
       const { data: otherProfile } = await supabase
-        .from('profiles').select('id, display_name, user_type, avatar_url, lifetime_spend').eq('id', creatorId).single()
+        .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', creatorId).single()
       const enriched = { ...newConv, otherProfile }
       setConversations(prev => [enriched, ...prev])
       openConversation(enriched)
@@ -564,14 +565,21 @@ function MessagesPage() {
   }
 
   const fetchMessages = async (convId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: true })
+    if (error) { showToastMsg('Messages could not refresh'); return }
     if (data) {
       const normalized = data.map(normalizeMsg)
       setMessages(normalized)
       loadBookingRequests(normalized)
     }
   }
+
+  useResumeRefresh(async () => {
+    reloadConvs()
+    reloadRoster()
+    if (selectedConv && !ghostMode) await fetchMessages(selectedConv.id)
+  })
 
   useEffect(() => {
     const creatorId = searchParams.get('creator')
@@ -1457,4 +1465,3 @@ export default function ChatPageWrapper() {
     </Suspense>
   )
 }
-

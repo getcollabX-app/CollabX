@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
+import { useClientGeneration } from '@/hooks/useClientGeneration'
 
 // Create admin@collabxapp.com in Supabase → Authentication → Users, then paste the UUID here
 const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
@@ -17,6 +18,7 @@ function formatTime(iso: string): string {
 export default function SupportPage() {
   const router = useRouter()
   const { user, loading } = useAuth()
+  const resumeGeneration = useClientGeneration()
 
   const [convId, setConvId] = useState<string | null>(null)
   const [messages, setMessages] = useState<any[]>([])
@@ -88,7 +90,7 @@ export default function SupportPage() {
       channelRef.current?.unregister()
       channelRef.current = null
     }
-  }, [user])
+  }, [user?.id, resumeGeneration])
 
   const send = async () => {
     if (!text.trim() || sending || !convId || !user) return

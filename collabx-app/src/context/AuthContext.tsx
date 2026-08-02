@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Session, User } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
-import { supabase, rebuildClient, refreshClientData } from '@/lib/supabase'
+import { supabase, rebuildClient, reconnectManagedChannels, refreshClientData } from '@/lib/supabase'
 import { Profile } from '@/types'
 import { getTier } from '@/lib/tiers'
 
@@ -330,6 +330,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (hadUserRef.current && !intentionalSignOutRef.current) setSessionExpired(true)
           hadUserRef.current = false
         }
+        reconnectManagedChannels()
         refreshClientData()
         window.dispatchEvent(new CustomEvent('cx-resume', { detail: { rebuilt: false } }))
       } catch (healthError) {

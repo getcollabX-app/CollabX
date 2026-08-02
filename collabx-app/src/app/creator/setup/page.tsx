@@ -684,7 +684,7 @@ export default function SetupPage() {
     if (!user) return
     try {
       const [{ data: pd }, { data: ld }, { data: pvt }] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', user.id).single(),
+        supabase.rpc('get_my_profile'),
         supabase.from('creator_listings').select('*').eq('profile_id', user.id).maybeSingle(),
         supabase.from('my_profile_private').select('date_of_birth, verification_selfie_url, phone').maybeSingle(),
       ])

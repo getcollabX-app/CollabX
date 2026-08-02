@@ -27,7 +27,7 @@ export default function AvailableNowPage() {
     try {
       const { data } = await qt(supabase
         .from('creator_listings')
-        .select('*, profile:profiles(*)')
+        .select('*, profile:profiles(id, display_name, user_type, avatar_url, location, city, base_rate, cx_verified)')
         .eq('visible', true)
         .eq('accept_bookings', true), 6000, 'available.creators')
       if (data) {
