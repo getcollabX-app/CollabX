@@ -36,6 +36,8 @@ import { getTier } from '@/lib/tiers'
 import PushNudge from '@/components/PushNudge'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import OnboardingTour, { tourKey } from '@/components/OnboardingTour'
+import EntitlementControls from '@/components/EntitlementControls'
+import { useEntitlements } from '@/hooks/useEntitlements'
 
 type CreatorProfile = {
   id: string
@@ -194,6 +196,8 @@ export default function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
   const { status: readinessStatus } = useReadiness()
   const router = useRouter()
+  const { summary: entitlements, reload: reloadEntitlements } = useEntitlements(user?.id)
+  const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
 
   const [creators, setCreators] = useState<Creator[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -660,9 +664,38 @@ export default function DiscoverPage() {
 
   const doGift = async (creator: Creator) => {
     if (!user) {
-      setSignupModal(`Sign up to gift tokens to ${creator.profiles.display_name ?? 'this creator'}`)
+      setSignupModal(`Sign up to Superlike ${creator.profiles.display_name ?? 'this creator'}`)
       if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s ease' }
       setIsDragging(false)
+      return
+    }
+    {
+      if (entitlements.superlikes < 1) {
+        setEntitlementMode('superlikes')
+        if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)' }
+        dragXRef.current = 0; dragYRef.current = 0; setIsDragging(false)
+        return
+      }
+      if (cardRef.current) {
+        cardRef.current.style.transform = 'translateY(-120%) scale(0.9)'
+        cardRef.current.style.transition = 'transform 0.3s ease, opacity 0.3s ease'
+        cardRef.current.style.opacity = '0'
+      }
+      const { data: decision, error } = await (supabase as any).rpc('record_profile_decision', { p_target_id: creator.profile_id, p_decision: 'superlike' })
+      if (error) {
+        if (String(error.message).toLowerCase().includes('superlike')) setEntitlementMode('superlikes')
+        showToast(String(error.message).toLowerCase().includes('superlike') ? 'No Superlikes available' : 'Superlike failed — try again')
+        if (cardRef.current) { cardRef.current.style.transform = 'none'; cardRef.current.style.opacity = '1' }
+        dragXRef.current = 0; dragYRef.current = 0; setIsDragging(false)
+        return
+      }
+      await reloadEntitlements()
+      authenticatedPost('/api/notify/like', { swipedId: creator.profile_id }).catch(() => {})
+      if ((decision as any)?.mutual) {
+        await supabase.rpc('create_match', { other_id: creator.profile_id })
+      }
+      showToast(`Superlike sent to ${creator.profiles.display_name ?? 'Creator'}`)
+      setTimeout(() => { setIsDragging(false); setCurrentIndex(prev => prev + 1); dragXRef.current = 0; dragYRef.current = 0 }, 350)
       return
     }
     const GIFT_TOKENS = UPSWIPE_COST
@@ -1148,7 +1181,7 @@ export default function DiscoverPage() {
                 pointerEvents: isRevealed ? 'none' : 'auto',
                 transition: 'opacity 0.25s',
               }}>
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '40px', marginBottom: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '18px', marginBottom: '12px' }}>
                   <button
                     onPointerDown={e => e.stopPropagation()}
                     onClick={e => { e.stopPropagation(); commitSwipe('left') }}
@@ -1163,6 +1196,14 @@ export default function DiscoverPage() {
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
                       <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
+                  </button>
+                  <button
+                    onPointerDown={e => e.stopPropagation()}
+                    onClick={e => { e.stopPropagation(); commitGiftRef.current?.(c) }}
+                    aria-label="Superlike"
+                    style={{ width: '48px', height: '48px', borderRadius: '50%', cursor: 'pointer', background: 'rgba(234,179,8,0.16)', border: '1px solid rgba(234,179,8,0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <svg width="23" height="23" viewBox="0 0 24 24" fill="#EAB308"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9L12 2.8Z"/></svg>
                   </button>
                   <button
                     onPointerDown={e => e.stopPropagation()}
@@ -1254,7 +1295,7 @@ export default function DiscoverPage() {
                 </div>
               </div>
 
-              {/* GIFT overlay — opacity driven by overlayUpRef during upward drag */}
+              {/* SUPERLIKE overlay — opacity driven by overlayUpRef during upward drag */}
               <div
                 ref={overlayUpRef}
                 style={{
@@ -1265,9 +1306,9 @@ export default function DiscoverPage() {
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-                  <div style={{ fontSize: '24px' }}>🎁</div>
+                  <svg width="25" height="25" viewBox="0 0 24 24" fill="#EAB308"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9L12 2.8Z"/></svg>
                   <div style={{ border: '2px solid #F59E0B', borderRadius: '8px', padding: '4px 12px', color: '#F59E0B', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '2px' }}>
-                    GIFT
+                    SUPERLIKE
                   </div>
                 </div>
               </div>
@@ -1327,6 +1368,8 @@ export default function DiscoverPage() {
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'rgba(255,255,255,0.35)', userSelect: 'none' }}>
           Collab<span style={{ color: '#9B5CF6' }}>X</span>
         </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+        <EntitlementControls summary={entitlements} mode={entitlementMode} setMode={setEntitlementMode} reload={reloadEntitlements} returnPath="/discover" onMessage={showToast} />
         <button
           onPointerDown={e => e.stopPropagation()}
           onClick={() => setShowFilter(true)}
@@ -1349,6 +1392,7 @@ export default function DiscoverPage() {
             }} />
           )}
         </button>
+        </div>
       </div>
       {/* Spacer for fixed top bar */}
       <div style={{ height: 'calc(52px + var(--safe-top))', flexShrink: 0 }} />
