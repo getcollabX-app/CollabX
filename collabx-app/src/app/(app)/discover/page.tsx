@@ -27,7 +27,7 @@ import DiscoverSkeleton from '@/components/DiscoverSkeleton'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData } from '@/lib/pageData'
-import { authenticatedPost } from '@/lib/authenticatedApi'
+import { authenticatedGet, authenticatedPost } from '@/lib/authenticatedApi'
 import { useReadiness } from '@/context/ReadinessContext'
 import { goExternal } from '@/lib/externalRedirect'
 import { cardImageUrl, probeTransformSupport } from '@/lib/cardImageUrl'
@@ -325,11 +325,10 @@ export default function DiscoverPage() {
   const cacheKey = user?.id ? `cx_discover_cache_v3_${user.id}` : 'cx_discover_cache_v3'
   const { data: discoveryData, status: discoveryStatus, reload: reloadDiscover } = usePageData<Creator[]>(cacheKey, async () => {
     if (user) {
-      const { data, error }: any = await qt(
-        (supabase as any).rpc('get_discovery_candidates', { p_limit: 200 }),
-        5000,
-        'discover.candidates'
-      )
+      const [{ data, error }, overridePayload]: any = await Promise.all([
+        qt((supabase as any).rpc('get_discovery_candidates', { p_limit: 200 }), 5000, 'discover.candidates'),
+        authenticatedGet('/api/content-overrides').then(response => response.ok ? response.json() : { cards: [] }).catch(() => ({ cards: [] })),
+      ])
       if (error) throw error
       const payload = data as any
       const preferences = payload?.preferences
@@ -340,7 +339,9 @@ export default function DiscoverPage() {
         setFilterAgeMax(Number(preferences.age_max) || 60)
         setFilterDistanceMiles(Number(preferences.max_distance_miles) || 50)
       }
-      const deck = interleaveDiscoveryCandidates(Array.isArray(payload?.candidates) ? payload.candidates : [])
+      const overrides = Array.isArray(overridePayload?.cards) ? overridePayload.cards.map(rpcRowToCreator) : []
+      const overrideIds = new Set(overrides.map((creator: Creator) => creator.profile_id))
+      const deck = [...overrides, ...interleaveDiscoveryCandidates(Array.isArray(payload?.candidates) ? payload.candidates.filter((row: any) => !overrideIds.has(row.profile_id)) : [])]
       rawCreatorsRef.current = deck
       return deck
     }

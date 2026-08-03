@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import FeedSkeleton from '@/components/FeedSkeleton'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
-import { authenticatedPost } from '@/lib/authenticatedApi'
+import { authenticatedGet, authenticatedPost } from '@/lib/authenticatedApi'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { useReadiness } from '@/context/ReadinessContext'
@@ -1332,20 +1332,23 @@ export default function FeedPage() {
   }>('cx_feed_cache_v2', async () => {
     if (authLoading || !user) notReady()
     {
-    const [feedRes, rosterCountRes, likedRes, tokenRes, savedRes] = await Promise.all([
+    const [feedRes, rosterCountRes, likedRes, tokenRes, savedRes, overrideRes] = await Promise.all([
       qt<any>((supabase as any).rpc('get_reel_feed', { p_limit: 200 }), 5000, 'feed.secure'),
       qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 3000, 'feed.roster-count'),
       qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 3000, 'feed.myliked'),
       qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 3000, 'feed.tokens'),
       qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 3000, 'feed.saved'),
+      authenticatedGet('/api/content-overrides').then(response => response.ok ? response.json() : { reels: [] }).catch(() => ({ reels: [] })),
     ])
     if (feedRes.error) throw feedRes.error
     const payload = feedRes.data as any
     const rows = Array.isArray(payload?.reels) ? payload.reels : []
+    const overrides = Array.isArray(overrideRes?.reels) ? overrideRes.reels : []
+    const mergedRows = [...overrides, ...rows.filter((row: any) => !overrides.some((override: any) => override.id === row.id))]
     hasMoreRef.current = false
     setTokenBalance((tokenRes.data as any)?.balance ?? 0)
     return {
-      reels: interleaveReelPools(rows),
+      reels: [...overrides.map(mapFeedReel), ...interleaveReelPools(mergedRows.filter((row: any) => !overrides.some((override: any) => override.id === row.id)))],
       hasRoster: ((rosterCountRes as any).count ?? 0) > 0,
       rosterIds: [],
       likedIds: ((likedRes.data ?? []) as any[]).map((l: any) => l.reference_id),

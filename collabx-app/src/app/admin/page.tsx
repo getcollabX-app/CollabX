@@ -266,6 +266,7 @@ function UsersTab({ showToast }: { showToast: (m: string) => void }) {
   const [busy, setBusy] = useState(true)
   const [page, setPage] = useState(0)
   const [hasMore, setHasMore] = useState(false)
+  const [detailUser, setDetailUser] = useState<any>(null)
 
   const loadUsers = useCallback(async (p = 0) => {
     setBusy(true)
@@ -327,14 +328,28 @@ function UsersTab({ showToast }: { showToast: (m: string) => void }) {
                 <button onClick={() => toggleSuspend(u.id, !!u.suspended)} style={{ padding: '6px 12px', borderRadius: '8px', border: `1px solid ${u.suspended ? 'var(--green)' : '#ef4444'}`, background: 'transparent', cursor: 'pointer', color: u.suspended ? 'var(--green)' : '#ef4444', fontSize: '11px', fontFamily: 'Inter, sans-serif', fontWeight: 500, flexShrink: 0 }}>
                   {u.suspended ? 'Unsuspend' : 'Suspend'}
                 </button>
+                <button onClick={() => setDetailUser(u)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--teal)', background: 'transparent', color: 'var(--teal)', cursor: 'pointer', fontSize: '11px' }}>Manage feed</button>
               </div>
             </div>
           ))}
         </div>
       )}
       <Pagination page={page} hasMore={hasMore} onPrev={() => loadUsers(page - 1)} onNext={() => loadUsers(page + 1)} />
+      {detailUser && <ViewerQueue user={detailUser} onClose={() => setDetailUser(null)} showToast={showToast} />}
     </div>
   )
+}
+
+function ViewerQueue({ user, onClose, showToast }: { user: any; onClose: () => void; showToast: (message: string) => void }) {
+  const [inventory, setInventory] = useState<any>(null)
+  const [reelIds, setReelIds] = useState<string[]>([])
+  const [cardIds, setCardIds] = useState<string[]>([])
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { void adminFetch(`/api/admin/users/detail?userId=${user.id}`).then(async response => { const body = await response.json(); if (!response.ok) return showToast(body.error ?? 'Inventory failed'); setInventory(body); setReelIds((body.overrides ?? []).filter((row: any) => row.content_type === 'reel').map((row: any) => row.content_id)); setCardIds((body.overrides ?? []).filter((row: any) => row.content_type === 'card').map((row: any) => row.content_id)) }) }, [user.id, showToast])
+  const reorder = (ids: string[], setIds: (ids: string[]) => void, from: number, to: number) => { const next = [...ids]; const [item] = next.splice(from, 1); next.splice(to, 0, item); setIds(next) }
+  const save = async () => { setSaving(true); const response = await adminFetch('/api/admin/users/detail', { method: 'POST', body: JSON.stringify({ userId: user.id, reelIds, cardIds }) }); const body = await response.json(); setSaving(false); if (!response.ok) return showToast(body.error ?? 'Queue failed to save'); showToast('Viewer queues saved'); onClose() }
+  const queue = (label: string, ids: string[], setIds: (ids: string[]) => void, options: any[], name: (item: any) => string) => <section><h4 style={{ color: 'var(--text)', marginBottom: '8px' }}>{label}</h4><select defaultValue="" onChange={event => { if (event.target.value && !ids.includes(event.target.value)) setIds([...ids, event.target.value]); event.target.value = '' }} style={{ width: '100%', padding: '10px', background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '8px' }}><option value="">Add content…</option>{options.filter(item => !ids.includes(item.id ?? item.profile_id)).map(item => <option key={item.id ?? item.profile_id} value={item.id ?? item.profile_id}>{name(item)}</option>)}</select><div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>{ids.map((id, index) => { const item = options.find(option => (option.id ?? option.profile_id) === id); return <div key={id} draggable onDragStart={event => event.dataTransfer.setData('text/plain', String(index))} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); reorder(ids, setIds, Number(event.dataTransfer.getData('text/plain')), index) }} style={{ padding: '10px', borderRadius: '8px', background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)', display: 'flex', gap: '8px', cursor: 'grab' }}><span style={{ color: 'var(--text-muted)' }}>☰ {index + 1}</span><span style={{ flex: 1 }}>{item ? name(item) : id}</span><button onClick={() => setIds(ids.filter(value => value !== id))} style={{ border: 0, background: 'none', color: '#ef4444' }}>Remove</button></div> })}</div></section>
+  return <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--bg)', overflowY: 'auto', padding: '24px' }}><div style={{ maxWidth: '760px', margin: '0 auto' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2 style={{ color: 'var(--text)' }}>{user.display_name} · Viewer controls</h2><button onClick={onClose} style={{ border: 0, background: 'none', color: 'var(--text)', fontSize: '24px' }}>×</button></div><p style={{ color: 'var(--text-muted)' }}>Drag queued items into the exact order. After these play, the normal algorithm continues.</p>{!inventory ? <Spinner /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: '20px' }}>{queue('Reel queue', reelIds, setReelIds, inventory.reels, item => `${item.profiles?.display_name ?? 'Creator'} · ${item.caption ?? 'Reel'}`)}{queue('Card queue', cardIds, setCardIds, inventory.cards, item => item.profiles?.display_name ?? 'Creator')}</div>}<button onClick={() => void save()} disabled={saving || !inventory} style={{ width: '100%', marginTop: '24px', padding: '13px', border: 0, borderRadius: '10px', background: 'var(--teal)', color: '#fff' }}>{saving ? 'Saving…' : 'Save queues'}</button></div></div>
 }
 
 // ── Verifications Tab ────────────────────────────────────────────────────────
