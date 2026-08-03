@@ -48,12 +48,15 @@ export function useEntitlements(userId?: string) {
   useEffect(() => {
     if (!userId) return
     const params = new URLSearchParams(window.location.search)
-    if (params.get('purchase') !== 'success') return
+    const outcome = params.get('purchase')
+    if (!outcome) return
     const sessionId = params.get('session_id')
     const url = new URL(window.location.href)
     url.searchParams.delete('purchase')
     url.searchParams.delete('session_id')
     window.history.replaceState({}, '', url.toString())
+    try { sessionStorage.removeItem('cx_ext_redirect') } catch {}
+    if (outcome !== 'success') return
 
     if (sessionId) {
       const consumedKey = `cx_consumed_checkouts:${userId}`

@@ -741,6 +741,14 @@ function BookingsContent() {
   const [rosterFanIds, setRosterFanIds] = useState<Set<string>>(new Set())
 
   const paymentStatus = searchParams.get('payment')
+  useEffect(() => {
+    if (!paymentStatus) return
+    try { sessionStorage.removeItem('cx_ext_redirect') } catch {}
+    const url = new URL(window.location.href)
+    url.searchParams.delete('payment')
+    url.searchParams.delete('session_id')
+    window.history.replaceState({}, '', url.toString())
+  }, [paymentStatus])
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
   const { data: bookingsCache, status: bookingsStatus, reload: reloadBookings } = usePageData<{

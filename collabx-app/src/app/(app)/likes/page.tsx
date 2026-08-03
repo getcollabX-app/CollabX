@@ -113,6 +113,7 @@ export default function LikesPage() {
       showToast('Purchase cancelled')
     }
     window.history.replaceState({}, '', window.location.pathname)
+    try { sessionStorage.removeItem('cx_ext_redirect') } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

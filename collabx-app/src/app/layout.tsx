@@ -140,7 +140,7 @@ try {
       setGeometry();
       requestAnimationFrame(setGeometry);
     });
-    setTimeout(setGeometry, 250);
+    [50, 150, 350, 700, 1200].forEach(function(delay) { setTimeout(setGeometry, delay); });
   }
 
   window.addEventListener('pageshow', restoreGeometry);

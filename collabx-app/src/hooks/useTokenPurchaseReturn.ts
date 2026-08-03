@@ -25,6 +25,7 @@ export function useTokenPurchaseReturn(
       url.searchParams.delete('tokens')
       url.searchParams.delete('session_id')
       window.history.replaceState({}, '', url.toString())
+      try { sessionStorage.removeItem('cx_ext_redirect') } catch {}
     }
     if (outcome === 'cancelled') {
       cleanUrl()
