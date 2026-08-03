@@ -50,18 +50,33 @@ export function useEntitlements(userId?: string) {
     const params = new URLSearchParams(window.location.search)
     if (params.get('purchase') !== 'success') return
     const sessionId = params.get('session_id')
+    const url = new URL(window.location.href)
+    url.searchParams.delete('purchase')
+    url.searchParams.delete('session_id')
+    window.history.replaceState({}, '', url.toString())
+
     if (sessionId) {
+      const consumedKey = `cx_consumed_checkouts:${userId}`
+      let consumed = new Set<string>()
+      try { consumed = new Set(JSON.parse(localStorage.getItem(consumedKey) ?? '[]')) } catch {}
+      if (consumed.has(sessionId)) return
+      // Claim synchronously so another retained page hook cannot display the
+      // same checkout while this request is in flight.
+      consumed.add(sessionId)
+      try { localStorage.setItem(consumedKey, JSON.stringify([...consumed].slice(-40))) } catch {}
+
       void authenticatedPost('/api/checkout/status', { sessionId }).then(async response => {
         const body = await response.json()
         if (response.ok && body.purchase) {
           setConfirmedPurchase(body.purchase)
           await reload()
+        } else if (!response.ok) {
+          consumed.delete(sessionId)
+          try { localStorage.setItem(consumedKey, JSON.stringify([...consumed])) } catch {}
         }
-      }).finally(() => {
-        const url = new URL(window.location.href)
-        url.searchParams.delete('purchase')
-        url.searchParams.delete('session_id')
-        window.history.replaceState({}, '', url.toString())
+      }).catch(() => {
+        consumed.delete(sessionId)
+        try { localStorage.setItem(consumedKey, JSON.stringify([...consumed])) } catch {}
       })
     }
     const timers = [500, 1500, 3000, 6000, 10000].map(delay =>

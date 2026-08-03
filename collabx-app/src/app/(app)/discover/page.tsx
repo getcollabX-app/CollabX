@@ -217,8 +217,35 @@ export default function DiscoverPage() {
   const [showTour, setShowTour] = useState(false)
   useEffect(() => {
     if (!user?.id) return
-    try { if (!localStorage.getItem(tourKey(user.id))) setShowTour(true) } catch {}
+    let locallyDone = false
+    try { locallyDone = localStorage.getItem(tourKey(user.id)) === '1' } catch {}
+    if (locallyDone) {
+      setShowTour(false)
+      void supabase.from('profiles').update({ onboarding_tour_completed: true } as any).eq('id', user.id)
+      return
+    }
+    void supabase
+      .from('profiles')
+      .select('onboarding_tour_completed')
+      .eq('id', user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && (data as any)?.onboarding_tour_completed) {
+          try { localStorage.setItem(tourKey(user.id), '1') } catch {}
+          setShowTour(false)
+        } else {
+          setShowTour(true)
+        }
+      })
   }, [user?.id])
+
+  const completeTour = () => {
+    if (user?.id) {
+      try { localStorage.setItem(tourKey(user.id), '1') } catch {}
+      void supabase.from('profiles').update({ onboarding_tour_completed: true } as any).eq('id', user.id)
+    }
+    setShowTour(false)
+  }
 
   // Filter state
   const [showFilter, setShowFilter] = useState(false)
@@ -1293,6 +1320,11 @@ export default function DiscoverPage() {
           Collab<span style={{ color: '#9B5CF6' }}>X</span>
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+        {entitlements.gold_active && (
+          <div aria-label="Gold member" style={{ height: '26px', padding: '0 9px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px', background: 'linear-gradient(135deg,#FFF2A8,#E2B83E 48%,#A87509)', color: '#2B1B03', border: '1px solid rgba(255,235,140,.9)', boxShadow: '0 0 14px rgba(226,184,62,.42)', fontSize: '9px', fontWeight: 800, letterSpacing: '.7px' }}>
+            <span style={{ fontSize: '12px', lineHeight: 1 }}>★</span> GOLD
+          </div>
+        )}
         <EntitlementControls summary={entitlements} mode={entitlementMode} setMode={setEntitlementMode} reload={reloadEntitlements} returnPath="/discover" onMessage={showToast} />
         <button
           onPointerDown={e => e.stopPropagation()}
@@ -1733,7 +1765,7 @@ export default function DiscoverPage() {
       )}
 
       {/* Onboarding tour — shown once on first visit */}
-      {showTour && <OnboardingTour onDone={() => { try { if (user?.id) localStorage.setItem(tourKey(user.id), '1') } catch {} setShowTour(false) }} />}
+      {showTour && <OnboardingTour onDone={completeTour} />}
 
       {/* ── SWIPE DEBUG OVERLAY — remove by setting DEBUG_SWIPE=false ────── */}
       {DEBUG_SWIPE && swipeLog.length > 0 && (
