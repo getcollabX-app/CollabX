@@ -20,6 +20,7 @@ import CommentSheet from '@/components/CommentSheet'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
+import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
 import PurchaseCelebration from '@/components/PurchaseCelebration'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -1287,27 +1288,7 @@ export default function FeedPage() {
   }
 
   // ── Handle return from Stripe token checkout
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const tokParam = params.get('tokens')
-    if (!tokParam) return
-    const url = new URL(window.location.href)
-    url.searchParams.delete('tokens')
-    window.history.replaceState({}, '', url.toString())
-    if (tokParam === 'success') {
-      showToast('Tokens added to your account!')
-      supabase
-        .from('tokens')
-        .select('balance')
-        .eq('user_id', user?.id)
-        .single()
-        .then(({ data }) => {
-          if (data) setTokenBalance((data as any).balance ?? 0)
-        })
-    } else if (tokParam === 'cancelled') showToast('Purchase cancelled')
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useTokenPurchaseReturn(user?.id, setTokenBalance, showToast)
 
   // ── Buy tokens via Stripe checkout
   const buyTokens = useCallback(async (pkg: TokenPackage) => {

@@ -6,6 +6,7 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase, createManagedChannel } from '@/lib/supabase'
 import { goExternal } from '@/lib/externalRedirect'
 import { authenticatedPost } from '@/lib/authenticatedApi'
+import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
 import { COIN_PACKAGES } from '@/lib/coins'
 
 type TokenPkg = { id: string; token_amount: number; price_cents: number; label: string | null }
@@ -28,35 +29,7 @@ export default function CreditsPage() {
     setTimeout(() => setToast(null), 2500)
   }
 
-  // Handle return from Stripe
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const tokParam = params.get('tokens')
-    if (!tokParam) return
-    const url = new URL(window.location.href)
-    url.searchParams.delete('tokens')
-    window.history.replaceState({}, '', url.toString())
-    if (tokParam === 'success') {
-      showToast('Tokens added to your account!')
-      const startBalance = tokenBalance
-      let attempts = 0
-      const poll = setInterval(async () => {
-        attempts++
-        const { data } = await supabase
-          .from('tokens')
-          .select('balance')
-          .eq('user_id', user?.id)
-          .single()
-        const newBalance = (data as any)?.balance ?? 0
-        if (newBalance > startBalance || attempts >= 5) {
-          setTokenBalance(newBalance)
-          clearInterval(poll)
-        }
-      }, 2000)
-    } else if (tokParam === 'cancelled') showToast('Purchase cancelled')
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useTokenPurchaseReturn(user?.id, setTokenBalance, showToast)
 
   // Fetch packages + token balance
   useEffect(() => {

@@ -21,6 +21,7 @@ import type { MediaItem } from '@/components/MediaViewer'
 import { DollarSign, LayoutDashboard, CalendarDays, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import ProfileStats from '@/components/ProfileStats'
+import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -561,35 +562,7 @@ export default function MyProfilePage() {
   }
 
   // Handle return from Stripe token checkout
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    const tokParam = params.get('tokens')
-    if (!tokParam) return
-    const url = new URL(window.location.href)
-    url.searchParams.delete('tokens')
-    window.history.replaceState({}, '', url.toString())
-    if (tokParam === 'success') {
-      showToastMsg('Tokens added to your account!')
-      const startBalance = tokenBalance
-      let attempts = 0
-      const poll = setInterval(async () => {
-        attempts++
-        const { data } = await supabase
-          .from('tokens')
-          .select('balance')
-          .eq('user_id', user?.id)
-          .single()
-        const newBalance = (data as any)?.balance ?? 0
-        if (newBalance > startBalance || attempts >= 5) {
-          setTokenBalance(newBalance)
-          clearInterval(poll)
-        }
-      }, 2000)
-    }
-    else if (tokParam === 'cancelled') showToastMsg('Purchase cancelled')
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useTokenPurchaseReturn(user?.id, setTokenBalance, showToastMsg)
 
   const buyTokensFromProfile = async (pkg: { id: string; token_amount: number; price_cents: number; label: string | null }) => {
     if (buyingTokenId || !user) return
