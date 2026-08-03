@@ -496,7 +496,7 @@ function PublicProfilePage() {
               </button>
             )}
 
-            {!listing?.accept_bookings || listing?.booking_audience === 'none' ? (
+            {listing?.accept_bookings === false || listing?.booking_audience === 'none' ? (
               <button disabled style={{ padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'not-allowed', fontFamily: 'Nunito Sans, sans-serif' }}>
                 Not accepting bookings
               </button>

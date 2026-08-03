@@ -96,6 +96,7 @@ function interleaveReelPools(rows: any[]): FeedReel[] {
 }
 
 type BookingListing = {
+  acceptBookings: boolean
   agencyRates: ReturnType<typeof normalizeRates>
   fanRates: ReturnType<typeof normalizeRates>
   creatorRates: ReturnType<typeof normalizeRates>
@@ -1838,12 +1839,19 @@ export default function FeedPage() {
     setBookingListing(null)
     supabase
       .from('creator_listings')
-      .select('agency_rates, fan_rates, creator_rates, booking_audience')
+      .select('accept_bookings, agency_rates, fan_rates, creator_rates, booking_audience')
       .eq('profile_id', reel.creator_id)
       .maybeSingle()
       .then(
         ({ data }) => {
+          if (!data || (data as any).accept_bookings === false) {
+            setBookingReel(null)
+            setBookingListing(null)
+            showToast('This creator is not accepting bookings')
+            return
+          }
           setBookingListing({
+            acceptBookings: true,
             agencyRates: normalizeRates((data as any)?.agency_rates),
             fanRates: normalizeRates((data as any)?.fan_rates),
             creatorRates: normalizeRates((data as any)?.creator_rates),
@@ -1852,16 +1860,12 @@ export default function FeedPage() {
           })
         },
         () => {
-          setBookingListing({
-            agencyRates: null,
-            fanRates: null,
-            creatorRates: null,
-            bookingAudience: null,
-            availableNow: false,
-          })
+          setBookingReel(null)
+          setBookingListing(null)
+          showToast('Bookings are unavailable right now')
         },
       )
-  }, [])
+  }, [showToast])
 
   // ── Share reel link ────────────────────────────────────────────────────────
   const handleShare = useCallback(async (reel: FeedReel) => {
@@ -2687,7 +2691,7 @@ export default function FeedPage() {
         />
       )}
 
-      {bookingReel && (
+      {bookingReel && bookingListing && (
         <BookingPopup
           creatorId={bookingReel.creator_id}
           creatorName={bookingReel.display_name ?? 'Creator'}

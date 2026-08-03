@@ -25,7 +25,7 @@ export default function PreferencesPage() {
   const router = useRouter()
   const { user, loading } = useAuth()
 
-  const [acceptBookings, setAcceptBookings] = useState(false)
+  const [acceptBookings, setAcceptBookings] = useState(true)
   const [availableNow, setAvailableNow] = useState(false)
   const [toast, setToast] = useState('')
   const [fetching, setFetching] = useState(true)
@@ -56,7 +56,7 @@ export default function PreferencesPage() {
         qt(supabase.from('creator_listings').select('accept_bookings').eq('profile_id', user.id).maybeSingle(), 3000, 'prefs.listing'),
       ])
       if (pd) setAvailableNow((pd as any).available_now ?? false)
-      if (ld) setAcceptBookings((ld as any).accept_bookings ?? false)
+      if (ld) setAcceptBookings((ld as any).accept_bookings ?? true)
     } catch {
     } finally {
       setFetching(false)
@@ -75,7 +75,10 @@ export default function PreferencesPage() {
     const next = !acceptBookings
     setAcceptBookings(next)
     const { error } = await supabase.from('creator_listings').update({ accept_bookings: next } as any).eq('profile_id', user.id)
-    if (error) showToast('Something went wrong')
+    if (error) {
+      setAcceptBookings(!next)
+      showToast('Something went wrong')
+    }
   }
 
   const toggleAvailableNow = async () => {

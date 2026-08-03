@@ -247,6 +247,7 @@ function MessagesPage() {
   const [bkToTime, setBkToTime] = useState('')
   const [bkIdea, setBkIdea] = useState('')
   const [submittingBk, setSubmittingBk] = useState(false)
+  const [bookingError, setBookingError] = useState('')
   const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
   const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
   const [counterAmount, setCounterAmount] = useState('')
@@ -477,7 +478,7 @@ function MessagesPage() {
   const loadCreatorListing = async (creatorId: string) => {
     const { data } = await supabase
       .from('creator_listings')
-      .select('creator_bookings_enabled, ask_for_offers_creators, creator_rates, booker_note')
+      .select('accept_bookings, creator_bookings_enabled, ask_for_offers_creators, creator_rates, booker_note')
       .eq('profile_id', creatorId)
       .maybeSingle()
     setCreatorListing(data ?? null)
@@ -496,6 +497,11 @@ function MessagesPage() {
 
   const openBookingPopup = () => {
     if (!creatorListing) return
+    if (creatorListing.accept_bookings === false || creatorListing.creator_bookings_enabled === false) {
+      setBookingError('This creator is not accepting creator bookings')
+      setShowBookingPopup(true)
+      return
+    }
     const hasRate = creatorListing.creator_rates?.[0]?.amount
     const acceptsOffers = creatorListing.ask_for_offers_creators
     if (!hasRate && !acceptsOffers) {
@@ -505,7 +511,7 @@ function MessagesPage() {
       authenticatedPost('/api/notify/booking', { type: 'setup_reminder', conversationId: selectedConv.id }).catch(() => {})
       return
     }
-    setBkDate(''); setBkFromTime(''); setBkToTime(''); setBkIdea('')
+    setBkDate(''); setBkFromTime(''); setBkToTime(''); setBkIdea(''); setBookingError('')
     setShowBookingPopup(true)
   }
 
@@ -513,12 +519,17 @@ function MessagesPage() {
     if (!user || !selectedConv || submittingBk || !bkDate || !bkFromTime) return
     const creatorId = selectedConv.participant_1 === user.id ? selectedConv.participant_2 : selectedConv.participant_1
     setSubmittingBk(true)
+    setBookingError('')
     const { data: bkReq, error } = await (supabase as any).rpc('create_booking_request', {
       p_creator_id: creatorId, p_conversation_id: selectedConv.id, p_date: bkDate,
       p_time: bkFromTime, p_end_time: bkToTime || null, p_location: null,
       p_duration: null, p_notes: bkIdea.trim() || null,
     })
-    if (error || !bkReq) { setSubmittingBk(false); return }
+    if (error || !bkReq) {
+      setBookingError(error?.message ?? 'Could not create booking request')
+      setSubmittingBk(false)
+      return
+    }
     await fetchMessages(selectedConv.id)
     setBookingRequests(prev => ({ ...prev, [bkReq.id]: bkReq }))
     authenticatedPost('/api/notify/booking', { type: 'created', bookingId: bkReq.id }).catch(() => {})
@@ -1141,6 +1152,12 @@ function MessagesPage() {
                         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Book a Collab</span>
                         <button onClick={() => setShowBookingPopup(false)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', lineHeight: 1 }}>×</button>
                       </div>
+
+                      {bookingError && (
+                        <div role="alert" style={{ padding: '12px 14px', marginBottom: '14px', borderRadius: '10px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#FCA5A5', fontSize: '13px' }}>
+                          {bookingError}
+                        </div>
+                      )}
 
                       {/* Date */}
                       <div style={{ marginBottom: '14px' }}>
