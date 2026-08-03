@@ -221,7 +221,15 @@ function PublicProfilePage() {
     const stories = (storiesRes.data as Story[] | null) ?? []
     setHasStories(stories.length > 0)
     setProfileStories(stories)
-    const reelRows = (reelsRes.data as unknown as Reel[]) ?? []
+    let reelRows = (reelsRes.data as unknown as Reel[]) ?? []
+    if (reelsRes.error) {
+      const fallback = await supabase
+        .from('reels')
+        .select('id, video_url, thumbnail_url, caption, token_count, like_count, created_at')
+        .eq('creator_id', profileId)
+        .order('created_at', { ascending: false })
+      reelRows = (fallback.data as unknown as Reel[]) ?? []
+    }
     setReels(reelRows)
     setLikesTotal(reelRows.reduce((s, r) => s + (r.like_count ?? 0), 0))
     setViewsTotal(0)
