@@ -293,23 +293,15 @@ function UsersTab({ showToast }: { showToast: (m: string) => void }) {
 
   const loadUsers = useCallback(async (p = 0) => {
     setBusy(true)
-    let q: any = supabase.from('profiles').select('id, display_name, avatar_url, user_type, created_at, token_balance, suspended').order('created_at', { ascending: false })
-    if (typeFilter === 'creator') q = q.in('user_type', ['creator', 'verified_creator'])
-    else if (typeFilter !== 'all') q = q.eq('user_type', typeFilter)
-    if (statusFilter === 'suspended') q = q.eq('suspended', true)
-    else if (statusFilter === 'active') q = q.or('suspended.is.null,suspended.eq.false')
-    q = q.range(p * PAGE_USR, p * PAGE_USR + PAGE_USR)
-    const { data } = await q
-    let rows: any[] = data ?? []
-    if (search) {
-      const s = search.toLowerCase()
-      rows = rows.filter((r: any) => r.display_name?.toLowerCase().includes(s))
-    }
-    setHasMore(rows.length > PAGE_USR)
-    setUsers(rows.slice(0, PAGE_USR))
+    const params = new URLSearchParams({ page: String(p), type: typeFilter, status: statusFilter, search })
+    const response = await adminFetch(`/api/admin/users/suspend?${params}`)
+    const body = await response.json()
+    if (!response.ok) { showToast(body.error ?? 'Users failed to load'); setBusy(false); return }
+    setHasMore(Boolean(body.hasMore))
+    setUsers(body.data ?? [])
     setPage(p)
     setBusy(false)
-  }, [typeFilter, statusFilter, search])
+  }, [typeFilter, statusFilter, search, showToast])
 
   useEffect(() => { loadUsers(0) }, [loadUsers])
 
@@ -353,7 +345,7 @@ function UsersTab({ showToast }: { showToast: (m: string) => void }) {
                     {u.suspended && <span style={{ padding: '1px 7px', borderRadius: '20px', fontSize: '10px', fontFamily: 'Inter, sans-serif', background: 'rgba(239,68,68,0.15)', color: '#ef4444' }}>suspended</span>}
                   </div>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
-                    Joined {fmtDate(u.created_at)} · {u.token_balance ?? 0} tokens
+                    Joined {fmtDate(u.created_at)} · {u.total_swipes ?? 0} swipes · {u.reels_uploaded ?? 0} reels · {u.tokens_earned ?? 0} tokens earned
                   </span>
                 </div>
                 <button onClick={() => toggleSuspend(u.id, !!u.suspended)} style={{ padding: '6px 12px', borderRadius: '8px', border: `1px solid ${u.suspended ? 'var(--green)' : '#ef4444'}`, background: 'transparent', cursor: 'pointer', color: u.suspended ? 'var(--green)' : '#ef4444', fontSize: '11px', fontFamily: 'Inter, sans-serif', fontWeight: 500, flexShrink: 0 }}>
