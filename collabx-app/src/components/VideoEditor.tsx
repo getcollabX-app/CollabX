@@ -54,9 +54,12 @@ interface VideoEditorProps {
   file: File
   onComplete: (metadata: VideoMetadata) => void
   onCancel: () => void
+  submitting?: boolean
+  submitProgress?: number
+  submitError?: string
 }
 
-export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorProps) {
+export default function VideoEditor({ file, onComplete, onCancel, submitting = false, submitProgress = 0, submitError = '' }: VideoEditorProps) {
   const [screen,         setScreen]         = useState<1 | 2 | 3>(1)
   const [duration,       setDuration]       = useState(0)
   const [trimStart,      setTrimStart]      = useState(0)
@@ -189,10 +192,12 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
   }
 
   const handleNext = () => {
+    if (submitting) return
     if (screen < 3) { setScreen(s => (s + 1) as 1 | 2 | 3); return }
     onComplete({ file, trimStart, trimEnd, filterName, textOverlays, speed, originalVolume, musicUrl, musicTitle, musicVolume, caption })
   }
   const handleBack = () => {
+    if (submitting) return
     if (screen === 1) { onCancel(); return }
     setScreen(s => (s - 1) as 1 | 2 | 3)
   }
@@ -209,14 +214,14 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
 
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'calc(env(safe-area-inset-top) + 12px) 16px 12px', background: 'rgba(0,0,0,0.9)', flexShrink: 0, zIndex: 10 }}>
-        <button onClick={handleBack} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}>
+        <button onClick={handleBack} disabled={submitting} style={{ background: 'none', border: 'none', color: '#fff', cursor: submitting ? 'wait' : 'pointer', padding: '4px', display: 'flex', alignItems: 'center', opacity: submitting ? .45 : 1 }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         <span style={{ color: '#fff', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '17px', fontWeight: 300 }}>
           {screen === 1 ? 'Trim' : screen === 2 ? 'Edit' : 'Caption'}
         </span>
-        <button onClick={handleNext} style={{ background: screen === 3 ? '#9b5cf6' : 'rgba(255,255,255,0.1)', border: screen === 3 ? 'none' : '1px solid rgba(255,255,255,0.3)', color: '#fff', cursor: 'pointer', padding: '7px 16px', borderRadius: '20px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
-          {screen === 3 ? 'Share' : 'Next →'}
+        <button onClick={handleNext} disabled={submitting} style={{ background: screen === 3 ? '#9b5cf6' : 'rgba(255,255,255,0.1)', border: screen === 3 ? 'none' : '1px solid rgba(255,255,255,0.3)', color: '#fff', cursor: submitting ? 'wait' : 'pointer', padding: '7px 16px', borderRadius: '20px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: 500, opacity: submitting ? .7 : 1 }}>
+          {submitting ? `${submitProgress}%` : screen === 3 ? 'Share' : 'Next →'}
         </button>
       </div>
 
@@ -387,6 +392,8 @@ export default function VideoEditor({ file, onComplete, onCancel }: VideoEditorP
       {/* ── Screen 3: Caption ── */}
       {screen === 3 && (
         <div style={{ background: '#111', padding: '16px', flexShrink: 0, paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+          {submitting && <div style={{ height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,.14)', overflow: 'hidden', marginBottom: '12px' }}><div style={{ height: '100%', width: `${submitProgress}%`, background: '#9b5cf6', transition: 'width .2s ease' }} /></div>}
+          {submitError && <p role="alert" style={{ margin: '0 0 12px', color: '#fca5a5', fontFamily: 'Inter, sans-serif', fontSize: '13px' }}>{submitError}</p>}
           <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '8px', fontFamily: 'Inter, sans-serif' }}>Caption</p>
           <div style={{ position: 'relative' }}>
             <textarea

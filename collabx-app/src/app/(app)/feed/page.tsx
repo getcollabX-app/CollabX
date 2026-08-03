@@ -1122,6 +1122,9 @@ export default function FeedPage() {
   const [showUpload,       setShowUpload]       = useState(false)
   const [showVideoEditor,  setShowVideoEditor]  = useState(false)
   const [editorFile,       setEditorFile]       = useState<File | null>(null)
+  const [editorUploading, setEditorUploading] = useState(false)
+  const [editorProgress, setEditorProgress] = useState(0)
+  const [editorError, setEditorError] = useState('')
   const [showTokenPopup, setShowTokenPopup] = useState(false)
   const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
   const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
@@ -1242,42 +1245,55 @@ export default function FeedPage() {
 
   // ── VideoEditor handlers
   const handleOpenEditor = (file: File) => {
+    setEditorError('')
     setEditorFile(file)
     setShowVideoEditor(true)
   }
 
   const handleEditorComplete = async (metadata: VideoMetadata) => {
-    setShowVideoEditor(false)
-    setEditorFile(null)
-    setShowUpload(false)
+    if (editorUploading) return
+    setEditorUploading(true)
+    setEditorProgress(0)
+    setEditorError('')
+    window.__collabxUploading = true
     try {
-      const stream = await uploadVideoToStream(metadata.file)
-      await supabase.from('reels').insert({
-        creator_id: user!.id,
-        video_url: stream.videoUrl,
-        thumbnail_url: stream.thumbnailUrl,
+      const stream = await uploadVideoToStream(metadata.file, setEditorProgress)
+      const response = await authenticatedPost('/api/stream/manage-reel', {
+        action: 'create',
+        videoUrl: stream.videoUrl,
+        thumbnailUrl: stream.thumbnailUrl,
         caption: metadata.caption || null,
-        token_count: 0,
-        trim_start: metadata.trimStart,
-        trim_end: metadata.trimEnd,
-        filter_name: metadata.filterName,
-        text_overlays: metadata.textOverlays,
-        music_url: metadata.musicUrl || null,
-        music_title: metadata.musicTitle || null,
+        trimStart: metadata.trimStart,
+        trimEnd: metadata.trimEnd,
+        filterName: metadata.filterName,
+        textOverlays: metadata.textOverlays,
+        musicUrl: metadata.musicUrl || null,
+        musicTitle: metadata.musicTitle || null,
         speed: metadata.speed,
-        original_volume: metadata.originalVolume,
-        music_volume: metadata.musicVolume,
-      } as any)
+        originalVolume: metadata.originalVolume,
+        musicVolume: metadata.musicVolume,
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error ?? 'Could not publish Reel')
+      setEditorProgress(100)
+      setShowVideoEditor(false)
+      setEditorFile(null)
+      setShowUpload(false)
       showToast('Reel published!')
       reloadFeed()
     } catch (e: any) {
-      showToast(e?.message ?? 'Upload failed')
+      setEditorError(e?.message ?? 'Upload failed')
+    } finally {
+      window.__collabxUploading = false
+      setEditorUploading(false)
     }
   }
 
   const handleEditorCancel = () => {
+    if (editorUploading) return
     setShowVideoEditor(false)
     setEditorFile(null)
+    setEditorError('')
   }
 
   // ── Handle return from Stripe token checkout
@@ -2734,6 +2750,9 @@ export default function FeedPage() {
           file={editorFile}
           onComplete={handleEditorComplete}
           onCancel={handleEditorCancel}
+          submitting={editorUploading}
+          submitProgress={editorProgress}
+          submitError={editorError}
         />
       )}
 
