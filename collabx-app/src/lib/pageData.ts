@@ -63,10 +63,10 @@ export function usePageData<T>(
   key: string,
   fetcher: () => Promise<T | null>,
   deps: ReadonlyArray<unknown> = [],
-  options: { replaceWithEmpty?: boolean } = {},
+  options: { replaceWithEmpty?: boolean; persist?: boolean } = {},
 ): PageDataResult<T> {
   const scopedStorageKey = typeof window === 'undefined' ? key : storageKey(key)
-  const cached = readPageCache<T>(key)
+  const cached = options.persist === false ? null : readPageCache<T>(key)
   const [data, setData] = useState<T | null>(cached)
   const [status, setStatus] = useState<Status>(cached != null ? 'ready' : 'loading')
   const [gen, setGen] = useState<number>(getClientGeneration)
@@ -101,7 +101,7 @@ export function usePageData<T>(
           if (isEmpty && !options.replaceWithEmpty && prev === 'ready') return 'ready'
           return isEmpty ? 'empty' : 'ready'
         })
-        if (!isEmpty || options.replaceWithEmpty) writePageCache(key, result)
+        if (options.persist !== false && (!isEmpty || options.replaceWithEmpty)) writePageCache(key, result)
         return
       } catch (e: unknown) {
         if (versionRef.current !== v) return
@@ -119,14 +119,14 @@ export function usePageData<T>(
       setStatus(prev => prev === 'ready' ? 'ready' : 'error')
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, scopedStorageKey, gen, options.replaceWithEmpty, ...deps])
+  }, [key, scopedStorageKey, gen, options.replaceWithEmpty, options.persist, ...deps])
 
   // An auth/account scope change must never retain another scope's snapshot.
   useEffect(() => {
-    const next = readPageCache<T>(key)
+    const next = options.persist === false ? null : readPageCache<T>(key)
     setData(next)
     setStatus(next != null ? 'ready' : 'loading')
-  }, [key, scopedStorageKey])
+  }, [key, scopedStorageKey, options.persist])
 
   useEffect(() => { void runFetch() }, [runFetch])
 

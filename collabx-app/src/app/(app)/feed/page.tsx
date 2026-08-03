@@ -1460,7 +1460,7 @@ export default function FeedPage() {
       likedIds: likedReelIds,
       savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id),
     }
-  }, [user?.id], { replaceWithEmpty: true })
+  }, [user?.id], { replaceWithEmpty: true, persist: false })
 
   useEffect(() => {
     if (!feedData) return
@@ -1664,29 +1664,12 @@ export default function FeedPage() {
 
   const currentIdxRef = useRef(0)
 
-  useEffect(() => {
-    if (!reels.length) return
-    try {
-      const savedId = localStorage.getItem(`cx_feed_position:${user?.id ?? 'guest'}`)
-      const savedIndex = reels.findIndex(reel => reel.id === savedId)
-      if (savedIndex < 0) return
-      currentIdxRef.current = savedIndex
-      requestAnimationFrame(() => {
-        containerRef.current?.scrollTo({ top: savedIndex * window.innerHeight, behavior: 'auto' })
-      })
-    } catch {}
-  }, [reels, user?.id])
-
   // ── Scroll → lazy-load adjacent videos + load more pages
   const handleScroll = useCallback(() => {
     const el = containerRef.current
     if (!el) return
     const idx = Math.round(el.scrollTop / window.innerHeight)
     currentIdxRef.current = idx
-    const currentReel = reelsRef.current[idx]
-    if (currentReel) {
-      try { localStorage.setItem(`cx_feed_position:${userIdRef.current ?? 'guest'}`, currentReel.id) } catch {}
-    }
     // Initialise the window around the new position
     for (let i = Math.max(0, idx - 1); i <= Math.min(reelsLengthRef.current - 1, idx + 2); i++) {
       setupVideoAtIdx(i)
