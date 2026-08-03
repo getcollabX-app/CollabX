@@ -22,6 +22,8 @@ export type ReelPlayerItem = {
   speed?: number | null
   original_volume?: number | null
   music_title?: string | null
+  creator_name?: string | null
+  creator_avatar?: string | null
 }
 
 interface ReelPlayerProps {
@@ -79,13 +81,18 @@ export default function ReelPlayer({
   const [currentIdx, setCurrentIdx] = useState(initialIndex)
   const [showComments, setShowComments] = useState(false)
 
-  // Scroll to initialIndex on mount
+  // Position against the actual scroll viewport. window.innerHeight can differ
+  // from a 100dvh container on iOS and leave the viewer between snap points.
   useEffect(() => {
-    if (initialIndex > 0 && containerRef.current) {
-      containerRef.current.scrollTop = initialIndex * window.innerHeight
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    const container = containerRef.current
+    if (!container) return
+    const boundedIndex = Math.max(0, Math.min(initialIndex, reels.length - 1))
+    const frame = requestAnimationFrame(() => {
+      container.scrollTo({ top: boundedIndex * container.clientHeight, behavior: 'instant' })
+      setCurrentIdx(boundedIndex)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [initialIndex, reels.length])
 
   // Fetch liked status on mount — same pattern as Feed page init
   useEffect(() => {
@@ -205,6 +212,9 @@ export default function ReelPlayer({
   }
 
   const MAX_CAP = 80
+  const currentReel = reels[currentIdx]
+  const visibleCreatorName = currentReel?.creator_name ?? creatorName
+  const visibleCreatorAvatar = currentReel?.creator_avatar ?? creatorAvatar
 
   return (
     <>
@@ -242,17 +252,17 @@ export default function ReelPlayer({
 
           {/* Center: avatar + name */}
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', pointerEvents: 'none' }}>
-            {creatorAvatar ? (
-              <img src={creatorAvatar} alt="" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid rgba(255,255,255,0.5)', flexShrink: 0 }} />
+            {visibleCreatorAvatar ? (
+              <img src={visibleCreatorAvatar} alt="" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid rgba(255,255,255,0.5)', flexShrink: 0 }} />
             ) : (
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <span style={{ color: '#fff', fontSize: '12px', fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>
-                  {creatorName?.[0]?.toUpperCase() ?? '?'}
+                  {visibleCreatorName?.[0]?.toUpperCase() ?? '?'}
                 </span>
               </div>
             )}
             <span style={{ color: '#fff', fontFamily: 'Inter, sans-serif', fontSize: '14px', fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
-              {creatorName}
+              {visibleCreatorName}
             </span>
           </div>
 
@@ -440,7 +450,7 @@ export default function ReelPlayer({
       {showComments && reels[currentIdx] && (
         <CommentSheet
           reelId={reels[currentIdx].id}
-          creatorId={creatorId}
+          creatorId={reels[currentIdx].creator_id ?? creatorId}
           onClose={() => setShowComments(false)}
           zIndex={950}
         />

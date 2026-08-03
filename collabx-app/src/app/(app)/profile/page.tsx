@@ -177,15 +177,16 @@ function DeleteModal({ deleteConfirmText, setDeleteConfirmText, deleteLoading, s
 // ─── Saved Reels Grid ──────────────────────────────────────────────────────────
 
 function SavedReelsGrid({ userId }: { userId: string }) {
-  const router = useRouter()
   const [savedReels, setSavedReels] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [playerIndex, setPlayerIndex] = useState(0)
+  const [showPlayer, setShowPlayer] = useState(false)
 
   useEffect(() => {
     setLoading(true)
     ;(supabase as any)
       .from('saved_reels')
-      .select('reel_id, reels:reel_id(id, video_url, thumbnail_url, caption)')
+      .select('reel_id, reels:reel_id(id, creator_id, video_url, thumbnail_url, caption, token_count, filter_name, text_overlays, speed, original_volume, music_title, creator:profiles!creator_id(display_name, avatar_url))')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .then(({ data }: any) => {
@@ -217,13 +218,19 @@ function SavedReelsGrid({ userId }: { userId: string }) {
     )
   }
 
+  const playableReels = savedReels.filter(reel => Boolean(reel.video_url))
+
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
+    <>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
       {savedReels.map((reel: any) => (
         <button
           key={reel.id}
           type="button"
-          onClick={() => router.push(`/reels/${reel.id}`)}
+          onClick={() => {
+            const playableIndex = playableReels.findIndex(item => item.id === reel.id)
+            if (playableIndex >= 0) { setPlayerIndex(playableIndex); setShowPlayer(true) }
+          }}
           aria-label="Play saved reel"
           style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)', border: 'none', padding: 0, cursor: 'pointer', width: '100%' }}
         >
@@ -240,7 +247,32 @@ function SavedReelsGrid({ userId }: { userId: string }) {
           )}
         </button>
       ))}
-    </div>
+      </div>
+      {showPlayer && playableReels.length > 0 && (
+        <ReelPlayer
+          reels={playableReels.map(reel => ({
+            id: reel.id,
+            creator_id: reel.creator_id,
+            video_url: reel.video_url,
+            thumbnail_url: reel.thumbnail_url ?? null,
+            caption: reel.caption ?? null,
+            token_count: reel.token_count ?? 0,
+            filter_name: reel.filter_name ?? null,
+            text_overlays: reel.text_overlays ?? null,
+            speed: reel.speed ?? null,
+            original_volume: reel.original_volume ?? null,
+            music_title: reel.music_title ?? null,
+            creator_name: reel.creator?.display_name ?? 'Creator',
+            creator_avatar: reel.creator?.avatar_url ?? null,
+          }))}
+          initialIndex={playerIndex}
+          creatorName="Creator"
+          creatorAvatar={null}
+          creatorId={playableReels[playerIndex]?.creator_id ?? ''}
+          onClose={() => setShowPlayer(false)}
+        />
+      )}
+    </>
   )
 }
 

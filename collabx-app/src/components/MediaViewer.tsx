@@ -32,13 +32,18 @@ export default function MediaViewer({ items, initialIndex, onClose }: MediaViewe
   const [currentIdx, setCurrentIdx] = useState(initialIndex)
   const prevIdxRef = useRef(initialIndex)
 
-  // Scroll to initialIndex on mount
+  // Use the real scroll viewport height so iOS dynamic viewport changes do not
+  // place the initial item between snap points.
   useEffect(() => {
-    if (initialIndex > 0 && containerRef.current) {
-      containerRef.current.scrollTop = initialIndex * window.innerHeight
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    const container = containerRef.current
+    if (!container) return
+    const boundedIndex = Math.max(0, Math.min(initialIndex, items.length - 1))
+    const frame = requestAnimationFrame(() => {
+      container.scrollTo({ top: boundedIndex * container.clientHeight, behavior: 'instant' })
+      setCurrentIdx(boundedIndex)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [initialIndex, items.length])
 
   // Reset scale of item that scrolls away
   useEffect(() => {

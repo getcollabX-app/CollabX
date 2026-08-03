@@ -24,17 +24,35 @@ declare
   r public.booking_requests;
   body jsonb;
   accepts_bookings boolean;
+  audience_enabled boolean;
+  booker_type text;
 begin
   if a is null or p_creator_id=a or p_date is null or nullif(btrim(p_time),'') is null then
     raise exception 'Invalid booking request';
   end if;
 
-  select coalesce(cl.accept_bookings, true)
-    into accepts_bookings
+  select p.user_type into booker_type
+    from public.profiles p
+   where p.id=a;
+
+  select
+    coalesce(cl.accept_bookings, true) and coalesce(cl.booking_audience, 'all') <> 'none',
+    case
+      when booker_type='studio' then coalesce(cl.agency_bookings_enabled, true)
+      when booker_type in ('creator','verified_creator') then coalesce(cl.creator_bookings_enabled, true)
+      else coalesce(cl.fan_meetup_bookings_enabled, true)
+    end
+    into accepts_bookings,audience_enabled
     from public.creator_listings cl
    where cl.profile_id=p_creator_id;
 
-  if not found or not accepts_bookings then
+  -- Profiles without a listing retain the product default: bookings enabled.
+  if not found then
+    accepts_bookings:=true;
+    audience_enabled:=true;
+  end if;
+
+  if not coalesce(accepts_bookings,false) or not coalesce(audience_enabled,false) then
     raise exception 'This creator is not accepting bookings';
   end if;
 
