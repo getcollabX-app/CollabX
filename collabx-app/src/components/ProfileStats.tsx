@@ -14,7 +14,7 @@ export default function ProfileStats({
       {stats.map(s => (
         <div key={s.label} style={{ textAlign: 'center' }}>
           <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>{s.value}</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{s.label}</div>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>{s.label}</div>
         </div>
       ))}
     </div>

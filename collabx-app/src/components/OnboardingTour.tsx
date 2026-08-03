@@ -122,7 +122,7 @@ function Spotlight({ cfg }: { cfg: SpotConfig }) {
     padding: '13px 18px',
     color: '#ffffff',
     fontSize: '14px',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
     fontWeight: 500,
     lineHeight: 1.65,
     maxWidth: '270px',
@@ -220,7 +220,7 @@ function TourNav({ active }: { active: 'discover' | 'likes' | 'feed' | 'chat' | 
         return (
           <div key={item.key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
             {item.icon(c)}
-            <span style={{ fontSize: '10px', color: c, fontFamily: 'Nunito Sans, sans-serif', fontWeight: on ? 500 : 400 }}>{item.label}</span>
+            <span style={{ fontSize: '10px', color: c, fontFamily: 'Inter, sans-serif', fontWeight: on ? 500 : 400 }}>{item.label}</span>
           </div>
         )
       })}
@@ -237,7 +237,7 @@ function IntroPage() {
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '32px', color: '#fff', margin: '0 0 16px', lineHeight: 1.25 }}>
         Let us show<br />you around
       </p>
-      <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.7, maxWidth: '220px', margin: 0 }}>
+      <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.4)', fontFamily: 'Inter, sans-serif', lineHeight: 1.7, maxWidth: '220px', margin: 0 }}>
         A quick look at how CollabX works — takes under a minute.
       </p>
     </div>
@@ -285,11 +285,11 @@ function DiscoverPage() {
           </div>
           {/* PASS overlay */}
           <div style={{ position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px', background: 'linear-gradient(225deg, rgba(239,68,68,0.28), transparent 60%)', display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', padding: '24px', animation: 'cxPass 5.5s ease-in-out infinite' }}>
-            <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 14px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>PASS</div>
+            <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 14px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Inter, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>PASS</div>
           </div>
           {/* JOIN overlay */}
           <div style={{ position: 'absolute', inset: 0, zIndex: 3, borderRadius: '20px', background: 'linear-gradient(135deg, rgba(34,197,94,0.28), transparent 60%)', display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', padding: '24px', animation: 'cxJoin 5.5s ease-in-out infinite' }}>
-            <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 14px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>JOIN</div>
+            <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 14px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Inter, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>JOIN</div>
           </div>
           {/* Bottom info */}
           <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 4, padding: '0 16px 14px' }}>
@@ -302,7 +302,7 @@ function DiscoverPage() {
               </div>
             </div>
             <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 2px' }}>Collaber 👋</h2>
-            <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Nunito Sans, sans-serif' }}>Los Angeles, CA</span>
+            <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Inter, sans-serif' }}>Los Angeles, CA</span>
           </div>
         </div>
       </div>
@@ -318,12 +318,12 @@ function LikesPage() {
     <div style={{ position: 'absolute', inset: 0, background: 'var(--bg)', overflow: 'hidden' }}>
       <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: 'var(--text)' }}>Likes You</span>
-        <span style={{ background: '#9B5CF6', color: '#fff', borderRadius: '99px', padding: '2px 8px', fontSize: '11px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif' }}>12</span>
+        <span style={{ background: '#9B5CF6', color: '#fff', borderRadius: '99px', padding: '2px 8px', fontSize: '11px', fontWeight: 600, fontFamily: 'Inter, sans-serif' }}>12</span>
       </div>
       <div style={{ position: 'absolute', top: '56px', bottom: '60px', left: 0, right: 0, overflowY: 'auto' }}>
         {/* Gold cards */}
         <div style={{ padding: '0 12px 8px' }}>
-          <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', margin: '0 0 8px' }}>★ Gifted you</p>
+          <p style={{ fontSize: '11px', color: '#f59e0b', fontFamily: 'Inter, sans-serif', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', margin: '0 0 8px' }}>★ Gifted you</p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             {GOLD_CARDS.map((name, i) => (
               <div key={i} style={{ position: 'relative', borderRadius: '14px', overflow: 'hidden', aspectRatio: '3/4', background: '#16101e', border: '2px solid #f59e0b', boxShadow: '0 0 14px rgba(245,158,11,0.28)' }}>
@@ -333,7 +333,7 @@ function LikesPage() {
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M20 12v10H4V12M22 7H2v5h20V7zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
                 </div>
                 <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 100%)', padding: '28px 10px 10px', zIndex: 2 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>{name}</div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#fff', fontFamily: 'Inter, sans-serif' }}>{name}</div>
                 </div>
               </div>
             ))}
@@ -352,7 +352,7 @@ function LikesPage() {
                   <div key={si} style={{ position: 'absolute', left: `${18 + (si * 22 + i * 13) % 63}%`, top: `${12 + (si * 18 + i * 11) % 63}%`, color: '#C084FC', fontSize: `${9 + (si + i) % 7}px`, animation: `cxSparkle ${1.1 + (si * 0.25 + i * 0.1)}s ease-in-out infinite`, animationDelay: `${(si * 0.3 + i * 0.15) % 1.2}s` }}>{s}</div>
                 ))}
                 <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 100%)', padding: '24px 10px 10px', zIndex: 2 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.28)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '3px' }}>•••••</div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.28)', fontFamily: 'Inter, sans-serif', letterSpacing: '3px' }}>•••••</div>
                 </div>
               </div>
             ))}
@@ -364,8 +364,8 @@ function LikesPage() {
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="#9B5CF6"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </div>
               <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>See who likes you</p>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>8 people liked your profile</p>
-              <div style={{ padding: '13px', borderRadius: '12px', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center' }}>Unlock for $4.99</div>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>8 people liked your profile</p>
+              <div style={{ padding: '13px', borderRadius: '12px', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', textAlign: 'center' }}>Unlock for $4.99</div>
             </div>
           </div>
         </div>
@@ -376,8 +376,8 @@ function LikesPage() {
 }
 
 // ─── Step 3: Feed + Booking popup ─────────────────────────────────────────────
-const LBL: React.CSSProperties = { fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }
-const FIELD: React.CSSProperties = { width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' }
+const LBL: React.CSSProperties = { fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }
+const FIELD: React.CSSProperties = { width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', fontSize: '14px', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box' }
 
 function FeedPage({ subStep }: { subStep: number }) {
   const showPopup = subStep >= 1
@@ -406,7 +406,7 @@ function FeedPage({ subStep }: { subStep: number }) {
         background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(10px)',
         border: '1px solid rgba(255,255,255,0.32)', borderRadius: '8px',
         padding: '7px 12px', color: '#fff', fontSize: '11px', fontWeight: 700,
-        fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.8px',
+        fontFamily: 'Inter, sans-serif', letterSpacing: '0.8px',
         display: 'flex', alignItems: 'center', gap: '6px', textTransform: 'uppercase',
       }}>
         <img src={FOX} width="14" height="14" style={{ borderRadius: '3px', objectFit: 'cover', flexShrink: 0 }} alt="" />
@@ -419,9 +419,9 @@ function FeedPage({ subStep }: { subStep: number }) {
           <div style={{ width: '36px', height: '36px', borderRadius: '50%', overflow: 'hidden', border: '2px solid rgba(255,255,255,0.55)', flexShrink: 0 }}>
             <img src={FOX} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
-          <span style={{ color: '#fff', fontSize: '14px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>Collaber 👋</span>
+          <span style={{ color: '#fff', fontSize: '14px', fontWeight: 500, fontFamily: 'Inter, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>Collaber 👋</span>
         </div>
-        <p style={{ color: 'rgba(255,255,255,0.82)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', margin: 0, lineHeight: 1.45, textShadow: '0 1px 3px rgba(0,0,0,0.65)' }}>
+        <p style={{ color: 'rgba(255,255,255,0.82)', fontSize: '13px', fontFamily: 'Inter, sans-serif', margin: 0, lineHeight: 1.45, textShadow: '0 1px 3px rgba(0,0,0,0.65)' }}>
           Let&apos;s create something amazing ✨
         </p>
       </div>
@@ -444,7 +444,7 @@ function FeedPage({ subStep }: { subStep: number }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px' }}>
               <div>
                 <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '19px', color: 'var(--text)', margin: 0 }}>Book a Collab</p>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '3px 0 0' }}>with Collaber 👋</p>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '3px 0 0' }}>with Collaber 👋</p>
               </div>
               <span style={{ color: 'var(--text-muted)', fontSize: '24px', lineHeight: 1 }}>×</span>
             </div>
@@ -470,7 +470,7 @@ function FeedPage({ subStep }: { subStep: number }) {
               <span style={LBL}>Collab idea</span>
               <div style={{ ...FIELD, border: `1px solid ${filledAll ? '#9B6FE8' : 'var(--border)'}`, color: filledAll ? 'var(--text)' : 'var(--text-muted)', minHeight: '72px', display: 'flex', alignItems: 'flex-start' }}>{filledAll ? BOOKING.idea : 'Describe your idea…'}</div>
             </div>
-            <div style={{ width: '100%', padding: '15px', borderRadius: '12px', background: filledAll ? '#9B6FE8' : 'var(--border)', color: filledAll ? '#fff' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, fontSize: '15px', textAlign: 'center', animation: filledAll ? 'cxPulseSend 1.4s ease-in-out infinite' : 'none' }}>
+            <div style={{ width: '100%', padding: '15px', borderRadius: '12px', background: filledAll ? '#9B6FE8' : 'var(--border)', color: filledAll ? '#fff' : 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontWeight: 600, fontSize: '15px', textAlign: 'center', animation: filledAll ? 'cxPulseSend 1.4s ease-in-out infinite' : 'none' }}>
               Send
             </div>
           </div>
@@ -496,10 +496,10 @@ function MessagesPage({ subStep }: { subStep: number }) {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
-                  <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', fontWeight: i === 0 ? 700 : 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '190px' }}>{c.name}</span>
-                  <span style={{ fontSize: '11px', color: i === 0 ? '#9B6FE8' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0 }}>{c.time}</span>
+                  <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '14px', fontWeight: i === 0 ? 700 : 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '190px' }}>{c.name}</span>
+                  <span style={{ fontSize: '11px', color: i === 0 ? '#9B6FE8' : 'var(--text-muted)', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>{c.time}</span>
                 </div>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{c.last}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{c.last}</span>
               </div>
               {c.unread && <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#9B6FE8', flexShrink: 0 }} />}
             </div>
@@ -517,7 +517,7 @@ function MessagesPage({ subStep }: { subStep: number }) {
         <div style={{ width: '40px', height: '40px', borderRadius: '50%', overflow: 'hidden', border: '2px solid var(--border)', flexShrink: 0 }}>
           <img src={FOX} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
-        <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, fontSize: '15px', color: 'var(--text)' }}>Collaber 👋</span>
+        <span style={{ fontFamily: 'Inter, sans-serif', fontWeight: 600, fontSize: '15px', color: 'var(--text)' }}>Collaber 👋</span>
       </div>
       <div style={{ position: 'absolute', top: '70px', bottom: '60px', left: 0, right: 0, padding: '16px', overflow: 'hidden' }}>
         {/* Booking card bubble — styled like the actual BookingCard in chat */}
@@ -526,23 +526,23 @@ function MessagesPage({ subStep }: { subStep: number }) {
             <div style={{ background: 'linear-gradient(135deg, #4f2789 0%, #1e0b3a 100%)', padding: '12px 14px 10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <img src={FOX} width="18" height="18" style={{ borderRadius: '4px', objectFit: 'cover' }} alt="" />
-                <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '11px', fontWeight: 700, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>Collab Request</span>
+                <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '11px', fontWeight: 700, fontFamily: 'Inter, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>Collab Request</span>
               </div>
-              <p style={{ color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', margin: '6px 0 0' }}>Collaber 👋</p>
+              <p style={{ color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', margin: '6px 0 0' }}>Collaber 👋</p>
             </div>
             <div style={{ padding: '10px 14px 12px' }}>
               <div style={{ display: 'flex', gap: '12px', marginBottom: '8px' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>{BOOKING.date}</span>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{BOOKING.fromTime} – {BOOKING.toTime}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>{BOOKING.date}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>{BOOKING.fromTime} – {BOOKING.toTime}</span>
               </div>
-              <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: '99px', background: 'rgba(155,111,232,0.15)', border: '1px solid rgba(155,111,232,0.3)', fontSize: '11px', color: '#9B6FE8', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '8px' }}>{BOOKING.location}</span>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 8px' }}>{BOOKING.idea}</p>
+              <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: '99px', background: 'rgba(155,111,232,0.15)', border: '1px solid rgba(155,111,232,0.3)', fontSize: '11px', color: '#9B6FE8', fontFamily: 'Inter, sans-serif', marginBottom: '8px' }}>{BOOKING.location}</span>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 8px' }}>{BOOKING.idea}</p>
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Tap for details ›</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Tap for details ›</span>
               </div>
             </div>
           </div>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '4px', display: 'block' }}>Just now</span>
+          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '4px', display: 'block' }}>Just now</span>
         </div>
       </div>
 
@@ -553,8 +553,8 @@ function MessagesPage({ subStep }: { subStep: number }) {
             <img src={FOX} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
           <div>
-            <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 700, color: 'var(--text)', display: 'block' }}>Another Collab??</span>
-            <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)' }}>accepted your collab 🎉</span>
+            <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 700, color: 'var(--text)', display: 'block' }}>Another Collab??</span>
+            <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: 'var(--text-muted)' }}>accepted your collab 🎉</span>
           </div>
         </div>
       )}
@@ -745,7 +745,7 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
       {/* Discover step: floating callout over the animated card */}
       {isDiscoverStep && (
         <div style={{ position: 'absolute', top: '46%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 18, textAlign: 'center', pointerEvents: 'none', animation: 'cxCallout 0.4s ease-out' }}>
-          <div style={{ background: '#0d0010', border: '2px solid rgba(255,255,255,0.88)', borderRadius: '12px', padding: '13px 20px', color: '#ffffff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, lineHeight: 1.65, maxWidth: '270px', whiteSpace: 'pre-line', boxShadow: '0 8px 36px rgba(0,0,0,0.7)' }}>
+          <div style={{ background: '#0d0010', border: '2px solid rgba(255,255,255,0.88)', borderRadius: '12px', padding: '13px 20px', color: '#ffffff', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: 500, lineHeight: 1.65, maxWidth: '270px', whiteSpace: 'pre-line', boxShadow: '0 8px 36px rgba(0,0,0,0.7)' }}>
             {'Tilt the card left ⬅️ to PASS\nTilt right ➡️ to JOIN\nJust go with your gut — lightning fast.'}
           </div>
         </div>
@@ -754,7 +754,7 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
       {/* Extra instruction pill (e.g. popup just appeared) */}
       {extraInstruction && !spotlight && (
         <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 148px)', left: '20px', right: '20px', zIndex: 18, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <div style={{ background: '#0d0010', border: '2px solid rgba(255,255,255,0.88)', borderRadius: '12px', padding: '13px 18px', color: '#ffffff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, lineHeight: 1.65, textAlign: 'center', maxWidth: '280px', animation: 'cxCallout 0.3s ease-out', boxShadow: '0 8px 36px rgba(0,0,0,0.7)' }}>
+          <div style={{ background: '#0d0010', border: '2px solid rgba(255,255,255,0.88)', borderRadius: '12px', padding: '13px 18px', color: '#ffffff', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: 500, lineHeight: 1.65, textAlign: 'center', maxWidth: '280px', animation: 'cxCallout 0.3s ease-out', boxShadow: '0 8px 36px rgba(0,0,0,0.7)' }}>
             {extraInstruction}
           </div>
         </div>
@@ -767,7 +767,7 @@ export default function OnboardingTour({ onDone }: { onDone: () => void }) {
 
       {/* Step counter */}
       {step > 0 && step < TOTAL && (
-        <div style={{ position: 'absolute', top: '20px', left: '16px', zIndex: 40, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '99px', padding: '4px 12px', color: 'rgba(255,255,255,0.6)', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', top: '20px', left: '16px', zIndex: 40, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '99px', padding: '4px 12px', color: 'rgba(255,255,255,0.6)', fontSize: '11px', fontFamily: 'Inter, sans-serif', fontWeight: 500, pointerEvents: 'none' }}>
           {step} / {TOTAL - 1}
         </div>
       )}

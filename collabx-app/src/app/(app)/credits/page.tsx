@@ -132,19 +132,19 @@ export default function CreditsPage() {
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
             <svg width="20" height="20" viewBox="0 0 20 20">
               <circle cx="10" cy="10" r="10" fill="#F59E0B"/>
-              <text x="10" y="14" textAnchor="middle" fontSize="10" fill="#fff" fontFamily="Nunito Sans, sans-serif" fontWeight="700">$</text>
+              <text x="10" y="14" textAnchor="middle" fontSize="10" fill="#fff" fontFamily="Inter, sans-serif" fontWeight="700">$</text>
             </svg>
             <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '56px', color: 'var(--teal)', lineHeight: 1 }}>
               {tokenBalance}
             </div>
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '6px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginTop: '6px' }}>
             current balance
           </div>
         </div>
 
         {/* Token packages */}
-        <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
+        <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '10px' }}>
           Buy tokens
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -167,11 +167,11 @@ export default function CreditsPage() {
                 }}
               >
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '15px', color: 'var(--text)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '15px', color: 'var(--text)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {isBuying && <div style={{ width: '13px', height: '13px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'spin 0.75s linear infinite', flexShrink: 0 }} />}
                     {pkg.label ?? `${pkg.token_amount} Tokens`}
                   </div>
-                  <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
                     {pkg.token_amount} tokens
                   </div>
                 </div>
@@ -186,11 +186,11 @@ export default function CreditsPage() {
         {/* Custom amount */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0 14px' }}>
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
-          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>or</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>or</span>
           <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
+          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
             Custom amount
           </label>
           <input
@@ -199,10 +199,10 @@ export default function CreditsPage() {
             value={customAmt}
             onChange={e => setCustomAmt(e.target.value)}
             placeholder="Enter token amount"
-            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
+            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
           />
           {customPriceDisplay && (
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '6px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '6px' }}>
               {customPriceDisplay}
             </div>
           )}
@@ -211,7 +211,7 @@ export default function CreditsPage() {
             disabled={buyingCustom || !customValid}
             style={{
               width: '100%', marginTop: '10px', padding: '13px', borderRadius: '12px', border: 'none',
-              background: '#9B5CF6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
+              background: '#9B5CF6', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500,
               fontSize: '14px', cursor: buyingCustom || !customValid ? 'not-allowed' : 'pointer',
               opacity: buyingCustom || !customValid ? 0.5 : 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
@@ -222,14 +222,14 @@ export default function CreditsPage() {
           </button>
         </div>
 
-        <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', marginTop: '20px', lineHeight: 1.55 }}>
+        <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textAlign: 'center', marginTop: '20px', lineHeight: 1.55 }}>
           Tokens are used to tip creators on the Feed. They do not expire.
         </p>
 
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,30,30,0.92)', color: '#fff', padding: '10px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>
+        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,30,30,0.92)', color: '#fff', padding: '10px 20px', borderRadius: '20px', fontSize: '13px', fontFamily: 'Inter, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>
           {toast}
         </div>
       )}

@@ -129,20 +129,20 @@ export default function CreatorDashboardPage() {
           ].map(({ label, value }) => (
             <div key={label} style={{ background: 'var(--card)', borderRadius: '16px', padding: '20px', border: '1px solid var(--border)' }}>
               <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: 'var(--teal)', marginBottom: '4px' }}>{value}</div>
-              <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>{label}</div>
+              <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>{label}</div>
             </div>
           ))}
         </div>
 
         {/* Booking status pills */}
         <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '16px', border: '1px solid var(--border)', marginBottom: '16px' }}>
-          <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 12px' }}>Booking Status</p>
+          <p style={{ fontFamily: 'Inter, sans-serif', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 12px' }}>Booking Status</p>
           <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
             {(['pending', 'confirmed', 'completed', 'cancelled'] as const).map(s => (
               <div key={s} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '20px', background: 'var(--bg)', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: STATUS_DOT[s] }} />
-                <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--text)' }}>{statusCounts[s]}</span>
-                <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)', textTransform: 'capitalize' }}>{s}</span>
+                <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', color: 'var(--text)' }}>{statusCounts[s]}</span>
+                <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: 'var(--text-muted)', textTransform: 'capitalize' }}>{s}</span>
               </div>
             ))}
           </div>
@@ -150,24 +150,24 @@ export default function CreatorDashboardPage() {
 
         {/* Boost */}
         <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '16px', border: '1px solid var(--border)', marginBottom: '16px' }}>
-          <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 12px' }}>Boost</p>
+          <p style={{ fontFamily: 'Inter, sans-serif', fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 12px' }}>Boost</p>
           {boostActive ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '18px' }}>🚀</span>
               <div>
-                <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: '#22c55e', fontWeight: 500 }}>Boosted</div>
-                {boostTimeLeft && <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)' }}>Expires in {boostTimeLeft}</div>}
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '14px', color: '#22c55e', fontWeight: 500 }}>Boosted</div>
+                {boostTimeLeft && <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: 'var(--text-muted)' }}>Expires in {boostTimeLeft}</div>}
               </div>
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', color: 'var(--text-muted)' }}>Not Boosted</div>
-                <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>Appear at the top of Discover</div>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '14px', color: 'var(--text-muted)' }}>Not Boosted</div>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>Appear at the top of Discover</div>
               </div>
               <button
                 onClick={() => setEntitlementMode('boosts')}
-                style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
+                style={{ padding: '9px 16px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
               >
                 Activate Boost
               </button>
@@ -182,11 +182,11 @@ export default function CreatorDashboardPage() {
         {/* Recent Bookings */}
         <div style={{ background: 'var(--card)', borderRadius: '16px', border: '1px solid var(--border)', marginBottom: '16px', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-            <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: 0 }}>Recent Bookings</p>
-            <button onClick={() => router.push('/bookings')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif' }}>View All →</button>
+            <p style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: 0 }}>Recent Bookings</p>
+            <button onClick={() => router.push('/bookings')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--teal)', fontFamily: 'Inter, sans-serif' }}>View All →</button>
           </div>
           {recentBookings.length === 0 ? (
-            <p style={{ padding: '20px', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', margin: 0 }}>No bookings yet</p>
+            <p style={{ padding: '20px', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textAlign: 'center', margin: 0 }}>No bookings yet</p>
           ) : recentBookings.map(b => (
             <div key={b.id} onClick={() => router.push('/bookings')} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
               <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--bg)', border: '1px solid var(--border)', overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -195,14 +195,14 @@ export default function CreatorDashboardPage() {
                   : <span style={{ fontFamily: 'Georgia, serif', fontSize: '14px', color: 'var(--text-muted)' }}>{b.booker?.display_name?.[0] ?? '?'}</span>}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--text)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', color: 'var(--text)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {b.booker?.display_name ?? 'Fan'}
                 </div>
-                {b.shoot_date && <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', color: 'var(--text-muted)' }}>{new Date(b.shoot_date).toLocaleDateString()}</div>}
+                {b.shoot_date && <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '11px', color: 'var(--text-muted)' }}>{new Date(b.shoot_date).toLocaleDateString()}</div>}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                {b.amount_cents && <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--text)', fontWeight: 500 }}>${(b.amount_cents / 100).toFixed(0)}</span>}
-                <span style={{ padding: '3px 8px', borderRadius: '20px', fontSize: '10px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', background: `${STATUS_DOT[b.status] ?? 'rgba(255,255,255,0.1)'}22`, color: STATUS_DOT[b.status] ?? 'var(--text-muted)' }}>
+                {b.amount_cents && <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', color: 'var(--text)', fontWeight: 500 }}>${(b.amount_cents / 100).toFixed(0)}</span>}
+                <span style={{ padding: '3px 8px', borderRadius: '20px', fontSize: '10px', fontWeight: 500, fontFamily: 'Inter, sans-serif', background: `${STATUS_DOT[b.status] ?? 'rgba(255,255,255,0.1)'}22`, color: STATUS_DOT[b.status] ?? 'var(--text-muted)' }}>
                   {b.status}
                 </span>
               </div>
@@ -213,23 +213,23 @@ export default function CreatorDashboardPage() {
         {/* Recent Transactions */}
         <div style={{ background: 'var(--card)', borderRadius: '16px', border: '1px solid var(--border)', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-            <p style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: 0 }}>Recent Transactions</p>
-            <button onClick={() => router.push('/me/earnings')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif' }}>View All →</button>
+            <p style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', margin: 0 }}>Recent Transactions</p>
+            <button onClick={() => router.push('/me/earnings')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '12px', color: 'var(--teal)', fontFamily: 'Inter, sans-serif' }}>View All →</button>
           </div>
           {recentTxns.length === 0 ? (
-            <p style={{ padding: '20px', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'center', margin: 0 }}>No transactions yet</p>
+            <p style={{ padding: '20px', fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textAlign: 'center', margin: 0 }}>No transactions yet</p>
           ) : recentTxns.map((t: any) => (
             <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ fontSize: '18px' }}>{t.type === 'gift' ? '🎁' : t.type === 'purchase' ? '💰' : '✨'}</span>
                 <div>
-                  <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--text)' }}>{txnTypeLabel[t.type] ?? t.type}</div>
-                  <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', color: 'var(--text-muted)' }}>{timeAgo(t.created_at)}</div>
+                  <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', color: 'var(--text)' }}>{txnTypeLabel[t.type] ?? t.type}</div>
+                  <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '11px', color: 'var(--text-muted)' }}>{timeAgo(t.created_at)}</div>
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', color: 'var(--teal)', fontWeight: 500 }}>+{t.amount} tokens</div>
-                <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', color: 'var(--text-muted)' }}>${(t.amount / 100).toFixed(2)}</div>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', color: 'var(--teal)', fontWeight: 500 }}>+{t.amount} tokens</div>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '11px', color: 'var(--text-muted)' }}>${(t.amount / 100).toFixed(2)}</div>
               </div>
             </div>
           ))}

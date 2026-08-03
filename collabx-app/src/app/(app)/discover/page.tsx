@@ -76,7 +76,7 @@ function Toast({ message }: { message: string }) {
       position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)',
       background: 'var(--teal)', color: '#fff',
       padding: '10px 20px', borderRadius: '24px',
-      fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500,
+      fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 500,
       zIndex: 300, animation: 'fadeUp 0.3s ease',
       pointerEvents: 'none', whiteSpace: 'nowrap',
     }}>
@@ -1152,7 +1152,7 @@ export default function DiscoverPage() {
                     {c.profiles.cx_verified && <VerifiedBadge />}
                   </div>
                   {c.profiles.city && (
-                    <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Nunito Sans, sans-serif', display: 'block', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Inter, sans-serif', display: 'block', marginBottom: '4px' }}>
                       {c.profiles.city}
                     </span>
                   )}
@@ -1162,7 +1162,7 @@ export default function DiscoverPage() {
                       onClick={e => { e.stopPropagation(); setBioExpanded(v => !v) }}
                       style={{
                         fontSize: '12px', color: 'rgba(255,255,255,0.6)',
-                        fontFamily: 'Nunito Sans, sans-serif',
+                        fontFamily: 'Inter, sans-serif',
                         margin: '0 0 6px', lineHeight: 1.5,
                         display: '-webkit-box',
                         WebkitLineClamp: bioExpanded ? undefined : 2,
@@ -1179,7 +1179,7 @@ export default function DiscoverPage() {
                   {(c.categories ?? []).length > 0 && (
                     <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                       {(c.categories ?? []).slice(0, 3).map((cat: string) => (
-                        <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>
+                        <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'rgba(255,255,255,0.15)', color: '#fff', fontFamily: 'Inter, sans-serif' }}>
                           {cat}
                         </span>
                       ))}
@@ -1198,7 +1198,7 @@ export default function DiscoverPage() {
                   display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', padding: '24px',
                 }}
               >
-                <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 12px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>
+                <div style={{ border: '2px solid #22c55e', borderRadius: '8px', padding: '5px 12px', color: '#22c55e', fontSize: '18px', fontWeight: 400, fontFamily: 'Inter, sans-serif', letterSpacing: '2px', transform: 'rotate(-12deg)' }}>
                   JOIN
                 </div>
               </div>
@@ -1213,7 +1213,7 @@ export default function DiscoverPage() {
                   display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', padding: '24px',
                 }}
               >
-                <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 12px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>
+                <div style={{ border: '2px solid #ef4444', borderRadius: '8px', padding: '5px 12px', color: '#ef4444', fontSize: '18px', fontWeight: 400, fontFamily: 'Inter, sans-serif', letterSpacing: '2px', transform: 'rotate(12deg)' }}>
                   PASS
                 </div>
               </div>
@@ -1230,7 +1230,7 @@ export default function DiscoverPage() {
               >
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
                   <svg width="25" height="25" viewBox="0 0 24 24" fill="#EAB308"><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9L12 2.8Z"/></svg>
-                  <div style={{ border: '2px solid #F59E0B', borderRadius: '8px', padding: '4px 12px', color: '#F59E0B', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '2px' }}>
+                  <div style={{ border: '2px solid #F59E0B', borderRadius: '8px', padding: '4px 12px', color: '#F59E0B', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', letterSpacing: '2px' }}>
                     SUPERLIKE
                   </div>
                 </div>
@@ -1250,8 +1250,8 @@ export default function DiscoverPage() {
     <div style={{ background: 'var(--bg)', minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={reloadDiscover} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Retry</button>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Inter, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={reloadDiscover} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>Retry</button>
     </div>
   )
   }
@@ -1329,11 +1329,11 @@ export default function DiscoverPage() {
           borderRadius: '0 8px 8px 0',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
         }}>
-          <span style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <span style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>
             Your profile isn&apos;t live yet.{' '}
             <button onClick={() => router.push('/creator/setup')} style={{
               background: 'none', border: 'none', color: 'var(--teal)', cursor: 'pointer',
-              fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', padding: 0, fontWeight: 500,
+              fontSize: '12px', fontFamily: 'Inter, sans-serif', padding: 0, fontWeight: 500,
             }}>
               Complete your setup to appear in Discover →
             </button>
@@ -1351,7 +1351,7 @@ export default function DiscoverPage() {
           <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '24px', color: 'var(--text)', margin: '0 0 8px' }}>
             No creators found
           </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', maxWidth: '220px', margin: 0 }}>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', maxWidth: '220px', margin: 0 }}>
             Check back soon — creators are joining every day.
           </p>
         </div>
@@ -1362,7 +1362,7 @@ export default function DiscoverPage() {
           <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '26px', color: 'var(--text)', margin: '0 0 8px' }}>
             You&apos;ve seen everyone
           </h2>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', maxWidth: '240px', margin: '0 0 20px' }}>
+          <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', maxWidth: '240px', margin: '0 0 20px' }}>
             Check back soon for new creators joining CollabX.
           </p>
           <button
@@ -1372,7 +1372,7 @@ export default function DiscoverPage() {
               swipingRef.current = false
               reloadDiscover()
             }}
-            style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
+            style={{ padding: '12px 28px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
           >
             Start over
           </button>
@@ -1411,7 +1411,7 @@ export default function DiscoverPage() {
                     {current.profiles.display_name ?? 'Creator'}
                   </h2>
                   {current.profiles.city && (
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                       {current.profiles.city}
                     </span>
                   )}
@@ -1419,16 +1419,16 @@ export default function DiscoverPage() {
 
                 {(current.profiles.base_rate || (current.profiles.rates && current.profiles.rates.length > 0)) && (
                   <div style={{ marginBottom: '16px' }}>
-                    <div style={{ fontSize: '8px', letterSpacing: '0.12em', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, textTransform: 'uppercase', marginBottom: '8px' }}>
+                    <div style={{ fontSize: '8px', letterSpacing: '0.12em', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontWeight: 500, textTransform: 'uppercase', marginBottom: '8px' }}>
                       Rates
                     </div>
                     {current.profiles.base_rate && (
-                      <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '4px' }}>
+                      <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', marginBottom: '4px' }}>
                         ${current.profiles.base_rate.toLocaleString()} / session
                       </div>
                     )}
                     {current.profiles.rates?.map((rate, i) => (
-                      <div key={i} style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                      <div key={i} style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                         {rate.label ?? rate.unit}: ${rate.amount.toLocaleString()}
                       </div>
                     ))}
@@ -1437,18 +1437,18 @@ export default function DiscoverPage() {
 
                 <div style={{ marginBottom: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Roster</span>
-                    <span style={{ fontSize: '13px', color: 'var(--teal)', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>Roster</span>
+                    <span style={{ fontSize: '13px', color: 'var(--teal)', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}>
                       {current.roster_price != null ? `$${current.roster_price}/mo` : 'Free'}
                     </span>
                   </div>
                   {current.roster_perks && (
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 10px' }}>
+                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 10px' }}>
                       {current.roster_perks}
                     </p>
                   )}
                   {rosterIds.has(current.profiles.id) ? (
-                    <div style={{ padding: '10px', borderRadius: '10px', background: 'rgba(13,148,136,0.08)', border: '1px solid rgba(13,148,136,0.2)', textAlign: 'center', fontSize: '13px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
+                    <div style={{ padding: '10px', borderRadius: '10px', background: 'rgba(13,148,136,0.08)', border: '1px solid rgba(13,148,136,0.2)', textAlign: 'center', fontSize: '13px', color: 'var(--teal)', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
                       ✓ On your roster
                     </div>
                   ) : (
@@ -1461,13 +1461,13 @@ export default function DiscoverPage() {
                         style={{
                           width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
                           background: 'var(--teal)', color: '#fff',
-                          fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
+                          fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer',
                           marginBottom: '6px',
                         }}
                       >
                         Add to Roster
                       </button>
-                      <p style={{ textAlign: 'center', fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+                      <p style={{ textAlign: 'center', fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
                         3-day free trial · cancel anytime
                       </p>
                     </>
@@ -1478,7 +1478,7 @@ export default function DiscoverPage() {
                   <button onClick={handleMessage} style={{
                     width: '100%', padding: '14px', borderRadius: '12px',
                     border: '1px solid var(--border)', background: 'var(--card)',
-                    color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif',
+                    color: 'var(--text)', fontFamily: 'Inter, sans-serif',
                     fontSize: '13px', cursor: 'pointer',
                   }}>
                     Message
@@ -1488,7 +1488,7 @@ export default function DiscoverPage() {
                       position: 'absolute', bottom: 'calc(100% + 6px)', left: 0,
                       background: 'var(--text)', color: 'var(--bg)',
                       padding: '6px 12px', borderRadius: '8px',
-                      fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap',
+                      fontSize: '12px', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap',
                       pointerEvents: 'none',
                     }}>
                       Add to Roster to message
@@ -1528,7 +1528,7 @@ export default function DiscoverPage() {
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                 <button
                   onClick={() => { setFilterGender(''); setFilterAgeMin(18); setFilterAgeMax(60); setFilterDistanceMiles(50) }}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', padding: 0 }}
                 >Reset</button>
                 <button
                   onClick={() => setShowFilter(false)}
@@ -1538,7 +1538,7 @@ export default function DiscoverPage() {
             </div>
 
             <div style={{ marginBottom: '20px' }}>
-              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif' }}>Gender</div>
+              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Inter, sans-serif' }}>Gender</div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {([{ label: 'All', val: '' }, { label: 'Male', val: 'male' }, { label: 'Female', val: 'female' }, { label: 'Non-binary', val: 'non_binary' }] as const).map(({ label, val }) => (
                   <button key={val} onClick={() => setFilterGender(val)} style={{
@@ -1546,31 +1546,31 @@ export default function DiscoverPage() {
                     border: `1px solid ${filterGender === val ? 'var(--teal)' : 'var(--border)'}`,
                     background: filterGender === val ? 'rgba(13,148,136,0.1)' : 'transparent',
                     color: 'var(--text)', fontSize: '13px', cursor: 'pointer',
-                    fontFamily: 'Nunito Sans, sans-serif',
+                    fontFamily: 'Inter, sans-serif',
                   }}>{label}</button>
                 ))}
               </div>
             </div>
 
             <div style={{ marginBottom: '20px' }}>
-              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif' }}>Age Range</div>
+              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Inter, sans-serif' }}>Age Range</div>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                 <input
                   type="number" value={filterAgeMin} min={18} max={filterAgeMax}
                   onChange={e => setFilterAgeMin(parseInt(e.target.value) || 18)}
-                  style={{ width: '80px', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', textAlign: 'center' } as React.CSSProperties}
+                  style={{ width: '80px', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', color: 'var(--text)', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box', textAlign: 'center' } as React.CSSProperties}
                 />
-                <span style={{ color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>—</span>
+                <span style={{ color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>—</span>
                 <input
                   type="number" value={filterAgeMax} min={filterAgeMin} max={120}
                   onChange={e => setFilterAgeMax(parseInt(e.target.value) || 60)}
-                  style={{ width: '80px', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', textAlign: 'center' } as React.CSSProperties}
+                  style={{ width: '80px', padding: '10px 12px', borderRadius: '10px', background: 'var(--card)', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', color: 'var(--text)', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box', textAlign: 'center' } as React.CSSProperties}
                 />
               </div>
             </div>
 
             <div style={{ marginBottom: '28px' }}>
-              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif' }}>Distance</div>
+              <div style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Inter, sans-serif' }}>Distance</div>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {([{ label: '25 mi', val: 25 }, { label: '50 mi', val: 50 }, { label: '100 mi', val: 100 }, { label: '250 mi', val: 250 }, { label: 'Anywhere', val: 500 }] as const).map(({ label, val }) => (
                   <button key={val} onClick={() => setFilterDistanceMiles(val)} style={{
@@ -1578,20 +1578,20 @@ export default function DiscoverPage() {
                     border: `1px solid ${filterDistanceMiles === val ? 'var(--teal)' : 'var(--border)'}`,
                     background: filterDistanceMiles === val ? 'rgba(13,148,136,0.1)' : 'transparent',
                     color: 'var(--text)', fontSize: '13px', cursor: 'pointer',
-                    fontFamily: 'Nunito Sans, sans-serif',
+                    fontFamily: 'Inter, sans-serif',
                   }}>{label}</button>
                 ))}
               </div>
             </div>
 
             <div style={{ marginBottom: '22px', padding: '14px', borderRadius: '14px', border: '1px solid var(--border)', background: 'var(--card)' }}>
-              <div style={{ fontSize: '10px', fontWeight: 600, color: '#D4A72C', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '7px' }}>Gold travel location</div>
+              <div style={{ fontSize: '10px', fontWeight: 600, color: '#D4A72C', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'Inter, sans-serif', marginBottom: '7px' }}>Gold travel location</div>
               {travelStatus?.gold_active ? (
                 <>
-                  <p style={{ margin: '0 0 10px', color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.4, fontFamily: 'Nunito Sans, sans-serif' }}>
+                  <p style={{ margin: '0 0 10px', color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.4, fontFamily: 'Inter, sans-serif' }}>
                     {travelStatus?.travel?.enabled ? `Currently discovering in ${travelStatus.travel.city}` : `Using your physical location${travelStatus?.physical_city ? ` · ${travelStatus.physical_city}` : ''}`}
                   </p>
-                  <input value={travelCity} onChange={event => setTravelCity(event.target.value)} placeholder="City, State" style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', outline: 'none', marginBottom: '9px' }} />
+                  <input value={travelCity} onChange={event => setTravelCity(event.target.value)} placeholder="City, State" style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '13px', fontFamily: 'Inter, sans-serif', outline: 'none', marginBottom: '9px' }} />
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button type="button" onClick={saveTravelLocation} disabled={travelSaving || !travelCity.trim()} style={{ flex: 1, padding: '9px', borderRadius: '9px', border: 'none', background: '#D4A72C', color: '#17110A', fontWeight: 700, fontSize: '12px', cursor: travelSaving ? 'wait' : 'pointer', opacity: travelSaving || !travelCity.trim() ? 0.55 : 1 }}>Set destination</button>
                     {travelStatus?.travel?.enabled && <button type="button" onClick={disableTravelLocation} disabled={travelSaving} style={{ padding: '9px 12px', borderRadius: '9px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '12px', cursor: travelSaving ? 'wait' : 'pointer' }}>Use physical</button>}
@@ -1599,7 +1599,7 @@ export default function DiscoverPage() {
                 </>
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                  <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.4, fontFamily: 'Nunito Sans, sans-serif' }}>Set a destination before you arrive and appear in that city.</p>
+                  <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '11px', lineHeight: 1.4, fontFamily: 'Inter, sans-serif' }}>Set a destination before you arrive and appear in that city.</p>
                   <button type="button" onClick={buyGold} style={{ flexShrink: 0, padding: '9px 12px', borderRadius: '9px', border: 'none', background: '#D4A72C', color: '#17110A', fontWeight: 700, fontSize: '11px', cursor: 'pointer' }}>Get Gold</button>
                 </div>
               )}
@@ -1607,7 +1607,7 @@ export default function DiscoverPage() {
 
             <button
               onClick={async () => { await applyFilters(); setShowFilter(false) }}
-              style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#9B5CF6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '15px', cursor: 'pointer' }}
+              style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#9B5CF6', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '15px', cursor: 'pointer' }}
             >
               Apply Filters
             </button>
@@ -1662,20 +1662,20 @@ export default function DiscoverPage() {
           <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '34px', color: '#fff', margin: '0 0 8px', textAlign: 'center' }}>
             It&apos;s a Match!
           </p>
-          <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 40px', textAlign: 'center' }}>
+          <p style={{ fontSize: '15px', color: 'rgba(255,255,255,0.65)', fontFamily: 'Inter, sans-serif', margin: '0 0 40px', textAlign: 'center' }}>
             You and {matchCreatorName} both liked each other
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', maxWidth: '300px' }}>
             <button
               onClick={() => { setShowMatchOverlay(false); router.push(`/chat?creator=${matchCreatorId}`) }}
-              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: 'none', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
+              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: 'none', background: '#9B5CF6', color: '#fff', fontSize: '15px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}
             >
               Send a message
             </button>
             <button
               onClick={() => setShowMatchOverlay(false)}
-              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: 'rgba(255,255,255,0.8)', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
+              style={{ width: '100%', padding: '15px', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: 'rgba(255,255,255,0.8)', fontSize: '15px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}
             >
               Keep swiping
             </button>
@@ -1710,22 +1710,22 @@ export default function DiscoverPage() {
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--text)', textAlign: 'center', margin: '12px 0 6px' }}>
               {signupModal}
             </p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif' }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '24px', fontFamily: 'Inter, sans-serif' }}>
               Connect, chat and meet your favourite creators
             </p>
             <button
               onClick={() => router.push('/signup')}
-              style={{ width: '100%', background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: 500, cursor: 'pointer', marginBottom: '10px', fontFamily: 'Nunito Sans, sans-serif' }}
+              style={{ width: '100%', background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: 500, cursor: 'pointer', marginBottom: '10px', fontFamily: 'Inter, sans-serif' }}
             >
               Join Free
             </button>
             <button
               onClick={() => router.push('/signin')}
-              style={{ width: '100%', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px', fontSize: '14px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
+              style={{ width: '100%', background: 'transparent', color: 'var(--text-muted)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px', fontSize: '14px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}
             >
               Sign In
             </button>
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '12px', fontFamily: 'Nunito Sans, sans-serif' }}>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '12px', fontFamily: 'Inter, sans-serif' }}>
               Free to join · No credit card required
             </p>
           </div>

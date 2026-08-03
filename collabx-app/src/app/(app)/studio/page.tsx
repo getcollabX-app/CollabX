@@ -98,8 +98,8 @@ export default function StudioPage() {
     <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <img src="/fox-logo.png" width="60" height="60" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={() => doFetch()} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>Retry</button>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Inter, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={() => doFetch()} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>Retry</button>
     </div>
   )
 
@@ -112,7 +112,7 @@ export default function StudioPage() {
             <h1 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: 'var(--text)', margin: '0 0 6px' }}>
               Studios &amp; Brands
             </h1>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
               Discover creators for your next project
             </p>
           </div>
@@ -128,7 +128,7 @@ export default function StudioPage() {
                   border: `1px solid ${activeFilter === f ? 'var(--teal)' : 'var(--border)'}`,
                   background: activeFilter === f ? 'rgba(13,148,136,0.1)' : 'transparent',
                   color: activeFilter === f ? 'var(--teal)' : 'var(--text-muted)',
-                  fontFamily: 'Nunito Sans, sans-serif', transition: 'all .15s',
+                  fontFamily: 'Inter, sans-serif', transition: 'all .15s',
                 }}
               >{f}</button>
             ))}
@@ -138,7 +138,7 @@ export default function StudioPage() {
           {filtered.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '80px 20px' }}>
               <img src="/fox-logo.png" width="48" height="48" style={{ objectFit: 'contain', marginBottom: '16px', opacity: 0.4 }} alt="" />
-              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                 No creators match this filter
               </p>
             </div>
@@ -173,13 +173,13 @@ export default function StudioPage() {
                         {c.display_name ?? 'Creator'}
                       </div>
                       {c.city && (
-                        <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>
+                        <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>
                           {c.city}
                         </div>
                       )}
                     </div>
                     {c.base_rate && (
-                      <div style={{ position: 'absolute', bottom: '10px', right: '12px', fontSize: '12px', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
+                      <div style={{ position: 'absolute', bottom: '10px', right: '12px', fontSize: '12px', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
                         ${c.base_rate.toLocaleString()}
                       </div>
                     )}
@@ -191,7 +191,7 @@ export default function StudioPage() {
                   {c.categories && c.categories.length > 0 && (
                     <div style={{ padding: '10px 12px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                       {c.categories.slice(0, 3).map((cat: string) => (
-                        <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'var(--border)', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                        <span key={cat} style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', background: 'var(--border)', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                           {cat}
                         </span>
                       ))}

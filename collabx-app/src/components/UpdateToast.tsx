@@ -64,7 +64,7 @@ export default function UpdateToast() {
       boxShadow: '0 4px 24px rgba(0,0,0,0.25)',
       whiteSpace: 'nowrap',
     }}>
-      <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
+      <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>
         Update available
       </span>
       <button
@@ -78,7 +78,7 @@ export default function UpdateToast() {
           fontSize: '12px',
           fontWeight: 500,
           cursor: 'pointer',
-          fontFamily: 'Nunito Sans, sans-serif',
+          fontFamily: 'Inter, sans-serif',
         }}
       >
         {activating ? 'Updating…' : 'Refresh'}

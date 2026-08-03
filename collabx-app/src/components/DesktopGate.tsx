@@ -20,7 +20,7 @@ export default function DesktopGate() {
           Collab<span style={{ color: 'var(--teal)' }}>X</span> is a mobile experience
         </p>
         <p style={{
-          fontFamily: 'Nunito Sans, sans-serif',
+          fontFamily: 'Inter, sans-serif',
           fontSize: '15px', color: 'rgba(255,255,255,0.5)',
           margin: 0,
         }}>
@@ -31,7 +31,7 @@ export default function DesktopGate() {
         href="/signin"
         style={{
           fontSize: '12px', color: 'rgba(255,255,255,0.3)',
-          fontFamily: 'Nunito Sans, sans-serif',
+          fontFamily: 'Inter, sans-serif',
           textDecoration: 'none',
           marginTop: '8px',
         }}

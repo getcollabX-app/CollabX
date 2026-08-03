@@ -103,7 +103,7 @@ function StoryCircle({ entry, onTap, onLongPress }: { entry: RosterEntry; onTap:
         </div>
       </div>
       <span style={{
-        fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif',
+        fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif',
         maxWidth: '52px', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
       }}>
         {p.display_name?.split(' ')[0] ?? 'Creator'}
@@ -269,9 +269,9 @@ function RosterPageInner() {
   if (fetchError) return (
     <div style={{ background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center' }}>
       <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif' }}>Check your connection and try again</p>
-      <button onClick={() => { setFetchError(false); fetchAll() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Nunito Sans, sans-serif' }}>Retry</button>
-      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>← Back to Discover</button>
+      <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Inter, sans-serif' }}>Check your connection and try again</p>
+      <button onClick={() => { setFetchError(false); fetchAll() }} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', cursor: 'pointer', marginBottom: '12px', fontFamily: 'Inter, sans-serif' }}>Retry</button>
+      <button onClick={() => router.push('/discover')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>← Back to Discover</button>
     </div>
   )
 
@@ -303,7 +303,7 @@ function RosterPageInner() {
           background: 'rgba(13,148,136,0.07)',
           display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px',
         }}>
-          <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, margin: 0 }}>
+          <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', lineHeight: 1.6, margin: 0 }}>
             Creators prioritize messages from subscribers and bookers. Subscribe or book to move to the top.
           </p>
           <button
@@ -329,7 +329,7 @@ function RosterPageInner() {
           <div style={{ marginBottom: '20px' }}>
             <div style={{
               fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)',
-              fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase',
+              fontFamily: 'Inter, sans-serif', textTransform: 'uppercase',
               letterSpacing: '0.8px', marginBottom: '10px',
             }}>
               Favorites
@@ -357,7 +357,7 @@ function RosterPageInner() {
                 padding: '9px 12px', background: 'none', border: 'none',
                 cursor: 'pointer',
                 color: tab === key ? 'var(--teal)' : 'var(--text-muted)',
-                fontFamily: 'Nunito Sans, sans-serif',
+                fontFamily: 'Inter, sans-serif',
                 fontWeight: tab === key ? 500 : 400,
                 fontSize: '13px',
                 borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`,
@@ -388,7 +388,7 @@ function RosterPageInner() {
             </p>
             <p style={{
               fontSize: '13px', color: 'var(--text-muted)',
-              fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 24px', maxWidth: '220px', lineHeight: 1.5,
+              fontFamily: 'Inter, sans-serif', margin: '0 0 24px', maxWidth: '220px', lineHeight: 1.5,
             }}>
               Discover creators and swipe right to add them
             </p>
@@ -397,7 +397,7 @@ function RosterPageInner() {
               style={{
                 padding: '12px 28px', borderRadius: '12px', border: 'none',
                 background: 'var(--teal)', color: '#fff',
-                fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
+                fontFamily: 'Inter, sans-serif', fontWeight: 500,
                 fontSize: '14px', cursor: 'pointer',
               }}
             >
@@ -406,7 +406,7 @@ function RosterPageInner() {
           </div>
 
         ) : filtered.length === 0 ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px' }}>
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '13px' }}>
             No {tab} creators
           </div>
 
@@ -438,7 +438,7 @@ function RosterPageInner() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
                       <span style={{
-                        fontFamily: 'Nunito Sans, sans-serif', fontWeight: 400,
+                        fontFamily: 'Inter, sans-serif', fontWeight: 400,
                         fontSize: '14px', color: 'var(--text)',
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}>
@@ -448,7 +448,7 @@ function RosterPageInner() {
                         <span style={{
                           fontSize: '10px', padding: '1px 6px', borderRadius: '8px', flexShrink: 0,
                           background: 'rgba(245,158,11,0.1)', color: '#f59e0b',
-                          fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
+                          fontFamily: 'Inter, sans-serif', fontWeight: 500,
                         }}>
                           {days}d left
                         </span>
@@ -457,7 +457,7 @@ function RosterPageInner() {
                         <span style={{
                           fontSize: '10px', padding: '1px 6px', borderRadius: '8px', flexShrink: 0,
                           background: 'var(--border)', color: 'var(--text-muted)',
-                          fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
+                          fontFamily: 'Inter, sans-serif', fontWeight: 500,
                         }}>
                           expired
                         </span>
@@ -465,7 +465,7 @@ function RosterPageInner() {
                     </div>
                     <p style={{
                       fontSize: '11px', color: 'var(--text-muted)', margin: 0,
-                      fontFamily: 'Nunito Sans, sans-serif',
+                      fontFamily: 'Inter, sans-serif',
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}>
                       {lastMsg ? lastMsg.content : 'Tap to send a message'}
@@ -475,7 +475,7 @@ function RosterPageInner() {
                   {/* Timestamp + star */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', flexShrink: 0 }}>
                     {lastMsg && (
-                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                      <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                         {formatTime(lastMsg.created_at)}
                       </span>
                     )}

@@ -183,20 +183,20 @@ export default function ManageBookingsPage() {
           </div>
 
           {!creatorEnabled ? (
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
               Not accepting creator bookings
             </p>
           ) : (
             <>
               {/* Collab fee — text input prefixed with "$"; locks to read-only after save */}
               <div style={{ marginBottom: '20px' }}>
-                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
                   Collab fee
                 </p>
 
                 {creatorFeeEditing ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--bg)', border: '1px solid var(--teal)', borderRadius: '10px', padding: '10px 14px' }}>
-                    <span style={{ fontSize: '18px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0 }}>$</span>
+                    <span style={{ fontSize: '18px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>$</span>
                     <input
                       type="number"
                       min="1"
@@ -209,18 +209,18 @@ export default function ManageBookingsPage() {
                       }}
                       placeholder="0"
                       autoFocus
-                      style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '18px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', minWidth: 0 }}
+                      style={{ flex: 1, border: 'none', background: 'none', outline: 'none', fontSize: '18px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', minWidth: 0 }}
                     />
                   </div>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 14px' }}>
-                    <span style={{ fontSize: '18px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
+                    <span style={{ fontSize: '18px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
                       ${creatorFee}
                     </span>
                     <button
                       type="button"
                       onClick={() => { setCreatorFeeDraft(creatorFee); setCreatorFeeEditing(true) }}
-                      style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, flexShrink: 0 }}
+                      style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', fontWeight: 500, flexShrink: 0 }}
                     >
                       Edit
                     </button>
@@ -238,7 +238,7 @@ export default function ManageBookingsPage() {
                     width: '100%', padding: '13px', borderRadius: '10px', border: 'none',
                     background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500,
                     cursor: (savingCreator || !(parseInt(creatorFeeDraft, 10) > 0)) ? 'not-allowed' : 'pointer',
-                    fontFamily: 'Nunito Sans, sans-serif',
+                    fontFamily: 'Inter, sans-serif',
                     marginTop: '10px',
                     opacity: (savingCreator || !(parseInt(creatorFeeDraft, 10) > 0)) ? 0.5 : 1,
                   }}
@@ -249,7 +249,7 @@ export default function ManageBookingsPage() {
 
               {/* Minimum rating — instant save on change */}
               <div style={{ marginTop: '20px' }}>
-                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
                   Minimum rating required
                 </p>
                 <StarRating value={creatorMinRating} onChange={saveMinRating} />
@@ -258,8 +258,8 @@ export default function ManageBookingsPage() {
               {/* Accept offers toggle — independent of fixed rate */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 0', borderTop: '1px solid var(--border)', marginTop: '16px' }}>
                 <div>
-                  <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 2px' }}>Accept offers</p>
-                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>Bookers can name their price</p>
+                  <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', margin: '0 0 2px' }}>Accept offers</p>
+                  <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>Bookers can name their price</p>
                 </div>
                 <Toggle
                   on={acceptOffersCreator}
@@ -269,7 +269,7 @@ export default function ManageBookingsPage() {
 
               {/* Message for bookers — same lock/edit/save pattern as rate */}
               <div style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
+                <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 10px' }}>
                   Message for bookers
                 </p>
                 {bookerNoteEditing ? (
@@ -279,24 +279,24 @@ export default function ManageBookingsPage() {
                       onChange={e => setBookerNoteDraft(e.target.value.slice(0, 280))}
                       placeholder="e.g. Send your concept before booking so we can make sure it's a good fit."
                       rows={3}
-                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--teal)', background: 'var(--bg)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', resize: 'none', outline: 'none', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--teal)', background: 'var(--bg)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Inter, sans-serif', resize: 'none', outline: 'none', boxSizing: 'border-box' }}
                     />
                     <button
                       type="button"
                       onClick={saveBookerNote}
                       disabled={savingNote || !bookerNoteDraft.trim()}
-                      style={{ width: '100%', padding: '13px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: (savingNote || !bookerNoteDraft.trim()) ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', marginTop: '10px', opacity: (savingNote || !bookerNoteDraft.trim()) ? 0.5 : 1 }}
+                      style={{ width: '100%', padding: '13px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: (savingNote || !bookerNoteDraft.trim()) ? 'not-allowed' : 'pointer', fontFamily: 'Inter, sans-serif', marginTop: '10px', opacity: (savingNote || !bookerNoteDraft.trim()) ? 0.5 : 1 }}
                     >
                       {savingNote ? 'Saving…' : 'Save'}
                     </button>
                   </>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 14px' }}>
-                    <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: 0, flex: 1, lineHeight: 1.5 }}>{bookerNote}</p>
+                    <p style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', margin: 0, flex: 1, lineHeight: 1.5 }}>{bookerNote}</p>
                     <button
                       type="button"
                       onClick={() => { setBookerNoteDraft(bookerNote); setBookerNoteEditing(true) }}
-                      style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, flexShrink: 0 }}
+                      style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', fontWeight: 500, flexShrink: 0 }}
                     >Edit</button>
                   </div>
                 )}
@@ -309,8 +309,8 @@ export default function ManageBookingsPage() {
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Only show rates to my Roster</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>Rates are hidden from everyone else</div>
+              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>Only show rates to my Roster</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '3px' }}>Rates are hidden from everyone else</div>
             </div>
             <Toggle
               on={ratesRosterOnly}

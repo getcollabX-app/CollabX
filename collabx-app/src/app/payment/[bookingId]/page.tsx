@@ -130,7 +130,7 @@ export default function PaymentPage() {
           animation: 'spin 0.8s linear infinite',
         }} />
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-        <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Nunito Sans, sans-serif' }}>
+        <p style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Inter, sans-serif' }}>
           Preparing payment…
         </p>
       </div>
@@ -145,13 +145,13 @@ export default function PaymentPage() {
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         padding: '20px', textAlign: 'center',
       }}>
-        <p style={{ fontSize: '14px', color: '#F87171', marginBottom: '20px', fontFamily: 'Nunito Sans, sans-serif' }}>
+        <p style={{ fontSize: '14px', color: '#F87171', marginBottom: '20px', fontFamily: 'Inter, sans-serif' }}>
           {paymentError}
         </p>
         <button onClick={() => router.push('/discover')} style={{
           padding: '10px 22px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)',
           background: 'transparent', color: 'rgba(242,237,230,0.6)', cursor: 'pointer',
-          fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif',
+          fontSize: '13px', fontFamily: 'Inter, sans-serif',
         }}>
           Back to Discover
         </button>
@@ -188,13 +188,13 @@ export default function PaymentPage() {
 
         {/* Amount hero */}
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.3)', marginBottom: '10px', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.3)', marginBottom: '10px', fontFamily: 'Inter, sans-serif' }}>
             Total Due
           </div>
           <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '64px', fontWeight: 600, color: '#FFFFFF', lineHeight: 1 }}>
             ${booking.total_amount.toLocaleString()}
           </div>
-          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.3)', marginTop: '6px', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.3)', marginTop: '6px', fontFamily: 'Inter, sans-serif' }}>
             USD ≈ {payAmount ? payAmount.toFixed(2) : booking.total_amount.toFixed(2)} USDC
           </div>
         </div>
@@ -215,8 +215,8 @@ export default function PaymentPage() {
               padding: '14px 18px',
               borderBottom: i < arr.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
             }}>
-              <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Nunito Sans, sans-serif' }}>{label}</span>
-              <span style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Nunito Sans, sans-serif', textAlign: 'right', maxWidth: '240px' }}>{value}</span>
+              <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Inter, sans-serif' }}>{label}</span>
+              <span style={{ fontSize: '13px', fontWeight: 500, color: '#F2EDE6', fontFamily: 'Inter, sans-serif', textAlign: 'right', maxWidth: '240px' }}>{value}</span>
             </div>
           ))}
         </div>
@@ -231,12 +231,12 @@ export default function PaymentPage() {
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             padding: '14px 18px', borderBottom: '1px solid rgba(255,255,255,0.05)',
           }}>
-            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Nunito Sans, sans-serif' }}>Secures booking now (20%)</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ADE80', fontFamily: 'Nunito Sans, sans-serif' }}>${deposit}</span>
+            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Inter, sans-serif' }}>Secures booking now (20%)</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ADE80', fontFamily: 'Inter, sans-serif' }}>${deposit}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px' }}>
-            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Nunito Sans, sans-serif' }}>Held until shoot confirmed (80%)</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Nunito Sans, sans-serif' }}>${escrow}</span>
+            <span style={{ fontSize: '13px', color: 'rgba(242,237,230,0.65)', fontFamily: 'Inter, sans-serif' }}>Held until shoot confirmed (80%)</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.6)', fontFamily: 'Inter, sans-serif' }}>${escrow}</span>
           </div>
         </div>
 
@@ -249,7 +249,7 @@ export default function PaymentPage() {
             background: '#0052FF', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px',
             fontSize: '16px', fontWeight: 700, color: '#FFFFFF',
-            fontFamily: 'Nunito Sans, sans-serif',
+            fontFamily: 'Inter, sans-serif',
             transition: 'background .15s',
             boxShadow: '0 4px 24px rgba(0,82,255,0.4)',
             marginBottom: '12px',
@@ -271,7 +271,7 @@ export default function PaymentPage() {
               borderRadius: '14px', border: '1px solid rgba(74,222,128,0.3)',
               background: 'rgba(74,222,128,0.07)', cursor: confirming ? 'not-allowed' : 'pointer',
               fontSize: '15px', fontWeight: 600, color: '#4ADE80',
-              fontFamily: 'Nunito Sans, sans-serif',
+              fontFamily: 'Inter, sans-serif',
               transition: 'all .15s',
               marginBottom: '12px',
               opacity: confirming ? 0.6 : 1,
@@ -288,7 +288,7 @@ export default function PaymentPage() {
             width: '100%', padding: '12px',
             background: 'transparent', border: 'none', cursor: 'pointer',
             fontSize: '12px', color: 'rgba(242,237,230,0.5)',
-            fontFamily: 'Nunito Sans, sans-serif',
+            fontFamily: 'Inter, sans-serif',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
           }}
         >
@@ -301,7 +301,7 @@ export default function PaymentPage() {
             border: '1px solid rgba(255,255,255,0.07)',
             padding: '20px', marginTop: '8px',
           }}>
-            <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', marginBottom: '18px', textAlign: 'center', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.65 }}>
+            <p style={{ fontSize: '12px', color: 'rgba(242,237,230,0.65)', marginBottom: '18px', textAlign: 'center', fontFamily: 'Inter, sans-serif', lineHeight: 1.65 }}>
               Send exactly <strong style={{ color: '#F2EDE6' }}>{payAmount ? payAmount.toFixed(2) : booking.total_amount.toFixed(2)} USDC</strong> on the Ethereum network to this address:
             </p>
 
@@ -334,12 +334,12 @@ export default function PaymentPage() {
               }}>
                 {payAddress}
               </span>
-              <span style={{ fontSize: '11px', color: copied ? '#4ADE80' : 'rgba(255,255,255,0.4)', fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0, fontWeight: 600 }}>
+              <span style={{ fontSize: '11px', color: copied ? '#4ADE80' : 'rgba(255,255,255,0.4)', fontFamily: 'Inter, sans-serif', flexShrink: 0, fontWeight: 600 }}>
                 {copied ? 'Copied!' : 'Copy'}
               </span>
             </div>
 
-            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', marginTop: '12px', textAlign: 'center', fontFamily: 'Nunito Sans, sans-serif' }}>
+            <p style={{ fontSize: '11px', color: 'rgba(242,237,230,0.45)', marginTop: '12px', textAlign: 'center', fontFamily: 'Inter, sans-serif' }}>
               USDC on Ethereum only · wrong network = lost funds
             </p>
 
@@ -352,7 +352,7 @@ export default function PaymentPage() {
                 borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)',
                 background: 'transparent', cursor: confirming ? 'not-allowed' : 'pointer',
                 fontSize: '13px', fontWeight: 600, color: 'rgba(242,237,230,0.6)',
-                fontFamily: 'Nunito Sans, sans-serif', marginTop: '14px',
+                fontFamily: 'Inter, sans-serif', marginTop: '14px',
                 opacity: confirming ? 0.6 : 1,
               }}
             >
@@ -363,7 +363,7 @@ export default function PaymentPage() {
 
         <p style={{
           fontSize: '11px', color: 'rgba(242,237,230,0.2)', textAlign: 'center',
-          marginTop: '20px', lineHeight: 1.7, fontFamily: 'Nunito Sans, sans-serif',
+          marginTop: '20px', lineHeight: 1.7, fontFamily: 'Inter, sans-serif',
         }}>
           Payment held safely by CollabX until shoot is confirmed by both parties.
           <br />Questions? <Link href="/messages" style={{ color: 'rgba(242,237,230,0.55)' }}>Contact support</Link>

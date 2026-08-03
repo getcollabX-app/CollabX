@@ -81,13 +81,13 @@ export default function BookingPopup({
 
   const label: React.CSSProperties = {
     fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)',
-    fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase',
+    fontFamily: 'Inter, sans-serif', textTransform: 'uppercase',
     letterSpacing: '0.8px', margin: '0 0 6px', display: 'block',
   }
   const timeInput: React.CSSProperties = {
     width: '100%', padding: '11px 14px', borderRadius: '10px',
     background: 'var(--bg)', border: '1px solid var(--border)',
-    color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif',
+    color: 'var(--text)', fontSize: '14px', fontFamily: 'Inter, sans-serif',
     boxSizing: 'border-box',
   }
 
@@ -107,7 +107,7 @@ export default function BookingPopup({
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '19px', color: 'var(--text)', margin: 0 }}>
               Book a Collab
             </p>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '3px 0 0' }}>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '3px 0 0' }}>
               with {creatorName}
             </p>
           </div>
@@ -157,7 +157,7 @@ export default function BookingPopup({
         </div>
 
         {error && (
-          <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '10px', textAlign: 'center' }}>{error}</p>
+          <p style={{ fontSize: '12px', color: 'var(--red)', fontFamily: 'Inter, sans-serif', marginBottom: '10px', textAlign: 'center' }}>{error}</p>
         )}
 
         <button
@@ -167,7 +167,7 @@ export default function BookingPopup({
             width: '100%', padding: '15px', borderRadius: '12px', border: 'none',
             background: canSubmit ? '#9B6FE8' : 'var(--border)',
             color: canSubmit ? '#fff' : 'var(--text-muted)',
-            fontFamily: 'Nunito Sans, sans-serif', fontWeight: 600, fontSize: '15px',
+            fontFamily: 'Inter, sans-serif', fontWeight: 600, fontSize: '15px',
             cursor: canSubmit ? 'pointer' : 'not-allowed', letterSpacing: '0.3px',
           }}
         >

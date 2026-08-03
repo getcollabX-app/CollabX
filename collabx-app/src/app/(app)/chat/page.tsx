@@ -57,11 +57,11 @@ function BookingCard({ msg, req, siblingIds, userId, onOpen }: {
   return (
     <div onClick={onOpen} style={{ width: '248px', cursor: 'pointer', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: br, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
       <div style={{ padding: '12px 14px 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
+        <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Inter, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
           {isCounter ? 'Counter Offer' : 'Booking Request'}
         </span>
         {req && status && (
-          <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? '#a78bfa') : 'rgba(255,255,255,0.18)' }}>
+          <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? '#a78bfa') : 'rgba(255,255,255,0.18)' }}>
             {isLatest ? (STATUS_LABEL[status] ?? status) : 'Old'}
           </span>
         )}
@@ -72,21 +72,21 @@ function BookingCard({ msg, req, siblingIds, userId, onOpen }: {
         {dateDisplay ? (
           <div style={{ fontSize: ctrAmt ? '15px' : '26px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.15, marginBottom: '6px' }}>{dateDisplay}</div>
         ) : !req ? (
-          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '6px' }}>Loading…</div>
+          <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.2)', fontFamily: 'Inter, sans-serif', marginBottom: '6px' }}>Loading…</div>
         ) : null}
         {cardData.time && (
-          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.38)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px', marginBottom: city ? '8px' : 0 }}>
+          <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.38)', fontFamily: 'Inter, sans-serif', letterSpacing: '0.2px', marginBottom: city ? '8px' : 0 }}>
             {cardData.time}{cardData.end_time ? ` – ${cardData.end_time}` : ''}
           </div>
         )}
         {city && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'rgba(155,111,232,0.7)', fontFamily: 'Nunito Sans, sans-serif', background: 'rgba(155,111,232,0.1)', padding: '3px 8px', borderRadius: '99px', border: '1px solid rgba(155,111,232,0.2)' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'rgba(155,111,232,0.7)', fontFamily: 'Inter, sans-serif', background: 'rgba(155,111,232,0.1)', padding: '3px 8px', borderRadius: '99px', border: '1px solid rgba(155,111,232,0.2)' }}>
             📍 {city}
           </div>
         )}
       </div>
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '8px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic' }}>
+        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Inter, sans-serif', fontStyle: 'italic' }}>
           {isMine && isLatest && (status === 'pending' || status === 'countered') ? 'Awaiting response…' : 'Tap for details'}
         </span>
         <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.14)' }}>›</span>
@@ -124,12 +124,12 @@ function BookingDetailModal({ msgId, messages, bookingRequests, userId, onClose,
     <div style={{ position: 'fixed', inset: 0, zIndex: 650, background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }} onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '320px', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: '24px', overflow: 'hidden', boxShadow: '0 24px 64px rgba(0,0,0,0.85)', border: '1px solid rgba(139,92,246,0.22)' }}>
         <div style={{ padding: '18px 18px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', fontFamily: 'Inter, sans-serif', letterSpacing: '1.2px', textTransform: 'uppercase' }}>
             {isCounter ? 'Counter Offer' : 'Booking Request'}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             {req && status && (
-              <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'Nunito Sans, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? '#a78bfa') : 'rgba(255,255,255,0.18)' }}>
+              <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', fontFamily: 'Inter, sans-serif', color: isLatest ? (STATUS_COLOR[status] ?? '#a78bfa') : 'rgba(255,255,255,0.18)' }}>
                 {isLatest ? (STATUS_LABEL[status] ?? status) : 'Old'}
               </span>
             )}
@@ -141,36 +141,36 @@ function BookingDetailModal({ msgId, messages, bookingRequests, userId, onClose,
           {ctrAmt && <div style={{ fontSize: '42px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1, marginBottom: '10px' }}>{ctrAmt}</div>}
           {dateDisplay && <div style={{ fontSize: '22px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: '#fff', lineHeight: 1.25, marginBottom: '8px' }}>{dateDisplay}</div>}
           {data.time && (
-            <div style={{ fontSize: '15px', color: 'rgba(255,255,255,0.45)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '12px' }}>
+            <div style={{ fontSize: '15px', color: 'rgba(255,255,255,0.45)', fontFamily: 'Inter, sans-serif', marginBottom: '12px' }}>
               {data.time}{data.end_time ? ` – ${data.end_time}` : ''}
             </div>
           )}
           {city && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
               <span style={{ fontSize: '14px' }}>📍</span>
-              <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.55)', fontFamily: 'Nunito Sans, sans-serif' }}>{city}</span>
+              <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.55)', fontFamily: 'Inter, sans-serif' }}>{city}</span>
             </div>
           )}
           {notes && (
             <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)', padding: '12px 14px' }}>
-              <div style={{ fontSize: '9px', letterSpacing: '0.8px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.18)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '6px' }}>Notes</div>
-              <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', lineHeight: 1.55 }}>{notes}</div>
+              <div style={{ fontSize: '9px', letterSpacing: '0.8px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.18)', fontFamily: 'Inter, sans-serif', marginBottom: '6px' }}>Notes</div>
+              <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Inter, sans-serif', fontStyle: 'italic', lineHeight: 1.55 }}>{notes}</div>
             </div>
           )}
           {isMine && isLatest && (status === 'pending' || status === 'countered') && (
-            <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(255,255,255,0.16)', fontFamily: 'Nunito Sans, sans-serif', fontStyle: 'italic', textAlign: 'center' }}>Awaiting response…</div>
+            <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(255,255,255,0.16)', fontFamily: 'Inter, sans-serif', fontStyle: 'italic', textAlign: 'center' }}>Awaiting response…</div>
           )}
         </div>
         {actionable && (
           <>
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '12px 16px' }}>
-              <button onClick={() => { onAccept(msg.booking_request_id); onClose() }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#fff', color: '#08060f', fontSize: '15px', fontWeight: 700, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
+              <button onClick={() => { onAccept(msg.booking_request_id); onClose() }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#fff', color: '#08060f', fontSize: '15px', fontWeight: 700, fontFamily: 'Inter, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
                 Accept
               </button>
             </div>
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex' }}>
-              <button onClick={() => { onDecline(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.05)', color: '#ef4444', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Decline</button>
-              <button onClick={() => { onCounter(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Suggest Adjustment</button>
+              <button onClick={() => { onDecline(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.05)', color: '#ef4444', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>Decline</button>
+              <button onClick={() => { onCounter(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>Suggest Adjustment</button>
             </div>
           </>
         )}
@@ -190,13 +190,13 @@ function CollabFeeCard({ msg, req, userId, paying, onPay }: { msg: any; req: any
     <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', overflow: 'hidden' }}>
       <div style={{ background: 'rgba(155,111,232,0.1)', borderBottom: '1px solid rgba(155,111,232,0.18)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Collab Fee</span>
-        {(status === 'paid' || status === 'confirmed') && <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: '#0d9488', background: 'rgba(13,148,136,0.1)', padding: '2px 7px', borderRadius: '99px' }}>Paid</span>}
+        {(status === 'paid' || status === 'confirmed') && <span style={{ fontSize: '10px', fontWeight: 500, fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.6px', color: '#0d9488', background: 'rgba(13,148,136,0.1)', padding: '2px 7px', borderRadius: '99px' }}>Paid</span>}
       </div>
       <div style={{ padding: '12px 14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '7px' }}><span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Subtotal</span><span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>${subtotal.toFixed(2)}</span></div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', marginBottom: '10px', borderBottom: '1px solid var(--border)' }}><span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Platform fee</span><span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>${fee.toFixed(2)}</span></div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: canPay ? '12px' : '0' }}><span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Total</span><span style={{ fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)' }}>${total.toFixed(2)}</span></div>
-        {canPay && <button onClick={onPay} disabled={paying} style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: paying ? 'var(--border)' : '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: paying ? 'not-allowed' : 'pointer', fontFamily: 'Nunito Sans, sans-serif', opacity: paying ? 0.6 : 1 }}>{paying ? 'Redirecting…' : `Pay $${total.toFixed(2)}`}</button>}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '7px' }}><span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Subtotal</span><span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>${subtotal.toFixed(2)}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '10px', marginBottom: '10px', borderBottom: '1px solid var(--border)' }}><span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Platform fee</span><span style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>${fee.toFixed(2)}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: canPay ? '12px' : '0' }}><span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>Total</span><span style={{ fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, color: 'var(--text)' }}>${total.toFixed(2)}</span></div>
+        {canPay && <button onClick={onPay} disabled={paying} style={{ width: '100%', padding: '11px', borderRadius: '10px', border: 'none', background: paying ? 'var(--border)' : '#7C3AED', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: paying ? 'not-allowed' : 'pointer', fontFamily: 'Inter, sans-serif', opacity: paying ? 0.6 : 1 }}>{paying ? 'Redirecting…' : `Pay $${total.toFixed(2)}`}</button>}
       </div>
     </div>
   )
@@ -209,7 +209,7 @@ function ConfirmedCard({ req }: { req: any | null }) {
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Confirmed</span>
       </div>
       <div style={{ padding: '12px 14px' }}>
-        <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.5 }}>Payment received.{req?.date ? ` See you on ${req.date}.` : ' The booking is confirmed.'}</div>
+        <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', lineHeight: 1.5 }}>Payment received.{req?.date ? ` See you on ${req.date}.` : ' The booking is confirmed.'}</div>
       </div>
     </div>
   )
@@ -222,7 +222,7 @@ function DeclinedCard() {
         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '15px', color: 'var(--text)' }}>Booking Declined</span>
       </div>
       <div style={{ padding: '12px 14px' }}>
-        <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>This booking request was declined.</span>
+        <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>This booking request was declined.</span>
       </div>
     </div>
   )
@@ -797,7 +797,7 @@ function MessagesPage() {
           ))
         ) : rosterCreators.length === 0 ? (
           <div style={{ paddingLeft: '8px', display: 'flex', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
               Add creators to your roster to see stories
             </span>
           </div>
@@ -851,7 +851,7 @@ function MessagesPage() {
                   </div>
                 </div>
                 <span style={{
-                  fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif',
+                  fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif',
                   maxWidth: '70px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 }}>
                   {rc.display_name ?? '?'}
@@ -883,7 +883,7 @@ function MessagesPage() {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search conversations..."
-              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif' }}
+              style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', fontFamily: 'Inter, sans-serif' }}
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0, display: 'flex', alignItems: 'center' }}>
@@ -895,7 +895,7 @@ function MessagesPage() {
           </div>
           <button
             onClick={() => setSearchOpen(false)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', padding: '4px', flexShrink: 0 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Inter, sans-serif', padding: '4px', flexShrink: 0 }}
           >
             Cancel
           </button>
@@ -924,8 +924,8 @@ function MessagesPage() {
         ) : convsStatus === 'error' && conversations.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 24px' }}>
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '24px' }}>Check your connection and try again</p>
-            <button onClick={reloadConvs} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Retry</button>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginBottom: '24px' }}>Check your connection and try again</p>
+            <button onClick={reloadConvs} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Inter, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Retry</button>
           </div>
         ) : displayConversations.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 24px' }}>
@@ -936,17 +936,17 @@ function MessagesPage() {
             ) : conversations.length === 0 ? (
               <>
                 <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>No messages yet</p>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginBottom: '24px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginBottom: '24px' }}>
                   {isCreator ? 'Conversations appear here once fans message you' : 'Add creators to your Roster to start chatting'}
                 </p>
                 {!isCreator && (
-                  <button onClick={() => router.push('/discover')} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>
+                  <button onClick={() => router.push('/discover')} style={{ background: 'var(--teal)', color: '#fff', border: 'none', borderRadius: '10px', padding: '12px 24px', fontSize: '13px', fontFamily: 'Inter, sans-serif', fontWeight: 500, cursor: 'pointer' }}>
                     Discover Creators
                   </button>
                 )}
               </>
             ) : (
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                 No conversations match your search
               </p>
             )}
@@ -964,7 +964,7 @@ function MessagesPage() {
                   <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
                     <button
                       onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
-                      style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                      style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Inter, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
                     >
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
@@ -1048,7 +1048,7 @@ function MessagesPage() {
                           {other?.display_name ?? 'Unknown'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '12px', color: unread ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px', fontWeight: unread ? 500 : 400 }}>
+                      <div style={{ fontSize: '12px', color: unread ? 'var(--text)' : 'var(--text-muted)', fontFamily: 'Inter, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px', fontWeight: unread ? 500 : 400 }}>
                         {lastContent || 'Tap to open'}
                       </div>
                     </div>
@@ -1063,7 +1063,7 @@ function MessagesPage() {
               <div>
                 <button
                   onClick={() => setShowArchive(v => !v)}
-                  style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.6px' }}
+                  style={{ width: '100%', padding: '10px 20px', background: 'none', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '11px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.6px' }}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showArchive ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
                     <polyline points="6 9 12 15 18 9"/>
@@ -1079,7 +1079,7 @@ function MessagesPage() {
                       <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>
                         <button
                           onClick={(e) => { e.stopPropagation(); setDeleteConfirmId(conv.id) }}
-                          style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
+                          style={{ background: 'none', border: 'none', color: '#fff', fontSize: '11px', fontFamily: 'Inter, sans-serif', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}
                         >
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
@@ -1160,7 +1160,7 @@ function MessagesPage() {
                               {other?.display_name ?? 'Unknown'}
                             </span>
                           </div>
-                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px' }}>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px' }}>
                             {lastContent || 'Tap to open'}
                           </div>
                         </div>
@@ -1220,30 +1220,30 @@ function MessagesPage() {
             </button>
             <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)' }}>
               {!ghostMode ? (
-                <button onClick={startGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)', color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif' }}>👻</button>
+                <button onClick={startGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(155,111,232,0.25)', background: 'rgba(155,111,232,0.06)', color: 'rgba(155,111,232,0.8)', fontSize: '11px', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}>👻</button>
               ) : (
-                <button onClick={endGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--red)', fontSize: '11px', fontWeight: 500, fontFamily: 'Nunito Sans, sans-serif' }}>End</button>
+                <button onClick={endGhostSession} style={{ padding: '5px 10px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.06)', color: 'var(--red)', fontSize: '11px', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}>End</button>
               )}
             </div>
             <div style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0, background: selectedConv.otherProfile?.avatar_url ? 'transparent' : 'var(--teal)', border: ghostMode ? '2px solid rgba(155,111,232,0.4)' : 'none', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {selectedConv.otherProfile?.avatar_url ? (
                 <img src={selectedConv.otherProfile.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               ) : (
-                <span style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '16px', fontWeight: 500, color: '#fff' }}>
+                <span style={{ fontFamily: 'Inter, sans-serif', fontSize: '16px', fontWeight: 500, color: '#fff' }}>
                   {selectedConv.otherProfile?.display_name?.[0]?.toUpperCase() ?? '?'}
                 </span>
               )}
             </div>
-            <div style={{ fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', marginTop: '4px' }}>
+            <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 500, color: 'var(--text)', marginTop: '4px' }}>
               {selectedConv.otherProfile?.display_name ?? 'Unknown'}
             </div>
             {ghostMode && (
-              <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>GHOST SESSION ACTIVE</div>
+              <div style={{ fontSize: '10px', color: GHOST, fontFamily: 'Inter, sans-serif', letterSpacing: '0.5px', marginTop: '2px' }}>GHOST SESSION ACTIVE</div>
             )}
           </div>
 
           {ghostMode && (
-            <div style={{ background: 'rgba(155,111,232,0.07)', borderBottom: '1px solid rgba(155,111,232,0.15)', padding: '8px 18px', fontSize: '11px', color: GHOST, display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0 }}>
+            <div style={{ background: 'rgba(155,111,232,0.07)', borderBottom: '1px solid rgba(155,111,232,0.15)', padding: '8px 18px', fontSize: '11px', color: GHOST, display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>
               👻 Messages are not saved. Both sides clear when session ends.
             </div>
           )}
@@ -1251,7 +1251,7 @@ function MessagesPage() {
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {messages.length === 0 && (
-              <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '30px', fontFamily: 'Inter, sans-serif' }}>
                 {ghostMode ? '👻 Ghost session active. Messages vanish when ended.' : 'Say hello.'}
               </div>
             )}
@@ -1281,7 +1281,7 @@ function MessagesPage() {
                   : []
                 return (
                   <Fragment key={msg.id}>
-                    {showDateDivider && <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{formatDayLabel(msg.created_at)}</div>}
+                    {showDateDivider && <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>{formatDayLabel(msg.created_at)}</div>}
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: '10px', marginBottom: '4px' }}>
                       {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed') || isBookingContent(msg.content)) && (
                         <BookingCard msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
@@ -1291,7 +1291,7 @@ function MessagesPage() {
                       {mt === 'collab_fee' && <CollabFeeCard msg={msg} req={req} userId={user?.id ?? ''} paying={payingRequestId === msg.booking_request_id} onPay={() => handlePayBooking(msg.booking_request_id)} />}
                       {mt === 'booking_declined' && <DeclinedCard />}
                       {mt === 'booking_confirmed' && <ConfirmedCard req={req} />}
-                      {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>}
+                      {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>}
                     </div>
                   </Fragment>
                 )
@@ -1301,14 +1301,14 @@ function MessagesPage() {
               return (
                 <Fragment key={msg.id}>
                   {showDateDivider && (
-                    <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                    <div style={{ textAlign: 'center', margin: '16px 0', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                       {formatDayLabel(msg.created_at)}
                     </div>
                   )}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', marginTop: differentSender ? '8px' : '0' }}>
                   {isStoryReply ? (
                     <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start', gap: '6px' }}>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', paddingLeft: isMine ? 0 : '4px', paddingRight: isMine ? '4px' : 0 }}>Replied to your story</span>
                       {msg.payload?.story_thumbnail_url && (
                         <div onClick={() => handleStoryReplyTap(msg)} style={{ width: '120px', flexShrink: 0, aspectRatio: '9/16', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border)', cursor: 'pointer' }}>
                           {msg.payload.story_thumbnail_url.match(/\.(mp4|mov|webm)/i)
@@ -1318,25 +1318,25 @@ function MessagesPage() {
                         </div>
                       )}
                       {msg.content ? (
-                        <div className="cx-msg" style={{ padding: '10px 14px', fontSize: '14px', lineHeight: 1.55, background: isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'), color: isMine ? '#fff' : 'var(--text)', borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', border: !isMine && !ghostMode ? '1px solid var(--border)' : 'none', fontFamily: 'Nunito Sans, sans-serif' }}>
+                        <div className="cx-msg" style={{ padding: '10px 14px', fontSize: '14px', lineHeight: 1.55, background: isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'), color: isMine ? '#fff' : 'var(--text)', borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', border: !isMine && !ghostMode ? '1px solid var(--border)' : 'none', fontFamily: 'Inter, sans-serif' }}>
                           {msg.content}
                         </div>
                       ) : null}
                     </div>
                   ) : (
-                    <div className="cx-msg" style={{ maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55, background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'), color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'), borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'), fontFamily: 'Nunito Sans, sans-serif' }}>
+                    <div className="cx-msg" style={{ maxWidth: '75%', padding: '10px 14px', fontSize: '14px', lineHeight: 1.55, background: msg.failed ? 'rgba(239,68,68,0.08)' : isMine ? (ghostMode ? 'rgba(155,111,232,0.6)' : 'var(--teal)') : (ghostMode ? 'rgba(155,111,232,0.12)' : 'var(--card)'), color: msg.failed ? '#ef4444' : (isMine ? '#fff' : 'var(--text)'), borderRadius: isMine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', border: msg.failed ? '1px solid rgba(239,68,68,0.2)' : (!isMine && !ghostMode ? '1px solid var(--border)' : 'none'), fontFamily: 'Inter, sans-serif' }}>
                       {msg.content ? <span>{msg.content}</span> : msg.payload?.type === 'story_reply' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           {msg.payload.story_thumbnail_url && <img src={msg.payload.story_thumbnail_url} alt="" style={{ width: '60px', height: '80px', objectFit: 'cover', borderRadius: '6px' }} />}
-                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Nunito Sans, sans-serif' }}>Replied to your story</span>
+                          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Inter, sans-serif' }}>Replied to your story</span>
                         </div>
                       ) : null}
                     </div>
                   )}
                   {msg.failed ? (
-                    <button onClick={() => retryMessage(msg)} style={{ marginTop: '3px', background: 'none', border: 'none', color: '#ef4444', fontSize: '10px', cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif', padding: 0 }}>Failed · Tap to retry</button>
+                    <button onClick={() => retryMessage(msg)} style={{ marginTop: '3px', background: 'none', border: 'none', color: '#ef4444', fontSize: '10px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', padding: 0 }}>Failed · Tap to retry</button>
                   ) : msg.created_at ? (
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '3px' }}>{formatMsgTime(msg.created_at)}</span>
                   ) : null}
                 </div>
                 </Fragment>
@@ -1353,7 +1353,7 @@ function MessagesPage() {
                 onChange={e => setNewMessage(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && sendMessage()}
                 placeholder={ghostMode ? '👻 Not saved…' : 'Message…'}
-                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Nunito Sans, sans-serif' }}
+                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text)', fontSize: '14px', padding: '8px 0', fontFamily: 'Inter, sans-serif' }}
               />
               <button
                 onClick={sendMessage}
@@ -1388,13 +1388,13 @@ function MessagesPage() {
           <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '20px 20px 32px' }}>
             <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 20px' }} />
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', marginBottom: '18px' }}>Suggest Adjustment</p>
-            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Counter Amount ($)</label>
-            <input type="number" value={counterAmount} onChange={e => setCounterAmount(e.target.value)} placeholder="0.00" style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '16px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />
-            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Suggested Date (optional)</label>
-            <input type="date" value={counterDate} onChange={e => setCounterDate(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />
-            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Suggested Time (optional)</label>
-            <input type="time" value={counterTime} onChange={e => setCounterTime(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', boxSizing: 'border-box', marginBottom: '20px' }} />
-            <button onClick={() => handleCounter(showCounterModal)} disabled={!counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: (!counterAmount || parseFloat(counterAmount) <= 0) ? 'var(--border)' : '#9B6FE8', color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>
+            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Counter Amount ($)</label>
+            <input type="number" value={counterAmount} onChange={e => setCounterAmount(e.target.value)} placeholder="0.00" style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '16px', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />
+            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Suggested Date (optional)</label>
+            <input type="date" value={counterDate} onChange={e => setCounterDate(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />
+            <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Suggested Time (optional)</label>
+            <input type="time" value={counterTime} onChange={e => setCounterTime(e.target.value)} style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '14px', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box', marginBottom: '20px' }} />
+            <button onClick={() => handleCounter(showCounterModal)} disabled={!counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: (!counterAmount || parseFloat(counterAmount) <= 0) ? 'var(--border)' : '#9B6FE8', color: '#fff', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
               {submittingCounter ? 'Sending…' : 'Send Counter'}
             </button>
           </div>
@@ -1409,10 +1409,10 @@ function MessagesPage() {
         >
           <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '320px', border: '1px solid var(--border)' }}>
             <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Delete conversation?</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>All messages will be permanently deleted. This cannot be undone.</p>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>All messages will be permanently deleted. This cannot be undone.</p>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', cursor: 'pointer' }}>Cancel</button>
-              <button onClick={() => handleDeleteConversation(deleteConfirmId)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Delete</button>
+              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: '14px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>Cancel</button>
+              <button onClick={() => handleDeleteConversation(deleteConfirmId)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: '#ef4444', color: '#fff', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: 500, cursor: 'pointer' }}>Delete</button>
             </div>
           </div>
         </div>
@@ -1425,7 +1425,7 @@ function MessagesPage() {
           transform: 'translateX(-50%)',
           background: 'rgba(30,30,30,0.92)', color: '#fff',
           padding: '10px 18px', borderRadius: '20px',
-          fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif',
+          fontSize: '13px', fontFamily: 'Inter, sans-serif',
           zIndex: 300, whiteSpace: 'nowrap', pointerEvents: 'none',
         }}>
           {toast}

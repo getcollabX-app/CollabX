@@ -411,13 +411,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           padding: '10px 16px',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
         }}>
-          <span style={{ fontSize: '13px', color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <span style={{ fontSize: '13px', color: '#fff', fontFamily: 'Inter, sans-serif' }}>
             Your session expired. Sign in to continue.
           </span>
           <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
             <button
               onClick={() => router.push('/signin')}
-              style={{ padding: '5px 14px', borderRadius: '8px', border: 'none', background: '#fff', color: '#92400e', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}
+              style={{ padding: '5px 14px', borderRadius: '8px', border: 'none', background: '#fff', color: '#92400e', fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}
             >
               Sign In
             </button>

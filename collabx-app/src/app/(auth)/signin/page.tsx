@@ -27,14 +27,14 @@ function SigninForm() {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
     background: 'var(--card)', border: '1px solid var(--border)',
     fontSize: '14px', outline: 'none', color: 'var(--text)',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
   }
 
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '11px', fontWeight: 600,
     color: 'var(--text-muted)', marginBottom: '6px',
     textTransform: 'uppercase', letterSpacing: '0.8px',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
   }
 
   return (
@@ -67,7 +67,7 @@ function SigninForm() {
           }}>
             Welcome back
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Inter, sans-serif' }}>
             Sign in to your CollabX account
           </p>
 
@@ -75,7 +75,7 @@ function SigninForm() {
             <div style={{
               background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
               borderRadius: '9px', padding: '10px 14px', marginBottom: '16px',
-              fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif',
+              fontSize: '13px', color: '#ef4444', fontFamily: 'Inter, sans-serif',
             }}>
               {error}
             </div>
@@ -114,14 +114,14 @@ function SigninForm() {
               fontWeight: 600, border: 'none', cursor: loading || !email.trim() || !password ? 'not-allowed' : 'pointer',
               background: 'var(--teal)', color: '#fff',
               opacity: loading || !email.trim() || !password ? 0.6 : 1, marginBottom: '16px',
-              fontFamily: 'Nunito Sans, sans-serif',
+              fontFamily: 'Inter, sans-serif',
               transition: 'opacity .15s',
             }}
           >
             {loading ? 'Signing in…' : 'Sign In'}
           </button>
 
-          <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
             No account?{' '}
             <Link
               href={`/signup${searchParams.get('redirect') ? `?redirect=${encodeURIComponent(searchParams.get('redirect')!)}` : ''}`}

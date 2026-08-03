@@ -17,7 +17,7 @@ function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
 
 const sectionHead: React.CSSProperties = {
   fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)',
-  fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase',
+  fontFamily: 'Inter, sans-serif', textTransform: 'uppercase',
   letterSpacing: '0.8px', margin: '0 0 14px',
 }
 
@@ -112,15 +112,15 @@ export default function PreferencesPage() {
           <p style={sectionHead}>Availability</p>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
             <div>
-              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Accept bookings</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>Allow others to send booking requests</div>
+              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>Accept bookings</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>Allow others to send booking requests</div>
             </div>
             <Toggle on={acceptBookings} onToggle={toggleAcceptBookings} />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' }}>
             <div>
-              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Available now</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>Show a green dot on your profile</div>
+              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>Available now</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>Show a green dot on your profile</div>
             </div>
             <Toggle on={availableNow} onToggle={toggleAvailableNow} />
           </div>
@@ -131,18 +131,18 @@ export default function PreferencesPage() {
           <p style={sectionHead}>Notifications</p>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0' }}>
             <div>
-              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>Push notifications</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>
+              <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>Push notifications</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>
                 {notifPermission === 'granted' ? 'Notifications are enabled' : notifPermission === 'denied' ? 'Blocked — enable in browser settings' : 'Get alerts for messages, matches & bookings'}
               </div>
             </div>
             {notifPermission === 'granted' ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--teal)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--teal)', fontSize: '13px', fontFamily: 'Inter, sans-serif' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 On
               </div>
             ) : notifPermission === 'denied' ? (
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Blocked</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Blocked</span>
             ) : (
               <button
                 onClick={async () => {
@@ -151,7 +151,7 @@ export default function PreferencesPage() {
                   await registerPush(user.id)
                   if (typeof Notification !== 'undefined') setNotifPermission(Notification.permission)
                 }}
-                style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
+                style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '12px', fontFamily: 'Inter, sans-serif', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}
               >
                 Enable
               </button>
@@ -161,7 +161,7 @@ export default function PreferencesPage() {
       </div>
 
       {toast && (
-        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
+        <div style={{ position: 'fixed', bottom: 'calc(var(--bottom-nav-h) + 20px)', left: '50%', transform: 'translateX(-50%)', background: 'rgba(239,68,68,0.9)', color: '#fff', padding: '10px 20px', borderRadius: '99px', fontSize: '13px', fontFamily: 'Inter, sans-serif', zIndex: 999, whiteSpace: 'nowrap' }}>{toast}</div>
       )}
     </div>
   )

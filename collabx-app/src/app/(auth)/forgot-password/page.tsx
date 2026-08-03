@@ -26,14 +26,14 @@ export default function ForgotPasswordPage() {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
     background: 'var(--card)', border: '1px solid var(--border)',
     fontSize: '14px', outline: 'none', color: 'var(--text)',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
   }
 
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '11px', fontWeight: 600,
     color: 'var(--text-muted)', marginBottom: '6px',
     textTransform: 'uppercase', letterSpacing: '0.8px',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
   }
 
   return (
@@ -67,10 +67,10 @@ export default function ForgotPasswordPage() {
               }}>
                 Check your inbox
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6 }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', fontFamily: 'Inter, sans-serif', lineHeight: 1.6 }}>
                 We sent a password reset link to <strong style={{ color: 'var(--text)' }}>{email}</strong>. Check your spam folder if you don&apos;t see it.
               </p>
-              <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                 <Link href="/signin" style={{ color: 'var(--text)', fontWeight: 600 }}>Back to sign in</Link>
               </p>
             </>
@@ -82,7 +82,7 @@ export default function ForgotPasswordPage() {
               }}>
                 Reset password
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Inter, sans-serif' }}>
                 Enter your email and we&apos;ll send you a reset link
               </p>
 
@@ -90,7 +90,7 @@ export default function ForgotPasswordPage() {
                 <div style={{
                   background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
                   borderRadius: '9px', padding: '10px 14px', marginBottom: '16px',
-                  fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif',
+                  fontSize: '13px', color: '#ef4444', fontFamily: 'Inter, sans-serif',
                 }}>
                   {error}
                 </div>
@@ -116,14 +116,14 @@ export default function ForgotPasswordPage() {
                   fontWeight: 600, border: 'none', cursor: loading || !email.trim() ? 'not-allowed' : 'pointer',
                   background: 'var(--teal)', color: '#fff',
                   opacity: loading || !email.trim() ? 0.6 : 1, marginBottom: '16px',
-                  fontFamily: 'Nunito Sans, sans-serif',
+                  fontFamily: 'Inter, sans-serif',
                   transition: 'opacity .15s',
                 }}
               >
                 {loading ? 'Sending…' : 'Send reset link'}
               </button>
 
-              <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                 <Link href="/signin" style={{ color: 'var(--text-muted)' }}>Back to sign in</Link>
               </p>
             </>

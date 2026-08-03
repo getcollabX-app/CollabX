@@ -160,7 +160,7 @@ export default function ManageCardsPage() {
   )
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--bg)', fontFamily: 'Nunito Sans, sans-serif' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--bg)', fontFamily: 'Inter, sans-serif' }}>
       <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
 
       {/* Top bar */}
@@ -290,7 +290,7 @@ export default function ManageCardsPage() {
                 display: 'block', width: '100%', padding: '16px 24px',
                 background: 'none', border: 'none', cursor: 'pointer',
                 textAlign: 'left', borderBottom: '1px solid var(--border)',
-                color: 'var(--text)', fontSize: '15px', fontFamily: 'Nunito Sans, sans-serif',
+                color: 'var(--text)', fontSize: '15px', fontFamily: 'Inter, sans-serif',
               }}
             >
               Replace photo
@@ -301,7 +301,7 @@ export default function ManageCardsPage() {
                 display: 'block', width: '100%', padding: '16px 24px',
                 background: 'none', border: 'none', cursor: 'pointer',
                 textAlign: 'left', color: 'var(--red)', fontSize: '15px',
-                fontFamily: 'Nunito Sans, sans-serif',
+                fontFamily: 'Inter, sans-serif',
               }}
             >
               Remove
@@ -317,7 +317,7 @@ export default function ManageCardsPage() {
           transform: 'translateX(-50%)', zIndex: 200,
           background: 'rgba(30,30,40,0.95)', color: '#fff',
           padding: '10px 20px', borderRadius: '20px',
-          fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif',
+          fontSize: '13px', fontFamily: 'Inter, sans-serif',
           whiteSpace: 'nowrap', pointerEvents: 'none',
           boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
         }}>

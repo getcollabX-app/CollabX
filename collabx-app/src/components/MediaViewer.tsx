@@ -140,7 +140,7 @@ export default function MediaViewer({ items, initialIndex, onClose }: MediaViewe
           </svg>
         </button>
         <div style={{ flex: 1, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <span style={{ color: '#fff', fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
+          <span style={{ color: '#fff', fontSize: '14px', fontFamily: 'Inter, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
             {currentIdx + 1} / {items.length}
           </span>
         </div>

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 /* ── Design tokens ──────────────────────────────────────────── */
@@ -84,6 +84,8 @@ html, body {
 
 input, textarea, select {
   font-size: 16px !important;
+  font-family: 'Inter', sans-serif;
+  caret-color: var(--teal);
 }
 
 /* ── Base ───────────────────────────────────────────────────── */
@@ -95,7 +97,7 @@ input, textarea, select {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Nunito Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-weight: 400;
   animation: bodyFadeIn 0.2s ease forwards;
 }
@@ -132,12 +134,7 @@ button { transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s e
 /* ── Input focus ────────────────────────────────────────────── */
 input:focus, textarea:focus, select:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(155,92,246,0.3);
-}
-html.dark input:focus,
-html.dark textarea:focus,
-html.dark select:focus {
-  box-shadow: 0 0 0 2px rgba(192,132,252,0.3);
+  box-shadow: none;
 }
 
 /* ── Animations ─────────────────────────────────────────────── */

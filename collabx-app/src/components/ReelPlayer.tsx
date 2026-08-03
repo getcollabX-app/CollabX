@@ -251,7 +251,7 @@ export default function ReelPlayer({
                 </span>
               </div>
             )}
-            <span style={{ color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
+            <span style={{ color: '#fff', fontFamily: 'Inter, sans-serif', fontSize: '14px', fontWeight: 500, textShadow: '0 1px 3px rgba(0,0,0,0.5)' }}>
               {creatorName}
             </span>
           </div>
@@ -305,7 +305,7 @@ export default function ReelPlayer({
                 {reel.text_overlays?.map(o => (
                   <div
                     key={o.id}
-                    style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Nunito Sans, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}
+                    style={{ position: 'absolute', left: `${o.x}%`, top: `${o.y}%`, transform: 'translate(-50%, -50%)', color: o.color, fontSize: `${o.fontSize}px`, fontFamily: 'Inter, sans-serif', fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,0.8)', zIndex: 4, pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}
                   >
                     {o.text}
                   </div>
@@ -315,8 +315,8 @@ export default function ReelPlayer({
                 {reel.music_title && (
                   <div style={{ position: 'absolute', bottom: 'calc(80px + env(safe-area-inset-bottom))', left: 0, right: 0, zIndex: 4, overflow: 'hidden', height: '22px' }}>
                     <div style={{ display: 'inline-flex', whiteSpace: 'nowrap', animation: 'tickerScroll 14s linear infinite' }}>
-                      <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
-                      <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                      <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Inter, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
+                      <span style={{ color: 'rgba(255,255,255,0.75)', fontSize: '12px', fontFamily: 'Inter, sans-serif', padding: '0 40px' }}>♪ {reel.music_title} &nbsp;·&nbsp; ♪ {reel.music_title} &nbsp;·&nbsp;</span>
                     </div>
                   </div>
                 )}
@@ -344,7 +344,7 @@ export default function ReelPlayer({
                   {reel.caption && (
                     <p style={{
                       color: '#fff', fontSize: '13px',
-                      fontFamily: 'Nunito Sans, sans-serif',
+                      fontFamily: 'Inter, sans-serif',
                       lineHeight: 1.45,
                       textShadow: '0 1px 3px rgba(0,0,0,0.65)',
                       margin: 0, wordBreak: 'break-word',
@@ -408,9 +408,9 @@ export default function ReelPlayer({
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
                     <svg width="28" height="28" viewBox="0 0 28 28" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
                       <circle cx="14" cy="14" r="13" fill="#F59E0B" />
-                      <text x="14" y="19" textAnchor="middle" fontSize="12" fill="#fff" fontFamily="Nunito Sans, sans-serif" fontWeight="700">$</text>
+                      <text x="14" y="19" textAnchor="middle" fontSize="12" fill="#fff" fontFamily="Inter, sans-serif" fontWeight="700">$</text>
                     </svg>
-                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Nunito Sans, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
+                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Inter, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
                       {reel.token_count}
                     </span>
                   </div>

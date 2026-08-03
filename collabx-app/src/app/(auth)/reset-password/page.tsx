@@ -62,14 +62,14 @@ export default function ResetPasswordPage() {
     width: '100%', padding: '12px 14px', borderRadius: '10px',
     background: 'var(--card)', border: '1px solid var(--border)',
     fontSize: '14px', outline: 'none', color: 'var(--text)',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
   }
 
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: '11px', fontWeight: 600,
     color: 'var(--text-muted)', marginBottom: '6px',
     textTransform: 'uppercase', letterSpacing: '0.8px',
-    fontFamily: 'Nunito Sans, sans-serif',
+    fontFamily: 'Inter, sans-serif',
   }
 
   return (
@@ -103,7 +103,7 @@ export default function ResetPasswordPage() {
               }}>
                 Password updated
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6 }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Inter, sans-serif', lineHeight: 1.6 }}>
                 Your password has been changed. Redirecting you now…
               </p>
             </>
@@ -115,7 +115,7 @@ export default function ResetPasswordPage() {
               }}>
                 Link expired
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6 }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', fontFamily: 'Inter, sans-serif', lineHeight: 1.6 }}>
                 This reset link is no longer valid. Please request a new one.
               </p>
               <a
@@ -124,7 +124,7 @@ export default function ResetPasswordPage() {
                   display: 'block', width: '100%', padding: '13px', borderRadius: '10px',
                   fontSize: '14px', fontWeight: 600, border: 'none', cursor: 'pointer',
                   background: 'var(--teal)', color: '#fff', textAlign: 'center',
-                  fontFamily: 'Nunito Sans, sans-serif', textDecoration: 'none',
+                  fontFamily: 'Inter, sans-serif', textDecoration: 'none',
                   marginBottom: '16px', boxSizing: 'border-box',
                 }}
               >
@@ -139,7 +139,7 @@ export default function ResetPasswordPage() {
               }}>
                 Verifying link…
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Inter, sans-serif' }}>
                 Please wait a moment.
               </p>
             </>
@@ -151,7 +151,7 @@ export default function ResetPasswordPage() {
               }}>
                 New password
               </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Nunito Sans, sans-serif' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '26px', fontFamily: 'Inter, sans-serif' }}>
                 Choose a new password for your account
               </p>
 
@@ -159,7 +159,7 @@ export default function ResetPasswordPage() {
                 <div style={{
                   background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)',
                   borderRadius: '9px', padding: '10px 14px', marginBottom: '16px',
-                  fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif',
+                  fontSize: '13px', color: '#ef4444', fontFamily: 'Inter, sans-serif',
                 }}>
                   {error}
                 </div>
@@ -198,7 +198,7 @@ export default function ResetPasswordPage() {
                   fontWeight: 600, border: 'none', cursor: loading || !password || !confirm ? 'not-allowed' : 'pointer',
                   background: 'var(--teal)', color: '#fff',
                   opacity: loading || !password || !confirm ? 0.6 : 1,
-                  fontFamily: 'Nunito Sans, sans-serif',
+                  fontFamily: 'Inter, sans-serif',
                   transition: 'opacity .15s',
                 }}
               >

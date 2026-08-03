@@ -30,7 +30,7 @@ const base: React.CSSProperties = {
   padding: '10px 13px', borderRadius: '9px',
   background: 'var(--card)', border: '1px solid var(--border)',
   fontSize: '13px', outline: 'none', color: 'var(--text)',
-  fontFamily: 'Nunito Sans, sans-serif',
+  fontFamily: 'Inter, sans-serif',
 }
 
 const EMPTY_ROW: PendingRow = { amount: '', unit: 'session', customLabel: '' }
@@ -91,7 +91,7 @@ export default function RateBuilder({ rates, onChange }: Props) {
 
             {/* Dollar + amount */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>$</span>
+              <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>$</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -122,7 +122,7 @@ export default function RateBuilder({ rates, onChange }: Props) {
                     borderRight: ui < UNITS.length - 1 ? '1px solid var(--border)' : 'none',
                     cursor: 'pointer',
                     fontSize: '11px', fontWeight: 500,
-                    fontFamily: 'Nunito Sans, sans-serif',
+                    fontFamily: 'Inter, sans-serif',
                     background: row.unit === u.key ? 'var(--teal)' : 'transparent',
                     color: row.unit === u.key ? '#fff' : 'var(--text-muted)',
                     transition: 'background .15s, color .15s',
@@ -170,7 +170,7 @@ export default function RateBuilder({ rates, onChange }: Props) {
           border: '1px solid var(--border)',
           background: 'transparent', color: 'var(--text)',
           fontSize: '12px', fontWeight: 400,
-          cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif',
+          cursor: 'pointer', fontFamily: 'Inter, sans-serif',
         }}
       >
         Add another rate +

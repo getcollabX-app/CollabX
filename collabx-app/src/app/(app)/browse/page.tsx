@@ -125,7 +125,7 @@ export default function BrowsePage() {
   const selStyle: React.CSSProperties = {
     padding: '8px 12px', borderRadius: '8px', background: 'var(--card)',
     border: '1px solid var(--border)', fontSize: '12px',
-    outline: 'none', cursor: 'pointer', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif',
+    outline: 'none', cursor: 'pointer', color: 'var(--text)', fontFamily: 'Inter, sans-serif',
   }
 
   return (
@@ -135,7 +135,7 @@ export default function BrowsePage() {
 
           <div style={{ marginBottom: '20px' }}>
             <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '30px', fontWeight: 600, marginBottom: '4px', color: 'var(--text)' }}>Browse Creators</h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontFamily: 'Inter, sans-serif' }}>
               {filtered.length} creators
             </p>
           </div>
@@ -149,7 +149,7 @@ export default function BrowsePage() {
                 placeholder="Search creators, styles, locations…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                style={{ width: '100%', padding: '8px 12px 8px 32px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '13px', outline: 'none', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}
+                style={{ width: '100%', padding: '8px 12px 8px 32px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '13px', outline: 'none', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}
               />
             </div>
 
@@ -174,7 +174,7 @@ export default function BrowsePage() {
                   boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
                 }}>
                   {cityMatches.length === 0 ? (
-                    <div style={{ padding: '10px 12px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                    <div style={{ padding: '10px 12px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                       Not available in this city yet
                     </div>
                   ) : cityMatches.map(c => (
@@ -185,7 +185,7 @@ export default function BrowsePage() {
                         padding: '9px 12px', fontSize: '12px', cursor: 'pointer',
                         color: city === c.name ? 'var(--text)' : 'var(--text-muted)',
                         background: city === c.name ? 'var(--border)' : 'transparent',
-                        fontFamily: 'Nunito Sans, sans-serif',
+                        fontFamily: 'Inter, sans-serif',
                       }}
                       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--border)' }}
                       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = city === c.name ? 'var(--border)' : 'transparent' }}
@@ -223,15 +223,15 @@ export default function BrowsePage() {
             </div>
           ) : filtered.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '80px 20px' }}>
-              <p style={{ fontWeight: 600, fontSize: '15px', marginBottom: '6px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>No creators found</p>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Nunito Sans, sans-serif' }}>Try adjusting your filters</p>
+              <p style={{ fontWeight: 600, fontSize: '15px', marginBottom: '6px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>No creators found</p>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '24px', fontFamily: 'Inter, sans-serif' }}>Try adjusting your filters</p>
               {creators.length === 0 && (
                 <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '16px', padding: '32px', maxWidth: '400px', margin: '0 auto' }}>
                   <div style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '24px', fontWeight: 600, color: 'var(--text)', marginBottom: '8px' }}>Be one of the first creators</div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Nunito Sans, sans-serif' }}>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.65, fontFamily: 'Inter, sans-serif' }}>
                     CollabX is just getting started. List your profile for free and get discovered first.
                   </p>
-                  <button onClick={handleListFree} style={{ padding: '11px 24px', borderRadius: '10px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', border: 'none', cursor: 'pointer' }}>
+                  <button onClick={handleListFree} style={{ padding: '11px 24px', borderRadius: '10px', background: 'var(--teal)', color: '#fff', fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', border: 'none', cursor: 'pointer' }}>
                     List for free →
                   </button>
                 </div>
@@ -242,8 +242,8 @@ export default function BrowsePage() {
               {/* Featured creators horizontal scroll */}
               <div style={{ marginBottom: '28px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontFamily: 'Nunito Sans, sans-serif' }}>Featured</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>scroll →</div>
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontFamily: 'Inter, sans-serif' }}>Featured</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>scroll →</div>
                 </div>
                 <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '8px', scrollbarWidth: 'none' }}>
                   {filtered.slice(0, Math.min(8, filtered.length)).map((creator, idx) => {
@@ -259,10 +259,10 @@ export default function BrowsePage() {
                           </div>
                           <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '60%', background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%)' }} />
                           <div style={{ position: 'relative', zIndex: 1 }}>
-                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#fff', fontFamily: 'Nunito Sans, sans-serif' }}>{p?.display_name ?? '—'}</div>
-                            {p?.base_rate && <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Nunito Sans, sans-serif' }}>${p.base_rate}</div>}
+                            <div style={{ fontSize: '11px', fontWeight: 700, color: '#fff', fontFamily: 'Inter, sans-serif' }}>{p?.display_name ?? '—'}</div>
+                            {p?.base_rate && <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.7)', fontFamily: 'Inter, sans-serif' }}>${p.base_rate}</div>}
                           </div>
-                          {isBoosted && <span style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '9px', fontWeight: 700, color: '#F59E0B', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '20px', padding: '2px 6px', fontFamily: 'Nunito Sans, sans-serif', backdropFilter: 'blur(8px)' }}>⚡ Boosted</span>}
+                          {isBoosted && <span style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '9px', fontWeight: 700, color: '#F59E0B', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: '20px', padding: '2px 6px', fontFamily: 'Inter, sans-serif', backdropFilter: 'blur(8px)' }}>⚡ Boosted</span>}
                           {creator.accept_bookings && <span style={{ position: 'absolute', top: '8px', right: '8px', width: '7px', height: '7px', borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 6px rgba(74,222,128,0.7)' }} />}
                         </div>
                       </div>
@@ -272,17 +272,17 @@ export default function BrowsePage() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontFamily: 'Nunito Sans, sans-serif' }}>All Creators</div>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', fontFamily: 'Inter, sans-serif' }}>All Creators</div>
                 <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
               </div>
 
               {creators.length < 10 && (
                 <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '18px 24px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '2px', fontFamily: 'Nunito Sans, sans-serif' }}>Be one of the first creators on CollabX</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>Early listings get maximum visibility. Free to join.</div>
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text)', marginBottom: '2px', fontFamily: 'Inter, sans-serif' }}>Be one of the first creators on CollabX</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Early listings get maximum visibility. Free to join.</div>
                   </div>
-                  <button onClick={handleListFree} style={{ padding: '9px 20px', borderRadius: '9px', background: 'var(--teal)', color: '#fff', fontSize: '12px', fontWeight: 600, fontFamily: 'Nunito Sans, sans-serif', whiteSpace: 'nowrap', border: 'none', cursor: 'pointer' }}>
+                  <button onClick={handleListFree} style={{ padding: '9px 20px', borderRadius: '9px', background: 'var(--teal)', color: '#fff', fontSize: '12px', fontWeight: 600, fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', border: 'none', cursor: 'pointer' }}>
                     List for free →
                   </button>
                 </div>
@@ -307,11 +307,11 @@ export default function BrowsePage() {
                         </div>
                         <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '55%', background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.5) 55%, transparent 100%)' }} />
                         <div style={{ position: 'absolute', bottom: '10px', left: '12px', right: '36px' }}>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginBottom: '1px', fontFamily: 'Nunito Sans, sans-serif' }}>{p?.display_name ?? 'Creator'}</div>
-                          {p?.base_rate && <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)', fontFamily: 'Nunito Sans, sans-serif' }}>${p.base_rate}/session</div>}
+                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#fff', marginBottom: '1px', fontFamily: 'Inter, sans-serif' }}>{p?.display_name ?? 'Creator'}</div>
+                          {p?.base_rate && <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.8)', fontFamily: 'Inter, sans-serif' }}>${p.base_rate}/session</div>}
                         </div>
                         <div style={{ position: 'absolute', top: '8px', left: '8px', display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>
-                          {isBoosted && <span style={{ background: 'rgba(245,158,11,0.15)', backdropFilter: 'blur(8px)', color: '#F59E0B', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(245,158,11,0.3)', fontFamily: 'Nunito Sans, sans-serif' }}>⚡ Boosted</span>}
+                          {isBoosted && <span style={{ background: 'rgba(245,158,11,0.15)', backdropFilter: 'blur(8px)', color: '#F59E0B', fontSize: '9px', fontWeight: 700, padding: '2px 7px', borderRadius: '20px', border: '1px solid rgba(245,158,11,0.3)', fontFamily: 'Inter, sans-serif' }}>⚡ Boosted</span>}
                           {isVerified && <VerifiedBadge size={14} />}
                           {creator.accept_bookings && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 5px rgba(74,222,128,0.7)', display: 'inline-block', flexShrink: 0 }} />}
                         </div>
@@ -321,13 +321,13 @@ export default function BrowsePage() {
                       </div>
                       {/* Footer */}
                       <div style={{ padding: '10px 12px 12px' }}>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '5px', fontFamily: 'Nunito Sans, sans-serif' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '5px', fontFamily: 'Inter, sans-serif' }}>
                           {p?.location ?? p?.city ?? '—'}{p?.travel_willing && ' · Travels'}
                         </div>
                         {topCats.length > 0 && (
                           <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                             {topCats.map((cat: string) => (
-                              <span key={cat} style={{ padding: '2px 7px', borderRadius: '20px', fontSize: '10px', background: 'var(--border)', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>{cat}</span>
+                              <span key={cat} style={{ padding: '2px 7px', borderRadius: '20px', fontSize: '10px', background: 'var(--border)', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>{cat}</span>
                             ))}
                           </div>
                         )}

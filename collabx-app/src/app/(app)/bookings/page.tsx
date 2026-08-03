@@ -57,7 +57,7 @@ const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
 function StatusBadge({ status }: { status: string }) {
   const s = STATUS_STYLE[status] ?? STATUS_STYLE.cancelled
   return (
-    <span style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', fontWeight: 500, background: s.bg, color: s.color, fontFamily: 'Nunito Sans, sans-serif', flexShrink: 0 }}>
+    <span style={{ padding: '2px 8px', borderRadius: '20px', fontSize: '10px', fontWeight: 500, background: s.bg, color: s.color, fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>
       {status.replace('_', ' ').charAt(0).toUpperCase() + status.replace('_', ' ').slice(1)}
     </span>
   )
@@ -181,12 +181,12 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
         <PushNudge userId={userId} copy="Get alerted the moment someone books you" />
 
         {paymentStatus === 'success' && (
-          <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Inter, sans-serif' }}>
             Payment successful — your booking has been confirmed.
           </div>
         )}
         {paymentStatus === 'cancelled' && (
-          <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#f59e0b', fontFamily: 'Inter, sans-serif' }}>
             Payment cancelled. You were not charged.
           </div>
         )}
@@ -197,7 +197,7 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
             { key: 'bookings', label: 'Bookings', dot: 0 },
             { key: 'pending',  label: 'Pending',  dot: pendingActionCount },
           ] as { key: 'bookings' | 'pending'; label: string; dot: number }[]).map(({ key, label, dot }) => (
-            <button key={key} onClick={() => setTab(key)} style={{ padding: '9px 14px', background: 'none', border: 'none', cursor: 'pointer', color: tab === key ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: tab === key ? 500 : 400, fontSize: '13px', borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`, marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <button key={key} onClick={() => setTab(key)} style={{ padding: '9px 14px', background: 'none', border: 'none', cursor: 'pointer', color: tab === key ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontWeight: tab === key ? 500 : 400, fontSize: '13px', borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`, marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '5px' }}>
               {label}
               {dot > 0 && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', flexShrink: 0 }} />}
             </button>
@@ -211,10 +211,10 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 8px' }}>
               {tab === 'bookings' ? 'No bookings yet' : 'No pending requests'}
             </p>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 22px' }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 22px' }}>
               {tab === 'bookings' ? 'Discover creators and book your first session' : 'Booking requests you send will appear here'}
             </p>
-            <button onClick={() => router.push('/discover')} style={{ padding: '11px 24px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '14px', cursor: 'pointer' }}>
+            <button onClick={() => router.push('/discover')} style={{ padding: '11px 24px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontSize: '14px', cursor: 'pointer' }}>
               Discover creators →
             </button>
           </div>
@@ -238,36 +238,36 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
                         </span>
                         <StatusBadge status={b.status} />
                       </div>
-                      <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+                      <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
                         {b.content_type ?? 'Session'} · {formatDate(b.shoot_date)}{b.time_of_day ? ` · ${b.time_of_day}` : ''}
                       </p>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>${b.total_amount}</div>
-                      <div style={{ fontSize: '10px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>+ ${Math.round(b.total_amount * 0.08)} fee</div>
+                      <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>${b.total_amount}</div>
+                      <div style={{ fontSize: '10px', color: '#f59e0b', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>+ ${Math.round(b.total_amount * 0.08)} fee</div>
                     </div>
                   </div>
 
                   {b.notes && (
-                    <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', borderLeft: '2px solid var(--border)' }}>{b.notes}</div>
+                    <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', borderLeft: '2px solid var(--border)' }}>{b.notes}</div>
                   )}
 
                   {/* TAB: BOOKINGS actions */}
                   {tab === 'bookings' && (
                     <>
                       {b.status === 'completed' && (
-                        <p style={{ margin: '10px 0 0', fontSize: '12px', color: 'var(--green)', fontFamily: 'Nunito Sans, sans-serif' }}>Completed</p>
+                        <p style={{ margin: '10px 0 0', fontSize: '12px', color: 'var(--green)', fontFamily: 'Inter, sans-serif' }}>Completed</p>
                       )}
                       {cancelPopupId === b.id ? (
                         <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px' }}>
-                          <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 10px' }}>
+                          <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', margin: '0 0 10px' }}>
                             Are you sure you want to cancel this booking? This cannot be undone.
                           </p>
                           <div style={{ display: 'flex', gap: '8px' }}>
-                            <button onClick={() => setCancelPopupId(null)} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px' }}>
+                            <button onClick={() => setCancelPopupId(null)} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '12px' }}>
                               Keep it
                             </button>
-                            <button onClick={() => cancelBooking(b)} disabled={isActing} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: 'rgba(239,68,68,0.1)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
+                            <button onClick={() => cancelBooking(b)} disabled={isActing} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: 'rgba(239,68,68,0.1)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
                               {isActing ? 'Cancelling…' : 'Yes, cancel'}
                             </button>
                           </div>
@@ -275,12 +275,12 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
                       ) : (
                         <div style={{ display: 'flex', gap: '8px', marginTop: isCancellable || isMarkable ? '12px' : '0' }}>
                           {isCancellable && (
-                            <button onClick={() => setCancelPopupId(b.id)} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px' }}>
+                            <button onClick={() => setCancelPopupId(b.id)} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px' }}>
                               Cancel
                             </button>
                           )}
                           {isMarkable && (
-                            <button onClick={() => markComplete(b)} disabled={isActing} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: 'none', background: 'var(--green)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
+                            <button onClick={() => markComplete(b)} disabled={isActing} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: 'none', background: 'var(--green)', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
                               {isActing ? 'Confirming…' : 'Mark Complete'}
                             </button>
                           )}
@@ -294,20 +294,20 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
                   {tab === 'pending' && (
                     <>
                       {b.status === 'pending' && (
-                        <p style={{ margin: '10px 0 0', fontSize: '12px', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif' }}>
+                        <p style={{ margin: '10px 0 0', fontSize: '12px', color: '#f59e0b', fontFamily: 'Inter, sans-serif' }}>
                           Waiting for creator to respond
                         </p>
                       )}
 
                       {b.status === 'awaiting_payment' && (
                         <div style={{ marginTop: '10px' }}>
-                          <p style={{ fontSize: '12px', color: '#8b5cf6', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 8px' }}>
+                          <p style={{ fontSize: '12px', color: '#8b5cf6', fontFamily: 'Inter, sans-serif', margin: '0 0 8px' }}>
                             Creator accepted — make payment to confirm your booking
                           </p>
-                          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 10px', lineHeight: 1.5 }}>
+                          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 10px', lineHeight: 1.5 }}>
                             20% of your payment secures the booking. We hold 80% in escrow until you confirm the shoot happened in the Bookings tab.
                           </p>
-                          <button onClick={() => payNow(b)} disabled={isActing} style={{ width: '100%', padding: '10px', borderRadius: '10px', border: 'none', background: '#8b5cf6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '13px', cursor: 'pointer', opacity: isActing ? 0.5 : 1 }}>
+                          <button onClick={() => payNow(b)} disabled={isActing} style={{ width: '100%', padding: '10px', borderRadius: '10px', border: 'none', background: '#8b5cf6', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', cursor: 'pointer', opacity: isActing ? 0.5 : 1 }}>
                             {isActing ? 'Redirecting…' : `Pay Now · $${Math.round(b.total_amount * 1.08)} →`}
                           </button>
                         </div>
@@ -315,19 +315,19 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
 
                       {b.status === 'countered' && (
                         <div style={{ marginTop: '12px', padding: '10px 12px', background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: '10px' }}>
-                          <p style={{ fontSize: '11px', fontWeight: 500, color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 6px' }}>
+                          <p style={{ fontSize: '11px', fontWeight: 500, color: '#f59e0b', fontFamily: 'Inter, sans-serif', margin: '0 0 6px' }}>
                             Creator proposed new terms
                           </p>
-                          <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', flexWrap: 'wrap', marginBottom: '10px' }}>
+                          <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', flexWrap: 'wrap', marginBottom: '10px' }}>
                             {b.counter_offer_date && <span>{formatDate(b.counter_offer_date)}</span>}
                             {b.counter_offer_time && <span>{b.counter_offer_time}</span>}
                             {b.counter_offer_fee != null && <span>${b.counter_offer_fee}</span>}
                           </div>
                           <div style={{ display: 'flex', gap: '8px' }}>
-                            <button onClick={() => declineCounter(b)} disabled={isActing} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
+                            <button onClick={() => declineCounter(b)} disabled={isActing} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
                               Decline
                             </button>
-                            <button onClick={() => acceptAndPay(b)} disabled={isActing} style={{ flex: 2, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: '#8b5cf6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
+                            <button onClick={() => acceptAndPay(b)} disabled={isActing} style={{ flex: 2, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: '#8b5cf6', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
                               {isActing ? 'Redirecting…' : `Accept & Pay · $${Math.round((b.counter_offer_fee ?? b.total_amount) * 1.08)} →`}
                             </button>
                           </div>
@@ -336,10 +336,10 @@ function FanView({ bookings, profiles, paymentStatus, userId, refetch }: {
 
                       {b.status === 'declined' && (
                         <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+                          <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
                             Booking declined
                           </p>
-                          <button onClick={() => router.push(`/profile/${b.creator_id}`)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', cursor: 'pointer' }}>
+                          <button onClick={() => router.push(`/profile/${b.creator_id}`)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '12px', cursor: 'pointer' }}>
                             Book again
                           </button>
                         </div>
@@ -461,10 +461,10 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
   })
 
   const renderBookerBadge = (b: Booking) => {
-    if (rosterFanIds.has(b.booker_id)) return <span style={{ padding: '1px 7px', borderRadius: '10px', fontSize: '10px', background: 'rgba(139,92,246,0.12)', color: '#8b5cf6', fontFamily: 'Nunito Sans, sans-serif' }}>Roster</span>
+    if (rosterFanIds.has(b.booker_id)) return <span style={{ padding: '1px 7px', borderRadius: '10px', fontSize: '10px', background: 'rgba(139,92,246,0.12)', color: '#8b5cf6', fontFamily: 'Inter, sans-serif' }}>Roster</span>
     const ut = profiles[b.booker_id]?.user_type
-    if (ut === 'studio') return <span style={{ padding: '1px 7px', borderRadius: '10px', fontSize: '10px', background: 'rgba(13,148,136,0.1)', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif' }}>Studio</span>
-    if (ut === 'brand') return <span style={{ padding: '1px 7px', borderRadius: '10px', fontSize: '10px', background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontFamily: 'Nunito Sans, sans-serif' }}>Brand</span>
+    if (ut === 'studio') return <span style={{ padding: '1px 7px', borderRadius: '10px', fontSize: '10px', background: 'rgba(13,148,136,0.1)', color: 'var(--teal)', fontFamily: 'Inter, sans-serif' }}>Studio</span>
+    if (ut === 'brand') return <span style={{ padding: '1px 7px', borderRadius: '10px', fontSize: '10px', background: 'rgba(245,158,11,0.1)', color: '#f59e0b', fontFamily: 'Inter, sans-serif' }}>Brand</span>
     return null
   }
 
@@ -481,23 +481,23 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
               {renderBookerBadge(b)}
               <StatusBadge status={b.status} />
             </div>
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
               {b.content_type ?? 'Session'} · {formatDate(b.shoot_date)}{b.time_of_day ? ` · ${b.time_of_day}` : ''}
             </p>
             {(b.booker_city || b.booker_phone) && (
-              <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '2px 0 0' }}>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '2px 0 0' }}>
                 {[b.booker_city, b.booker_phone].filter(Boolean).join(' · ')}
               </p>
             )}
           </div>
           <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>${b.total_amount}</div>
-            <div style={{ fontSize: '10px', color: 'var(--green)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>you keep ${b.total_amount}</div>
+            <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>${b.total_amount}</div>
+            <div style={{ fontSize: '10px', color: 'var(--green)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>you keep ${b.total_amount}</div>
           </div>
         </div>
 
         {b.notes && (
-          <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', borderLeft: '2px solid var(--border)' }}>{b.notes}</div>
+          <div style={{ marginTop: '10px', padding: '8px 10px', background: 'var(--bg)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', borderLeft: '2px solid var(--border)' }}>{b.notes}</div>
         )}
 
         {/* Pending — Accept / Decline flow */}
@@ -505,39 +505,39 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
           <>
             {rejectPopupId === b.id ? (
               <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: '10px' }}>
-                <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 10px' }}>Propose different terms instead?</p>
+                <p style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', margin: '0 0 10px' }}>Propose different terms instead?</p>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <button onClick={() => { setRejectPopupId(null); setCounterFormId(b.id) }} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px' }}>
+                  <button onClick={() => { setRejectPopupId(null); setCounterFormId(b.id) }} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px' }}>
                     Yes, counter
                   </button>
-                  <button onClick={() => confirmDecline(b)} disabled={isActing} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
+                  <button onClick={() => confirmDecline(b)} disabled={isActing} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px', opacity: isActing ? 0.5 : 1 }}>
                     {isActing ? 'Declining…' : 'No, decline'}
                   </button>
                 </div>
               </div>
             ) : counterFormId === b.id ? (
               <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(139,92,246,0.05)', border: '1px solid rgba(139,92,246,0.15)', borderRadius: '10px' }}>
-                <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 10px' }}>Propose new terms</p>
+                <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 10px' }}>Propose new terms</p>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-                  <input type="date" value={counterDate} onChange={e => setCounterDate(e.target.value)} style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px' }} />
-                  <input type="text" value={counterTime} onChange={e => setCounterTime(e.target.value)} placeholder="Time (e.g. 3pm)" style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px' }} />
+                  <input type="date" value={counterDate} onChange={e => setCounterDate(e.target.value)} style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontSize: '12px' }} />
+                  <input type="text" value={counterTime} onChange={e => setCounterTime(e.target.value)} placeholder="Time (e.g. 3pm)" style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontSize: '12px' }} />
                 </div>
-                <input type="number" value={counterFee} onChange={e => setCounterFee(e.target.value)} placeholder="Proposed fee (optional)" style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px', boxSizing: 'border-box' }} />
+                <input type="number" value={counterFee} onChange={e => setCounterFee(e.target.value)} placeholder="Proposed fee (optional)" style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontSize: '12px', boxSizing: 'border-box' }} />
                 <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                  <button onClick={() => { setCounterFormId(null); setCounterDate(''); setCounterTime(''); setCounterFee('') }} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '12px' }}>
+                  <button onClick={() => { setCounterFormId(null); setCounterDate(''); setCounterTime(''); setCounterFee('') }} style={{ flex: 1, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontSize: '12px' }}>
                     Cancel
                   </button>
-                  <button onClick={() => counterBooking(b)} disabled={isActing || (!counterDate && !counterTime && !counterFee)} style={{ flex: 2, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: '#8b5cf6', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '12px', opacity: (isActing || (!counterDate && !counterTime && !counterFee)) ? 0.5 : 1 }}>
+                  <button onClick={() => counterBooking(b)} disabled={isActing || (!counterDate && !counterTime && !counterFee)} style={{ flex: 2, padding: '8px', borderRadius: '8px', cursor: 'pointer', border: 'none', background: '#8b5cf6', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '12px', opacity: (isActing || (!counterDate && !counterTime && !counterFee)) ? 0.5 : 1 }}>
                     {isActing ? 'Sending…' : 'Send Counter →'}
                   </button>
                 </div>
               </div>
             ) : (
               <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                <button onClick={() => setRejectPopupId(b.id)} disabled={isActing} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isActing ? 0.5 : 1 }}>
+                <button onClick={() => setRejectPopupId(b.id)} disabled={isActing} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isActing ? 0.5 : 1 }}>
                   Decline
                 </button>
-                <button onClick={() => approveBooking(b)} disabled={isActing} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isActing ? 0.5 : 1 }}>
+                <button onClick={() => approveBooking(b)} disabled={isActing} style={{ flex: 1, padding: '9px', borderRadius: '9px', cursor: 'pointer', border: 'none', background: 'var(--teal)', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isActing ? 0.5 : 1 }}>
                   {isActing ? 'Accepting…' : 'Accept'}
                 </button>
               </div>
@@ -546,13 +546,13 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
         )}
 
         {b.status === 'awaiting_payment' && (
-          <p style={{ margin: '10px 0 0', fontSize: '11px', color: '#8b5cf6', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <p style={{ margin: '10px 0 0', fontSize: '11px', color: '#8b5cf6', fontFamily: 'Inter, sans-serif' }}>
             Waiting for fan payment
           </p>
         )}
 
         {b.status === 'countered' && (
-          <div style={{ marginTop: '10px', padding: '8px 10px', background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.15)', borderRadius: '8px', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ marginTop: '10px', padding: '8px 10px', background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.15)', borderRadius: '8px', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
             <span style={{ color: '#f59e0b', fontWeight: 500 }}>Counter sent: </span>
             {b.counter_offer_date && <span>{formatDate(b.counter_offer_date)} </span>}
             {b.counter_offer_time && <span>{b.counter_offer_time} </span>}
@@ -579,7 +579,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
             {renderBookerBadge(b)}
             <StatusBadge status={b.status} />
           </div>
-          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>
             {b.time_of_day ?? 'Time TBD'}{b.content_type ? ` · ${b.content_type}` : ''} · ${b.total_amount}
           </p>
         </div>
@@ -590,24 +590,24 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
               <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
                 <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '24px', maxWidth: '320px', width: '100%', border: '1px solid var(--border)' }}>
                   <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', margin: '0 0 8px' }}>Cancel booking?</p>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>Are you sure you want to cancel this booking? This cannot be undone.</p>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '0 0 20px', lineHeight: 1.5 }}>Are you sure you want to cancel this booking? This cannot be undone.</p>
                   <div style={{ display: 'flex', gap: '10px' }}>
-                    <button onClick={() => setCancelPopupId(null)} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontSize: '13px', cursor: 'pointer' }}>Keep it</button>
-                    <button onClick={() => cancelScheduled(b)} disabled={isActing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: 'rgba(239,68,68,0.1)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '13px', cursor: 'pointer', opacity: isActing ? 0.5 : 1 }}>
+                    <button onClick={() => setCancelPopupId(null)} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontSize: '13px', cursor: 'pointer' }}>Keep it</button>
+                    <button onClick={() => cancelScheduled(b)} disabled={isActing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: 'rgba(239,68,68,0.1)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', cursor: 'pointer', opacity: isActing ? 0.5 : 1 }}>
                       {isActing ? 'Cancelling…' : 'Cancel booking'}
                     </button>
                   </div>
                 </div>
               </div>
             ) : null}
-            <button onClick={() => setCancelPopupId(b.id)} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', cursor: 'pointer' }}>
+            <button onClick={() => setCancelPopupId(b.id)} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontFamily: 'Inter, sans-serif', fontSize: '11px', cursor: 'pointer' }}>
               Cancel
             </button>
             <button
               onClick={() => !isLocked && confirmShoot(b)}
               disabled={isActing || isLocked}
               title={isLocked ? 'Available on the day of the booking' : undefined}
-              style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: isLocked ? 'var(--border)' : 'var(--green)', color: isLocked ? 'var(--text-muted)' : '#fff', fontFamily: 'Nunito Sans, sans-serif', fontSize: '11px', cursor: isLocked ? 'not-allowed' : 'pointer', opacity: isActing ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: '4px' }}
+              style={{ padding: '6px 10px', borderRadius: '8px', border: 'none', background: isLocked ? 'var(--border)' : 'var(--green)', color: isLocked ? 'var(--text-muted)' : '#fff', fontFamily: 'Inter, sans-serif', fontSize: '11px', cursor: isLocked ? 'not-allowed' : 'pointer', opacity: isActing ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: '4px' }}
             >
               {isLocked && (
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -629,7 +629,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
         </h1>
 
         {paymentStatus === 'success' && (
-          <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: 'var(--green)', fontFamily: 'Inter, sans-serif' }}>
             Payment received — new booking request awaiting your confirmation.
           </div>
         )}
@@ -640,7 +640,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
             { key: 'requests', label: 'Requests', dot: pendingCount },
             { key: 'schedule', label: 'Schedule', dot: todayConfirmedCount },
           ] as { key: 'requests' | 'schedule'; label: string; dot: number }[]).map(({ key, label, dot }) => (
-            <button key={key} onClick={() => setTab(key)} style={{ padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer', color: tab === key ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: tab === key ? 500 : 400, fontSize: '13px', borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`, marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <button key={key} onClick={() => setTab(key)} style={{ padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer', color: tab === key ? 'var(--teal)' : 'var(--text-muted)', fontFamily: 'Inter, sans-serif', fontWeight: tab === key ? 500 : 400, fontSize: '13px', borderBottom: `2px solid ${tab === key ? 'var(--teal)' : 'transparent'}`, marginBottom: '-1px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               {label}
               {dot > 0 && (
                 <span style={{ minWidth: '18px', height: '18px', borderRadius: '9px', background: 'var(--teal)', color: '#fff', fontSize: '10px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{dot}</span>
@@ -650,7 +650,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
         </div>
 
         {actingError && (
-          <div style={{ margin: '12px 0 0', padding: '10px 14px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', fontSize: '13px', color: '#ef4444', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <div style={{ margin: '12px 0 0', padding: '10px 14px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', fontSize: '13px', color: '#ef4444', fontFamily: 'Inter, sans-serif' }}>
             {actingError}
           </div>
         )}
@@ -661,7 +661,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', textAlign: 'center' }}>
               <div style={{ fontSize: '36px', marginBottom: '14px' }}>📬</div>
               <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>No requests yet</p>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>Incoming booking requests will appear here</p>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>Incoming booking requests will appear here</p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '12px' }}>
@@ -676,7 +676,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', textAlign: 'center' }}>
               <div style={{ fontSize: '36px', marginBottom: '14px' }}>📅</div>
               <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', margin: '0 0 6px' }}>Schedule is clear</p>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: 0 }}>Confirmed bookings will appear here</p>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>Confirmed bookings will appear here</p>
             </div>
           ) : (
             <div style={{ paddingTop: '12px' }}>
@@ -693,7 +693,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
               {/* Past */}
               {pastDates.length > 0 && (
                 <div style={{ marginTop: '24px' }}>
-                  <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 12px' }}>Past Bookings</p>
+                  <p style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '0 0 12px' }}>Past Bookings</p>
                   <div style={{ opacity: 0.5 }}>
                     {pastDates.map(d => (
                       <div key={d} style={{ marginBottom: '16px' }}>
@@ -705,7 +705,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
                               <div>
                                 <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '13px', color: 'var(--text)', marginRight: '8px' }}>{booker?.display_name ?? 'Fan'}</span>
                                 <StatusBadge status={b.status} />
-                                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '2px 0 0' }}>
+                                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '2px 0 0' }}>
                                   {b.time_of_day ?? 'Time TBD'}{b.content_type ? ` · ${b.content_type}` : ''} · ${b.total_amount}
                                 </p>
                               </div>
@@ -718,7 +718,7 @@ function CreatorView({ bookings, profiles, rosterFanIds, paymentStatus, userId, 
                 </div>
               )}
 
-              <p style={{ textAlign: 'center', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', margin: '20px 0 0', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
+              <p style={{ textAlign: 'center', fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: '20px 0 0', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
                 8% platform fee is charged to the booker — you keep your full rate
               </p>
             </div>

@@ -84,7 +84,7 @@ export function CalendarPicker({ value, onChange, onClose }: CalendarPickerProps
         <select
           value={viewMonth}
           onChange={e => setViewMonth(Number(e.target.value))}
-          style={{ flex: 1, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '8px', padding: '5px 8px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', color: 'var(--text)', cursor: 'pointer' }}
+          style={{ flex: 1, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '8px', padding: '5px 8px', fontSize: '13px', fontFamily: 'Inter, sans-serif', color: 'var(--text)', cursor: 'pointer' }}
         >
           {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
         </select>
@@ -92,7 +92,7 @@ export function CalendarPicker({ value, onChange, onClose }: CalendarPickerProps
         <select
           value={viewYear}
           onChange={e => setViewYear(Number(e.target.value))}
-          style={{ width: '72px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '8px', padding: '5px 6px', fontSize: '13px', fontFamily: 'Nunito Sans, sans-serif', color: 'var(--text)', cursor: 'pointer' }}
+          style={{ width: '72px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '8px', padding: '5px 6px', fontSize: '13px', fontFamily: 'Inter, sans-serif', color: 'var(--text)', cursor: 'pointer' }}
         >
           {years.map(y => <option key={y} value={y}>{y}</option>)}
         </select>
@@ -106,7 +106,7 @@ export function CalendarPicker({ value, onChange, onClose }: CalendarPickerProps
       {/* Day-of-week headers */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', marginBottom: '4px' }}>
         {DAY_HEADS.map(h => (
-          <div key={h} style={{ textAlign: 'center', fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', padding: '2px 0' }}>{h}</div>
+          <div key={h} style={{ textAlign: 'center', fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', padding: '2px 0' }}>{h}</div>
         ))}
       </div>
 
@@ -125,7 +125,7 @@ export function CalendarPicker({ value, onChange, onClose }: CalendarPickerProps
                 padding: '7px 0', borderRadius: '8px', border: 'none',
                 background: sel ? '#9B6FE8' : tod ? 'rgba(155,111,232,0.14)' : 'none',
                 color: sel ? '#fff' : past ? 'var(--border)' : 'var(--text)',
-                fontSize: '12px', fontFamily: 'Nunito Sans, sans-serif',
+                fontSize: '12px', fontFamily: 'Inter, sans-serif',
                 fontWeight: sel ? 600 : 400,
                 cursor: past ? 'default' : 'pointer',
                 opacity: past ? 0.45 : 1,
@@ -158,7 +158,7 @@ export function DateField({ value, onChange, placeholder = 'mm/dd/yy' }: DateFie
           cursor: 'pointer', userSelect: 'none',
         }}
       >
-        <span style={{ fontSize: '14px', fontFamily: 'Nunito Sans, sans-serif', color: value ? 'var(--text)' : 'var(--text-muted)' }}>
+        <span style={{ fontSize: '14px', fontFamily: 'Inter, sans-serif', color: value ? 'var(--text)' : 'var(--text-muted)' }}>
           {value ? isoToDisplay(value) : placeholder}
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--text-muted)', flexShrink: 0 }}>

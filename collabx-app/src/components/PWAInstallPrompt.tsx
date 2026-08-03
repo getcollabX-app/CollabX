@@ -73,7 +73,7 @@ export default function PWAInstallPrompt() {
           onClick={handleBannerTap}
         >
           <img src="/icon-192.png" alt="" style={{ width: '30px', height: '30px', borderRadius: '7px', flexShrink: 0 }} />
-          <span style={{ flex: 1, fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
+          <span style={{ flex: 1, fontSize: '13px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>
             Works best as an app — get it in 3 seconds
           </span>
           <button
@@ -97,7 +97,7 @@ export default function PWAInstallPrompt() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <img src="/icon-192.png" alt="CollabX" style={{ width: '36px', height: '36px', borderRadius: '9px', flexShrink: 0 }} />
-                <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>
                   Works best as an app — get it in 3 seconds
                 </span>
               </div>
@@ -111,10 +111,10 @@ export default function PWAInstallPrompt() {
                   border: '1px solid var(--border)', textAlign: 'center',
                 }}>
                   <div style={{ fontSize: '22px', marginBottom: '4px' }}>□↑</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
                     Tap Share
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>
                     at the bottom of Safari
                   </div>
                 </div>
@@ -130,10 +130,10 @@ export default function PWAInstallPrompt() {
                   }}
                 >
                   <div style={{ fontSize: '22px', marginBottom: '4px' }}>⊞</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
                     Add to Home Screen
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--teal)', fontFamily: 'Nunito Sans, sans-serif', marginTop: '2px' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--teal)', fontFamily: 'Inter, sans-serif', marginTop: '2px' }}>
                     tap to confirm →
                   </div>
                 </button>
@@ -144,14 +144,14 @@ export default function PWAInstallPrompt() {
                 border: '1px solid rgba(155,92,246,0.3)', textAlign: 'center',
               }}>
                 <div style={{ fontSize: '20px', marginBottom: '6px' }}>✓</div>
-                <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500 }}>
+                <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
                   Tap <strong>Add</strong> in the top-right of Safari to install
                 </div>
                 <button onClick={dismiss} style={{
                   marginTop: '10px', padding: '8px 20px', borderRadius: '8px',
                   border: 'none', background: 'var(--teal)', color: '#fff',
                   fontSize: '13px', fontWeight: 500, cursor: 'pointer',
-                  fontFamily: 'Nunito Sans, sans-serif',
+                  fontFamily: 'Inter, sans-serif',
                 }}>Done</button>
               </div>
             )}

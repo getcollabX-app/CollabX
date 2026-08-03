@@ -115,8 +115,8 @@ export default function BottomNav() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
           <div style={{ background: 'var(--card)', borderRadius: '16px', padding: '28px 24px', width: '100%', maxWidth: '320px', border: '1px solid var(--border)' }}>
             <h3 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)', marginBottom: '10px' }}>Upload in progress</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>A file is still uploading. Please wait until it finishes before leaving this page.</p>
-            <button onClick={() => setShowUploadWarning(false)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Nunito Sans, sans-serif' }}>OK</button>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', lineHeight: 1.6, marginBottom: '24px' }}>A file is still uploading. Please wait until it finishes before leaving this page.</p>
+            <button onClick={() => setShowUploadWarning(false)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: 'var(--teal)', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>OK</button>
           </div>
         </div>
       )}
@@ -140,7 +140,7 @@ export default function BottomNav() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
             boxShadow: '0 -4px 32px rgba(0,0,0,0.18)',
           }}>
-            <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif' }}>
+            <span style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>
               Sign in to access this
             </span>
             <button
@@ -148,7 +148,7 @@ export default function BottomNav() {
               style={{
                 padding: '8px 18px', borderRadius: '10px', border: 'none',
                 background: 'var(--teal)', color: '#fff',
-                fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
+                fontFamily: 'Inter, sans-serif', fontWeight: 500,
                 fontSize: '13px', cursor: 'pointer', flexShrink: 0,
               }}
             >
@@ -199,7 +199,7 @@ export default function BottomNav() {
                     <div style={{ position: 'absolute', top: '-1px', right: '-3px', width: '8px', height: '8px', borderRadius: '50%', background: 'var(--teal)', border: '1.5px solid var(--bg)' }} />
                   )}
                 </div>
-                <span style={{ fontSize: '10px', fontWeight: 400, fontFamily: 'Nunito Sans, sans-serif', letterSpacing: '0.2px' }}>
+                <span style={{ fontSize: '10px', fontWeight: 400, fontFamily: 'Inter, sans-serif', letterSpacing: '0.2px' }}>
                   {label}
                 </span>
               </button>
@@ -231,7 +231,7 @@ export default function BottomNav() {
               <span style={{
                 fontSize: '10px',
                 fontWeight: active ? 500 : 400,
-                fontFamily: 'Nunito Sans, sans-serif',
+                fontFamily: 'Inter, sans-serif',
                 letterSpacing: '0.2px',
               }}>
                 {label}

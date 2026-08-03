@@ -81,7 +81,7 @@ export default function PWAPrompt() {
             </div>
             <p style={{
               fontSize: '12px', color: 'var(--text-muted)',
-              fontFamily: 'Nunito Sans, sans-serif', margin: 0, lineHeight: 1.55,
+              fontFamily: 'Inter, sans-serif', margin: 0, lineHeight: 1.55,
             }}>
               Get the full CollabX experience
             </p>
@@ -93,7 +93,7 @@ export default function PWAPrompt() {
             style={{
               flex: 1, padding: '10px', borderRadius: '10px',
               border: '1px solid var(--border)', background: 'transparent',
-              color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif',
+              color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif',
               fontSize: '13px', cursor: 'pointer',
             }}
           >
@@ -104,7 +104,7 @@ export default function PWAPrompt() {
             style={{
               flex: 1, padding: '10px', borderRadius: '10px', border: 'none',
               background: 'var(--teal)', color: '#fff',
-              fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500,
+              fontFamily: 'Inter, sans-serif', fontWeight: 500,
               fontSize: '13px', cursor: 'pointer',
             }}
           >
@@ -155,10 +155,10 @@ export default function PWAPrompt() {
                 background: 'var(--teal)', color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: '14px', fontWeight: 600, flexShrink: 0,
-                fontFamily: 'Nunito Sans, sans-serif',
+                fontFamily: 'Inter, sans-serif',
               }}>1</div>
               <div>
-                <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, marginBottom: '6px' }}>
+                <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, marginBottom: '6px' }}>
                   Tap the Share button
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -167,7 +167,7 @@ export default function PWAPrompt() {
                     <polyline points="16 6 12 2 8 6"/>
                     <line x1="12" y1="2" x2="12" y2="15"/>
                   </svg>
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                     at the bottom of Safari
                   </span>
                 </div>
@@ -181,10 +181,10 @@ export default function PWAPrompt() {
                 background: 'var(--teal)', color: '#fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: '14px', fontWeight: 600, flexShrink: 0,
-                fontFamily: 'Nunito Sans, sans-serif',
+                fontFamily: 'Inter, sans-serif',
               }}>2</div>
               <div>
-                <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, marginBottom: '6px' }}>
+                <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, marginBottom: '6px' }}>
                   Tap "Add to Home Screen"
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -193,7 +193,7 @@ export default function PWAPrompt() {
                     <line x1="12" y1="8" x2="12" y2="16"/>
                     <line x1="8" y1="12" x2="16" y2="12"/>
                   </svg>
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Nunito Sans, sans-serif' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
                     scroll down in the share menu
                   </span>
                 </div>
@@ -205,7 +205,7 @@ export default function PWAPrompt() {
               style={{
                 width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
                 background: 'var(--teal)', color: '#fff',
-                fontFamily: 'Nunito Sans, sans-serif', fontWeight: 500, fontSize: '14px',
+                fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '14px',
                 cursor: 'pointer',
               }}
             >
