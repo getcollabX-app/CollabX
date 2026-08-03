@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 export default function PWAPrompt() {
   const [show, setShow] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
   const [isIOS, setIsIOS] = useState(false)
   const [showIOSSheet, setShowIOSSheet] = useState(false)
+  const iosSheetDrag = useSheetDrag(() => setShowIOSSheet(false))
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -129,10 +131,12 @@ export default function PWAPrompt() {
               width: '100%', maxWidth: '480px',
               background: 'var(--card)', borderRadius: '20px 20px 0 0',
               border: '1px solid var(--border)', borderBottom: 'none',
-              padding: '24px',
+              padding: '8px 24px 24px',
               animation: 'fadeUp 0.3s ease',
+              ...iosSheetDrag.sheetStyle,
             }}
           >
+            <div {...iosSheetDrag.handleProps} style={{ touchAction: 'none', padding: '4px 0 16px', cursor: 'grab' }}><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
               <span style={{
                 fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300,

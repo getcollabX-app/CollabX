@@ -23,6 +23,7 @@ import { useEntitlements } from '@/hooks/useEntitlements'
 import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
 import PurchaseCelebration from '@/components/PurchaseCelebration'
 import { uploadVideoToStream } from '@/lib/streamUpload'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -1103,6 +1104,7 @@ export default function FeedPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [locationFilter, setLocationFilter] = useState('')
   const [showLocationFilter, setShowLocationFilter] = useState(false)
+  const locationSheetDrag = useSheetDrag(() => setShowLocationFilter(false))
 
   // ── Optimistic UI
   const [sessionTips, setSessionTips] = useState<Record<string, number>>({})
@@ -2686,8 +2688,8 @@ export default function FeedPage() {
       {/* Panels */}
       {showLocationFilter && (
         <div onClick={() => setShowLocationFilter(false)} style={{ position: 'fixed', inset: 0, zIndex: 850, background: 'rgba(0,0,0,0.62)', display: 'flex', alignItems: 'flex-end', paddingBottom: 'var(--bottom-nav-h)' }}>
-          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: 'calc(70dvh - var(--bottom-nav-h))', overflowY: 'auto', borderRadius: '22px 22px 0 0', background: 'var(--card)', color: 'var(--text)', padding: '12px 18px 24px' }}>
-            <div style={{ width: '38px', height: '4px', borderRadius: '99px', background: 'var(--border)', margin: '0 auto 18px' }} />
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: 'calc(70dvh - var(--bottom-nav-h))', overflowY: 'auto', borderRadius: '22px 22px 0 0', background: 'var(--card)', color: 'var(--text)', padding: '8px 18px 24px', ...locationSheetDrag.sheetStyle }}>
+            <div {...locationSheetDrag.handleProps} style={{ padding: '4px 0 14px', touchAction: 'none', cursor: 'grab' }}><div style={{ width: '38px', height: '4px', borderRadius: '99px', background: 'var(--border)', margin: '0 auto' }} /></div>
             <h2 style={{ margin: '0 0 4px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '21px', fontWeight: 400 }}>Feed location</h2>
             <p style={{ margin: '0 0 16px', color: 'var(--text-muted)', fontSize: '12px', lineHeight: 1.5 }}>Limit this Feed to creators from one location. Your choice stays active until you clear it.</p>
             <button onClick={() => chooseLocation('')} style={{ width: '100%', padding: '13px', marginBottom: '8px', borderRadius: '12px', border: locationFilter ? '1px solid var(--border)' : '1px solid #9B6FE8', background: locationFilter ? 'transparent' : 'rgba(155,111,232,0.12)', color: 'var(--text)', textAlign: 'left', fontWeight: locationFilter ? 400 : 700, cursor: 'pointer' }}>All locations</button>

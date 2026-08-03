@@ -38,6 +38,7 @@ import OnboardingTour, { tourKey } from '@/components/OnboardingTour'
 import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
 import PurchaseCelebration from '@/components/PurchaseCelebration'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 type CreatorProfile = {
   id: string
@@ -249,6 +250,8 @@ export default function DiscoverPage() {
 
   // Filter state
   const [showFilter, setShowFilter] = useState(false)
+  const filterSheetDrag = useSheetDrag(() => setShowFilter(false))
+  const signupSheetDrag = useSheetDrag(() => setSignupModal(null))
   const [filterGender, setFilterGender] = useState('')
   const [filterAgeMin, setFilterAgeMin] = useState(18)
   const [filterAgeMax, setFilterAgeMax] = useState(60)
@@ -1553,8 +1556,10 @@ export default function DiscoverPage() {
               padding: '20px 20px 24px',
               animation: 'slideUp 0.3s ease',
               maxHeight: 'calc(85dvh - var(--bottom-nav-h))', overflowY: 'auto',
+              ...filterSheetDrag.sheetStyle,
             }}
           >
+            <div {...filterSheetDrag.handleProps} style={{ padding: '0 0 14px', touchAction: 'none', cursor: 'grab' }}><div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto' }} /></div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
               <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)' }}>Filters</span>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -1734,8 +1739,10 @@ export default function DiscoverPage() {
               borderRadius: '20px 20px 0 0',
               padding: '24px 20px',
               animation: 'slideUp 0.3s ease',
+              ...signupSheetDrag.sheetStyle,
             }}
           >
+            <div {...signupSheetDrag.handleProps} style={{ padding: '0 0 12px', touchAction: 'none', cursor: 'grab' }}><div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto' }} /></div>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>
               <img src="/fox-logo.png" width="32" height="32" style={{ objectFit: 'contain' }} alt="" />
             </div>

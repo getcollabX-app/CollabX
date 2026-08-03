@@ -15,6 +15,7 @@ import type { Story } from '@/components/StoryViewer'
 import PushNudge from '@/components/PushNudge'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 import { authenticatedPost } from '@/lib/authenticatedApi'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 type StoryState = 'unviewed' | 'viewed' | 'none'
 
@@ -299,6 +300,7 @@ function MessagesPage() {
   const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
   const [bookingDetailId, setBookingDetailId] = useState<string | null>(null)
   const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
+  const counterSheetDrag = useSheetDrag(() => setShowCounterModal(null))
   const [counterAmount, setCounterAmount] = useState('')
   const [counterDate, setCounterDate] = useState('')
   const [counterTime, setCounterTime] = useState('')
@@ -1385,8 +1387,8 @@ function MessagesPage() {
       {/* Counter offer modal */}
       {showCounterModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'var(--bottom-nav-h)' }} onClick={() => setShowCounterModal(null)}>
-          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '20px 20px 32px' }}>
-            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 20px' }} />
+          <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '8px 20px 32px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto', ...counterSheetDrag.sheetStyle }}>
+            <div {...counterSheetDrag.handleProps} style={{ touchAction: 'none', padding: '4px 0 16px', cursor: 'grab' }}><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
             <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '18px', color: 'var(--text)', marginBottom: '18px' }}>Suggest Adjustment</p>
             <label style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', display: 'block', marginBottom: '6px' }}>Counter Amount ($)</label>
             <input type="number" value={counterAmount} onChange={e => setCounterAmount(e.target.value)} placeholder="0.00" style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: '16px', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box', marginBottom: '12px' }} />

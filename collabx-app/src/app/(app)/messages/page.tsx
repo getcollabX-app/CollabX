@@ -12,6 +12,7 @@ import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import { DateField } from '@/components/CalendarPicker'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 import { authenticatedPost } from '@/lib/authenticatedApi'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 const PLATFORM_FEE_RATE = 0.06
 
@@ -250,6 +251,8 @@ function MessagesPage() {
   const [bookingError, setBookingError] = useState('')
   const [bookingRequests, setBookingRequests] = useState<Record<string, any>>({})
   const [showCounterModal, setShowCounterModal] = useState<string | null>(null)
+  const bookingSheetDrag = useSheetDrag(() => setShowBookingPopup(false))
+  const counterSheetDrag = useSheetDrag(() => setShowCounterModal(null))
   const [counterAmount, setCounterAmount] = useState('')
   const [counterDate, setCounterDate] = useState('')
   const [counterTime, setCounterTime] = useState('')
@@ -1146,8 +1149,8 @@ function MessagesPage() {
                 {/* ── Booking popup modal ───────────────────────────────── */}
                 {showBookingPopup && (
                   <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)', paddingBottom: 'var(--bottom-nav-h)' }} onClick={() => setShowBookingPopup(false)}>
-                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '20px 20px 24px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto' }}>
-                      <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 18px' }} />
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '8px 20px 24px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto', ...bookingSheetDrag.sheetStyle }}>
+                      <div {...bookingSheetDrag.handleProps} style={{ touchAction: 'none', padding: '4px 0 14px', cursor: 'grab' }}><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px' }}>
                         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Book a Collab</span>
                         <button onClick={() => setShowBookingPopup(false)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', lineHeight: 1 }}>×</button>
@@ -1197,7 +1200,8 @@ function MessagesPage() {
                 {/* ── Counter offer modal ───────────────────────────────── */}
                 {showCounterModal && (
                   <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-end', background: 'rgba(0,0,0,0.5)', paddingBottom: 'var(--bottom-nav-h)' }} onClick={() => setShowCounterModal(null)}>
-                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '24px 20px' }}>
+                    <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', margin: '0 auto', background: 'var(--bg)', borderRadius: '20px 20px 0 0', padding: '8px 20px 24px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto', ...counterSheetDrag.sheetStyle }}>
+                      <div {...counterSheetDrag.handleProps} style={{ touchAction: 'none', padding: '4px 0 14px', cursor: 'grab' }}><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                         <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '20px', color: 'var(--text)' }}>Reply with Offer</span>
                         <button onClick={() => setShowCounterModal(null)} style={{ background: 'none', border: 'none', fontSize: '22px', color: 'var(--text-muted)', cursor: 'pointer', lineHeight: 1 }}>×</button>

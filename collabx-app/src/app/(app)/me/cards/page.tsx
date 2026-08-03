@@ -6,6 +6,7 @@ import { useAuth, AuthLoadingScreen } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { usePageData } from '@/lib/pageData'
 import { qt } from '@/lib/queryWithTimeout'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
 
@@ -69,6 +70,7 @@ export default function ManageCardsPage() {
   const [cardErr, setCardErr] = useState<string[]>(Array(6).fill(''))
   const [toast, setToast] = useState<string | null>(null)
   const [optionsSlot, setOptionsSlot] = useState<number | null>(null)
+  const optionsSheetDrag = useSheetDrag(() => setOptionsSlot(null))
   const cardUrlsRef = useRef<string[]>(Array(6).fill(''))
   const fileInputRefs = useRef<(HTMLInputElement | null)[]>(Array(6).fill(null))
 
@@ -276,10 +278,11 @@ export default function ManageCardsPage() {
           <div style={{
             position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, zIndex: 90,
             background: 'var(--card)', borderRadius: '20px 20px 0 0',
-            padding: '12px 0 24px',
+            padding: '8px 0 24px',
             boxShadow: '0 -8px 32px rgba(0,0,0,0.3)',
+            ...optionsSheetDrag.sheetStyle,
           }}>
-            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 16px' }} />
+            <div {...optionsSheetDrag.handleProps} style={{ touchAction: 'none', padding: '4px 0 12px', cursor: 'grab' }}><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
             <button
               onClick={() => {
                 const i = optionsSlot!
