@@ -68,6 +68,9 @@ type Creator = {
   profiles: CreatorProfile
   candidate_type?: 'like' | 'boost' | 'organic'
   is_boosted?: boolean
+  admin_campaign_id?: string
+  admin_campaign_position?: number
+  is_ad?: boolean
 }
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -99,6 +102,9 @@ function rpcRowToCreator(row: any): Creator {
     roster_perks: row.roster_perks ?? null,
     is_boosted: row.is_boosted ?? false,
     candidate_type: row.candidate_type ?? 'organic',
+    admin_campaign_id: row.admin_campaign_id,
+    admin_campaign_position: row.admin_campaign_position,
+    is_ad: Boolean(row.is_ad),
     profiles: {
       id: row.profile_id,
       display_name: row.display_name ?? null,
@@ -327,7 +333,7 @@ export default function DiscoverPage() {
     if (user) {
       const [{ data, error }, overridePayload]: any = await Promise.all([
         qt((supabase as any).rpc('get_discovery_candidates', { p_limit: 200 }), 5000, 'discover.candidates'),
-        authenticatedGet('/api/content-overrides').then(response => response.ok ? response.json() : { cards: [] }).catch(() => ({ cards: [] })),
+        authenticatedGet('/api/content-overrides').then(response => response.ok ? response.json() : { cards: [], campaignCards: [] }).catch(() => ({ cards: [], campaignCards: [] })),
       ])
       if (error) throw error
       const payload = data as any
@@ -342,6 +348,8 @@ export default function DiscoverPage() {
       const overrides = Array.isArray(overridePayload?.cards) ? overridePayload.cards.map(rpcRowToCreator) : []
       const overrideIds = new Set(overrides.map((creator: Creator) => creator.profile_id))
       const deck = [...overrides, ...interleaveDiscoveryCandidates(Array.isArray(payload?.candidates) ? payload.candidates.filter((row: any) => !overrideIds.has(row.profile_id)) : [])]
+      const campaigns = Array.isArray(overridePayload?.campaignCards) ? overridePayload.campaignCards.map(rpcRowToCreator) : []
+      for (const campaign of campaigns.sort((a: Creator, b: Creator) => (a.admin_campaign_position ?? 0) - (b.admin_campaign_position ?? 0))) deck.splice(Math.min(deck.length, campaign.admin_campaign_position ?? 0), 0, campaign)
       rawCreatorsRef.current = deck
       return deck
     }
@@ -758,6 +766,7 @@ export default function DiscoverPage() {
     if (swipingRef.current) return
     const creator = creators[currentIndex]
     if (!creator) return
+    if (direction === 'right' && creator.admin_campaign_id) void (supabase as any).rpc('record_marketing_event', { p_campaign_id: creator.admin_campaign_id, p_event: 'click' })
 
     if (DEBUG_SWIPE) {
       const exitEl = cardRef.current
@@ -1031,6 +1040,9 @@ export default function DiscoverPage() {
   // ── Computed values (before early returns so useMemo can reference them) ──
   const isEnd = currentIndex >= creators.length
   const current = creators[currentIndex]
+  useEffect(() => {
+    if (current?.admin_campaign_id) void (supabase as any).rpc('record_marketing_event', { p_campaign_id: current.admin_campaign_id, p_event: 'impression' })
+  }, [current?.admin_campaign_id])
 
   let topTransform = 'none'
   let topTransition = 'transform 0.4s cubic-bezier(0.34,1.56,0.64,1)'
@@ -1096,7 +1108,7 @@ export default function DiscoverPage() {
           {!isTop && (
             <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 2, padding: '12px 16px 14px' }}>
               <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: 0, lineHeight: 1.2 }}>
-                {c.profiles.display_name ?? 'Creator'}
+                {c.is_ad ? 'CollabX' : c.profiles.display_name ?? 'Creator'}
               </h2>
             </div>
           )}
@@ -1178,8 +1190,9 @@ export default function DiscoverPage() {
                 <div style={{ width: '100%', marginBottom: '4px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
                     <h2 style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: 0, lineHeight: 1.2 }}>
-                      {c.profiles.display_name ?? 'Creator'}
+                      {c.is_ad ? 'CollabX' : c.profiles.display_name ?? 'Creator'}
                     </h2>
+                    {c.is_ad && <span style={{ padding: '2px 5px', borderRadius: '4px', background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: '9px' }}>Ad</span>}
                     {c.profiles.cx_verified && <VerifiedBadge />}
                   </div>
                   {c.profiles.city && (

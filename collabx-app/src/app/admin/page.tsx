@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 
 const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
 
-type Tab = 'overview' | 'finances' | 'users' | 'verifications' | 'support'
+type Tab = 'overview' | 'finances' | 'marketing' | 'users' | 'verifications' | 'support'
 type DateRange = '7d' | '30d' | '90d' | 'all'
 type TxType = 'all' | 'gold' | 'boosts' | 'superlikes' | 'token_purchase' | 'booking'
 type UserTypeFilter = 'all' | 'creator' | 'fan' | 'studio'
@@ -489,6 +489,21 @@ function SupportTab({ showToast }: { showToast: (m: string) => void }) {
   return <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{threads.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No support conversations.</p>}{threads.map(thread => <button key={thread.id} onClick={() => void open(thread)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', cursor: 'pointer' }}><Avatar url={thread.profile?.avatar_url} name={thread.profile?.display_name} /><span style={{ flex: 1 }}><strong>{thread.profile?.display_name ?? 'Unknown'}</strong><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{thread.lastMessage?.content}</span></span>{thread.unread > 0 && <span style={{ minWidth: '22px', height: '22px', borderRadius: '11px', background: 'var(--teal)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: '11px' }}>{thread.unread}</span>}</button>)}</div>
 }
 
+function MarketingTab({ showToast }: { showToast: (message: string) => void }) {
+  const [data, setData] = useState<any>(null)
+  const [name, setName] = useState('')
+  const [type, setType] = useState<'reel' | 'card'>('reel')
+  const [contentId, setContentId] = useState('')
+  const [position, setPosition] = useState(2)
+  const load = useCallback(async () => { const response = await adminFetch('/api/admin/marketing'); const body = await response.json(); if (!response.ok) showToast(body.error ?? 'Marketing failed to load'); else setData(body) }, [showToast])
+  useEffect(() => { void load() }, [load])
+  const create = async () => { const response = await adminFetch('/api/admin/marketing', { method: 'POST', body: JSON.stringify({ name, contentType: type, contentId, placementPosition: position }) }); const body = await response.json(); if (!response.ok) return showToast(body.error ?? 'Campaign failed'); setName(''); setContentId(''); showToast('Campaign is active'); void load() }
+  const status = async (id: string, next: string) => { const response = await adminFetch('/api/admin/marketing', { method: 'POST', body: JSON.stringify({ action: 'status', id, status: next }) }); if (!response.ok) return showToast('Campaign update failed'); void load() }
+  if (!data) return <Spinner />
+  const options = type === 'reel' ? data.reels : data.cards
+  return <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}><div style={{ padding: '16px', border: '1px solid var(--border)', borderRadius: '14px', background: 'var(--card)', display: 'grid', gap: '10px' }}><h3 style={{ margin: 0, color: 'var(--text)' }}>New CollabX ad campaign</h3><input value={name} onChange={event => setName(event.target.value)} placeholder="Campaign name" style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)' }} /><div style={{ display: 'flex', gap: '8px' }}><select value={type} onChange={event => { setType(event.target.value as any); setContentId('') }} style={{ padding: '10px', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '8px' }}><option value="reel">Reel ad</option><option value="card">Card ad</option></select><select value={contentId} onChange={event => setContentId(event.target.value)} style={{ flex: 1, padding: '10px', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '8px' }}><option value="">Choose existing content…</option>{options.map((item: any) => <option key={item.id ?? item.profile_id} value={item.id ?? item.profile_id}>{type === 'reel' ? `${item.profiles?.display_name ?? 'Creator'} · ${item.caption ?? 'Reel'}` : item.profiles?.display_name ?? 'Creator'}</option>)}</select></div><label style={{ color: 'var(--text-muted)', fontSize: '12px' }}>Insert after item <input type="number" min="0" max="100" value={position} onChange={event => setPosition(Number(event.target.value))} style={{ width: '70px', marginLeft: '8px', padding: '7px', background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '7px' }} /></label><button onClick={() => void create()} disabled={!name.trim() || !contentId} style={{ padding: '11px', border: 0, borderRadius: '9px', background: 'var(--teal)', color: '#fff' }}>Launch campaign</button></div><div style={{ display: 'grid', gap: '8px' }}>{data.campaigns.map((campaign: any) => <div key={campaign.id} style={{ padding: '13px', border: '1px solid var(--border)', borderRadius: '12px', background: 'var(--card)', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '12px' }}><div style={{ flex: 1 }}><strong>{campaign.name}</strong><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '12px' }}>{campaign.content_type} · position {campaign.placement_position} · {campaign.impressions} impressions · {campaign.clicks} clicks · {campaign.impressions ? ((campaign.clicks / campaign.impressions) * 100).toFixed(1) : '0.0'}% CTR</span></div><span style={{ fontSize: '11px', color: campaign.status === 'active' ? '#22c55e' : '#f59e0b' }}>{campaign.status}</span><button onClick={() => void status(campaign.id, campaign.status === 'active' ? 'paused' : 'active')} style={{ border: '1px solid var(--border)', background: 'none', color: 'var(--text)', borderRadius: '7px', padding: '6px 10px' }}>{campaign.status === 'active' ? 'Pause' : 'Activate'}</button></div>)}</div></div>
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AdminPage() {
@@ -514,6 +529,7 @@ export default function AdminPage() {
   const tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
     { key: 'finances', label: 'Finances' },
+    { key: 'marketing', label: 'Marketing' },
     { key: 'users', label: 'Users' },
     { key: 'verifications', label: 'Verifications' },
     { key: 'support', label: 'Messages' },
@@ -543,6 +559,7 @@ export default function AdminPage() {
       <div style={{ padding: '20px 16px' }}>
         {tab === 'overview'       && <OverviewTab showToast={showToast} />}
         {tab === 'finances'       && <FinancesTab showToast={showToast} />}
+        {tab === 'marketing'      && <MarketingTab showToast={showToast} />}
         {tab === 'users'          && <UsersTab showToast={showToast} />}
         {tab === 'verifications'  && <VerificationsTab showToast={showToast} />}
         {tab === 'support'        && <SupportTab showToast={showToast} />}

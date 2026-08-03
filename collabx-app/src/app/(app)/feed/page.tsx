@@ -48,6 +48,9 @@ type FeedReel = {
   city?: string | null
   candidate_type?: 'organic' | 'boost' | 'recent'
   is_boosted?: boolean
+  admin_campaign_id?: string
+  admin_campaign_position?: number
+  is_ad?: boolean
 }
 
 function mapFeedReel(r: any): FeedReel {
@@ -63,6 +66,7 @@ function mapFeedReel(r: any): FeedReel {
     speed: r.speed ?? null, original_volume: r.original_volume ?? null,
     music_title: r.music_title ?? null, city: r.city ?? r.profiles?.city ?? null,
     candidate_type: r.candidate_type ?? 'recent', is_boosted: Boolean(r.is_boosted),
+    admin_campaign_id: r.admin_campaign_id, admin_campaign_position: r.admin_campaign_position, is_ad: Boolean(r.is_ad),
   }
 }
 
@@ -1338,17 +1342,20 @@ export default function FeedPage() {
       qt(supabase.from('likes').select('reference_id').eq('user_id', user.id).eq('reference_type', 'reel').limit(500), 3000, 'feed.myliked'),
       qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 3000, 'feed.tokens'),
       qt<any>((supabase as any).from('saved_reels').select('reel_id').eq('user_id', user.id).limit(500), 3000, 'feed.saved'),
-      authenticatedGet('/api/content-overrides').then(response => response.ok ? response.json() : { reels: [] }).catch(() => ({ reels: [] })),
+      authenticatedGet('/api/content-overrides').then(response => response.ok ? response.json() : { reels: [], campaignReels: [] }).catch(() => ({ reels: [], campaignReels: [] })),
     ])
     if (feedRes.error) throw feedRes.error
     const payload = feedRes.data as any
     const rows = Array.isArray(payload?.reels) ? payload.reels : []
     const overrides = Array.isArray(overrideRes?.reels) ? overrideRes.reels : []
+    const campaigns = Array.isArray(overrideRes?.campaignReels) ? overrideRes.campaignReels : []
     const mergedRows = [...overrides, ...rows.filter((row: any) => !overrides.some((override: any) => override.id === row.id))]
     hasMoreRef.current = false
     setTokenBalance((tokenRes.data as any)?.balance ?? 0)
+    const placed = [...overrides.map(mapFeedReel), ...interleaveReelPools(mergedRows.filter((row: any) => !overrides.some((override: any) => override.id === row.id)))]
+    for (const campaign of campaigns.sort((a: any, b: any) => a.admin_campaign_position - b.admin_campaign_position)) placed.splice(Math.min(placed.length, campaign.admin_campaign_position), 0, mapFeedReel(campaign))
     return {
-      reels: [...overrides.map(mapFeedReel), ...interleaveReelPools(mergedRows.filter((row: any) => !overrides.some((override: any) => override.id === row.id)))],
+      reels: placed,
       hasRoster: ((rosterCountRes as any).count ?? 0) > 0,
       rosterIds: [],
       likedIds: ((likedRes.data ?? []) as any[]).map((l: any) => l.reference_id),
@@ -1611,6 +1618,8 @@ export default function FeedPage() {
           const video = entry.target as HTMLVideoElement
           if (entry.isIntersecting) {
             video.play().catch(() => {})
+            const campaignId = video.dataset.campaignId
+            if (campaignId) void (supabase as any).rpc('record_marketing_event', { p_campaign_id: campaignId, p_event: 'impression' })
             const uid = userIdRef.current
             const reelId = video.dataset.reelId
             if (uid && reelId && !seenRecordedIds.has(reelId)) {
@@ -2249,6 +2258,7 @@ export default function FeedPage() {
                   ref={(el): void => { videoRefs.current[idx] = el }}
                   data-feed-video="1"
                   data-reel-id={reel.id}
+                  data-campaign-id={reel.admin_campaign_id ?? undefined}
                   poster={reel.thumbnail_url ?? undefined}
                   loop
                   playsInline
@@ -2384,7 +2394,7 @@ export default function FeedPage() {
                     marginBottom: '8px',
                     cursor: 'pointer',
                   }}
-                  onClick={() => router.push(`/profile/${reel.creator_id}`)}
+                  onClick={() => { if (reel.admin_campaign_id) void (supabase as any).rpc('record_marketing_event', { p_campaign_id: reel.admin_campaign_id, p_event: 'click' }); router.push(`/profile/${reel.creator_id}`) }}
                 >
                   <div
                     style={{
@@ -2435,8 +2445,9 @@ export default function FeedPage() {
                       textShadow: '0 1px 4px rgba(0,0,0,0.6)',
                     }}
                   >
-                    {reel.display_name ?? 'Creator'}
+                    {reel.is_ad ? 'CollabX' : reel.display_name ?? 'Creator'}
                   </span>
+                  {reel.is_ad && <span style={{ padding: '2px 5px', borderRadius: '4px', background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: '9px' }}>Ad</span>}
                   {reel.cx_verified && <VerifiedBadge />}
                   {reel.city && (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '3px 7px', borderRadius: '999px', background: 'rgba(0,0,0,0.38)', border: '1px solid rgba(255,255,255,0.22)', color: 'rgba(255,255,255,0.9)', fontSize: '10px', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px' }}>
