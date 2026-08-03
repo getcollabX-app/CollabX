@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
           quantity: 1,
         }],
         metadata: { purchase_id: purchase.id },
-        success_url: `${appUrl}${returnPath}?purchase=success`,
+        success_url: `${appUrl}${returnPath}?purchase=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${appUrl}${returnPath}?purchase=cancelled`,
       })
     } catch (error) {

@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
         metadata: {
           purchase_id: purchase.id,
         },
-        success_url: `${origin}${returnPath}?tokens=success`,
+        success_url: `${origin}${returnPath}?tokens=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}${returnPath}?tokens=cancelled`,
       })
 
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       metadata: {
         purchase_id: purchase.id,
       },
-      success_url: `${origin}${returnPath}?tokens=success`,
+      success_url: `${origin}${returnPath}?tokens=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}${returnPath}?tokens=cancelled`,
     })
 
