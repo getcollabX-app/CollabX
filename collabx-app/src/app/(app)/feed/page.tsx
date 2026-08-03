@@ -1631,6 +1631,28 @@ export default function FeedPage() {
 
   const currentIdxRef = useRef(0)
 
+  // A bottom-tab return is a new Feed session. Next's router may retain the
+  // previous page tree, so mount alone is not a reliable entry signal.
+  const handledEntryRef = useRef<string | null>(null)
+  useEffect(() => {
+    let entry: string | null = null
+    try { entry = sessionStorage.getItem('cx_tab_entry:/feed') } catch {}
+    if (!entry || handledEntryRef.current === entry) return
+    handledEntryRef.current = entry
+    hlsInstancesRef.current.forEach(instance => instance?.destroy())
+    hlsInstancesRef.current = []
+    videoRefs.current.forEach(video => {
+      if (!video) return
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    })
+    currentIdxRef.current = 0
+    if (containerRef.current) containerRef.current.scrollTop = 0
+    setReels([])
+    reloadFeed()
+  }, [reloadFeed])
+
   // ── Scroll → lazy-load adjacent videos + load more pages
   const handleScroll = useCallback(() => {
     const el = containerRef.current

@@ -96,6 +96,7 @@ export default function BottomNav() {
 
   const navigate = (href: string) => {
     if (window.__collabxUploading) { setShowUploadWarning(true); return }
+    try { sessionStorage.setItem(`cx_tab_entry:${href}`, String(Date.now())) } catch {}
     router.replace(href)
   }
 
@@ -181,7 +182,7 @@ export default function BottomNav() {
             return (
               <button
                 key={href}
-                onPointerDown={(e) => { e.preventDefault(); setShowPrompt(true) }}
+                onClick={() => setShowPrompt(true)}
                 style={{
                   flex: 1,
                   height: '60px',
@@ -209,7 +210,7 @@ export default function BottomNav() {
           return (
             <button
               key={href}
-              onPointerDown={(e) => { e.preventDefault(); handlePress(href) }}
+              onClick={() => handlePress(href)}
               style={{
                 flex: 1,
                 height: '60px',

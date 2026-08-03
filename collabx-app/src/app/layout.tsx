@@ -70,7 +70,10 @@ try {
 
   // Set ALL geometry vars from one read so nav and content always share one source.
   function setGeometry() {
-    var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    // Fixed app chrome is positioned against the layout viewport. Using
+    // visualViewport.height here makes the content and fixed nav disagree after
+    // Safari restores an external checkout or animates its browser chrome.
+    var h = window.innerHeight;
     var cs = getComputedStyle(sentinel);
     var st = parseFloat(cs.paddingTop) || 0;
     var sb = parseFloat(cs.paddingBottom) || 0;
@@ -150,10 +153,8 @@ try {
   window.addEventListener('load', function() {
     restoreGeometry();
     window.addEventListener('resize', setGeometry);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', setGeometry);
-      window.visualViewport.addEventListener('scroll', setGeometry);
-    }
+    // visualViewport is intentionally not a geometry source for the fixed app
+    // shell. Keyboard-aware sheets handle it locally where needed.
   });
 })();
 ` }} />
