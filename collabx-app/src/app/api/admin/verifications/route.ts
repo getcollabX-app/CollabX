@@ -10,10 +10,10 @@ export async function GET(req: NextRequest) {
   const status = new URL(req.url).searchParams.get('status') ?? 'pending'
   let q = adminClient
     .from('verifications' as any)
-    .select('id, profile_id, status, selfie_url, x_handle, onlyfans_handle, fansly_handle, chaturbate_handle, submitted_at')
+    .select('id, profile_id, status, selfie_url, x_handle, onlyfans_handle, fansly_handle, chaturbate_handle, submitted_at, reviewed_at, reviewer_notes')
     .order('submitted_at', { ascending: false })
   q = status === 'pending'
-    ? (q as any).eq('status', 'pending')
+    ? (q as any).in('status', ['pending', 'needs_info']).order('status', { ascending: false })
     : (q as any).in('status', ['approved', 'rejected'])
 
   const { data, error } = await (q as any)
@@ -47,11 +47,12 @@ export async function GET(req: NextRequest) {
 
 // POST /api/admin/verifications  body: { action: 'approve'|'reject', id, profile_id }
 export async function POST(req: NextRequest) {
-  if (!(await requireAdmin(req))) {
+  const admin = await requireAdmin(req)
+  if (!admin) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { action, id, profile_id } = await req.json()
+  const { action, id, profile_id, reason } = await req.json()
   if (!action || !id || !profile_id) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
@@ -61,6 +62,8 @@ export async function POST(req: NextRequest) {
       p_verification_id: id,
       p_profile_id: profile_id,
       p_action: 'approve',
+      p_reason: null,
+      p_admin_id: admin.id,
     } as any)
     if (error) {
       console.error('[admin/verifications approve]', error)
@@ -70,10 +73,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'reject') {
+    if (typeof reason !== 'string' || !reason.trim()) return NextResponse.json({ error: 'A reason is required' }, { status: 400 })
     const { error } = await adminClient.rpc('review_verification' as any, {
       p_verification_id: id,
       p_profile_id: profile_id,
       p_action: 'reject',
+      p_reason: reason.trim().slice(0, 1000),
+      p_admin_id: admin.id,
     } as any)
     if (error) {
       console.error('[admin/verifications reject]', error)

@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 
 const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
 
-type Tab = 'overview' | 'finances' | 'users' | 'verifications'
+type Tab = 'overview' | 'finances' | 'users' | 'verifications' | 'support'
 type DateRange = '7d' | '30d' | '90d' | 'all'
 type TxType = 'all' | 'gold' | 'boosts' | 'superlikes' | 'token_purchase' | 'booking'
 type UserTypeFilter = 'all' | 'creator' | 'fan' | 'studio'
@@ -369,18 +369,20 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
   }
 
   const reject = async (v: any) => {
+    const reason = window.prompt('What additional information is required?')?.trim()
+    if (!reason) return
     setProcessing(v.id)
     const res = await adminFetch('/api/admin/verifications', {
       method: 'POST',
-      body: JSON.stringify({ action: 'reject', id: v.id, profile_id: v.profile_id }),
+      body: JSON.stringify({ action: 'reject', id: v.id, profile_id: v.profile_id, reason }),
     })
     if (!res.ok) { showToast('Reject failed'); setProcessing(null); return }
-    setItems(prev => prev.filter((x: any) => x.id !== v.id))
-    showToast('Creator rejected')
+    setItems(prev => [...prev.filter((x: any) => x.id !== v.id), { ...v, status: 'needs_info', reviewer_notes: reason }])
+    showToast('Information request sent through Support')
     setProcessing(null)
   }
 
-  const statusColor = (s: string) => s === 'pending' ? '#F59E0B' : s === 'approved' ? '#22c55e' : '#ef4444'
+  const statusColor = (s: string) => s === 'pending' ? '#F59E0B' : s === 'approved' ? '#22c55e' : s === 'needs_info' ? '#9b5cf6' : '#ef4444'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -429,6 +431,8 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
                   </div>
                 )}
 
+                {v.reviewer_notes && <div style={{ padding: '9px 11px', borderRadius: '9px', background: 'rgba(155,92,246,.1)', color: 'var(--text)', fontSize: '12px', fontFamily: 'Inter, sans-serif' }}><strong>Requested information:</strong> {v.reviewer_notes}</div>}
+
                 {subTab === 'pending' && (
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button onClick={() => approve(v)} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#22c55e', color: '#fff', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
@@ -453,6 +457,21 @@ function VerificationsTab({ showToast }: { showToast: (m: string) => void }) {
       )}
     </div>
   )
+}
+
+function SupportTab({ showToast }: { showToast: (m: string) => void }) {
+  const [threads, setThreads] = useState<any[]>([])
+  const [active, setActive] = useState<any>(null)
+  const [messages, setMessages] = useState<any[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(true)
+  const loadThreads = useCallback(async () => { setBusy(true); const res = await adminFetch('/api/admin/support'); const body = await res.json(); if (!res.ok) showToast(body.error ?? 'Support failed to load'); else setThreads(body.data ?? []); setBusy(false) }, [showToast])
+  useEffect(() => { void loadThreads() }, [loadThreads])
+  const open = async (thread: any) => { const res = await adminFetch(`/api/admin/support?conversationId=${thread.id}`); const body = await res.json(); if (!res.ok) return showToast(body.error ?? 'Conversation failed to load'); setActive({ ...thread, profile: body.profile }); setMessages(body.messages ?? []) }
+  const send = async () => { if (!active || !text.trim()) return; const content = text.trim(); setText(''); const res = await adminFetch('/api/admin/support', { method: 'POST', body: JSON.stringify({ conversationId: active.id, content }) }); const body = await res.json(); if (!res.ok) { setText(content); return showToast(body.error ?? 'Message failed') } setMessages(prev => [...prev, body.data]); void loadThreads() }
+  if (busy) return <Spinner />
+  if (active) return <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}><button onClick={() => { setActive(null); void loadThreads() }} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', color: 'var(--teal)', cursor: 'pointer' }}>← All conversations</button><h3 style={{ margin: 0, color: 'var(--text)' }}>{active.profile?.display_name ?? 'User'}</h3><div style={{ minHeight: '45vh', display: 'flex', flexDirection: 'column', gap: '7px' }}>{messages.map(message => <div key={message.id} style={{ alignSelf: message.sender_id === ADMIN_USER_ID ? 'flex-end' : 'flex-start', maxWidth: '75%', padding: '9px 12px', borderRadius: '12px', background: message.sender_id === ADMIN_USER_ID ? 'var(--teal)' : 'var(--card)', color: message.sender_id === ADMIN_USER_ID ? '#fff' : 'var(--text)', fontSize: '13px' }}>{message.content}</div>)}</div><div style={{ display: 'flex', gap: '8px' }}><input value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void send() }} placeholder="Reply as CollabX Support" style={{ flex: 1, padding: '11px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)' }} /><button onClick={() => void send()} style={{ border: 0, borderRadius: '10px', padding: '0 18px', background: 'var(--teal)', color: '#fff' }}>Send</button></div></div>
+  return <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{threads.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No support conversations.</p>}{threads.map(thread => <button key={thread.id} onClick={() => void open(thread)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', cursor: 'pointer' }}><Avatar url={thread.profile?.avatar_url} name={thread.profile?.display_name} /><span style={{ flex: 1 }}><strong>{thread.profile?.display_name ?? 'Unknown'}</strong><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{thread.lastMessage?.content}</span></span>{thread.unread > 0 && <span style={{ minWidth: '22px', height: '22px', borderRadius: '11px', background: 'var(--teal)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: '11px' }}>{thread.unread}</span>}</button>)}</div>
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
@@ -482,6 +501,7 @@ export default function AdminPage() {
     { key: 'finances', label: 'Finances' },
     { key: 'users', label: 'Users' },
     { key: 'verifications', label: 'Verifications' },
+    { key: 'support', label: 'Messages' },
   ]
 
   return (
@@ -510,6 +530,7 @@ export default function AdminPage() {
         {tab === 'finances'       && <FinancesTab showToast={showToast} />}
         {tab === 'users'          && <UsersTab showToast={showToast} />}
         {tab === 'verifications'  && <VerificationsTab showToast={showToast} />}
+        {tab === 'support'        && <SupportTab showToast={showToast} />}
       </div>
 
       {toast && (
