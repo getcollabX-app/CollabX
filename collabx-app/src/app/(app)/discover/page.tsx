@@ -37,6 +37,7 @@ import VerifiedBadge from '@/components/VerifiedBadge'
 import OnboardingTour, { tourKey } from '@/components/OnboardingTour'
 import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
+import PurchaseCelebration from '@/components/PurchaseCelebration'
 
 type CreatorProfile = {
   id: string
@@ -195,7 +196,7 @@ export default function DiscoverPage() {
   const { user, profile: fanProfile } = useAuth()
   const { status: readinessStatus } = useReadiness()
   const router = useRouter()
-  const { summary: entitlements, reload: reloadEntitlements } = useEntitlements(user?.id)
+  const { summary: entitlements, reload: reloadEntitlements, confirmedPurchase, clearConfirmedPurchase } = useEntitlements(user?.id)
   const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
 
   const [creators, setCreators] = useState<Creator[]>([])
@@ -1275,6 +1276,7 @@ export default function DiscoverPage() {
       background: 'var(--bg)',
       userSelect: 'none',
     }}>
+      <PurchaseCelebration purchase={confirmedPurchase} onClose={clearConfirmedPurchase} />
 
 
       {/* Full top bar */}

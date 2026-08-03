@@ -8,6 +8,7 @@ import { usePageData } from '@/lib/pageData'
 import { qt } from '@/lib/queryWithTimeout'
 import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
+import PurchaseCelebration from '@/components/PurchaseCelebration'
 
 function timeAgo(ts: string) {
   const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000)
@@ -27,7 +28,7 @@ const STATUS_DOT: Record<string, string> = {
 export default function CreatorDashboardPage() {
   const { user, profile, loading } = useAuth()
   const router = useRouter()
-  const { summary: entitlements, reload: reloadEntitlements } = useEntitlements(user?.id)
+  const { summary: entitlements, reload: reloadEntitlements, confirmedPurchase, clearConfirmedPurchase } = useEntitlements(user?.id)
   const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
   const [entitlementMessage, setEntitlementMessage] = useState<string | null>(null)
 
@@ -106,6 +107,7 @@ export default function CreatorDashboardPage() {
 
   return (
     <div style={{ background: 'var(--bg)', minHeight: '100dvh', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
+      <PurchaseCelebration purchase={confirmedPurchase} onClose={clearConfirmedPurchase} />
       {/* Top bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '1px solid var(--border)' }}>
         <button onClick={() => router.back()} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', padding: '4px', display: 'flex', alignItems: 'center' }}>

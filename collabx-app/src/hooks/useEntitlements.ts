@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { authenticatedPost } from '@/lib/authenticatedApi'
+import type { ConfirmedPurchase } from '@/components/PurchaseCelebration'
 
 export type EntitlementSummary = {
   superlikes: number
@@ -17,6 +19,7 @@ const EMPTY: EntitlementSummary = { superlikes: 0, boosts: 0, boost_arsenal: [],
 
 export function useEntitlements(userId?: string) {
   const [snapshot, setSnapshot] = useState<{ userId?: string; summary: EntitlementSummary }>({ userId, summary: EMPTY })
+  const [confirmedPurchase, setConfirmedPurchase] = useState<ConfirmedPurchase | null>(null)
   const summary = snapshot.userId === userId ? snapshot.summary : EMPTY
   const loading = Boolean(userId && snapshot.userId !== userId)
 
@@ -46,11 +49,26 @@ export function useEntitlements(userId?: string) {
     if (!userId) return
     const params = new URLSearchParams(window.location.search)
     if (params.get('purchase') !== 'success') return
+    const sessionId = params.get('session_id')
+    if (sessionId) {
+      void authenticatedPost('/api/checkout/status', { sessionId }).then(async response => {
+        const body = await response.json()
+        if (response.ok && body.purchase) {
+          setConfirmedPurchase(body.purchase)
+          await reload()
+        }
+      }).finally(() => {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('purchase')
+        url.searchParams.delete('session_id')
+        window.history.replaceState({}, '', url.toString())
+      })
+    }
     const timers = [500, 1500, 3000, 6000, 10000].map(delay =>
       window.setTimeout(() => void reload(), delay)
     )
     return () => timers.forEach(timer => window.clearTimeout(timer))
   }, [userId, reload])
 
-  return { summary, loading, reload }
+  return { summary, loading, reload, confirmedPurchase, clearConfirmedPurchase: () => setConfirmedPurchase(null) }
 }

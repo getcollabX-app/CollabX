@@ -20,6 +20,7 @@ import CommentSheet from '@/components/CommentSheet'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
+import PurchaseCelebration from '@/components/PurchaseCelebration'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -1097,7 +1098,7 @@ export default function FeedPage() {
   const router = useRouter()
   const { user, profile, loading: authLoading } = useAuth()
   const { status: readinessStatus } = useReadiness()
-  const { summary: entitlements, reload: reloadEntitlements } = useEntitlements(user?.id)
+  const { summary: entitlements, reload: reloadEntitlements, confirmedPurchase, clearConfirmedPurchase } = useEntitlements(user?.id)
   const isCreator =
     profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
 
@@ -2076,6 +2077,7 @@ export default function FeedPage() {
   return (
     <>
       <style>{GLOBAL_CSS}</style>
+      <PurchaseCelebration purchase={confirmedPurchase} onClose={clearConfirmedPurchase} />
 
       {/* Top-right: entitlements + search + notifications */}
       <div
