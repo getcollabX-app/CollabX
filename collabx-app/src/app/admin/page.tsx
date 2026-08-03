@@ -9,7 +9,7 @@ const ADMIN_USER_ID = '88806565-01b8-49ea-b518-2afa3be4da04'
 
 type Tab = 'overview' | 'finances' | 'users' | 'verifications'
 type DateRange = '7d' | '30d' | '90d' | 'all'
-type TxType = 'all' | 'token_purchase' | 'booking' | 'gift' | 'withdrawal'
+type TxType = 'all' | 'gold' | 'boosts' | 'superlikes' | 'token_purchase' | 'booking'
 type UserTypeFilter = 'all' | 'creator' | 'fan' | 'studio'
 type StatusFilter = 'all' | 'active' | 'suspended'
 
@@ -25,12 +25,6 @@ function timeAgo(iso: string): string {
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-async function fetchProfileMap(ids: string[]): Promise<Record<string, any>> {
-  if (!ids.length) return {}
-  const { data } = await supabase.from('profiles').select('id, display_name, avatar_url').in('id', ids)
-  return Object.fromEntries((data ?? []).map(p => [p.id, p]))
 }
 
 async function adminFetch(path: string, options?: RequestInit) {
@@ -187,8 +181,6 @@ function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void
 
 // ── Finances Tab ─────────────────────────────────────────────────────────────
 
-const PAGE_FIN = 25
-
 function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void }) {
   const [dateRange, setDateRange] = useState<DateRange>('30d')
   const [txType, setTxType] = useState<TxType>('all')
@@ -197,32 +189,17 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
   const [busy, setBusy] = useState(true)
   const [page, setPage] = useState(0)
   const [hasMore, setHasMore] = useState(false)
-  const [totalTokens, setTotalTokens] = useState(0)
+  const [totals, setTotals] = useState({ grossCents: 0, platformCents: 0, transactions: 0 })
 
   const loadTx = useCallback(async (p = 0) => {
     setBusy(true)
-    let q: any = supabase.from('token_transactions').select('id, created_at, amount, type, from_user_id, to_user_id').order('created_at', { ascending: false })
-    if (dateRange !== 'all') {
-      const days = dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : 90
-      q = q.gte('created_at', new Date(Date.now() - days * 86400000).toISOString())
-    }
-    if (txType !== 'all') q = q.eq('type', txType)
-    q = q.range(p * PAGE_FIN, p * PAGE_FIN + PAGE_FIN)
-    const { data: txRaw } = await q
-    let rows: any[] = txRaw ?? []
-
-    const ids = [...new Set([...rows.map((r: any) => r.from_user_id), ...rows.map((r: any) => r.to_user_id)].filter(Boolean))] as string[]
-    const profileMap = await fetchProfileMap(ids)
-    rows = rows.map((r: any) => ({ ...r, from_profile: profileMap[r.from_user_id] ?? null, to_profile: profileMap[r.to_user_id] ?? null }))
-
-    if (search) {
-      const s = search.toLowerCase()
-      rows = rows.filter((r: any) => r.from_profile?.display_name?.toLowerCase().includes(s) || r.to_profile?.display_name?.toLowerCase().includes(s))
-    }
-
-    setHasMore(rows.length > PAGE_FIN)
-    setTransactions(rows.slice(0, PAGE_FIN))
-    setTotalTokens(rows.reduce((acc: number, r: any) => acc + (r.amount ?? 0), 0))
+    const params = new URLSearchParams({ page: String(p), range: dateRange, type: txType, search })
+    const response = await adminFetch(`/api/admin/finances?${params}`)
+    const body = await response.json()
+    if (!response.ok) { _showToast(body.error ?? 'Finances failed to load'); setBusy(false); return }
+    setHasMore(Boolean(body.hasMore))
+    setTransactions(body.data ?? [])
+    setTotals(body.totals ?? { grossCents: 0, platformCents: 0, transactions: 0 })
     setPage(p)
     setBusy(false)
   }, [dateRange, txType, search])
@@ -231,9 +208,8 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '14px' }}>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Total Tokens (filtered)</div>
-        <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '26px', color: 'var(--teal)', marginTop: '4px' }}>{totalTokens.toLocaleString()}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '8px' }}>
+        {[['Volume', `$${(totals.grossCents / 100).toFixed(2)}`], ['Platform income', `$${(totals.platformCents / 100).toFixed(2)}`], ['Transactions', totals.transactions.toLocaleString()]].map(([label, value]) => <div key={label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '14px' }}><div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>{label}</div><div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '22px', color: 'var(--teal)', marginTop: '4px' }}>{value}</div></div>)}
       </div>
 
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -243,7 +219,7 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
       </div>
 
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-        {(['all', 'token_purchase', 'booking', 'gift', 'withdrawal'] as TxType[]).map(t => (
+        {(['all', 'gold', 'boosts', 'superlikes', 'token_purchase', 'booking'] as TxType[]).map(t => (
           <PillBtn key={t} label={t === 'all' ? 'All' : t === 'token_purchase' ? 'Token Purchase' : t.charAt(0).toUpperCase() + t.slice(1)} active={txType === t} onClick={() => setTxType(t)} />
         ))}
       </div>
@@ -255,15 +231,15 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
           {transactions.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>No transactions.</p>}
           {transactions.map((tx: any) => (
             <div key={tx.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '10px 12px' }}>
-              <Avatar url={tx.from_profile?.avatar_url} name={tx.from_profile?.display_name} />
+              <Avatar url={tx.user?.avatar_url} name={tx.user?.display_name} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {tx.from_profile?.display_name ?? 'Unknown'}
+                  {tx.user?.display_name ?? 'Unknown'}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }}>
                   <TypeBadge type={tx.type} />
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
-                    {tx.amount} tokens{(tx.type === 'token_purchase' || tx.type === 'purchase') ? ` ≈ $${(tx.amount * 0.014).toFixed(2)}` : ''}
+                    ${(Number(tx.gross_cents) / 100).toFixed(2)} volume · ${(Number(tx.platform_cents) / 100).toFixed(2)} platform
                   </span>
                 </div>
               </div>
