@@ -22,6 +22,7 @@ import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
 import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
 import PurchaseCelebration from '@/components/PurchaseCelebration'
+import { uploadVideoToStream } from '@/lib/streamUpload'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -792,27 +793,16 @@ function UploadPanel({
   const handleUpload = async () => {
     if (!file || uploading) return
     setUploading(true)
-    setProgress(6)
-    tickRef.current = setInterval(() => setProgress(p => Math.min(p + 4, 88)), 900)
+    setProgress(0)
 
     try {
-      const urlRes = await fetch('/api/stream/upload-url', { method: 'POST' })
-      if (!urlRes.ok) throw new Error('Failed to get upload URL')
-      const { uid, uploadURL } = await urlRes.json()
-      const fd = new FormData()
-      fd.append('file', file, file.name)
-      const uploadRes = await fetch(uploadURL, { method: 'POST', body: fd })
-
+      const stream = await uploadVideoToStream(file, setProgress)
       if (tickRef.current) clearInterval(tickRef.current)
-
-      if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`)
-
-      setProgress(95)
 
       await supabase.from('reels').insert({
         creator_id: userId,
-        video_url: `https://videodelivery.net/${uid}/manifest/video.m3u8`,
-        thumbnail_url: `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`,
+        video_url: stream.videoUrl,
+        thumbnail_url: stream.thumbnailUrl,
         caption: caption.trim() || null,
         token_count: 0,
       } as any)
@@ -1253,17 +1243,11 @@ export default function FeedPage() {
     setEditorFile(null)
     setShowUpload(false)
     try {
-      const urlRes = await fetch('/api/stream/upload-url', { method: 'POST' })
-      if (!urlRes.ok) throw new Error('Failed to get upload URL')
-      const { uid, uploadURL } = await urlRes.json()
-      const fd = new FormData()
-      fd.append('file', metadata.file, metadata.file.name)
-      const uploadRes = await fetch(uploadURL, { method: 'POST', body: fd })
-      if (!uploadRes.ok) throw new Error(`Upload failed: ${uploadRes.status}`)
+      const stream = await uploadVideoToStream(metadata.file)
       await supabase.from('reels').insert({
         creator_id: user!.id,
-        video_url: `https://videodelivery.net/${uid}/manifest/video.m3u8`,
-        thumbnail_url: `https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`,
+        video_url: stream.videoUrl,
+        thumbnail_url: stream.thumbnailUrl,
         caption: metadata.caption || null,
         token_count: 0,
         trim_start: metadata.trimStart,
