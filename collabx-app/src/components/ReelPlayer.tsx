@@ -33,6 +33,8 @@ interface ReelPlayerProps {
   creatorAvatar: string | null
   creatorId: string
   onClose: () => void
+  onReplace?: (reel: ReelPlayerItem) => void
+  onDelete?: (reel: ReelPlayerItem) => void
 }
 
 // ── Tap play/pause animation (same pattern as Feed page) ──────────────────────
@@ -68,18 +70,29 @@ export default function ReelPlayer({
   creatorAvatar,
   creatorId,
   onClose,
+  onReplace,
+  onDelete,
 }: ReelPlayerProps) {
   const { user } = useAuth()
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([])
   const hlsInstancesRef = useRef<(Hls | null)[]>([])
   const touchStartY = useRef<number | null>(null)
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const holdStartRef = useRef<{ x: number; y: number } | null>(null)
 
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set())
   const [tapAnim, setTapAnim] = useState<Record<string, { playing: boolean; key: number }>>({})
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set())
   const [currentIdx, setCurrentIdx] = useState(initialIndex)
   const [showComments, setShowComments] = useState(false)
+  const [showManage, setShowManage] = useState(false)
+  const canManage = Boolean(onReplace || onDelete)
+  const cancelHold = () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
+    holdTimerRef.current = null
+    holdStartRef.current = null
+  }
 
   // Position against the actual scroll viewport. window.innerHeight can differ
   // from a 100dvh container on iOS and leave the viewer between snap points.
@@ -266,8 +279,11 @@ export default function ReelPlayer({
             </span>
           </div>
 
-          {/* Spacer to balance the close button */}
-          <div style={{ width: 32, flexShrink: 0 }} />
+          {canManage ? (
+            <button onClick={() => setShowManage(true)} aria-label="Edit reel" style={{ width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: '1px solid rgba(255,255,255,.35)', background: 'rgba(0,0,0,.35)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+          ) : <div style={{ width: 32, flexShrink: 0 }} />}
         </div>
 
         {/* Vertical scroll-snap container — same structure as Feed page */}
@@ -308,7 +324,18 @@ export default function ReelPlayer({
                   playsInline
                   preload="metadata"
                   style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1, filter: getFilterCSS(reel.filter_name ?? 'normal') }}
-                  onClick={() => handleVideoTap(reel, idx)}
+                  onPointerDown={event => {
+                    if (!canManage || reel.creator_id !== user?.id) return
+                    holdStartRef.current = { x: event.clientX, y: event.clientY }
+                    holdTimerRef.current = setTimeout(() => { setCurrentIdx(idx); setShowManage(true); cancelHold() }, 550)
+                  }}
+                  onPointerMove={event => {
+                    const start = holdStartRef.current
+                    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
+                  }}
+                  onPointerUp={cancelHold}
+                  onPointerCancel={cancelHold}
+                  onClick={() => { if (!showManage) handleVideoTap(reel, idx) }}
                 />
 
                 {/* Text overlays */}
@@ -445,6 +472,15 @@ export default function ReelPlayer({
             )
           })}
         </div>
+        {showManage && currentReel && canManage && (
+          <div onClick={() => setShowManage(false)} style={{ position: 'fixed', inset: 0, zIndex: 940, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }}>
+            <div onClick={event => event.stopPropagation()} style={{ width: '100%', borderRadius: '20px 20px 0 0', background: 'var(--card)', padding: '12px 16px calc(20px + env(safe-area-inset-bottom))' }}>
+              <div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto 16px' }} />
+              {onReplace && <button onClick={() => { setShowManage(false); onReplace(currentReel) }} style={{ width: '100%', padding: '14px', border: 'none', borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 15, cursor: 'pointer' }}>Replace</button>}
+              {onDelete && <button onClick={() => { setShowManage(false); onDelete(currentReel) }} style={{ width: '100%', padding: '14px', border: 'none', background: 'transparent', color: '#ef4444', fontSize: 15, cursor: 'pointer' }}>Delete</button>}
+            </div>
+          </div>
+        )}
       </div>
 
       {showComments && reels[currentIdx] && (

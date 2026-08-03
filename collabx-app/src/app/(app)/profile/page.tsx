@@ -67,6 +67,14 @@ async function uploadWithTimeout(bucket: string, path: string, file: File, timeo
   ])
 }
 
+function publicStoragePath(url: string, bucket: string) {
+  try {
+    const marker = `/storage/v1/object/public/${bucket}/`
+    const index = new URL(url).pathname.indexOf(marker)
+    return index >= 0 ? decodeURIComponent(new URL(url).pathname.slice(index + marker.length)) : null
+  } catch { return null }
+}
+
 async function uploadPrivateWithTimeout(path: string, file: File, timeoutMs = 120000): Promise<string> {
   const upload = async () => {
     const { data, error } = await supabase.storage
@@ -369,6 +377,9 @@ export default function MyProfilePage() {
   // Vault media viewer
   const [showVaultViewer,   setShowVaultViewer]   = useState(false)
   const [vaultViewerIndex,  setVaultViewerIndex]  = useState(0)
+  const [showCardViewer, setShowCardViewer] = useState(false)
+  const [cardViewerIndex, setCardViewerIndex] = useState(0)
+  const [replacingReelId, setReplacingReelId] = useState<string | null>(null)
 
   // Delete modal
   const [showDeleteModal,   setShowDeleteModal]   = useState(false)
@@ -820,7 +831,7 @@ export default function MyProfilePage() {
     setReelErr('')
     try {
       const stream = await uploadVideoToStream(metadata.file)
-      const { error: reelInsertErr } = await supabase.from('reels').insert({
+      const reelValues = {
         creator_id: user!.id,
         video_url: stream.videoUrl,
         thumbnail_url: stream.thumbnailUrl,
@@ -835,24 +846,69 @@ export default function MyProfilePage() {
         speed: metadata.speed,
         original_volume: metadata.originalVolume,
         music_volume: metadata.musicVolume,
-      } as any)
-      if (reelInsertErr) throw new Error(reelInsertErr.message)
+      } as any
+      if (replacingReelId) {
+        const response = await authenticatedPost('/api/stream/manage-reel', {
+          action: 'replace', reelId: replacingReelId,
+          videoUrl: stream.videoUrl, thumbnailUrl: stream.thumbnailUrl,
+          caption: metadata.caption || null, trimStart: metadata.trimStart, trimEnd: metadata.trimEnd,
+          filterName: metadata.filterName, textOverlays: metadata.textOverlays,
+          musicUrl: metadata.musicUrl || null, musicTitle: metadata.musicTitle || null,
+          speed: metadata.speed, originalVolume: metadata.originalVolume, musicVolume: metadata.musicVolume,
+        })
+        const body = await response.json()
+        if (!response.ok) throw new Error(body.error ?? 'Could not replace reel')
+      } else {
+        const { error } = await supabase.from('reels').insert(reelValues)
+        if (error) throw new Error(error.message)
+      }
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user!.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])
       setReelsCount(((fresh as any[]) ?? []).length)
-      showToastMsg('Reel shared!')
+      showToastMsg(replacingReelId ? 'Reel replaced!' : 'Reel shared!')
     } catch (e: any) {
       const msg = e?.message ?? 'Upload failed'
       setReelErr(msg)
       showToastMsg(msg)
     } finally {
       setReelUploading(false)
+      setReplacingReelId(null)
     }
   }
 
   const handleEditorCancel = () => {
     setShowVideoEditor(false)
     setEditorFile(null)
+    setReplacingReelId(null)
+  }
+
+  const deleteOwnedReel = async (reelId: string) => {
+    if (!user || !window.confirm('Delete this reel permanently?')) return
+    const response = await authenticatedPost('/api/stream/manage-reel', { action: 'delete', reelId })
+    const body = await response.json()
+    if (!response.ok) { showToastMsg(body.error || 'Could not delete reel'); return }
+    setShowReelPlayer(false)
+    setReelsList(prev => prev.filter(reel => reel.id !== reelId))
+    setReelsCount(prev => Math.max(0, prev - 1))
+    showToastMsg('Reel deleted')
+  }
+
+  const deleteOwnedCard = async (slotIndex: number) => {
+    if (!user || !window.confirm('Delete this card permanently?')) return
+    const previousUrl = cardUrlsRef.current[slotIndex]
+    const next = [...cardUrlsRef.current]
+    next[slotIndex] = ''
+    const compact = next.filter(Boolean)
+    while (compact.length < 6) compact.push('')
+    const { error } = await supabase.from('profiles').update({ discovery_card_urls: compact.filter(Boolean) } as any).eq('id', user.id)
+    if (error) { showToastMsg(error.message || 'Could not delete card'); return }
+    cardUrlsRef.current = compact
+    setCardUrls(compact)
+    setCardStatus(compact.map(url => url ? 'done' : 'idle'))
+    setShowCardViewer(false)
+    const previousPath = publicStoragePath(previousUrl, 'content')
+    if (previousPath) void supabase.storage.from('content').remove([previousPath])
+    showToastMsg('Card deleted')
   }
 
   const shareReel = async () => {
@@ -932,10 +988,20 @@ export default function MyProfilePage() {
       const displayValue = section === 'vault'
         ? (await signPrivateMedia([storedValue]))[0]
         : storedValue
-      meta.ref.current = [...meta.ref.current]
-      meta.ref.current[index] = storedValue
+      const previousValue = meta.ref.current[index]
+      const nextStored = [...meta.ref.current]
+      nextStored[index] = storedValue
+      const { error: profileUpdateError } = await supabase.from('profiles').update({ [meta.col]: nextStored.filter(Boolean) }).eq('id', user!.id)
+      if (profileUpdateError) {
+        await supabase.storage.from(section === 'vault' ? 'private-content' : 'content').remove([section === 'vault' ? storedValue : path])
+        throw profileUpdateError
+      }
+      meta.ref.current = nextStored
       meta.setUrls(current => { const next = [...current]; next[index] = displayValue; return next })
-      supabase.from('profiles').update({ [meta.col]: meta.ref.current.filter(Boolean) }).eq('id', user!.id).then()
+      if (previousValue && previousValue !== storedValue) {
+        const previousPath = section === 'vault' ? previousValue : publicStoragePath(previousValue, 'content')
+        if (previousPath) void supabase.storage.from(section === 'vault' ? 'private-content' : 'content').remove([previousPath])
+      }
       meta.setStatus(s => { const n = [...s]; n[index] = 'done'; return n })
       if (section === 'vault') setPostsCount(meta.ref.current.filter(Boolean).length)
     } catch (e: any) {
@@ -1441,7 +1507,11 @@ export default function MyProfilePage() {
                 </p>
               ) : null
             })()}
-            {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4', false)}
+            {renderSlots('cards', cardUrls, cardStatus, cardErr, cardUrlsRef, cardSlotRefs, cardMultiRef, 'image/*', '3/4', false, slotIndex => {
+              const occupiedSlots = cardUrls.map((url, index) => ({ url, index })).filter(item => Boolean(item.url))
+              const viewerIndex = occupiedSlots.findIndex(item => item.index === slotIndex)
+              if (viewerIndex >= 0) { setCardViewerIndex(viewerIndex); setShowCardViewer(true) }
+            })}
           </div>
         )}
 
@@ -1453,7 +1523,7 @@ export default function MyProfilePage() {
               type="file"
               accept="video/mp4,video/quicktime,video/webm"
               style={{ display: 'none' }}
-              onChange={e => { if (e.target.files?.[0]) handleReelFile(e.target.files[0]); e.target.value = '' }}
+              onChange={e => { if (e.target.files?.[0]) handleReelFile(e.target.files[0]); else setReplacingReelId(null); e.target.value = '' }}
             />
 
             {reelPreviewUrl ? (
@@ -1502,7 +1572,7 @@ export default function MyProfilePage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
                   {/* Upload slot — always first */}
                   <div
-                    onClick={() => reelFileRef.current?.click()}
+                    onClick={() => { setReplacingReelId(null); reelFileRef.current?.click() }}
                     style={{ aspectRatio: '1', overflow: 'hidden', background: 'var(--bg)', border: '1px dashed var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                   >
                     <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -1719,6 +1789,27 @@ export default function MyProfilePage() {
         />
       )}
 
+      {showCardViewer && (() => {
+        const occupiedSlots = cardUrls.map((url, slotIndex) => ({ url, slotIndex })).filter(item => Boolean(item.url))
+        return occupiedSlots.length > 0 ? (
+          <MediaViewer
+            items={occupiedSlots.map(item => ({ id: String(item.slotIndex), url: item.url, type: 'image' as const }))}
+            initialIndex={cardViewerIndex}
+            onClose={() => setShowCardViewer(false)}
+            onReplace={viewerIndex => {
+              const slot = occupiedSlots[viewerIndex]?.slotIndex
+              if (slot === undefined) return
+              setShowCardViewer(false)
+              cardSlotRefs.current[slot]?.click()
+            }}
+            onDelete={viewerIndex => {
+              const slot = occupiedSlots[viewerIndex]?.slotIndex
+              if (slot !== undefined) void deleteOwnedCard(slot)
+            }}
+          />
+        ) : null
+      })()}
+
       {showVaultViewer && (
         <MediaViewer
           items={vaultUrls
@@ -1743,6 +1834,12 @@ export default function MyProfilePage() {
           creatorName={profile.display_name ?? 'Me'}
           creatorAvatar={avatarUrl}
           creatorId={user.id}
+          onReplace={reel => {
+            setShowReelPlayer(false)
+            setReplacingReelId(reel.id)
+            requestAnimationFrame(() => reelFileRef.current?.click())
+          }}
+          onDelete={reel => { void deleteOwnedReel(reel.id) }}
           onClose={() => setShowReelPlayer(false)}
         />
       )}

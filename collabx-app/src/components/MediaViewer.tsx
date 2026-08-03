@@ -16,9 +16,11 @@ interface MediaViewerProps {
   items: MediaItem[]
   initialIndex: number
   onClose: () => void
+  onReplace?: (index: number) => void
+  onDelete?: (index: number) => void
 }
 
-export default function MediaViewer({ items, initialIndex, onClose }: MediaViewerProps) {
+export default function MediaViewer({ items, initialIndex, onClose, onReplace, onDelete }: MediaViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([])
   const touchStartYRef = useRef<number | null>(null)
@@ -27,10 +29,19 @@ export default function MediaViewer({ items, initialIndex, onClose }: MediaViewe
   const [scales, setScales] = useState<number[]>(() => items.map(() => 1))
   const pinchRef = useRef<{ dist: number; baseScale: number; idx: number } | null>(null)
   const lastTapRef = useRef<{ time: number; idx: number }>({ time: 0, idx: -1 })
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const holdStartRef = useRef<{ x: number; y: number } | null>(null)
+  const [showManage, setShowManage] = useState(false)
 
   // Track visible item for counter display
   const [currentIdx, setCurrentIdx] = useState(initialIndex)
   const prevIdxRef = useRef(initialIndex)
+  const canManage = Boolean(onReplace || onDelete)
+  const cancelHold = () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
+    holdTimerRef.current = null
+    holdStartRef.current = null
+  }
 
   // Use the real scroll viewport height so iOS dynamic viewport changes do not
   // place the initial item between snap points.
@@ -149,7 +160,11 @@ export default function MediaViewer({ items, initialIndex, onClose }: MediaViewe
             {currentIdx + 1} / {items.length}
           </span>
         </div>
-        <div style={{ width: 32 }} />
+        {canManage ? (
+          <button onClick={() => setShowManage(true)} aria-label="Edit media" style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid rgba(255,255,255,.35)', background: 'rgba(0,0,0,.35)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto', cursor: 'pointer' }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+        ) : <div style={{ width: 32 }} />}
       </div>
 
       {/* Vertical scroll-snap container */}
@@ -175,6 +190,17 @@ export default function MediaViewer({ items, initialIndex, onClose }: MediaViewe
           <div
             key={item.id}
             data-mv-idx={idx}
+            onPointerDown={event => {
+              if (!canManage) return
+              holdStartRef.current = { x: event.clientX, y: event.clientY }
+              holdTimerRef.current = setTimeout(() => { setCurrentIdx(idx); setShowManage(true); cancelHold() }, 550)
+            }}
+            onPointerMove={event => {
+              const start = holdStartRef.current
+              if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) cancelHold()
+            }}
+            onPointerUp={cancelHold}
+            onPointerCancel={cancelHold}
             style={{
               height: '100dvh', scrollSnapAlign: 'start',
               position: 'relative', overflow: 'hidden',
@@ -217,6 +243,15 @@ export default function MediaViewer({ items, initialIndex, onClose }: MediaViewe
           </div>
         ))}
       </div>
+      {showManage && canManage && (
+        <div onClick={() => setShowManage(false)} style={{ position: 'fixed', inset: 0, zIndex: 930, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }}>
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', borderRadius: '20px 20px 0 0', background: 'var(--card)', padding: '12px 16px calc(20px + env(safe-area-inset-bottom))' }}>
+            <div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto 16px' }} />
+            {onReplace && <button onClick={() => { setShowManage(false); onReplace(currentIdx) }} style={{ width: '100%', padding: '14px', border: 'none', borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 15, cursor: 'pointer' }}>Replace</button>}
+            {onDelete && <button onClick={() => { setShowManage(false); onDelete(currentIdx) }} style={{ width: '100%', padding: '14px', border: 'none', background: 'transparent', color: '#ef4444', fontSize: 15, cursor: 'pointer' }}>Delete</button>}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
