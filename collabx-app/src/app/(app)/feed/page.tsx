@@ -1105,6 +1105,9 @@ export default function FeedPage() {
   const [locationFilter, setLocationFilter] = useState('')
   const [showLocationFilter, setShowLocationFilter] = useState(false)
   const locationSheetDrag = useSheetDrag(() => setShowLocationFilter(false))
+  const [tabEntry, setTabEntry] = useState(() => {
+    try { return sessionStorage.getItem('cx_tab_entry:/feed') ?? 'initial' } catch { return 'initial' }
+  })
 
   // ── Optimistic UI
   const [sessionTips, setSessionTips] = useState<Record<string, number>>({})
@@ -1451,7 +1454,7 @@ export default function FeedPage() {
       likedIds: likedReelIds,
       savedIds: ((savedRes.data ?? []) as any[]).map((s: any) => s.reel_id),
     }
-  }, [user?.id], { replaceWithEmpty: true, persist: false })
+  }, [user?.id, tabEntry], { replaceWithEmpty: true, persist: false })
 
   useEffect(() => {
     if (!feedData) return
@@ -1659,14 +1662,19 @@ export default function FeedPage() {
 
   const currentIdxRef = useRef(0)
 
-  // A bottom-tab return is a new Feed session. Next's router may retain the
-  // previous page tree, so mount alone is not a reliable entry signal.
-  const handledEntryRef = useRef<string | null>(null)
+  // A bottom-tab return is a new Feed session, while ordinary PWA background
+  // resume preserves the current Reel. Cover both remounted and retained route
+  // trees: storage covers remount; the custom event covers a retained tree.
   useEffect(() => {
-    let entry: string | null = null
-    try { entry = sessionStorage.getItem('cx_tab_entry:/feed') } catch {}
-    if (!entry || handledEntryRef.current === entry) return
-    handledEntryRef.current = entry
+    const onTabEntry = (event: Event) => {
+      const detail = (event as CustomEvent<{ href?: string; entry?: string }>).detail
+      if (detail?.href === '/feed' && detail.entry) setTabEntry(detail.entry)
+    }
+    window.addEventListener('cx-tab-entry', onTabEntry)
+    return () => window.removeEventListener('cx-tab-entry', onTabEntry)
+  }, [])
+
+  useEffect(() => {
     hlsInstancesRef.current.forEach(instance => instance?.destroy())
     hlsInstancesRef.current = []
     videoRefs.current.forEach(video => {
@@ -1678,8 +1686,7 @@ export default function FeedPage() {
     currentIdxRef.current = 0
     if (containerRef.current) containerRef.current.scrollTop = 0
     setReels([])
-    reloadFeed()
-  }, [reloadFeed])
+  }, [tabEntry])
 
   // ── Scroll → lazy-load adjacent videos + load more pages
   const handleScroll = useCallback(() => {

@@ -96,7 +96,9 @@ export default function BottomNav() {
 
   const navigate = (href: string) => {
     if (window.__collabxUploading) { setShowUploadWarning(true); return }
-    try { sessionStorage.setItem(`cx_tab_entry:${href}`, String(Date.now())) } catch {}
+    const entry = String(Date.now())
+    try { sessionStorage.setItem(`cx_tab_entry:${href}`, entry) } catch {}
+    window.dispatchEvent(new CustomEvent('cx-tab-entry', { detail: { href, entry } }))
     router.replace(href)
   }
 
