@@ -128,9 +128,27 @@ try {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
+  // Safari can restore a PWA after an external checkout without firing a
+  // resize event. Re-read geometry over two frames so safe-area and hit-test
+  // regions settle before the user interacts with the restored bottom nav.
+  function restoreGeometry() {
+    setGeometry();
+    requestAnimationFrame(function() {
+      setGeometry();
+      requestAnimationFrame(setGeometry);
+    });
+    setTimeout(setGeometry, 250);
+  }
+
+  window.addEventListener('pageshow', restoreGeometry);
+  window.addEventListener('focus', restoreGeometry);
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') restoreGeometry();
+  });
+
   // Keep geometry current on all subsequent viewport changes.
   window.addEventListener('load', function() {
-    setGeometry();
+    restoreGeometry();
     window.addEventListener('resize', setGeometry);
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', setGeometry);
