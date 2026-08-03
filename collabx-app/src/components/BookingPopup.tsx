@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { DateField } from '@/components/CalendarPicker'
@@ -49,8 +49,16 @@ export default function BookingPopup({
   const [idea, setIdea]         = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError]       = useState<string | null>(null)
+  const dragStartY = useRef<number | null>(null)
+  const [dragY, setDragY] = useState(0)
 
   const canSubmit = !!date && !!fromTime && !submitting
+  const finishDrag = () => {
+    if (dragStartY.current === null) return
+    dragStartY.current = null
+    if (dragY > 80) onClose()
+    setDragY(0)
+  }
 
   const handleSubmit = async () => {
     if (!user || !canSubmit) return
@@ -98,9 +106,15 @@ export default function BookingPopup({
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '20px 20px 24px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto' }}
+        style={{ width: '100%', maxWidth: '480px', background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '10px 20px 24px', maxHeight: 'calc(var(--vh, 1dvh) * 100 - var(--bottom-nav-h))', overflowY: 'auto', transform: `translateY(${dragY}px)`, transition: dragStartY.current === null ? 'transform 180ms ease' : 'none' }}
       >
-        <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto 18px' }} />
+        <div
+          onPointerDown={event => { dragStartY.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId) }}
+          onPointerMove={event => { if (dragStartY.current !== null) setDragY(Math.max(0, event.clientY - dragStartY.current)) }}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          style={{ width: '100%', padding: '2px 0 16px', touchAction: 'none', cursor: 'grab' }}
+        ><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '22px' }}>
           <div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { authenticatedPost } from '@/lib/authenticatedApi'
 import { goExternal } from '@/lib/externalRedirect'
 import { supabase } from '@/lib/supabase'
@@ -22,8 +22,16 @@ const BOOSTS = [
 
 export default function EntitlementControls({ summary, mode, setMode, reload, returnPath, dark, onMessage }: Props) {
   const [busy, setBusy] = useState<string | null>(null)
+  const dragStartY = useRef<number | null>(null)
+  const [dragY, setDragY] = useState(0)
   const color = dark ? '#fff' : 'var(--text)'
   const surface = dark ? 'rgba(8,6,12,0.96)' : 'var(--bg)'
+  const finishDrag = () => {
+    if (dragStartY.current === null) return
+    dragStartY.current = null
+    if (dragY > 80) setMode(null)
+    setDragY(0)
+  }
 
   const checkout = async (code: string) => {
     if (busy) return
@@ -58,14 +66,21 @@ export default function EntitlementControls({ summary, mode, setMode, reload, re
       </div>
       {mode && (
         <div onClick={() => setMode(null)} style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'flex-end' }}>
-          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: '82dvh', overflowY: 'auto', background: surface, color, borderRadius: '22px 22px 0 0', padding: '20px 18px calc(24px + env(safe-area-inset-bottom))', boxShadow: '0 -12px 40px rgba(0,0,0,0.35)' }}>
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: '82dvh', overflowY: 'auto', background: surface, color, borderRadius: '22px 22px 0 0', padding: '10px 18px calc(24px + env(safe-area-inset-bottom))', boxShadow: '0 -12px 40px rgba(0,0,0,0.35)', transform: `translateY(${dragY}px)`, transition: dragStartY.current === null ? 'transform 180ms ease' : 'none' }}>
+            <div
+              onPointerDown={event => { dragStartY.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId) }}
+              onPointerMove={event => { if (dragStartY.current !== null) setDragY(Math.max(0, event.clientY - dragStartY.current)) }}
+              onPointerUp={finishDrag}
+              onPointerCancel={finishDrag}
+              style={{ width: '100%', padding: '2px 0 12px', touchAction: 'none', cursor: 'grab' }}
+            ><div style={{ width: '38px', height: '4px', borderRadius: '99px', background: 'var(--border)', margin: '0 auto' }} /></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}><h2 style={{ margin: 0, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 400, fontSize: '21px' }}>{mode === 'superlikes' ? 'Superlikes' : 'Boost arsenal'}</h2><button onClick={() => setMode(null)} style={{ border: 'none', background: 'none', color, fontSize: '24px', cursor: 'pointer' }}>×</button></div>
             {mode === 'boosts' && summary.active_boost && <div style={{ padding: '12px', marginBottom: '12px', borderRadius: '12px', background: 'rgba(168,85,247,0.14)', color: '#C084FC', fontSize: '13px' }}>Boost active until {new Date(summary.active_boost.ends_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
             {mode === 'boosts' && summary.boost_arsenal.map(item => <button key={item.minutes} onClick={() => activate(item.minutes)} disabled={Boolean(busy || summary.active_boost || item.quantity<1)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', padding: '13px', marginBottom: '8px', borderRadius: '12px', border: '1px solid rgba(168,85,247,0.28)', background: 'transparent', color, cursor: busy ? 'wait' : 'pointer', opacity: summary.active_boost || item.quantity<1 ? 0.5 : 1 }}><span>{item.minutes} minute boost</span><strong>× {item.quantity}</strong></button>)}
             <p style={{ margin: '18px 0 8px', fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.7px' }}>{mode === 'superlikes' ? 'Buy more' : 'Add boosts'}</p>
             {(mode === 'superlikes' ? SUPERLIKES : BOOSTS).map(item => <button key={item.code} onClick={() => checkout(item.code)} disabled={Boolean(busy)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', padding: '13px', marginBottom: '8px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--card)', color, cursor: busy ? 'wait' : 'pointer', opacity: busy && busy!==item.code ? .55 : 1 }}><span>{item.label}</span><strong>{busy===item.code ? 'Redirecting…' : item.price}</strong></button>)}
             {summary.gold_active && summary.gold_active_until && <p style={{ margin: '14px 0 0', fontSize: '12px', color: '#D4A72C', textAlign: 'center' }}>Gold active through {new Date(summary.gold_active_until).toLocaleDateString()}</p>}
-            <button onClick={() => checkout('gold_30d')} disabled={Boolean(busy)} style={{ width: '100%', padding: '14px', marginTop: '10px', border: 'none', borderRadius: '12px', background: '#D4A72C', color: '#17110A', fontWeight: 800, cursor: busy ? 'wait' : 'pointer' }}>{summary.gold_active ? 'Extend Gold 30 days · $7.99' : 'Gold · 15 weekly Superlikes + 5 weekly Boosts · $7.99'}</button>
+            <button onClick={() => checkout('gold_30d')} disabled={Boolean(busy)} style={{ width: '100%', padding: '14px', marginTop: '10px', border: '1px solid #FFE083', borderRadius: '12px', background: 'linear-gradient(135deg, #FFE16A 0%, #F5C518 48%, #E6A817 100%)', boxShadow: '0 5px 18px rgba(245,197,24,0.28)', color: '#211600', fontWeight: 800, cursor: busy ? 'wait' : 'pointer' }}>{summary.gold_active ? 'Extend Gold 30 days · $7.99' : 'Gold · 15 weekly Superlikes + 5 weekly Boosts · $7.99'}</button>
           </div>
         </div>
       )}
