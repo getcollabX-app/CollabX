@@ -1542,7 +1542,7 @@ export default function DiscoverPage() {
           style={{
             position: 'fixed', inset: 0, zIndex: 200,
             background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'flex-end',
+            display: 'flex', alignItems: 'flex-end', paddingBottom: 'var(--bottom-nav-h)',
           }}
         >
           <div
@@ -1550,9 +1550,9 @@ export default function DiscoverPage() {
             style={{
               width: '100%', background: 'var(--bg)',
               borderRadius: '20px 20px 0 0',
-              padding: '20px 20px 40px',
+              padding: '20px 20px 24px',
               animation: 'slideUp 0.3s ease',
-              maxHeight: '85vh', overflowY: 'auto',
+              maxHeight: 'calc(85dvh - var(--bottom-nav-h))', overflowY: 'auto',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
@@ -1724,7 +1724,7 @@ export default function DiscoverPage() {
           style={{
             position: 'fixed', inset: 0, zIndex: 200,
             background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(4px)',
-            display: 'flex', alignItems: 'flex-end',
+            display: 'flex', alignItems: 'flex-end', paddingBottom: 'var(--bottom-nav-h)',
           }}
         >
           <div
@@ -1732,7 +1732,7 @@ export default function DiscoverPage() {
             style={{
               width: '100%', background: 'var(--bg)',
               borderRadius: '20px 20px 0 0',
-              padding: '24px 20px 40px',
+              padding: '24px 20px',
               animation: 'slideUp 0.3s ease',
             }}
           >

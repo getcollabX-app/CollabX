@@ -65,8 +65,8 @@ export default function EntitlementControls({ summary, mode, setMode, reload, re
         </button>
       </div>
       {mode && (
-        <div onClick={() => setMode(null)} style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'flex-end' }}>
-          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: '82dvh', overflowY: 'auto', background: surface, color, borderRadius: '22px 22px 0 0', padding: '10px 18px calc(24px + env(safe-area-inset-bottom))', boxShadow: '0 -12px 40px rgba(0,0,0,0.35)', transform: `translateY(${dragY}px)`, transition: dragStartY.current === null ? 'transform 180ms ease' : 'none' }}>
+        <div onClick={() => setMode(null)} style={{ position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.58)', display: 'flex', alignItems: 'flex-end', paddingBottom: 'var(--bottom-nav-h)' }}>
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: 'calc(82dvh - var(--bottom-nav-h))', overflowY: 'auto', background: surface, color, borderRadius: '22px 22px 0 0', padding: '10px 18px 24px', boxShadow: '0 -12px 40px rgba(0,0,0,0.35)', transform: `translateY(${dragY}px)`, transition: dragStartY.current === null ? 'transform 180ms ease' : 'none' }}>
             <div
               onPointerDown={event => { dragStartY.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId) }}
               onPointerMove={event => { if (dragStartY.current !== null) setDragY(Math.max(0, event.clientY - dragStartY.current)) }}

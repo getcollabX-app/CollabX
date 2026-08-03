@@ -2685,8 +2685,8 @@ export default function FeedPage() {
 
       {/* Panels */}
       {showLocationFilter && (
-        <div onClick={() => setShowLocationFilter(false)} style={{ position: 'fixed', inset: 0, zIndex: 850, background: 'rgba(0,0,0,0.62)', display: 'flex', alignItems: 'flex-end' }}>
-          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: '70dvh', overflowY: 'auto', borderRadius: '22px 22px 0 0', background: 'var(--card)', color: 'var(--text)', padding: '12px 18px calc(24px + env(safe-area-inset-bottom))' }}>
+        <div onClick={() => setShowLocationFilter(false)} style={{ position: 'fixed', inset: 0, zIndex: 850, background: 'rgba(0,0,0,0.62)', display: 'flex', alignItems: 'flex-end', paddingBottom: 'var(--bottom-nav-h)' }}>
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: 'calc(70dvh - var(--bottom-nav-h))', overflowY: 'auto', borderRadius: '22px 22px 0 0', background: 'var(--card)', color: 'var(--text)', padding: '12px 18px 24px' }}>
             <div style={{ width: '38px', height: '4px', borderRadius: '99px', background: 'var(--border)', margin: '0 auto 18px' }} />
             <h2 style={{ margin: '0 0 4px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '21px', fontWeight: 400 }}>Feed location</h2>
             <p style={{ margin: '0 0 16px', color: 'var(--text-muted)', fontSize: '12px', lineHeight: 1.5 }}>Limit this Feed to creators from one location. Your choice stays active until you clear it.</p>

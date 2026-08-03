@@ -119,7 +119,7 @@ export default function PWAPrompt() {
           style={{
             position: 'fixed', inset: 0, zIndex: 500,
             background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)',
-            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 'var(--bottom-nav-h)',
           }}
           onClick={() => setShowIOSSheet(false)}
         >
@@ -129,7 +129,7 @@ export default function PWAPrompt() {
               width: '100%', maxWidth: '480px',
               background: 'var(--card)', borderRadius: '20px 20px 0 0',
               border: '1px solid var(--border)', borderBottom: 'none',
-              padding: '24px 24px 40px',
+              padding: '24px',
               animation: 'fadeUp 0.3s ease',
             }}
           >
