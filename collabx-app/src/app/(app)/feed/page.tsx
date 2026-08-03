@@ -1101,6 +1101,8 @@ export default function FeedPage() {
   const [tokenBalance, setTokenBalance] = useState(0)
   const [hasRoster, setHasRoster] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [locationFilter, setLocationFilter] = useState('')
+  const [showLocationFilter, setShowLocationFilter] = useState(false)
 
   // ── Optimistic UI
   const [sessionTips, setSessionTips] = useState<Record<string, number>>({})
@@ -1157,6 +1159,10 @@ export default function FeedPage() {
   useEffect(() => { reelsLengthRef.current = reels.length }, [reels.length])
   useEffect(() => { userIdRef.current = user?.id }, [user?.id])
   useEffect(() => { reelsRef.current = reels }, [reels])
+  useEffect(() => {
+    if (!user?.id) return
+    try { setLocationFilter(localStorage.getItem(`cx_feed_location:${user.id}`) ?? '') } catch {}
+  }, [user?.id])
 
   // ── Toast helper
   const showToast = useCallback((msg: string) => {
@@ -1438,12 +1444,16 @@ export default function FeedPage() {
         nextReels = feedData.reels.filter(reel => !localSeen.has(reel.id))
       } catch {}
     }
+    if (locationFilter) {
+      const normalizedLocation = locationFilter.trim().toLocaleLowerCase()
+      nextReels = nextReels.filter(reel => reel.city?.trim().toLocaleLowerCase() === normalizedLocation)
+    }
     setReels(nextReels)
     setHasRoster(feedData.hasRoster)
     rosterIdsRef.current = feedData.rosterIds
     setLikedIds(new Set(feedData.likedIds ?? []))
     setSavedIds(new Set(feedData.savedIds ?? []))
-  }, [feedData, user?.id])
+  }, [feedData, user?.id, locationFilter])
 
   const feedLoading = feedStatus === 'loading' && reels.length === 0
 
@@ -2056,14 +2066,36 @@ export default function FeedPage() {
             lineHeight: 1.6,
           }}
         >
-          No reels from your roster yet. Check back soon!
+          {locationFilter ? `No reels from ${locationFilter} are available in your Feed.` : 'No reels from your roster yet. Check back soon!'}
         </p>
+        {locationFilter && (
+          <button onClick={() => {
+            setLocationFilter('')
+            try { if (user?.id) localStorage.removeItem(`cx_feed_location:${user.id}`) } catch {}
+          }} style={{ marginTop: '18px', padding: '11px 20px', borderRadius: '999px', border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
+            Show all locations
+          </button>
+        )}
       </div>
     )
   }
 
   const NAV_H = 'calc(68px + env(safe-area-inset-bottom))'
   const MAX_CAP = 80
+  const availableLocations = [...new Set((feedData?.reels ?? []).map(reel => reel.city?.trim()).filter((city): city is string => Boolean(city)))]
+    .sort((a, b) => a.localeCompare(b))
+  const chooseLocation = (city: string) => {
+    setLocationFilter(city)
+    setShowLocationFilter(false)
+    currentIdxRef.current = 0
+    if (containerRef.current) containerRef.current.scrollTop = 0
+    try {
+      if (user?.id) {
+        if (city) localStorage.setItem(`cx_feed_location:${user.id}`, city)
+        else localStorage.removeItem(`cx_feed_location:${user.id}`)
+      }
+    } catch {}
+  }
 
   return (
     <>
@@ -2091,14 +2123,14 @@ export default function FeedPage() {
           returnPath="/feed"
           dark
         />
-        {/* Search */}
+        {/* Location filter */}
         <button
-          onClick={() => showToast('Search coming soon')}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px', color: 'rgba(255,255,255,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          aria-label="Search"
+          onClick={() => setShowLocationFilter(true)}
+          style={{ background: locationFilter ? 'rgba(155,111,232,0.8)' : 'rgba(0,0,0,0.32)', border: '1px solid rgba(255,255,255,0.24)', borderRadius: '999px', cursor: 'pointer', padding: '6px', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 5px rgba(0,0,0,0.75)' }}
+          aria-label={locationFilter ? `Feed location: ${locationFilter}` : 'Filter Feed by location'}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>
           </svg>
         </button>
         {/* Notifications bell */}
@@ -2652,6 +2684,22 @@ export default function FeedPage() {
       )}
 
       {/* Panels */}
+      {showLocationFilter && (
+        <div onClick={() => setShowLocationFilter(false)} style={{ position: 'fixed', inset: 0, zIndex: 850, background: 'rgba(0,0,0,0.62)', display: 'flex', alignItems: 'flex-end' }}>
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', maxHeight: '70dvh', overflowY: 'auto', borderRadius: '22px 22px 0 0', background: 'var(--card)', color: 'var(--text)', padding: '12px 18px calc(24px + env(safe-area-inset-bottom))' }}>
+            <div style={{ width: '38px', height: '4px', borderRadius: '99px', background: 'var(--border)', margin: '0 auto 18px' }} />
+            <h2 style={{ margin: '0 0 4px', fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '21px', fontWeight: 400 }}>Feed location</h2>
+            <p style={{ margin: '0 0 16px', color: 'var(--text-muted)', fontSize: '12px', lineHeight: 1.5 }}>Limit this Feed to creators from one location. Your choice stays active until you clear it.</p>
+            <button onClick={() => chooseLocation('')} style={{ width: '100%', padding: '13px', marginBottom: '8px', borderRadius: '12px', border: locationFilter ? '1px solid var(--border)' : '1px solid #9B6FE8', background: locationFilter ? 'transparent' : 'rgba(155,111,232,0.12)', color: 'var(--text)', textAlign: 'left', fontWeight: locationFilter ? 400 : 700, cursor: 'pointer' }}>All locations</button>
+            {availableLocations.map(city => (
+              <button key={city} onClick={() => chooseLocation(city)} style={{ width: '100%', padding: '13px', marginBottom: '8px', borderRadius: '12px', border: locationFilter === city ? '1px solid #9B6FE8' : '1px solid var(--border)', background: locationFilter === city ? 'rgba(155,111,232,0.12)' : 'transparent', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '9px', textAlign: 'left', fontWeight: locationFilter === city ? 700 : 400, cursor: 'pointer' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9B6FE8" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                {city}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {commentReel && user && (
         <CommentSheet
           reelId={commentReel.id}
