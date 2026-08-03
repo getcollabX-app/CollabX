@@ -18,7 +18,6 @@ export async function uploadVideoToStream(
   return new Promise((resolve, reject) => {
     const upload = new Upload(file, {
       endpoint: '/api/stream/upload-url',
-      headers: { Authorization: `Bearer ${token}` },
       metadata: {
         filename: file.name || 'reel.mp4',
         filetype: file.type || 'video/mp4',
@@ -26,6 +25,12 @@ export async function uploadVideoToStream(
       chunkSize: 50 * 1024 * 1024,
       retryDelays: [0, 1000, 3000, 5000, 10000],
       removeFingerprintOnSuccess: true,
+      onBeforeRequest(request) {
+        const requestUrl = new URL(request.getURL(), window.location.origin)
+        if (requestUrl.origin === window.location.origin) {
+          request.setHeader('Authorization', `Bearer ${token}`)
+        }
+      },
       onProgress(bytesUploaded, bytesTotal) {
         onProgress?.(bytesTotal > 0 ? Math.round((bytesUploaded / bytesTotal) * 100) : 0)
       },

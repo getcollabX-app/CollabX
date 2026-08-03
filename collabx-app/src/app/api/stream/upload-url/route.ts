@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const clientMetadata = req.headers.get('upload-metadata')
     const enforcedMetadata = [
       clientMetadata,
-      `maxDurationSeconds ${encodeMetadata('3600')}`,
+      `maxDurationSeconds ${encodeMetadata('600')}`,
       `creator ${encodeMetadata(userId)}`,
     ].filter(Boolean).join(',')
 
