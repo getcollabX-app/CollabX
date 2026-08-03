@@ -107,50 +107,42 @@ function Pagination({ page, hasMore, onPrev, onNext }: { page: number; hasMore: 
 // ── Overview Tab ─────────────────────────────────────────────────────────────
 
 function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void }) {
-  const [stats, setStats] = useState({ creators: 0, bookings: 0, revenue: 0, pendingVerifications: 0 })
+  const [range, setRange] = useState<'day' | 'week' | 'month' | 'year' | 'all'>('month')
+  const [stats, setStats] = useState({ newUsers: 0, bookings: 0, amountSpentCents: 0, goldPurchases: 0, boostPurchases: 0, grossIncomeCents: 0, transactionVolumeCents: 0 })
   const [recentTx, setRecentTx] = useState<any[]>([])
   const [busy, setBusy] = useState(true)
 
   useEffect(() => {
     const run = async () => {
-      const [creatorsRes, bookingsRes, revenueRes, verifyRes, txRes] = await Promise.allSettled([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }).in('user_type', ['creator', 'verified_creator']),
-        supabase.from('bookings').select('id', { count: 'exact', head: true }),
-        (supabase.from('purchases' as any).select('amount_cents').eq('type', 'token_purchase').eq('status', 'completed') as any),
-        adminFetch('/api/admin/verifications?status=pending').then(r => r.json()).then((j: any) => ({ count: (j.data ?? []).length })),
-        supabase.from('token_transactions').select('id, created_at, amount, type, from_user_id').order('created_at', { ascending: false }).limit(10),
-      ])
-
-      const creators = creatorsRes.status === 'fulfilled' ? (creatorsRes.value.count ?? 0) : 0
-      const bookings = bookingsRes.status === 'fulfilled' ? (bookingsRes.value.count ?? 0) : 0
-      const revRows: any[] = revenueRes.status === 'fulfilled' ? ((revenueRes.value as any).data ?? []) : []
-      const revenue = revRows.reduce((s: number, r: any) => s + (r.amount_cents ?? 0), 0)
-      const pending = verifyRes.status === 'fulfilled' ? ((verifyRes.value as any).count ?? 0) : 0
-      const txRaw: any[] = txRes.status === 'fulfilled' ? ((txRes.value as any).data ?? []) : []
-
-      const fromIds = [...new Set(txRaw.map((t: any) => t.from_user_id).filter(Boolean))] as string[]
-      const profileMap = await fetchProfileMap(fromIds)
-      const tx = txRaw.map((t: any) => ({ ...t, from_profile: profileMap[t.from_user_id] ?? null }))
-
-      setStats({ creators: creators as number, bookings: bookings as number, revenue, pendingVerifications: pending as number })
-      setRecentTx(tx)
+      setBusy(true)
+      const response = await adminFetch(`/api/admin/overview?range=${range}`)
+      const body = await response.json()
+      if (!response.ok) { _showToast(body.error ?? 'Dashboard failed to load'); setBusy(false); return }
+      setStats(body.metrics)
+      setRecentTx(body.recentPurchases ?? [])
       setBusy(false)
     }
     run()
-  }, [])
+  }, [range, _showToast])
 
   if (busy) return <Spinner />
 
   const cards = [
-    { label: 'Total Creators', value: (stats.creators as number).toLocaleString() },
-    { label: 'Total Bookings', value: (stats.bookings as number).toLocaleString() },
-    { label: 'Revenue', value: `$${(stats.revenue / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
-    { label: 'Pending Verifications', value: (stats.pendingVerifications as number).toLocaleString() },
+    { label: 'New users', value: stats.newUsers.toLocaleString() },
+    { label: 'Bookings', value: stats.bookings.toLocaleString() },
+    { label: 'Amount spent', value: `$${(stats.amountSpentCents / 100).toFixed(2)}` },
+    { label: 'Gold purchases', value: stats.goldPurchases.toLocaleString() },
+    { label: 'Boost purchases', value: stats.boostPurchases.toLocaleString() },
+    { label: 'Income gained', value: `$${(stats.grossIncomeCents / 100).toFixed(2)}` },
+    { label: 'Transaction volume', value: `$${(stats.transactionVolumeCents / 100).toFixed(2)}` },
   ]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        {(['day', 'week', 'month', 'year', 'all'] as const).map(item => <PillBtn key={item} label={item === 'all' ? 'All time' : item[0].toUpperCase() + item.slice(1)} active={range === item} onClick={() => setRange(item)} />)}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
         {cards.map(c => (
           <div key={c.label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px' }}>
             <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '28px', color: 'var(--teal)', marginBottom: '4px' }}>{c.value}</div>
@@ -165,13 +157,12 @@ function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void
           {recentTx.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>No transactions yet.</p>}
           {recentTx.map((tx: any) => (
             <div key={tx.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '10px 12px' }}>
-              <Avatar url={tx.from_profile?.avatar_url} name={tx.from_profile?.display_name} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: '13px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {tx.from_profile?.display_name ?? 'Unknown'}
+                  {String(tx.type).replace(/_/g, ' ')}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>
-                  {tx.type} · {tx.amount} tokens
+                  ${(Number(tx.amount_cents) / 100).toFixed(2)}
                 </div>
               </div>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>{timeAgo(tx.created_at)}</span>
@@ -510,10 +501,10 @@ export default function AdminPage() {
     }
   }, [user, loading, router])
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2500)
-  }
+  }, [])
 
   if (loading) return <AuthLoadingScreen />
   if (!user || user.id !== ADMIN_USER_ID) return null
