@@ -479,7 +479,7 @@ export default function MyProfilePage() {
         qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', user.id).maybeSingle(), 'profile.tokens'),
         qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 'profile.fans'),
         qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('fan_id', user.id).in('status', ['trial', 'subscribed']), 'profile.following'),
-        qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count, views', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
+        qt(supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count, like_count', { count: 'exact' }).eq('creator_id', user.id).order('created_at', { ascending: false }), 'profile.reels'),
         qt(supabase.from('stories').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 'profile.stories'),
         qt(supabase.from('reel_tags').select('id', { count: 'exact', head: true }).eq('tagged_creator_id', user.id), 'profile.reel-tags'),
         qt(supabase.from('likes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reference_type', 'reel'), 'profile.likes'),
@@ -497,7 +497,7 @@ export default function MyProfilePage() {
       const reelLikes = reelRows.reduce((s: number, r: any) => s + (r.like_count ?? 0), 0)
       const swipeLikes = Number((swipeLikesRes as any).data) || 0
       const likesTotal = reelLikes + swipeLikes
-      const viewsTotal = reelRows.reduce((s: number, r: any) => s + (r.views ?? 0), 0)
+      const viewsTotal = 0
       const cardCount = cUrls.filter(Boolean).length
       return {
         tokenBalance, fansCount: (fansRes as any).count ?? 0, followingCount: (followingRes as any).count ?? 0,
