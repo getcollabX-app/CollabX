@@ -106,6 +106,7 @@ export default function LikesPage() {
     const params = new URLSearchParams(window.location.search)
     const payment = params.get('purchase') ?? params.get('payment')
     if (!payment) return
+    window.dispatchEvent(new Event('cx-checkout-return'))
     if (payment === 'success') {
       showToast('Gold purchase received — refreshing access')
       reloadLikes()

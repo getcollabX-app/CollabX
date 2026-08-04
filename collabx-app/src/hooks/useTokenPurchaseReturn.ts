@@ -19,6 +19,11 @@ export function useTokenPurchaseReturn(
     const params = new URLSearchParams(window.location.search)
     const outcome = params.get('tokens')
     if (!outcome) return
+    // Safari can restore a standalone PWA after an external checkout without firing
+    // a resize/pageshow the layout script reliably catches in time — this fires the
+    // instant app code confirms we're actually back, instead of only guessing from
+    // generic visibility events.
+    window.dispatchEvent(new Event('cx-checkout-return'))
     const sessionId = params.get('session_id')
     const cleanUrl = () => {
       const url = new URL(window.location.href)

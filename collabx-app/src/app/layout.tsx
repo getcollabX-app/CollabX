@@ -148,6 +148,11 @@ try {
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState === 'visible') restoreGeometry();
   });
+  // Dispatched by page code the instant it recognizes a checkout-return query param
+  // (?payment=/?purchase=/?tokens=) — a deterministic trigger for exactly the case
+  // that was still reproducing (cancelling a payment leaves the nav out of place),
+  // instead of relying only on generic visibility/focus timing.
+  window.addEventListener('cx-checkout-return', restoreGeometry);
 
   // Keep geometry current on all subsequent viewport changes.
   window.addEventListener('load', function() {

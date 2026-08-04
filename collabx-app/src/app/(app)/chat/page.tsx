@@ -8,6 +8,7 @@ import { supabase, createManagedChannel, type ChannelHandle } from '@/lib/supaba
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { useResumeRefresh } from '@/hooks/useResumeRefresh'
+import { useBookingCheckoutReturn } from '@/hooks/useBookingCheckoutReturn'
 import { useReadiness } from '@/context/ReadinessContext'
 import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import StoryViewer from '@/components/StoryViewer'
@@ -178,26 +179,44 @@ function BookingDetailModal({ msgId, messages, bookingRequests, userId, onClose,
             <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(255,255,255,0.16)', fontFamily: 'Inter, sans-serif', fontStyle: 'italic', textAlign: 'center' }}>Awaiting response…</div>
           )}
         </div>
-        {actionable && (
-          <>
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '12px 16px' }}>
-              <button onClick={() => { onAccept(msg.booking_request_id); onClose() }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: '#fff', color: '#08060f', fontSize: '15px', fontWeight: 700, fontFamily: 'Inter, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
-                Accept
-              </button>
-            </div>
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex' }}>
-              <button onClick={() => { onDecline(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.05)', color: '#ef4444', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>Decline</button>
-              <button onClick={() => { onCounter(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.35)', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>Suggest Adjustment</button>
-            </div>
-          </>
-        )}
+        {actionable && (() => {
+          const hasFee = parseFloat(String(req?.amount ?? 0)) > 0
+          return (
+            <>
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '12px 16px 4px' }}>
+                <button
+                  onClick={() => { if (hasFee) { onAccept(msg.booking_request_id); onClose() } }}
+                  disabled={!hasFee}
+                  style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', background: hasFee ? '#fff' : 'rgba(255,255,255,0.12)', color: hasFee ? '#08060f' : 'rgba(255,255,255,0.3)', fontSize: '15px', fontWeight: 700, fontFamily: 'Inter, sans-serif', cursor: hasFee ? 'pointer' : 'not-allowed', letterSpacing: '0.1px' }}
+                >
+                  Accept
+                </button>
+                {!hasFee && (
+                  <p style={{ margin: '8px 2px 0', fontSize: '11px', color: 'rgba(255,255,255,0.3)', fontFamily: 'Inter, sans-serif', textAlign: 'center' }}>
+                    No fee has been set yet — set one below before accepting.
+                  </p>
+                )}
+              </div>
+              <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex' }}>
+                <button onClick={() => { onDecline(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.05)', color: '#ef4444', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>Decline</button>
+                <button onClick={() => { onCounter(msg.booking_request_id); onClose() }} style={{ flex: 1, padding: '14px 8px', background: 'none', border: 'none', color: hasFee ? 'rgba(255,255,255,0.35)' : '#9B6FE8', fontSize: '13px', fontWeight: hasFee ? 400 : 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>{hasFee ? 'Counter Offer' : 'Set Collab Fee'}</button>
+              </div>
+            </>
+          )
+        })()}
       </div>
     </div>
   )
 }
 
 function CollabFeeCard({ msg, req, userId, paying, onPay }: { msg: any; req: any | null; userId: string; paying: boolean; onPay: () => void }) {
-  if (!req) return null
+  // req resolves from a separate query fired after the message list loads — show a
+  // placeholder instead of nothing while it's in flight, so this card is never blank.
+  if (!req) return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', padding: '16px', textAlign: 'center' }}>
+      <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Loading collab fee…</span>
+    </div>
+  )
   const status: string = req.status
   const subtotal = parseFloat(String(req.amount))
   const fee = Math.round(subtotal * PLATFORM_FEE_RATE * 100) / 100
@@ -356,7 +375,10 @@ function MessagesPage() {
       .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
       .order('created_at', { ascending: false }), 'chat.convs')
     if (convErr || !convData) throw new Error(convErr?.message ?? 'fetch-failed')
-    const enriched = await Promise.all(convData.map(async (conv) => {
+    // A conversation with participant_1 === participant_2 (a legacy bad row, now
+    // blocked at insert time) would otherwise resolve "the other person" as yourself.
+    const validConvs = convData.filter((conv: any) => conv.participant_1 !== conv.participant_2)
+    const enriched = await Promise.all(validConvs.map(async (conv) => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await qt(supabase
         .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', otherId).single(), 'chat.profile')
@@ -587,6 +609,12 @@ function MessagesPage() {
     reloadRoster()
     if (selectedConv && !ghostMode) await fetchMessages(selectedConv.id)
   })
+
+  useBookingCheckoutReturn(
+    user?.id,
+    () => { if (selectedConv) fetchMessages(selectedConv.id) },
+    showToastMsg,
+  )
 
   useEffect(() => {
     const creatorId = searchParams.get('creator')

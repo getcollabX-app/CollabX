@@ -28,6 +28,10 @@ export default function MediaViewer({ items, initialIndex, onClose, onReplace, o
 
   // Per-item scale for pinch-to-zoom on images
   const [scales, setScales] = useState<number[]>(() => items.map(() => 1))
+  // No thumbnail is available for these items (unlike Feed/ReelPlayer), so instead of a
+  // poster layer, the video itself stays invisible until a real frame has decoded —
+  // hides any transient decoder-painted frame behind the container's black background.
+  const [loadedVideoIdx, setLoadedVideoIdx] = useState<Set<number>>(new Set())
   const pinchRef = useRef<{ dist: number; baseScale: number; idx: number } | null>(null)
   const lastTapRef = useRef<{ time: number; idx: number }>({ time: 0, idx: -1 })
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -218,7 +222,8 @@ export default function MediaViewer({ items, initialIndex, onClose, onReplace, o
                 playsInline
                 muted
                 controls
-                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                onLoadedData={() => setLoadedVideoIdx(prev => (prev.has(idx) ? prev : new Set(prev).add(idx)))}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: loadedVideoIdx.has(idx) ? 1 : 0, transition: 'opacity 0.15s ease' }}
               />
             ) : (
               <div

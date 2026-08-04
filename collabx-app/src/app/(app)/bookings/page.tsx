@@ -743,6 +743,7 @@ function BookingsContent() {
   const paymentStatus = searchParams.get('payment')
   useEffect(() => {
     if (!paymentStatus) return
+    window.dispatchEvent(new Event('cx-checkout-return'))
     try { sessionStorage.removeItem('cx_ext_redirect') } catch {}
     const url = new URL(window.location.href)
     url.searchParams.delete('payment')

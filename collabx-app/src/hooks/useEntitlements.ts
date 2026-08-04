@@ -50,6 +50,7 @@ export function useEntitlements(userId?: string) {
     const params = new URLSearchParams(window.location.search)
     const outcome = params.get('purchase')
     if (!outcome) return
+    window.dispatchEvent(new Event('cx-checkout-return'))
     const sessionId = params.get('session_id')
     const url = new URL(window.location.href)
     url.searchParams.delete('purchase')

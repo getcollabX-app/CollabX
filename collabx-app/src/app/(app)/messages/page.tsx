@@ -9,6 +9,7 @@ import { getTier, getTierColor, getTierTextColor } from '@/lib/tiers'
 import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { useResumeRefresh } from '@/hooks/useResumeRefresh'
+import { useBookingCheckoutReturn } from '@/hooks/useBookingCheckoutReturn'
 import { DateField } from '@/components/CalendarPicker'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 import { authenticatedPost } from '@/lib/authenticatedApi'
@@ -114,23 +115,35 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
       </div>
 
       {/* Action buttons */}
-      {actionable && (
-        <>
-          <div style={{ padding: '0 14px 10px' }}>
-            <button onClick={onAccept} style={{ width: '100%', padding: '12px 0', borderRadius: '12px', border: 'none', background: 'rgba(255,255,255,0.92)', color: '#111', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer', letterSpacing: '0.1px' }}>
-              Accept
-            </button>
-          </div>
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex' }}>
-            <button onClick={onDecline} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.07)', color: '#ef4444', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
-              Decline
-            </button>
-            <button onClick={onCounter} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
-              Suggest Adjustment
-            </button>
-          </div>
-        </>
-      )}
+      {actionable && (() => {
+        const hasFee = parseFloat(String(req?.amount ?? 0)) > 0
+        return (
+          <>
+            <div style={{ padding: '0 14px 4px' }}>
+              <button
+                onClick={() => { if (hasFee) onAccept() }}
+                disabled={!hasFee}
+                style={{ width: '100%', padding: '12px 0', borderRadius: '12px', border: 'none', background: hasFee ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.1)', color: hasFee ? '#111' : 'rgba(255,255,255,0.3)', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: hasFee ? 'pointer' : 'not-allowed', letterSpacing: '0.1px' }}
+              >
+                Accept
+              </button>
+              {!hasFee && (
+                <p style={{ margin: '8px 2px 6px', fontSize: '11px', color: 'rgba(255,255,255,0.3)', fontFamily: 'Inter, sans-serif', textAlign: 'center' }}>
+                  No fee has been set yet — set one below before accepting.
+                </p>
+              )}
+            </div>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex' }}>
+              <button onClick={onDecline} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.07)', color: '#ef4444', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
+                Decline
+              </button>
+              <button onClick={onCounter} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', color: hasFee ? 'rgba(255,255,255,0.45)' : '#9B6FE8', fontSize: '13px', fontWeight: hasFee ? 400 : 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
+                {hasFee ? 'Counter Offer' : 'Set Collab Fee'}
+              </button>
+            </div>
+          </>
+        )
+      })()}
     </div>
   )
 }
@@ -138,7 +151,13 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
 function CollabFeeCard({ msg, req, userId, paying, onPay }: {
   msg: any; req: any | null; userId: string; paying: boolean; onPay: () => void
 }) {
-  if (!req) return null
+  // req resolves from a separate query fired after the message list loads — show a
+  // placeholder instead of nothing while it's in flight, so this card is never blank.
+  if (!req) return (
+    <div style={{ maxWidth: '320px', margin: '4px auto', background: 'var(--card)', border: '1px solid rgba(155,111,232,0.3)', borderRadius: '16px', padding: '16px', textAlign: 'center' }}>
+      <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Loading collab fee…</span>
+    </div>
+  )
   const status: string = req.status
   const subtotal = parseFloat(String(req.amount))
   const fee = Math.round(subtotal * PLATFORM_FEE_RATE * 100) / 100
@@ -215,7 +234,10 @@ function MessagesPage() {
       .or(`participant_1.eq.${user.id},participant_2.eq.${user.id}`)
       .order('created_at', { ascending: false }), 6000, 'messages.convs')
     if (error || !convData) throw new Error(error?.message ?? 'fetch-failed')
-    return await Promise.all(convData.map(async conv => {
+    // A conversation with participant_1 === participant_2 (a legacy bad row, now
+    // blocked at insert time) would otherwise resolve "the other person" as yourself.
+    const validConvs = convData.filter((conv: any) => conv.participant_1 !== conv.participant_2)
+    return await Promise.all(validConvs.map(async conv => {
       const otherId = conv.participant_1 === user.id ? conv.participant_2 : conv.participant_1
       const { data: p } = await qt(supabase
         .from('profiles').select('id, display_name, user_type, avatar_url').eq('id', otherId).single(), 3000, 'messages.profile')
@@ -389,6 +411,12 @@ function MessagesPage() {
     reloadConvs()
     if (selectedConv && !ghostMode) await fetchMessages(selectedConv.id)
   })
+
+  useBookingCheckoutReturn(
+    user?.id,
+    () => { if (selectedConv) fetchMessages(selectedConv.id) },
+    () => {},
+  )
 
   const filteredConversations = useMemo(() => {
     if (!isCreator) return conversations
@@ -966,23 +994,6 @@ function MessagesPage() {
                     </div>
                   )}
                   {messages.map((msg, i) => {
-                    // ── DIAGNOSTIC v2: raw check, no isBookingContent ────────
-                    const _c = msg.content
-                    const _hasDate = _c != null && (
-                      (typeof _c === 'string' && (_c.includes('"date"') || _c.includes("'date'"))) ||
-                      (typeof _c === 'object' && 'date' in (_c as object))
-                    )
-                    if (_hasDate) {
-                      return (
-                        <div key={msg.id} style={{ margin: '8px 0', padding: '10px 14px', background: 'rgba(155,111,232,0.15)', borderRadius: '12px', border: '1px solid rgba(155,111,232,0.4)', fontFamily: 'Inter, sans-serif', fontSize: '11px', color: '#9B6FE8' }}>
-                          <div style={{ fontWeight: 700, marginBottom: '4px' }}>📋 BOOKING MSG (raw check)</div>
-                          <div>mt: {String(msg.message_type ?? 'undefined')} | content type: {typeof msg.content}</div>
-                          <div>br_id: {String(msg.booking_request_id ?? 'null')}</div>
-                          <div>ibc: {String(isBookingContent(msg.content))}</div>
-                          <div style={{ wordBreak: 'break-all', opacity: 0.7, marginTop: '2px' }}>{typeof msg.content === 'string' ? msg.content.slice(0, 80) : JSON.stringify(msg.content).slice(0, 80)}</div>
-                        </div>
-                      )
-                    }
                     // ── Booking card types ──────────────────────────────────
                     const mt = msg.message_type
                     if ((mt && mt !== 'text') || msg.booking_request_id || isBookingContent(msg.content)) {
@@ -1084,21 +1095,6 @@ function MessagesPage() {
                       </div>
                     )
                   })}
-                  {/* ── DBG v11: in-flow panel, always at bottom of messages ── */}
-                  <div style={{ background: '#0a001a', borderRadius: '10px', padding: '8px 12px', fontFamily: 'monospace', fontSize: '9px', color: '#00ff88', border: '1px solid rgba(0,255,136,0.35)', marginTop: '8px', flexShrink: 0 }}>
-                    <div style={{ color: '#ff0', marginBottom: '3px', fontWeight: 'bold' }}>▶ DBG v11 | {messages.length} msgs</div>
-                    {messages.length === 0 && <div>no messages in state</div>}
-                    {messages.slice(0, 6).map((m, i) => {
-                      const c = m.content
-                      const hasDate = c != null && ((typeof c === 'string' && c.includes('"date"')) || (typeof c === 'object' && c !== null && 'date' in (c as object)))
-                      const prev = c == null ? 'NULL' : (typeof c === 'string' ? c.slice(0, 28) : (typeof c === 'object' ? '{OBJ:' + JSON.stringify(c).slice(0, 18) + '}' : String(c).slice(0, 28)))
-                      return (
-                        <div key={i} style={{ color: hasDate ? '#ffa500' : '#00ff88', lineHeight: 1.6 }}>
-                          [{i}] t:{typeof c}|mt:{m.message_type ?? '?'}|dt:{String(hasDate)}|&quot;{prev}&quot;
-                        </div>
-                      )
-                    })}
-                  </div>
                   <div ref={messagesEndRef} />
                 </div>
 

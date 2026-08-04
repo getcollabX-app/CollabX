@@ -240,7 +240,7 @@ function SavedReelsGrid({ userId }: { userId: string }) {
             if (playableIndex >= 0) { setPlayerIndex(playableIndex); setShowPlayer(true) }
           }}
           aria-label="Play saved reel"
-          style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)', border: 'none', padding: 0, cursor: 'pointer', width: '100%' }}
+          style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', background: 'var(--card)', border: 'none', padding: 0, cursor: 'pointer', width: '100%' }}
         >
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, pointerEvents: 'none' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>
@@ -1129,9 +1129,6 @@ export default function MyProfilePage() {
     )
   }
 
-  // Diagnostic — check what user_type is actually resolving to
-  console.log('[Me] profile.user_type:', profile.user_type, '→ isCreator:', isCreator)
-
   // If user_type is unset, don't silently default to fan view — prompt setup
   if (!profile.user_type) return (
     <div style={{ background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
@@ -1569,7 +1566,7 @@ export default function MyProfilePage() {
                     <div
                       key={reel.id}
                       onClick={() => { setReelPlayerIndex(idx); setShowReelPlayer(true) }}
-                      style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', cursor: 'pointer', background: 'linear-gradient(135deg, #6d28d9 0%, #4c1d95 100%)' }}
+                      style={{ aspectRatio: '1', overflow: 'hidden', position: 'relative', cursor: 'pointer', background: 'var(--card)' }}
                     >
                       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(255,255,255,0.8)"><path d="M8 5v14l11-7z"/></svg>

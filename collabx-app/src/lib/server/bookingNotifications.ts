@@ -23,7 +23,9 @@ export async function deliverBookingNotification(admin: any, input: { event: Eve
   const { error: ledgerError } = await admin.from('notification_deliveries').insert({ delivery_key: deliveryKey })
   if (ledgerError) return { duplicate: ledgerError.code === '23505' }
   const details = copy[event]
-  const path = event === 'setup_reminder' ? '/me/bookings' : conversationId ? `/messages?conv=${conversationId}` : '/bookings'
+  // /chat is the reachable inbox (bottom nav); /messages is a parallel, unlinked
+  // implementation — notifications must not strand users on the page nobody uses.
+  const path = event === 'setup_reminder' ? '/me/bookings' : conversationId ? `/chat?conv=${conversationId}` : '/bookings'
   const { data: authData } = await admin.auth.admin.getUserById(recipientId)
   await Promise.allSettled([
     authData?.user?.email ? sendEmail(authData.user.email, details.subject, emailTemplate(details.title, details.body, details.cta, `https://collabxapp.com${path}`)) : Promise.resolve(),
