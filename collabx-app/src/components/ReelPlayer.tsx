@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { getFilterCSS } from '@/components/VideoEditor'
 import type { TextOverlay } from '@/components/VideoEditor'
 import CommentSheet from '@/components/CommentSheet'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -91,6 +92,7 @@ export default function ReelPlayer({
   const attachedIdxRef = useRef<Set<number>>(new Set())
   const [showComments, setShowComments] = useState(false)
   const [showManage, setShowManage] = useState(false)
+  const manageSheetDrag = useSheetDrag(() => setShowManage(false))
   const canManage = Boolean(onReplace || onDelete)
   const cancelHold = () => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
@@ -148,6 +150,10 @@ export default function ReelPlayer({
     const video = videoRefs.current[idx]
     if (video) { video.removeAttribute('src'); video.load() }
     attachedIdxRef.current.delete(idx)
+    // Re-arm the thumbnail guard: this reel will need a fresh decoded frame
+    // if it gets attached again, so the poster must cover it again too.
+    const reelId = reels[idx]?.id
+    if (reelId) setLoadedVideoIds(prev => { if (!prev.has(reelId)) return prev; const next = new Set(prev); next.delete(reelId); return next })
   }
 
   const attachAt = (idx: number) => {
@@ -516,8 +522,8 @@ export default function ReelPlayer({
         </div>
         {showManage && currentReel && canManage && (
           <div onClick={() => setShowManage(false)} style={{ position: 'fixed', inset: 0, zIndex: 940, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }}>
-            <div onClick={event => event.stopPropagation()} style={{ width: '100%', borderRadius: '20px 20px 0 0', background: 'var(--card)', padding: '12px 16px calc(20px + env(safe-area-inset-bottom))' }}>
-              <div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto 16px' }} />
+            <div onClick={event => event.stopPropagation()} style={{ width: '100%', borderRadius: '20px 20px 0 0', background: 'var(--card)', padding: '12px 16px calc(20px + env(safe-area-inset-bottom))', ...manageSheetDrag.sheetStyle }}>
+              <div {...manageSheetDrag.handleProps} style={{ touchAction: 'none', cursor: 'grab', padding: '0 0 16px' }}><div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto' }} /></div>
               {onReplace && <button onClick={() => { setShowManage(false); onReplace(currentReel) }} style={{ width: '100%', padding: '14px', border: 'none', borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 15, cursor: 'pointer' }}>Replace</button>}
               {onDelete && <button onClick={() => { setShowManage(false); onDelete(currentReel) }} style={{ width: '100%', padding: '14px', border: 'none', background: 'transparent', color: '#ef4444', fontSize: 15, cursor: 'pointer' }}>Delete</button>}
             </div>

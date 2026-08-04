@@ -137,6 +137,24 @@ input:focus, textarea:focus, select:focus {
   box-shadow: none;
 }
 
+/* Browser-default autofill/selection styling assumes a light UI and shows through
+   as a mismatched rectangle on this dark theme unless overridden. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0px 1000px var(--card) inset;
+  box-shadow: 0 0 0px 1000px var(--card) inset;
+  caret-color: var(--teal);
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+::selection {
+  background: rgba(155, 111, 232, 0.35);
+  color: inherit;
+}
+
 /* ── Animations ─────────────────────────────────────────────── */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(16px); }

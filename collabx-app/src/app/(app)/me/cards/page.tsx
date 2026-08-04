@@ -273,10 +273,10 @@ export default function ManageCardsPage() {
         <>
           <div
             onClick={() => setOptionsSlot(null)}
-            style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,0.4)' }}
+            style={{ position: 'fixed', inset: 0, zIndex: 949, background: 'rgba(0,0,0,0.4)' }}
           />
           <div style={{
-            position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, zIndex: 90,
+            position: 'fixed', bottom: 'var(--bottom-nav-h)', left: 0, right: 0, zIndex: 950,
             background: 'var(--card)', borderRadius: '20px 20px 0 0',
             padding: '8px 0 24px',
             boxShadow: '0 -8px 32px rgba(0,0,0,0.3)',

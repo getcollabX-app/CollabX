@@ -18,12 +18,13 @@ import VideoEditor from '@/components/VideoEditor'
 import type { VideoMetadata } from '@/components/VideoEditor'
 import MediaViewer from '@/components/MediaViewer'
 import { isVideoUrl } from '@/components/MediaViewer'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 import type { MediaItem } from '@/components/MediaViewer'
 import { DollarSign, CalendarDays, Archive, UserPen, SlidersHorizontal, Headphones, LogOut } from 'lucide-react'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import ProfileStats from '@/components/ProfileStats'
 import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
-import { uploadVideoToStream } from '@/lib/streamUpload'
+import { uploadVideoToStream, publishReel } from '@/lib/streamUpload'
 
 declare global { interface Window { __collabxUploading?: boolean } }
 
@@ -126,16 +127,14 @@ async function compressImage(file: File, maxWidthPx = 1200, quality = 0.8): Prom
 // ─── BottomSheet ───────────────────────────────────────────────────────────────
 
 function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  const startYRef = useRef(0)
+  const sheetDrag = useSheetDrag(onClose)
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} />
       <div
-        onTouchStart={e => { startYRef.current = e.touches[0].clientY }}
-        onTouchMove={e => { if (e.touches[0].clientY - startYRef.current > 80) onClose() }}
-        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'calc(var(--bottom-nav-h) + 4px)' }}
+        style={{ position: 'relative', zIndex: 1, background: 'var(--card)', borderRadius: '20px 20px 0 0', border: '1px solid var(--border)', borderBottom: 'none', paddingBottom: 'calc(var(--bottom-nav-h) + 4px)', ...sheetDrag.sheetStyle }}
       >
-        <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '12px auto 8px' }} />
+        <div {...sheetDrag.handleProps} style={{ touchAction: 'none', cursor: 'grab', padding: '12px 0 8px' }}><div style={{ width: '36px', height: '4px', borderRadius: '2px', background: 'var(--border)', margin: '0 auto' }} /></div>
         <button onClick={onClose} style={{ position: 'absolute', top: '12px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '20px', cursor: 'pointer', padding: '0', lineHeight: 1 }}>×</button>
         {children}
       </div>
@@ -432,7 +431,7 @@ export default function MyProfilePage() {
   const [showMyStories, setShowMyStories] = useState(false)
 
   const isCreator = profile?.user_type === 'creator' || profile?.user_type === 'verified_creator'
-  const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading')
+  const isUploading = cardStatus.includes('uploading') || previewStatus.includes('uploading') || vaultStatus.includes('uploading') || reelUploading
   const MEDIA_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm'
 
   // ── Avatar tap / long-press ──────────────────────────────────────────────────
@@ -832,36 +831,17 @@ export default function MyProfilePage() {
     setReelErr('')
     try {
       const stream = await uploadVideoToStream(metadata.file)
-      const reelValues = {
-        creator_id: user!.id,
-        video_url: stream.videoUrl,
-        thumbnail_url: stream.thumbnailUrl,
-        caption: metadata.caption || null,
-        token_count: 0,
-        trim_start: metadata.trimStart,
-        trim_end: metadata.trimEnd,
-        filter_name: metadata.filterName,
-        text_overlays: metadata.textOverlays,
-        music_url: metadata.musicUrl || null,
-        music_title: metadata.musicTitle || null,
-        speed: metadata.speed,
-        original_volume: metadata.originalVolume,
-        music_volume: metadata.musicVolume,
-      } as any
+      const publishPayload = {
+        videoUrl: stream.videoUrl, thumbnailUrl: stream.thumbnailUrl,
+        caption: metadata.caption || null, trimStart: metadata.trimStart, trimEnd: metadata.trimEnd,
+        filterName: metadata.filterName, textOverlays: metadata.textOverlays,
+        musicUrl: metadata.musicUrl || null, musicTitle: metadata.musicTitle || null,
+        speed: metadata.speed, originalVolume: metadata.originalVolume, musicVolume: metadata.musicVolume,
+      }
       if (replacingReelId) {
-        const response = await authenticatedPost('/api/stream/manage-reel', {
-          action: 'replace', reelId: replacingReelId,
-          videoUrl: stream.videoUrl, thumbnailUrl: stream.thumbnailUrl,
-          caption: metadata.caption || null, trimStart: metadata.trimStart, trimEnd: metadata.trimEnd,
-          filterName: metadata.filterName, textOverlays: metadata.textOverlays,
-          musicUrl: metadata.musicUrl || null, musicTitle: metadata.musicTitle || null,
-          speed: metadata.speed, originalVolume: metadata.originalVolume, musicVolume: metadata.musicVolume,
-        })
-        const body = await response.json()
-        if (!response.ok) throw new Error(body.error ?? 'Could not replace reel')
+        await publishReel({ action: 'replace', reelId: replacingReelId, ...publishPayload })
       } else {
-        const { error } = await supabase.from('reels').insert(reelValues)
-        if (error) throw new Error(error.message)
+        await publishReel({ action: 'create', ...publishPayload })
       }
       const { data: fresh } = await supabase.from('reels').select('id, video_url, thumbnail_url, caption, token_count').eq('creator_id', user!.id).order('created_at', { ascending: false })
       setReelsList((fresh as any[]) ?? [])

@@ -11,6 +11,7 @@ import { qt } from '@/lib/queryWithTimeout'
 import { usePageData, notReady } from '@/lib/pageData'
 import { useReadiness } from '@/context/ReadinessContext'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import { canBookCreator } from '@/lib/bookingEligibility'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { REEL_GIFT_COST } from '@/lib/coins'
 import Hls from 'hls.js'
@@ -22,7 +23,7 @@ import EntitlementControls from '@/components/EntitlementControls'
 import { useEntitlements } from '@/hooks/useEntitlements'
 import { useTokenPurchaseReturn } from '@/hooks/useTokenPurchaseReturn'
 import PurchaseCelebration from '@/components/PurchaseCelebration'
-import { uploadVideoToStream } from '@/lib/streamUpload'
+import { uploadVideoToStream, publishReel } from '@/lib/streamUpload'
 import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -781,14 +782,12 @@ function UploadPanel({
       const stream = await uploadVideoToStream(file, setProgress)
       if (tickRef.current) clearInterval(tickRef.current)
 
-      const response = await authenticatedPost('/api/stream/manage-reel', {
+      await publishReel({
         action: 'create',
         videoUrl: stream.videoUrl,
         thumbnailUrl: stream.thumbnailUrl,
         caption: caption.trim() || null,
       })
-      const result = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(result?.error ?? 'Could not publish Reel')
 
       setProgress(100)
       onToast('Reel published!')
@@ -1186,7 +1185,7 @@ export default function FeedPage() {
     window.__collabxUploading = true
     try {
       const stream = await uploadVideoToStream(metadata.file, setEditorProgress)
-      const response = await authenticatedPost('/api/stream/manage-reel', {
+      await publishReel({
         action: 'create',
         videoUrl: stream.videoUrl,
         thumbnailUrl: stream.thumbnailUrl,
@@ -1201,8 +1200,6 @@ export default function FeedPage() {
         originalVolume: metadata.originalVolume,
         musicVolume: metadata.musicVolume,
       })
-      const result = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(result?.error ?? 'Could not publish Reel')
       setEditorProgress(100)
       setShowVideoEditor(false)
       setEditorFile(null)
@@ -1621,6 +1618,45 @@ export default function FeedPage() {
     setReels([])
   }, [tabEntry])
 
+  // Ordinary background/tab-switch return (not a bottom-nav re-tap, which is handled
+  // above via cx-tab-entry, and shorter than the 5s threshold AuthContext uses before
+  // it rebuilds the client and fires cx-resume) — refresh only the reels AFTER the one
+  // currently in view with fresh unseen-first results, so a returning user doesn't keep
+  // scrolling into a backlog of reels they already watched this session. The current
+  // reel and everything before it is left untouched: no scroll jump, no interrupted playback.
+  useEffect(() => {
+    let hiddenAt = 0
+    const onVisibility = async () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return }
+      if (!hiddenAt) return
+      const gap = Date.now() - hiddenAt
+      hiddenAt = 0
+      if (gap < 1500 || !user?.id) return
+      try {
+        const { data, error } = await qt<any>((supabase as any).rpc('get_reel_feed', { p_limit: 200 }), 5000, 'feed.resume-tail')
+        if (error || !data) return
+        const rows = Array.isArray(data.reels) ? data.reels : []
+        let fresh = interleaveReelPools(rows)
+        if (!data.using_seen_fallback) {
+          try {
+            const localSeen = new Set<string>(JSON.parse(localStorage.getItem(`cx_seen_reels:${user.id}`) ?? '[]'))
+            fresh = fresh.filter(r => !localSeen.has(r.id))
+          } catch {}
+        }
+        setReels(prev => {
+          if (prev.length === 0) return prev
+          const idx = Math.min(currentIdxRef.current, prev.length - 1)
+          const head = prev.slice(0, idx + 1)
+          const headIds = new Set(head.map(r => r.id))
+          const tail = fresh.filter(r => !headIds.has(r.id))
+          return [...head, ...tail]
+        })
+      } catch {}
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [user?.id])
+
   // ── Scroll → lazy-load adjacent videos + load more pages
   const handleScroll = useCallback(() => {
     const el = containerRef.current
@@ -1813,12 +1849,12 @@ export default function FeedPage() {
     setBookingListing(null)
     supabase
       .from('creator_listings')
-      .select('accept_bookings, agency_rates, fan_rates, creator_rates, booking_audience')
+      .select('accept_bookings, agency_rates, fan_rates, creator_rates, booking_audience, agency_bookings_enabled, fan_meetup_bookings_enabled, creator_bookings_enabled')
       .eq('profile_id', reel.creator_id)
       .maybeSingle()
       .then(
         ({ data }) => {
-          if (!data || (data as any).accept_bookings === false) {
+          if (!canBookCreator(profile?.user_type, data as any)) {
             setBookingReel(null)
             setBookingListing(null)
             showToast('This creator is not accepting bookings')

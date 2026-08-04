@@ -1,5 +1,6 @@
 import { Upload } from 'tus-js-client'
 import { supabase } from '@/lib/supabase'
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 export type StreamUploadResult = {
   uid: string
@@ -57,4 +58,24 @@ export async function uploadVideoToStream(
     })
     upload.start()
   })
+}
+
+// Cloudflare Stream finishing the byte transfer doesn't mean the video has finished
+// processing — /api/stream/manage-reel returns 202 while it's still not ready. Retry
+// with backoff instead of the caller treating a premature "success" as final (that was
+// the root cause of reels silently never appearing after upload).
+export async function publishReel(payload: Record<string, unknown>): Promise<{ success: true; reelId?: string; mediaDeleted?: boolean }> {
+  const delays = [1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000]
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    const response = await authenticatedPost('/api/stream/manage-reel', payload)
+    if (response.status === 202) {
+      if (attempt === delays.length) throw new Error('Your video is still processing — try publishing again in a moment')
+      await new Promise(resolve => setTimeout(resolve, delays[attempt]))
+      continue
+    }
+    const body = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(body?.error ?? 'Could not publish Reel')
+    return body
+  }
+  throw new Error('Your video is still processing — try publishing again in a moment')
 }

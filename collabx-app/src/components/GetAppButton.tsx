@@ -53,7 +53,10 @@ export default function GetAppButton() {
         onClick={handleTap}
         style={{
           position: 'fixed',
-          bottom: 'calc(var(--bottom-nav-h) + 14px)',
+          // Clear of PWAInstallPrompt's auto-popup banner, which spans the full
+          // width just above the nav (left:16/right:16) for its first ~30s —
+          // sitting this far above it avoids the two visually colliding.
+          bottom: 'calc(var(--bottom-nav-h) + 150px)',
           right: '14px',
           zIndex: 350,
           display: 'flex', alignItems: 'center', gap: '7px',

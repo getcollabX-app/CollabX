@@ -1479,8 +1479,8 @@ export default function SetupPage() {
                 {/* Platform handles */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '28px' }}>
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginBottom: '4px' }}>Optional — add your social handles to help us verify you faster.</p>
-                  <div><label style={labelStyle}>X / Twitter username</label><div style={{ position: 'relative' }}><input type="text" value={xHandle} onChange={e => setXHandle(e.target.value)} onBlur={() => setXHandleTouched(true)} placeholder="@handle" style={inputStyle} />{xHandleTouched && xHandle.trim() && <InputCheck />}</div></div>
-                  <div><label style={labelStyle}>OnlyFans username</label><div style={{ position: 'relative' }}><input type="text" value={onlyfansHandle} onChange={e => setOnlyfansHandle(e.target.value)} onBlur={() => setOnlyfansHandleTouched(true)} placeholder="username" style={inputStyle} />{onlyfansHandleTouched && onlyfansHandle.trim() && <InputCheck />}</div></div>
+                  <div><label style={labelStyle}>X / Twitter username</label><div style={{ position: 'relative' }}><input type="text" value={xHandle} onChange={e => setXHandle(e.target.value)} onBlur={() => setXHandleTouched(true)} placeholder="@handle" style={{ ...inputStyle, paddingRight: '38px' }} />{xHandleTouched && xHandle.trim() && <InputCheck />}</div></div>
+                  <div><label style={labelStyle}>OnlyFans username</label><div style={{ position: 'relative' }}><input type="text" value={onlyfansHandle} onChange={e => setOnlyfansHandle(e.target.value)} onBlur={() => setOnlyfansHandleTouched(true)} placeholder="username" style={{ ...inputStyle, paddingRight: '38px' }} />{onlyfansHandleTouched && onlyfansHandle.trim() && <InputCheck />}</div></div>
 
                   {additionalHandles.map((h, i) => (
                     <div key={i} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px' }}>
@@ -1524,7 +1524,7 @@ export default function SetupPage() {
                           <div>
                             <label style={labelStyle}>{h.isOther ? 'Your handle / URL' : `${h.platform} username`}</label>
                             <div style={{ position: 'relative' }}>
-                              <input type="text" value={h.handle} onChange={e => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, handle: e.target.value } : item))} onBlur={() => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, touched: true } : item))} placeholder="username" style={{ ...inputStyle, fontSize: '13px' }} />
+                              <input type="text" value={h.handle} onChange={e => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, handle: e.target.value } : item))} onBlur={() => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, touched: true } : item))} placeholder="username" style={{ ...inputStyle, fontSize: '13px', paddingRight: '36px' }} />
                               {h.touched && h.handle.trim() && <InputCheck />}
                             </div>
                           </div>

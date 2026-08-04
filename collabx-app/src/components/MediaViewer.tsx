@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { useSheetDrag } from '@/hooks/useSheetDrag'
 
 export type MediaItem = {
   id: string
@@ -32,6 +33,7 @@ export default function MediaViewer({ items, initialIndex, onClose, onReplace, o
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdStartRef = useRef<{ x: number; y: number } | null>(null)
   const [showManage, setShowManage] = useState(false)
+  const manageSheetDrag = useSheetDrag(() => setShowManage(false))
 
   // Track visible item for counter display
   const [currentIdx, setCurrentIdx] = useState(initialIndex)
@@ -245,8 +247,8 @@ export default function MediaViewer({ items, initialIndex, onClose, onReplace, o
       </div>
       {showManage && canManage && (
         <div onClick={() => setShowManage(false)} style={{ position: 'fixed', inset: 0, zIndex: 930, background: 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'flex-end' }}>
-          <div onClick={event => event.stopPropagation()} style={{ width: '100%', borderRadius: '20px 20px 0 0', background: 'var(--card)', padding: '12px 16px calc(20px + env(safe-area-inset-bottom))' }}>
-            <div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto 16px' }} />
+          <div onClick={event => event.stopPropagation()} style={{ width: '100%', borderRadius: '20px 20px 0 0', background: 'var(--card)', padding: '12px 16px calc(20px + env(safe-area-inset-bottom))', ...manageSheetDrag.sheetStyle }}>
+            <div {...manageSheetDrag.handleProps} style={{ touchAction: 'none', cursor: 'grab', padding: '0 0 16px' }}><div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border)', margin: '0 auto' }} /></div>
             {onReplace && <button onClick={() => { setShowManage(false); onReplace(currentIdx) }} style={{ width: '100%', padding: '14px', border: 'none', borderBottom: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 15, cursor: 'pointer' }}>Replace</button>}
             {onDelete && <button onClick={() => { setShowManage(false); onDelete(currentIdx) }} style={{ width: '100%', padding: '14px', border: 'none', background: 'transparent', color: '#ef4444', fontSize: 15, cursor: 'pointer' }}>Delete</button>}
           </div>

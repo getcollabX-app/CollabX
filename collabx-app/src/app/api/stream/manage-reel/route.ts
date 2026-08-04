@@ -21,13 +21,21 @@ async function deleteStream(uid: string | null) {
   return response.ok || response.status === 404
 }
 
-async function ownsStream(uid: string, userId: string) {
+// Checks ownership AND Cloudflare's own processing state. Treating a completed byte
+// transfer as "done" (the old behavior) let an upload that later failed processing
+// (e.g. exceeded the duration cap) silently insert/point at a reel that would never play.
+async function checkStreamAsset(uid: string, userId: string): Promise<{ owns: boolean; ready: boolean; errored: boolean }> {
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/stream/${encodeURIComponent(uid)}`, {
     headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_STREAM_TOKEN}` },
   })
-  if (!response.ok) return false
+  if (!response.ok) return { owns: false, ready: false, errored: false }
   const body = await response.json().catch(() => null)
-  return body?.result?.meta?.creator === userId
+  const result = body?.result
+  return {
+    owns: result?.meta?.creator === userId,
+    ready: result?.readyToStream === true,
+    errored: result?.status?.state === 'error',
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -59,7 +67,10 @@ export async function POST(req: NextRequest) {
 
   if (action === 'create') {
     if (!nextUid || !allowed.thumbnail_url) return NextResponse.json({ error: 'Invalid Reel media' }, { status: 400 })
-    if (!(await ownsStream(nextUid, userId))) return NextResponse.json({ error: 'Reel media is not owned by this account' }, { status: 403 })
+    const check = await checkStreamAsset(nextUid, userId)
+    if (!check.owns) return NextResponse.json({ error: 'Reel media is not owned by this account' }, { status: 403 })
+    if (check.errored) { await deleteStream(nextUid); return NextResponse.json({ error: 'Video processing failed — please try uploading again' }, { status: 422 }) }
+    if (!check.ready) return NextResponse.json({ processing: true }, { status: 202 })
     const { data: created, error: createError } = await admin.from('reels').insert({ creator_id: userId, ...allowed, token_count: 0 } as any).select('id').single()
     if (createError || !created) {
       await deleteStream(nextUid)
@@ -86,7 +97,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (!nextUid || typeof body?.thumbnailUrl !== 'string') return NextResponse.json({ error: 'Invalid replacement media' }, { status: 400 })
-  if (!(await ownsStream(nextUid, userId))) return NextResponse.json({ error: 'Replacement media is not owned by this account' }, { status: 403 })
+  const replaceCheck = await checkStreamAsset(nextUid, userId)
+  if (!replaceCheck.owns) return NextResponse.json({ error: 'Replacement media is not owned by this account' }, { status: 403 })
+  if (replaceCheck.errored) { await deleteStream(nextUid); return NextResponse.json({ error: 'Video processing failed — please try uploading again' }, { status: 422 }) }
+  if (!replaceCheck.ready) return NextResponse.json({ processing: true }, { status: 202 })
   const { error: updateError } = await admin.from('reels').update(allowed as any).eq('id', reelId).eq('creator_id', userId)
   if (updateError) {
     await deleteStream(nextUid)

@@ -13,6 +13,7 @@ import { DateField } from '@/components/CalendarPicker'
 import { getOrCreateConversation, sendChatMessage } from '@/lib/chatSecurity'
 import { authenticatedPost } from '@/lib/authenticatedApi'
 import { useSheetDrag } from '@/hooks/useSheetDrag'
+import { canBookCreator } from '@/lib/bookingEligibility'
 
 const PLATFORM_FEE_RATE = 0.06
 
@@ -481,7 +482,7 @@ function MessagesPage() {
   const loadCreatorListing = async (creatorId: string) => {
     const { data } = await supabase
       .from('creator_listings')
-      .select('accept_bookings, creator_bookings_enabled, ask_for_offers_creators, creator_rates, booker_note')
+      .select('accept_bookings, booking_audience, agency_bookings_enabled, fan_meetup_bookings_enabled, creator_bookings_enabled, ask_for_offers_creators, creator_rates, booker_note')
       .eq('profile_id', creatorId)
       .maybeSingle()
     setCreatorListing(data ?? null)
@@ -500,8 +501,8 @@ function MessagesPage() {
 
   const openBookingPopup = () => {
     if (!creatorListing) return
-    if (creatorListing.accept_bookings === false || creatorListing.creator_bookings_enabled === false) {
-      setBookingError('This creator is not accepting creator bookings')
+    if (!canBookCreator(profile?.user_type, creatorListing)) {
+      setBookingError('This creator is not accepting bookings')
       setShowBookingPopup(true)
       return
     }

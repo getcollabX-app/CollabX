@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { qt } from '@/lib/queryWithTimeout'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
+import { canBookCreator } from '@/lib/bookingEligibility'
 import { useResumeRefresh } from '@/hooks/useResumeRefresh'
 import VerifiedBadge from '@/components/VerifiedBadge'
 import { cardImageUrl } from '@/lib/cardImageUrl'
@@ -43,6 +44,9 @@ interface CreatorListing {
   studio_rate: string | null
   rates_roster_only: boolean | null
   visible: boolean | null
+  agency_bookings_enabled: boolean | null
+  fan_meetup_bookings_enabled: boolean | null
+  creator_bookings_enabled: boolean | null
 }
 
 interface Reel {
@@ -197,7 +201,7 @@ function PublicProfilePage() {
       taggedTagsRes,
     ] = await Promise.all([
       qt(supabase.from('profiles').select('id, avatar_url, display_name, bio, cx_verified, city, location, card_show_bio, card_show_height, height_cm, discovery_card_urls, available_now').eq('id', profileId).single(), 3000, 'profile.profile'),
-      qt(supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible').eq('profile_id', profileId).maybeSingle(), 3000, 'profile.listing'),
+      qt(supabase.from('creator_listings').select('accept_bookings, booking_audience, fan_rates, creator_rates, agency_rates, studio_rate_type, studio_rate, rates_roster_only, visible, agency_bookings_enabled, fan_meetup_bookings_enabled, creator_bookings_enabled').eq('profile_id', profileId).maybeSingle(), 3000, 'profile.listing'),
       qt(supabase.from('tokens').select('balance, total_earned').eq('user_id', profileId).maybeSingle(), 3000, 'profile.tokens'),
       qt<any>((supabase as any).from('stories').select('id, media_url, media_type, caption, created_at, expires_at').eq('creator_id', profileId).gt('expires_at', new Date().toISOString()).eq('is_archived', false), 3000, 'profile.stories'),
       qt<any>((supabase as any).rpc('get_public_profile_reels', { p_creator_id: profileId }), 3000, 'profile.reels'),
@@ -503,7 +507,7 @@ function PublicProfilePage() {
               </button>
             )}
 
-            {listing?.accept_bookings === false || listing?.booking_audience === 'none' ? (
+            {listing && !canBookCreator(viewerType, listing) ? (
               <button disabled style={{ padding: '13px', borderRadius: '12px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'not-allowed', fontFamily: 'Inter, sans-serif' }}>
                 Not accepting bookings
               </button>
@@ -576,51 +580,33 @@ function PublicProfilePage() {
           })()
         )}
 
-        {/* Reels tab */}
+        {/* Reels tab — visible to everyone, matching what Discover/Reels already showed them.
+            Roster stays meaningful via other perks (rates_roster_only, booking, etc.) */}
         {activeTab === 'reels' && (
-          inRoster === true || isOwnProfile ? (
-            reels.length === 0 ? (
-              <div style={{ padding: '60px 24px', textAlign: 'center' }}>
-                <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>No reels yet.</p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
-                {reels.map(reel => {
-                  const playerIdx = videoReels.findIndex(r => r.id === reel.id)
-                  return (
-                    <div
-                      key={reel.id}
-                      onClick={() => { if (playerIdx >= 0) { setReelPlayerIndex(playerIdx); setShowReelPlayer(true) } }}
-                      style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: playerIdx >= 0 ? 'pointer' : 'default' }}
-                    >
-                      {reel.thumbnail_url ? (
-                        <img src={reel.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(192,132,252,0.2)"/><path d="M10 8l7 4-7 4V8z" fill="var(--teal)"/></svg>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )
+          reels.length === 0 ? (
+            <div style={{ padding: '60px 24px', textAlign: 'center' }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>No reels yet.</p>
+            </div>
           ) : (
-            <div style={{ padding: '48px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
-              <div style={{ filter: 'blur(8px)', opacity: 0.4, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', width: '100%', marginBottom: '8px' }}>
-                {[...Array(6)].map((_, i) => (
-                  <div key={i} style={{ aspectRatio: '1', background: 'var(--card)', borderRadius: '2px' }} />
-                ))}
-              </div>
-              <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '16px', color: 'var(--text)', textAlign: 'center', margin: 0 }}>
-                Add {creator.display_name ?? 'this creator'} to your Roster to watch their reels.
-              </p>
-              <button
-                onClick={() => !user ? setShowSignup(true) : handleAddRoster()}
-                style={{ padding: '13px 24px', borderRadius: '12px', border: 'none', background: 'rgba(168,85,247,1)', color: '#fff', fontSize: '14px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}
-              >
-                Add to Roster
-              </button>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', marginTop: '2px' }}>
+              {reels.map(reel => {
+                const playerIdx = videoReels.findIndex(r => r.id === reel.id)
+                return (
+                  <div
+                    key={reel.id}
+                    onClick={() => { if (playerIdx >= 0) { setReelPlayerIndex(playerIdx); setShowReelPlayer(true) } }}
+                    style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', background: 'var(--card)', cursor: playerIdx >= 0 ? 'pointer' : 'default' }}
+                  >
+                    {reel.thumbnail_url ? (
+                      <img src={reel.thumbnail_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="rgba(192,132,252,0.2)"/><path d="M10 8l7 4-7 4V8z" fill="var(--teal)"/></svg>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )
         )}
