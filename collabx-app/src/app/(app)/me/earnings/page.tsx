@@ -40,6 +40,24 @@ const METHODS: { key: PayoutMethod; label: string; icon: string; placeholder: st
   { key: 'wire',    label: 'Wire Transfer',  icon: '🏦', placeholder: 'Bank name',             field: 'wire_bank' },
 ]
 
+function payoutDetailLines(method: PayoutMethod, data: PayoutData): string[] {
+  switch (method) {
+    case 'cashapp': return data.cashapp_tag ? [`Cash App: ${data.cashapp_tag}`] : []
+    case 'venmo': return data.venmo_username ? [`Venmo: ${data.venmo_username}`] : []
+    case 'zelle': return data.zelle_contact ? [`Zelle: ${data.zelle_contact}`] : []
+    case 'paypal': return data.paypal_email ? [`PayPal: ${data.paypal_email}`] : []
+    case 'wire': return [
+      data.wire_name && `Name: ${data.wire_name}`,
+      data.wire_bank && `Bank: ${data.wire_bank}`,
+      data.wire_routing && `Routing: ${data.wire_routing}`,
+      data.wire_account && `Account: ${data.wire_account}`,
+      data.wire_account_type && `Type: ${data.wire_account_type}`,
+      data.wire_address && `Address: ${data.wire_address}`,
+    ].filter(Boolean) as string[]
+    default: return []
+  }
+}
+
 const inputStyle: React.CSSProperties = {
   width: '100%', padding: '11px 13px', borderRadius: '10px',
   background: 'var(--bg)', border: '1px solid var(--border)',
@@ -179,7 +197,6 @@ export default function EarningsPage() {
   const withdrawValid = withdrawCents >= 100 && withdrawCents <= balance
 
   const selectedMethodDef = METHODS.find(m => m.key === selectedMethod)!
-  const savedHandle = payoutData[selectedMethodDef.field] as string | undefined
 
   if (loading) return <AuthLoadingScreen />
 
@@ -373,13 +390,16 @@ export default function EarningsPage() {
                     <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Method</span>
                     <span style={{ fontSize: '14px', color: 'var(--text)' }}>{selectedMethodDef.icon} {selectedMethodDef.label}</span>
                   </div>
-                  {savedHandle && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>To</span>
-                      <span style={{ fontSize: '14px', color: 'var(--text)' }}>{savedHandle}</span>
+                  {payoutDetailLines(selectedMethod, payoutData).map(line => (
+                    <div key={line} style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{line.split(': ')[0]}</span>
+                      <span style={{ fontSize: '14px', color: 'var(--text)' }}>{line.split(': ').slice(1).join(': ')}</span>
                     </div>
-                  )}
+                  ))}
                 </div>
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 12px' }}>
+                  Review the details above — this is exactly what we'll use to pay you. Go back to edit anything before confirming.
+                </p>
                 <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 20px' }}>
                   Payouts are processed manually within 3–5 business days. Platform credit only, not FDIC insured.
                 </p>

@@ -7,6 +7,7 @@ import { ReadinessProvider } from '@/context/ReadinessContext'
 import BottomNav from '@/components/layout/BottomNav'
 import SideNav from '@/components/layout/SideNav'
 import PWAInstallPrompt from '@/components/PWAInstallPrompt'
+import GetAppButton from '@/components/GetAppButton'
 import DesktopGate from '@/components/DesktopGate'
 import BFCacheHandler from '@/components/BFCacheHandler'
 import UpdateToast from '@/components/UpdateToast'
@@ -88,15 +89,32 @@ try {
 
   // Settle loop: in iOS PWA standalone mode env(SAB) = 0 on frames 0 and 1,
   // then jumps to the real value on frame 2 (browser applies safe-area after
-  // the first layout pass). We skip rAF 1 as a warm-up, then mark readiness on the
-  // first rAF where both h and sb equal the previous frame — guaranteed to be
-  // at least rAF 2. Hard cap at 600ms so readiness can never hang.
-  var settleStart = Date.now();
-  var SETTLE_CAP_MS = 600;
+  // the first layout pass). This keeps re-reading geometry every rAF until two
+  // consecutive reads agree (guaranteed at least 2 frames), capped so it can
+  // never hang. Used both for the initial reveal gate and, with a longer cap,
+  // for resume — a resume from a closed external tab is a bigger app-switch
+  // animation than cold launch and can settle later than a fixed timer allows for.
+  function settleUntilStable(maxMs, onSettled) {
+    var start = Date.now();
+    var frameCount = 0;
+    var lastH = null, lastSb = null;
+    function loop() {
+      var r = setGeometry();
+      frameCount++;
+      var stable = frameCount >= 2 && r.h === lastH && r.sb === lastSb;
+      lastH = r.h;
+      lastSb = r.sb;
+      if (stable || Date.now() - start >= maxMs) {
+        if (onSettled) onSettled();
+      } else {
+        requestAnimationFrame(loop);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
   var isStandalone = !!window.navigator.standalone;
   var revealed = !isStandalone;
-  var frameCount = 0;
-  var lastH = null, lastSb = null;
 
   function reveal() {
     if (revealed) return;
@@ -105,42 +123,24 @@ try {
     window.dispatchEvent(new CustomEvent('cx-geo-settled'));
   }
 
-  function settleLoop() {
-    var r = setGeometry();
-    frameCount++;
-    if (!revealed) {
-      var stable = frameCount >= 2 && r.h === lastH && r.sb === lastSb;
-      lastH = r.h;
-      lastSb = r.sb;
-      if (stable || Date.now() - settleStart >= SETTLE_CAP_MS) {
-        reveal();
-      } else {
-        requestAnimationFrame(settleLoop);
-      }
-    }
-  }
-
   // Never hide the application while iOS settles its safe-area values. The
   // cached frame renders immediately and the variables converge underneath it.
-  var r0 = setGeometry();
-  lastH = r0.h;
-  lastSb = r0.sb;
-  requestAnimationFrame(settleLoop);
+  setGeometry();
+  if (!revealed) settleUntilStable(600, reveal);
 
   setTimeout(function() {
     try { sessionStorage.removeItem(GUARD); } catch(e) {}
   }, 4000);
 
   // Safari can restore a PWA after an external checkout without firing a
-  // resize event. Re-read geometry over two frames so safe-area and hit-test
-  // regions settle before the user interacts with the restored bottom nav.
+  // resize event. Keep correcting geometry for as long as it's actually still
+  // changing (capped at 2s) instead of giving up after a fixed schedule; the
+  // fixed sweep below stays as a backstop in case rAF itself gets throttled
+  // during the app-switch animation.
   function restoreGeometry() {
     setGeometry();
-    requestAnimationFrame(function() {
-      setGeometry();
-      requestAnimationFrame(setGeometry);
-    });
-    [50, 150, 350, 700, 1200].forEach(function(delay) { setTimeout(setGeometry, delay); });
+    settleUntilStable(2000, null);
+    [50, 150, 350, 700, 1200, 2000].forEach(function(delay) { setTimeout(setGeometry, delay); });
   }
 
   window.addEventListener('pageshow', restoreGeometry);
@@ -172,6 +172,7 @@ try {
             <BFCacheHandler />
             <AppResumeState />
             <PWAInstallPrompt />
+            <GetAppButton />
           </ReadinessProvider>
         </AuthProvider>
         <Analytics />

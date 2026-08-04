@@ -13,6 +13,7 @@ import { authenticatedPost } from '@/lib/authenticatedApi'
 import StoryViewer from '@/components/StoryViewer'
 import type { Story } from '@/components/StoryViewer'
 import ReelPlayer from '@/components/ReelPlayer'
+import NotificationBell from '@/components/NotificationBell'
 import VideoEditor from '@/components/VideoEditor'
 import type { VideoMetadata } from '@/components/VideoEditor'
 import MediaViewer from '@/components/MediaViewer'
@@ -1182,13 +1183,16 @@ export default function MyProfilePage() {
           Collab<span style={{ color: 'var(--teal)' }}>X</span>
         </span>
       </div>
-      <button onClick={() => setShowMenuSheet(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: 'var(--text)', display: 'flex', alignItems: 'center' }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <line x1="3" y1="6" x2="21" y2="6"/>
-          <line x1="3" y1="12" x2="21" y2="12"/>
-          <line x1="3" y1="18" x2="21" y2="18"/>
-        </svg>
-      </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <NotificationBell userId={user?.id} />
+        <button onClick={() => setShowMenuSheet(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: 'var(--text)', display: 'flex', alignItems: 'center' }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
     </div>
   )
 

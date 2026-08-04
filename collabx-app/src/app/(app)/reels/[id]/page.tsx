@@ -37,6 +37,7 @@ export default function ReelSharePage() {
   const [reel, setReel] = useState<ReelData | null>(null)
   const [loading, setLoading] = useState(true)
   const [playing, setPlaying] = useState(false)
+  const [videoLoaded, setVideoLoaded] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -153,9 +154,10 @@ export default function ReelSharePage() {
     <div style={{ minHeight: '100dvh', background: '#000', position: 'relative', overflow: 'hidden' }}>
       <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
 
-      {/* Video */}
+      {/* Video — thumbnail stays above until a real frame decodes, so a decoder
+          artifact (e.g. a transient blue frame) can never paint over it */}
       {reel.thumbnail_url && (
-        <img src={reel.thumbnail_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 0 }} />
+        <img src={reel.thumbnail_url} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: videoLoaded ? 0 : 2 }} />
       )}
       {reel.video_url && (
         <video
@@ -164,6 +166,7 @@ export default function ReelSharePage() {
           playsInline
           poster={reel.thumbnail_url ?? undefined}
           onClick={togglePlay}
+          onLoadedData={() => setVideoLoaded(true)}
           style={{
             position: 'absolute', inset: 0, width: '100%', height: '100%',
             objectFit: 'cover', zIndex: 1,

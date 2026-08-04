@@ -28,6 +28,22 @@ function isBookingContent(content: unknown): boolean {
   } catch { return false }
 }
 
+// Conversation-list preview: booking messages store a JSON body in `content`
+// (inserted by the transition_booking_request/settle_stripe_purchase RPCs) —
+// show a human summary instead of that raw JSON.
+function humanizeMessagePreview(msg: { content?: string | null; message_type?: string | null } | null | undefined): string {
+  if (!msg) return ''
+  const mt = msg.message_type && msg.message_type !== 'text' ? msg.message_type : (isBookingContent(msg.content) ? 'booking_request' : null)
+  switch (mt) {
+    case 'booking_request': return 'Sent a booking request'
+    case 'booking_counter': return 'Sent a counter offer'
+    case 'collab_fee': return 'Booking accepted — payment due'
+    case 'booking_confirmed': return 'Booking confirmed'
+    case 'booking_declined': return 'Booking declined'
+    default: return msg.content ?? ''
+  }
+}
+
 function normalizeMsg(msg: any): any {
   if (msg.message_type && msg.message_type !== 'text') return msg
   if (isBookingContent(msg.content) && (!msg.message_type || msg.message_type === 'text')) {
@@ -349,7 +365,7 @@ function MessagesPage() {
     // Batch-fetch last message per conversation in one query
     const convIds = enriched.map((c: any) => c.id)
     const { data: lastMsgsRaw } = convIds.length > 0
-      ? await supabase.from('messages').select('conversation_id, sender_id, content, created_at')
+      ? await supabase.from('messages').select('conversation_id, sender_id, content, message_type, created_at')
           .in('conversation_id', convIds).order('created_at', { ascending: false })
       : { data: [] }
     const lastMsgMap = new Map<string, any>()
@@ -959,7 +975,7 @@ function MessagesPage() {
               const other = conv.otherProfile
               const unread = isUnread(conv)
               const isSwiped = swipedConvId === conv.id
-              const lastContent = conv.lastMsg?.content ?? ''
+              const lastContent = humanizeMessagePreview(conv.lastMsg)
               return (
                 <div key={conv.id} style={{ position: 'relative', overflow: 'hidden' }}>
                   {/* Delete button revealed on swipe */}
@@ -1075,7 +1091,7 @@ function MessagesPage() {
                 {showArchive && archivedConvs.map(conv => {
                   const other = conv.otherProfile
                   const isSwiped = swipedConvId === conv.id
-                  const lastContent = conv.lastMsg?.content ?? ''
+                  const lastContent = humanizeMessagePreview(conv.lastMsg)
                   return (
                     <div key={conv.id} style={{ position: 'relative', overflow: 'hidden', opacity: 0.55 }}>
                       <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '80px', background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0 }}>

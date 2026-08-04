@@ -85,6 +85,10 @@ export default function ReelPlayer({
   const [tapAnim, setTapAnim] = useState<Record<string, { playing: boolean; key: number }>>({})
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set())
   const [currentIdx, setCurrentIdx] = useState(initialIndex)
+  // Reel ids whose video has painted a real decoded frame — until then the thumbnail
+  // stays on top so a decoder artifact (e.g. a transient blue frame) can never show.
+  const [loadedVideoIds, setLoadedVideoIds] = useState<Set<string>>(new Set())
+  const attachedIdxRef = useRef<Set<number>>(new Set())
   const [showComments, setShowComments] = useState(false)
   const [showManage, setShowManage] = useState(false)
   const canManage = Boolean(onReplace || onDelete)
@@ -122,32 +126,60 @@ export default function ReelPlayer({
       }, () => {})
   }, [user, reels])
 
-  // HLS.js setup — runs before IntersectionObserver so src is ready when autoplay fires
+  // Prefetch posters for every reel (cheap — just an Image() request), independent
+  // of video attachment below.
   useEffect(() => {
-    hlsInstancesRef.current.forEach(h => h?.destroy())
-    hlsInstancesRef.current = []
     reels.forEach((reel, idx) => {
-      const video = videoRefs.current[idx]
-      if (!video) return
-      if (Hls.isSupported() && reel.video_url.includes('.m3u8')) {
-        const hls = new Hls({ enableWorker: false })
-        hlsInstancesRef.current[idx] = hls
-        hls.loadSource(reel.video_url)
-        hls.attachMedia(video)
-      } else {
-        video.src = reel.video_url
-      }
-      if (reel.thumbnail_url) {
-        const img = new Image()
-        img.onerror = () => { if (video) video.poster = '' }
-        img.src = reel.thumbnail_url
-      }
-      video.playbackRate = reel.speed ?? 1
-      video.volume = reel.original_volume ?? 1
+      if (!reel.thumbnail_url) return
+      const img = new Image()
+      img.onerror = () => { const v = videoRefs.current[idx]; if (v) v.poster = '' }
+      img.src = reel.thumbnail_url
     })
+  }, [reels])
+
+  // HLS.js setup — lazy: only the currently-viewed reel and its immediate neighbors
+  // get a real media source attached. Attaching every reel in the list at once (the
+  // previous behavior) made every open show a black flash from decode contention and
+  // made closing janky (many Hls instances torn down synchronously at once).
+  const detachAt = (idx: number) => {
+    if (!attachedIdxRef.current.has(idx)) return
+    hlsInstancesRef.current[idx]?.destroy()
+    hlsInstancesRef.current[idx] = null
+    const video = videoRefs.current[idx]
+    if (video) { video.removeAttribute('src'); video.load() }
+    attachedIdxRef.current.delete(idx)
+  }
+
+  const attachAt = (idx: number) => {
+    if (attachedIdxRef.current.has(idx)) return
+    const reel = reels[idx]
+    const video = videoRefs.current[idx]
+    if (!reel || !video) return
+    if (Hls.isSupported() && reel.video_url.includes('.m3u8')) {
+      const hls = new Hls({ enableWorker: false })
+      hlsInstancesRef.current[idx] = hls
+      hls.loadSource(reel.video_url)
+      hls.attachMedia(video)
+    } else {
+      video.src = reel.video_url
+    }
+    video.playbackRate = reel.speed ?? 1
+    video.volume = reel.original_volume ?? 1
+    attachedIdxRef.current.add(idx)
+  }
+
+  useEffect(() => {
+    const keep = new Set([currentIdx - 1, currentIdx, currentIdx + 1].filter(i => i >= 0 && i < reels.length))
+    Array.from(attachedIdxRef.current).forEach(idx => { if (!keep.has(idx)) detachAt(idx) })
+    keep.forEach(idx => attachAt(idx))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentIdx, reels])
+
+  useEffect(() => {
     return () => {
       hlsInstancesRef.current.forEach(h => h?.destroy())
       hlsInstancesRef.current = []
+      attachedIdxRef.current.clear()
     }
   }, [reels])
 
@@ -316,7 +348,16 @@ export default function ReelPlayer({
                   position: 'relative', overflow: 'hidden', background: '#000',
                 }}
               >
-                {/* Video — uses poster for thumbnail while loading */}
+                {/* Thumbnail — stays ABOVE the video until a real frame has decoded, so a
+                    transient decoder artifact (e.g. a blue frame) can never paint over it */}
+                {reel.thumbnail_url && (
+                  <img
+                    src={reel.thumbnail_url}
+                    alt=""
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: loadedVideoIds.has(reel.id) ? 0 : 2 }}
+                  />
+                )}
+
                 <video
                   ref={el => { videoRefs.current[idx] = el }}
                   poster={reel.thumbnail_url ?? undefined}
@@ -324,6 +365,7 @@ export default function ReelPlayer({
                   playsInline
                   preload="metadata"
                   style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1, filter: getFilterCSS(reel.filter_name ?? 'normal') }}
+                  onLoadedData={() => setLoadedVideoIds(prev => (prev.has(reel.id) ? prev : new Set(prev).add(reel.id)))}
                   onPointerDown={event => {
                     if (!canManage || reel.creator_id !== user?.id) return
                     holdStartRef.current = { x: event.clientX, y: event.clientY }

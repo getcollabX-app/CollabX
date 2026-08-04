@@ -14,6 +14,16 @@ type SlotStatus = 'idle' | 'uploading' | 'done' | 'error'
 
 const TOTAL_SCREENS = 13
 
+// Shown next to a handle input once the user has typed something and moved on —
+// acknowledges the input was captured, not a real existence check against the platform.
+function InputCheck() {
+  return (
+    <span style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', width: '18px', height: '18px', borderRadius: '50%', background: 'var(--green)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </span>
+  )
+}
+
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_ITEMS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
 const DAY_ITEMS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
@@ -647,7 +657,9 @@ export default function SetupPage() {
   const [cameraError, setCameraError] = useState('')
   const [xHandle, setXHandle] = useState('')
   const [onlyfansHandle, setOnlyfansHandle] = useState('')
-  const [additionalHandles, setAdditionalHandles] = useState<{platform: string; isOther: boolean; siteName: string; handle: string}[]>([])
+  const [xHandleTouched, setXHandleTouched] = useState(false)
+  const [onlyfansHandleTouched, setOnlyfansHandleTouched] = useState(false)
+  const [additionalHandles, setAdditionalHandles] = useState<{platform: string; isOther: boolean; siteName: string; handle: string; touched: boolean}[]>([])
   const [dropdownOpen, setDropdownOpen] = useState<number | null>(null)
   const [dropdownSearch, setDropdownSearch] = useState('')
   const [verificationSubmitting, setVerificationSubmitting] = useState(false)
@@ -1467,8 +1479,8 @@ export default function SetupPage() {
                 {/* Platform handles */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '28px' }}>
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginBottom: '4px' }}>Optional — add your social handles to help us verify you faster.</p>
-                  <div><label style={labelStyle}>X / Twitter username</label><input type="text" value={xHandle} onChange={e => setXHandle(e.target.value)} placeholder="@handle" style={inputStyle} /></div>
-                  <div><label style={labelStyle}>OnlyFans username</label><input type="text" value={onlyfansHandle} onChange={e => setOnlyfansHandle(e.target.value)} placeholder="username" style={inputStyle} /></div>
+                  <div><label style={labelStyle}>X / Twitter username</label><div style={{ position: 'relative' }}><input type="text" value={xHandle} onChange={e => setXHandle(e.target.value)} onBlur={() => setXHandleTouched(true)} placeholder="@handle" style={inputStyle} />{xHandleTouched && xHandle.trim() && <InputCheck />}</div></div>
+                  <div><label style={labelStyle}>OnlyFans username</label><div style={{ position: 'relative' }}><input type="text" value={onlyfansHandle} onChange={e => setOnlyfansHandle(e.target.value)} onBlur={() => setOnlyfansHandleTouched(true)} placeholder="username" style={inputStyle} />{onlyfansHandleTouched && onlyfansHandle.trim() && <InputCheck />}</div></div>
 
                   {additionalHandles.map((h, i) => (
                     <div key={i} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '14px' }}>
@@ -1511,7 +1523,10 @@ export default function SetupPage() {
                           )}
                           <div>
                             <label style={labelStyle}>{h.isOther ? 'Your handle / URL' : `${h.platform} username`}</label>
-                            <input type="text" value={h.handle} onChange={e => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, handle: e.target.value } : item))} placeholder="username" style={{ ...inputStyle, fontSize: '13px' }} />
+                            <div style={{ position: 'relative' }}>
+                              <input type="text" value={h.handle} onChange={e => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, handle: e.target.value } : item))} onBlur={() => setAdditionalHandles(prev => prev.map((item, j) => j === i ? { ...item, touched: true } : item))} placeholder="username" style={{ ...inputStyle, fontSize: '13px' }} />
+                              {h.touched && h.handle.trim() && <InputCheck />}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -1519,7 +1534,7 @@ export default function SetupPage() {
                   ))}
 
                   {additionalHandles.length < 4 && (
-                    <button type="button" onClick={() => setAdditionalHandles(prev => [...prev, { platform: '', isOther: false, siteName: '', handle: '' }])} style={{ padding: '11px 16px', borderRadius: '10px', border: '1px dashed var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', textAlign: 'left' }}>+ Add another platform</button>
+                    <button type="button" onClick={() => setAdditionalHandles(prev => [...prev, { platform: '', isOther: false, siteName: '', handle: '', touched: false }])} style={{ padding: '11px 16px', borderRadius: '10px', border: '1px dashed var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', textAlign: 'left' }}>+ Add another platform</button>
                   )}
                 </div>
 
