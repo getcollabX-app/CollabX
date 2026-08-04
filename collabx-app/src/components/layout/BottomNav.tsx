@@ -70,6 +70,26 @@ export default function BottomNav() {
   const [showUploadWarning, setShowUploadWarning] = useState(false)
   const [chatDot, setChatDot] = useState(false)
   const [pressedHref, setPressedHref] = useState<string | null>(null)
+  const [hiddenForExternalNav, setHiddenForExternalNav] = useState(false)
+
+  // See externalRedirect.ts — hide immediately so the OS's own transitional
+  // chrome (shown when a standalone PWA leaves its origin, e.g. to Stripe)
+  // has nothing left to visually collide with.
+  useEffect(() => {
+    const hide = () => setHiddenForExternalNav(true)
+    // If the outbound navigation never actually happens (browser blocked it,
+    // user backgrounded before it committed) or this page comes back via
+    // bfcache, the nav must not stay hidden forever.
+    const show = () => setHiddenForExternalNav(false)
+    window.addEventListener('cx-external-nav', hide)
+    window.addEventListener('pageshow', show)
+    window.addEventListener('focus', show)
+    return () => {
+      window.removeEventListener('cx-external-nav', hide)
+      window.removeEventListener('pageshow', show)
+      window.removeEventListener('focus', show)
+    }
+  }, [])
 
 
   // Prefetch all nav routes so first tap is as fast as a return tap
@@ -173,6 +193,8 @@ export default function BottomNav() {
           transform: 'translateZ(0)',
           touchAction: 'manipulation',
           WebkitTapHighlightColor: 'transparent',
+          opacity: hiddenForExternalNav ? 0 : 1,
+          pointerEvents: hiddenForExternalNav ? 'none' : 'auto',
         }}
       >
         {NAV_ITEMS.map(({ href, label, icon }) => {
