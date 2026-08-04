@@ -46,13 +46,26 @@ export function useBookingCheckoutReturn(
     void (async () => {
       try {
         let confirmed = false
-        for (let attempt = 0; attempt < 4 && !confirmed; attempt++) {
+        let hardFailed = false
+        for (let attempt = 0; attempt < 4 && !confirmed && !hardFailed; attempt++) {
           const response = await authenticatedPost('/api/checkout/status', { sessionId })
           const body = await response.json().catch(() => null)
           confirmed = response.ok && body?.status === 'complete'
-          if (!confirmed) await new Promise(resolve => window.setTimeout(resolve, 1000))
+          // 202 = genuinely still pending (Stripe hasn't marked it paid yet, or
+          // webhook race) — worth retrying. 500/502 = the settlement call itself
+          // failed (e.g. a Stripe API error, a settlement RPC error) — retrying
+          // the exact same call won't fix that, and burning all 4 attempts on it
+          // just delays the user finding out for no benefit.
+          if (!confirmed && response.status !== 202) hardFailed = true
+          if (!confirmed && !hardFailed) await new Promise(resolve => window.setTimeout(resolve, 1000))
         }
-        if (!cancelled) messageRef.current(confirmed ? 'Payment received — booking confirmed' : 'Payment received — confirming booking')
+        if (!cancelled) {
+          messageRef.current(
+            confirmed
+              ? 'Payment received — booking confirmed'
+              : "Payment received, but confirming it is taking longer than expected — check the booking in a moment, or contact support if it doesn't update.",
+          )
+        }
         settledRef.current()
       } finally {
         cleanUrl()

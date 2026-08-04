@@ -374,6 +374,15 @@ function MessagesPage() {
 
   const [conversations, setConversations] = useState<any[]>([])
   const [selectedConv, setSelectedConv] = useState<any>(null)
+  // On a cold return from Stripe, checkout-return settlement can finish before
+  // selectedConv is set (it depends only on the user resolving, while selectedConv
+  // waits on the conversation list to load) — the realtime channel for the
+  // conversation isn't subscribed yet either at that point, and realtime never
+  // backfills events it missed. Both the settlement callback and the conversation
+  // selection can therefore each fire "too early" relative to the other, and
+  // neither alone guarantees a refetch after settlement actually lands. This flag
+  // makes whichever one finishes last trigger the final refresh.
+  const pendingSettlementRefreshRef = useRef(false)
   const [messages, setMessages] = useState<any[]>([])
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
@@ -531,6 +540,12 @@ function MessagesPage() {
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
+    if (pendingSettlementRefreshRef.current) {
+      pendingSettlementRefreshRef.current = false
+      // The fetch above may have raced a still-in-flight settlement — one more
+      // pass a beat later catches the case where it landed in between.
+      setTimeout(() => fetchMessages(selectedConv.id), 1500)
+    }
     const handle = createManagedChannel(`messages:${selectedConv.id}`, (ch) => {
       ch.on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'messages',
@@ -686,7 +701,10 @@ function MessagesPage() {
 
   useBookingCheckoutReturn(
     user?.id,
-    () => { if (selectedConv) fetchMessages(selectedConv.id) },
+    () => {
+      if (selectedConv) fetchMessages(selectedConv.id)
+      else pendingSettlementRefreshRef.current = true
+    },
     showToastMsg,
   )
 

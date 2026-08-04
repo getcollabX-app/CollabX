@@ -276,6 +276,12 @@ function MessagesPage() {
   const loadingConvs = convsStatus === 'loading' && conversations.length === 0
 
   const [selectedConv, setSelectedConv] = useState<any>(null)
+  // See chat/page.tsx for the full explanation: checkout-return settlement can
+  // finish before selectedConv is set on a cold return from Stripe, and the
+  // realtime channel isn't subscribed yet either at that point (it never
+  // backfills), so neither path alone guarantees a refetch after settlement
+  // lands. Whichever finishes last flushes this.
+  const pendingSettlementRefreshRef = useRef(false)
   const [messages, setMessages] = useState<any[]>([])
   const [newMessage, setNewMessage] = useState('')
   const [ghostMode, setGhostMode] = useState(false)
@@ -360,6 +366,10 @@ function MessagesPage() {
   useEffect(() => {
     if (!selectedConv || ghostMode) return
     fetchMessages(selectedConv.id)
+    if (pendingSettlementRefreshRef.current) {
+      pendingSettlementRefreshRef.current = false
+      setTimeout(() => fetchMessages(selectedConv.id), 1500)
+    }
     setBookingRequests({})
     // Load creator listing when the viewer is a booker in a creator's thread
     const otherId = selectedConv.participant_1 === user?.id ? selectedConv.participant_2 : selectedConv.participant_1
@@ -441,7 +451,10 @@ function MessagesPage() {
 
   useBookingCheckoutReturn(
     user?.id,
-    () => { if (selectedConv) fetchMessages(selectedConv.id) },
+    () => {
+      if (selectedConv) fetchMessages(selectedConv.id)
+      else pendingSettlementRefreshRef.current = true
+    },
     () => {},
   )
 
