@@ -1030,7 +1030,15 @@ export default function FeedPage() {
       .filter((r: any) => r.video_url)
       .filter((r: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.id === r.id) === i)
 
-    // Score each reel
+    // Score each reel. A per-fetch random jitter is folded in deliberately: without
+    // it this scoring is fully deterministic given the same seen/liked/roster state,
+    // so two tab returns seconds apart (nothing newly watched in between) produce
+    // the identical top-20 in the identical order — "the algorithm" doing nothing
+    // visible. The jitter is small relative to the score tiers (pinned/unseen/
+    // roster/seen-penalty are each >=500 apart) so it reorders reels *within* a
+    // tier — e.g. which unseen roster reel leads — without ever promoting an
+    // already-seen reel above a fresh one.
+    const JITTER = 400
     const scored = allRaw.map((r: any) => {
       let score = 0
       if (r._admin_pinned || r.is_admin_pinned) score += 10000
@@ -1040,6 +1048,7 @@ export default function FeedPage() {
       const ageDays = (Date.now() - new Date(r.created_at).getTime()) / 86400000
       score += Math.max(0, 300 - ageDays * 5)
       if (seenIdSet.has(r.id)) score -= 3000
+      score += (Math.random() - 0.5) * JITTER
       return { r, score }
     })
     scored.sort((a, b) => b.score - a.score)
@@ -1085,9 +1094,14 @@ export default function FeedPage() {
   // status is 'success' but the current feedData hasn't been synced yet, still treat
   // it as loading.
   const syncedFeedDataRef = useRef<typeof feedData>(null)
+  // True once get_reel_feed reports there's nothing left the user hasn't already
+  // seen — the server-side signal for "you're all caught up", surfaced as an
+  // end-of-feed card instead of silently looping back into a replay.
+  const [caughtUp, setCaughtUp] = useState(false)
 
   useEffect(() => {
     if (!feedData) return
+    setCaughtUp(Boolean(feedData.usingSeenFallback))
     let nextReels = feedData.reels
     if (!feedData.usingSeenFallback && user?.id) {
       try {
@@ -2244,6 +2258,46 @@ export default function FeedPage() {
             </div>
           )
         })}
+
+        {/* End of feed — the RPC returns the full available batch in one call
+            (no further pages to fetch), so reaching the last reel means reaching
+            the end of what's currently available. Shows "all caught up" copy
+            when the server confirms there's nothing unseen left; otherwise a
+            generic "check back later" for the case where the batch itself was
+            just small (e.g. a tiny roster). */}
+        {!feedLoading && !loadingMore && reels.length > 0 && (
+          <div
+            style={{
+              height: '100dvh',
+              position: 'relative',
+              overflow: 'hidden',
+              scrollSnapAlign: 'start',
+              background: '#000',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '40px 24px',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ fontSize: '40px', marginBottom: '16px' }}>{caughtUp ? '✨' : '👀'}</div>
+            <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 300, fontSize: '22px', color: '#fff', margin: '0 0 8px' }}>
+              {caughtUp ? "You're all caught up" : "That's everything for now"}
+            </p>
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', fontFamily: 'Inter, sans-serif', maxWidth: '260px', lineHeight: 1.6, margin: '0 0 24px' }}>
+              {caughtUp
+                ? "You've seen every new reel from your roster. Check back later for more."
+                : 'New reels from your roster will show up here as they post.'}
+            </p>
+            <button
+              onClick={() => reloadFeed()}
+              style={{ padding: '12px 28px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '14px', cursor: 'pointer' }}
+            >
+              Refresh feed
+            </button>
+          </div>
+        )}
 
         {/* Load-more indicator */}
         {loadingMore && (
