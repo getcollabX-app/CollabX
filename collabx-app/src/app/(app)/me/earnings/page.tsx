@@ -14,9 +14,12 @@ interface PayoutData {
   cashapp_tag?: string
   venmo_username?: string
   zelle_contact?: string
+  wire_name?: string
   wire_bank?: string
   wire_routing?: string
   wire_account?: string
+  wire_account_type?: 'checking' | 'savings'
+  wire_address?: string
   paypal_email?: string
 }
 
@@ -278,9 +281,23 @@ export default function EarningsPage() {
                         <div style={{ padding: '0 20px 16px' }}>
                           {m.key === 'wire' ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              <input style={inputStyle} placeholder="Account holder legal name" value={payoutData.wire_name ?? ''} onChange={e => setPayoutData(p => ({ ...p, wire_name: e.target.value }))} />
                               <input style={inputStyle} placeholder="Bank name" value={payoutData.wire_bank ?? ''} onChange={e => setPayoutData(p => ({ ...p, wire_bank: e.target.value }))} />
                               <input style={inputStyle} placeholder="Routing number (9 digits)" value={payoutData.wire_routing ?? ''} onChange={e => setPayoutData(p => ({ ...p, wire_routing: e.target.value }))} />
                               <input style={inputStyle} placeholder="Account number" value={payoutData.wire_account ?? ''} onChange={e => setPayoutData(p => ({ ...p, wire_account: e.target.value }))} />
+                              <div style={{ display: 'flex', gap: '8px' }}>
+                                {(['checking', 'savings'] as const).map(t => (
+                                  <button
+                                    key={t}
+                                    type="button"
+                                    onClick={() => setPayoutData(p => ({ ...p, wire_account_type: t }))}
+                                    style={{ flex: 1, padding: '9px', borderRadius: '8px', border: `1px solid ${payoutData.wire_account_type === t ? '#7C3AED' : 'var(--border)'}`, background: payoutData.wire_account_type === t ? 'rgba(124,58,237,0.12)' : 'var(--bg)', color: payoutData.wire_account_type === t ? '#7C3AED' : 'var(--text)', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer', textTransform: 'capitalize' }}
+                                  >
+                                    {t}
+                                  </button>
+                                ))}
+                              </div>
+                              <input style={inputStyle} placeholder="Billing address" value={payoutData.wire_address ?? ''} onChange={e => setPayoutData(p => ({ ...p, wire_address: e.target.value }))} />
                             </div>
                           ) : (
                             <input

@@ -181,7 +181,27 @@ function OverviewTab({ showToast: _showToast }: { showToast: (m: string) => void
 
 // ── Finances Tab ─────────────────────────────────────────────────────────────
 
-function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void }) {
+function FinancesTab({ showToast }: { showToast: (m: string) => void }) {
+  const [financeSubTab, setFinanceSubTab] = useState<'transactions' | 'balances' | 'withdrawals'>('transactions')
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', gap: '3px', background: 'var(--card)', borderRadius: '10px', padding: '3px', alignSelf: 'flex-start', border: '1px solid var(--border)' }}>
+        {(['transactions', 'balances', 'withdrawals'] as const).map(t => (
+          <button key={t} onClick={() => setFinanceSubTab(t)} style={{ padding: '6px 18px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: financeSubTab === t ? 'var(--bg)' : 'transparent', color: financeSubTab === t ? 'var(--text)' : 'var(--text-muted)', fontSize: '13px', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
+            {t.charAt(0).toUpperCase() + t.slice(1)}
+          </button>
+        ))}
+      </div>
+
+      {financeSubTab === 'transactions' && <TransactionsSubTab showToast={showToast} />}
+      {financeSubTab === 'balances' && <BalancesSubTab showToast={showToast} />}
+      {financeSubTab === 'withdrawals' && <WithdrawalsSubTab showToast={showToast} />}
+    </div>
+  )
+}
+
+function TransactionsSubTab({ showToast: _showToast }: { showToast: (m: string) => void }) {
   const [dateRange, setDateRange] = useState<DateRange>('30d')
   const [txType, setTxType] = useState<TxType>('all')
   const [search, setSearch] = useState('')
@@ -250,6 +270,166 @@ function FinancesTab({ showToast: _showToast }: { showToast: (m: string) => void
       )}
 
       <Pagination page={page} hasMore={hasMore} onPrev={() => loadTx(page - 1)} onNext={() => loadTx(page + 1)} />
+    </div>
+  )
+}
+
+function BalancesSubTab({ showToast }: { showToast: (m: string) => void }) {
+  const [search, setSearch] = useState('')
+  const [rows, setRows] = useState<any[]>([])
+  const [busy, setBusy] = useState(true)
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+
+  const load = useCallback(async (p = 0) => {
+    setBusy(true)
+    const params = new URLSearchParams({ page: String(p), search })
+    const response = await adminFetch(`/api/admin/balances?${params}`)
+    const body = await response.json()
+    if (!response.ok) { showToast(body.error ?? 'Balances failed to load'); setBusy(false); return }
+    setRows(body.data ?? [])
+    setHasMore(Boolean(body.hasMore))
+    setPage(p)
+    setBusy(false)
+  }, [search, showToast])
+
+  useEffect(() => { load(0) }, [load])
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <SearchInput value={search} onChange={setSearch} placeholder="Search creators…" />
+      {busy ? <Spinner /> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          {rows.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>No creators found.</p>}
+          {rows.map((row: any) => (
+            <div key={row.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '12px', padding: '10px 12px' }}>
+              <Avatar url={row.avatar_url} name={row.display_name} />
+              <div style={{ flex: 1, minWidth: 0, fontSize: '13px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {row.display_name ?? 'Unknown'}
+              </div>
+              <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '16px', color: 'var(--teal)', flexShrink: 0 }}>
+                ${(row.balance_cents / 100).toFixed(2)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <Pagination page={page} hasMore={hasMore} onPrev={() => load(page - 1)} onNext={() => load(page + 1)} />
+    </div>
+  )
+}
+
+function payoutDetailLines(snapshot: any): string[] {
+  if (!snapshot) return []
+  switch (snapshot.method) {
+    case 'cashapp': return snapshot.cashapp_tag ? [`Cash App: ${snapshot.cashapp_tag}`] : []
+    case 'venmo': return snapshot.venmo_username ? [`Venmo: ${snapshot.venmo_username}`] : []
+    case 'zelle': return snapshot.zelle_contact ? [`Zelle: ${snapshot.zelle_contact}`] : []
+    case 'paypal': return snapshot.paypal_email ? [`PayPal: ${snapshot.paypal_email}`] : []
+    case 'wire': return [
+      snapshot.wire_name && `Name: ${snapshot.wire_name}`,
+      snapshot.wire_bank && `Bank: ${snapshot.wire_bank}`,
+      snapshot.wire_routing && `Routing: ${snapshot.wire_routing}`,
+      snapshot.wire_account && `Account: ${snapshot.wire_account}`,
+      snapshot.wire_account_type && `Type: ${snapshot.wire_account_type}`,
+      snapshot.wire_address && `Address: ${snapshot.wire_address}`,
+    ].filter(Boolean) as string[]
+    default: return []
+  }
+}
+
+function WithdrawalsSubTab({ showToast }: { showToast: (m: string) => void }) {
+  const [subTab, setSubTab] = useState<'pending' | 'history'>('pending')
+  const [items, setItems] = useState<any[]>([])
+  const [busy, setBusy] = useState(true)
+  const [processing, setProcessing] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setBusy(true)
+    const res = await adminFetch(`/api/admin/withdrawals?status=${subTab === 'pending' ? 'pending' : 'history'}`)
+    const body = await res.json()
+    if (!res.ok) { showToast(body.error ?? 'Withdrawals failed to load'); setBusy(false); return }
+    setItems(body.data ?? [])
+    setBusy(false)
+  }, [subTab, showToast])
+
+  useEffect(() => { load() }, [load])
+
+  const settle = async (w: any, action: 'complete' | 'cancel') => {
+    let providerReference: string | null = null
+    if (action === 'cancel') {
+      providerReference = window.prompt('Reason for cancelling this withdrawal?')?.trim() || null
+      if (!providerReference) return
+    }
+    setProcessing(w.id)
+    const res = await adminFetch('/api/admin/withdrawals', {
+      method: 'POST',
+      body: JSON.stringify({ withdrawalId: w.id, action, providerReference }),
+    })
+    const body = await res.json()
+    if (!res.ok) { showToast(body.error ?? 'Action failed'); setProcessing(null); return }
+    setItems(prev => prev.filter((x: any) => x.id !== w.id))
+    showToast(action === 'complete' ? 'Withdrawal marked complete' : 'Withdrawal cancelled, balance restored')
+    setProcessing(null)
+  }
+
+  const statusColor = (s: string) => s === 'pending' ? '#F59E0B' : s === 'completed' ? '#22c55e' : '#ef4444'
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', gap: '3px', background: 'var(--card)', borderRadius: '10px', padding: '3px', alignSelf: 'flex-start', border: '1px solid var(--border)' }}>
+        {(['pending', 'history'] as const).map(t => (
+          <button key={t} onClick={() => setSubTab(t)} style={{ padding: '6px 18px', borderRadius: '8px', border: 'none', cursor: 'pointer', background: subTab === t ? 'var(--bg)' : 'transparent', color: subTab === t ? 'var(--text)' : 'var(--text-muted)', fontSize: '13px', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>
+            {t.charAt(0).toUpperCase() + t.slice(1)}
+          </button>
+        ))}
+      </div>
+
+      {busy ? <Spinner /> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {items.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', margin: 0 }}>No {subTab === 'pending' ? 'pending' : ''} withdrawals.</p>}
+          {items.map((w: any) => {
+            const isProcessing = processing === w.id
+            const lines = payoutDetailLines(w.payout_snapshot)
+            return (
+              <div key={w.id} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Avatar url={w.user?.avatar_url} name={w.user?.display_name} size={40} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '14px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', fontWeight: 500 }}>{w.user?.display_name ?? 'Unknown'}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>Requested {fmtDate(w.requested_at)}</div>
+                  </div>
+                  <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '18px', color: 'var(--teal)', flexShrink: 0 }}>${(w.amount_cents / 100).toFixed(2)}</span>
+                </div>
+
+                {lines.length > 0 && (
+                  <div style={{ padding: '9px 11px', borderRadius: '9px', background: 'var(--bg)', fontSize: '12px', color: 'var(--text)', fontFamily: 'Inter, sans-serif', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    {lines.map(line => <span key={line}>{line}</span>)}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ padding: '3px 10px', borderRadius: '20px', fontSize: '11px', fontFamily: 'Inter, sans-serif', background: `${statusColor(w.status)}22`, color: statusColor(w.status), border: `1px solid ${statusColor(w.status)}44`, fontWeight: 500 }}>
+                    {w.status}
+                  </span>
+                  {w.provider_reference && <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>{w.provider_reference}</span>}
+                </div>
+
+                {subTab === 'pending' && (
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button onClick={() => settle(w, 'complete')} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#22c55e', color: '#fff', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
+                      {isProcessing ? '…' : 'Mark Paid'}
+                    </button>
+                    <button onClick={() => settle(w, 'cancel')} disabled={isProcessing} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid #ef4444', background: 'transparent', color: '#ef4444', cursor: isProcessing ? 'not-allowed' : 'pointer', fontFamily: 'Inter, sans-serif', fontWeight: 500, fontSize: '13px', opacity: isProcessing ? 0.5 : 1 }}>
+                      {isProcessing ? '…' : 'Cancel'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
