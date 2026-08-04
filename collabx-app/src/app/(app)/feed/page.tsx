@@ -13,7 +13,6 @@ import { useReadiness } from '@/context/ReadinessContext'
 import BookingPopup, { normalizeRates } from '@/components/BookingPopup'
 import { canBookCreator } from '@/lib/bookingEligibility'
 import VerifiedBadge from '@/components/VerifiedBadge'
-import { REEL_GIFT_COST } from '@/lib/coins'
 import Hls from 'hls.js'
 import VideoEditor, { getFilterCSS } from '@/components/VideoEditor'
 import type { VideoMetadata, TextOverlay } from '@/components/VideoEditor'
@@ -154,11 +153,6 @@ async function uploadWithTimeout(
 
 const GLOBAL_CSS = `
 @keyframes feedSpin { to { transform: rotate(360deg); } }
-@keyframes feedFloatCoin {
-  0%   { opacity: 1; transform: translateY(0) scale(1); }
-  80%  { opacity: 0.6; transform: translateY(-44px) scale(0.9); }
-  100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
-}
 @keyframes feedMuteFade {
   0%   { opacity: 1; transform: scale(1); }
   50%  { opacity: 0.9; transform: scale(1.1); }
@@ -169,11 +163,6 @@ const GLOBAL_CSS = `
   25%  { opacity: 1; transform: scale(1.15); }
   60%  { opacity: 1; transform: scale(0.95); }
   100% { opacity: 0; transform: scale(0.8); }
-}
-@keyframes coinFloat {
-  0%   { transform: translateX(0px) translateY(0px) scale(1); opacity: 1; }
-  50%  { transform: translateX(var(--coin-x, 0px)) translateY(-60px) scale(1.2); opacity: 0.9; }
-  100% { transform: translateX(var(--coin-x, 0px)) translateY(-120px) scale(0.8); opacity: 0; }
 }
 `
 
@@ -198,32 +187,6 @@ function Spinner({ size = 22, color = '#fff' }: { size?: number; color?: string 
         flexShrink: 0,
       }}
     />
-  )
-}
-
-// ── Floating coin animation ────────────────────────────────────────────────────
-
-function FloatingCoin() {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        bottom: '110%',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        pointerEvents: 'none',
-        animation: 'feedFloatCoin 0.75s ease-out forwards',
-        zIndex: 10,
-      }}
-    >
-      <svg width="26" height="26" viewBox="0 0 26 26">
-        <circle cx="13" cy="13" r="12" fill="#92400E"/>
-        <circle cx="13" cy="13" r="10.5" fill="#F59E0B"/>
-        <circle cx="13" cy="13" r="9" fill="#FBBF24"/>
-        <ellipse cx="10" cy="10" rx="3.5" ry="2" fill="rgba(255,255,255,0.2)" transform="rotate(-30 10 10)"/>
-        <text x="13" y="17.5" textAnchor="middle" fontSize="10" fill="#78350F" fontFamily="Inter, sans-serif" fontWeight="800">$</text>
-      </svg>
-    </div>
   )
 }
 
@@ -257,250 +220,6 @@ function DoubleTapHeart() {
       <svg width="90" height="90" viewBox="0 0 24 24" fill="#EF4444" style={{ filter: 'drop-shadow(0 2px 12px rgba(239,68,68,0.55))' }}>
         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
       </svg>
-    </div>
-  )
-}
-
-// ── Token Purchase Popup ───────────────────────────────────────────────────────
-
-type TokenPackage = { id: string; token_amount: number; price_cents: number; label: string | null }
-
-function TokenPopup({
-  onClose,
-  onToast,
-  userId,
-  buyingTokenId,
-  onBuy,
-}: {
-  onClose: () => void
-  onToast: (msg: string) => void
-  userId: string
-  buyingTokenId: string | null
-  onBuy: (pkg: TokenPackage) => void
-}) {
-  const [pkgs, setPkgs] = useState<TokenPackage[]>([
-    { id: 'a', token_amount: 10, price_cents: 199, label: '10 Tokens' },
-    { id: 'b', token_amount: 50, price_cents: 799, label: '50 Tokens' },
-    { id: 'c', token_amount: 150, price_cents: 1999, label: '150 Tokens' },
-  ])
-  const [customAmt, setCustomAmt] = useState('')
-  const [buyingCustom, setBuyingCustom] = useState(false)
-
-  useEffect(() => {
-    ;(supabase as any)
-      .from('token_packages')
-      .select('id, token_amount, price_cents, label')
-      .eq('is_active', true)
-      .limit(6)
-      .then(({ data }: any) => {
-        if (data && data.length > 0) setPkgs(data)
-      }, () => {})
-  }, [])
-
-  const parsedCustom = parseInt(customAmt, 10)
-  const customValid = customAmt !== '' && !isNaN(parsedCustom) && parsedCustom >= 100
-  const customPriceDisplay = customValid
-    ? `≈ $${(Math.round(parsedCustom * 0.014 * 100) / 100).toFixed(2)}`
-    : ''
-
-  const handleBuyCustom = async () => {
-    if (buyingCustom || !customValid) return
-    setBuyingCustom(true)
-    try {
-      const res = await authenticatedPost('/api/checkout/tokens', { customAmount: parsedCustom, returnPath: '/feed' })
-      const json = await res.json()
-      if (json.url) {
-        goExternal(json.url)
-      } else {
-        onToast(json.error ?? 'Checkout failed')
-        setBuyingCustom(false)
-      }
-    } catch {
-      onToast('Something went wrong')
-      setBuyingCustom(false)
-    }
-  }
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 900,
-        background: 'rgba(0,0,0,0.72)',
-        backdropFilter: 'blur(5px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-      }}
-      onClick={onClose}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '360px',
-          background: 'var(--card)',
-          borderRadius: '20px',
-          padding: '24px 20px',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '8px',
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'Georgia, serif',
-              fontStyle: 'italic',
-              fontWeight: 300,
-              fontSize: '18px',
-              color: 'var(--text)',
-            }}
-          >
-            You&rsquo;re out of tokens
-          </span>
-          <button
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-muted)',
-              fontSize: '22px',
-              lineHeight: 1,
-              padding: 0,
-            }}
-          >
-            ×
-          </button>
-        </div>
-        <p
-          style={{
-            fontSize: '13px',
-            color: 'var(--text-muted)',
-            fontFamily: 'Inter, sans-serif',
-            marginBottom: '18px',
-            lineHeight: 1.5,
-          }}
-        >
-          Buy tokens to tip your favorite creators.
-        </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {pkgs.map(pkg => {
-            const isBuying = buyingTokenId === pkg.id
-            const isDisabled = buyingTokenId !== null
-            return (
-              <button
-                key={pkg.id}
-                onClick={() => onBuy(pkg)}
-                disabled={isDisabled}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '12px 16px',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border)',
-                  background: isBuying ? 'rgba(13,148,136,0.08)' : 'var(--bg)',
-                  cursor: isDisabled ? 'not-allowed' : 'pointer',
-                  width: '100%',
-                  opacity: isDisabled && !isBuying ? 0.5 : 1,
-                  transition: 'background 0.15s, opacity 0.15s',
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: 'Inter, sans-serif',
-                    fontSize: '14px',
-                    color: 'var(--text)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                  }}
-                >
-                  {isBuying && (
-                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid var(--teal)', borderTopColor: 'transparent', animation: 'feedSpin 0.75s linear infinite', flexShrink: 0 }} />
-                  )}
-                  {pkg.label ?? `${pkg.token_amount} Tokens`}
-                </span>
-                <span
-                  style={{
-                    fontFamily: 'Inter, sans-serif',
-                    fontSize: '14px',
-                    color: 'var(--teal)',
-                    fontWeight: 500,
-                  }}
-                >
-                  ${(pkg.price_cents / 100).toFixed(2)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        {/* Custom amount */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0 14px' }}>
-          <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
-          <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif' }}>or</span>
-          <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
-        </div>
-        <div>
-          <label style={{ display: 'block', fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px' }}>
-            Custom amount
-          </label>
-          <input
-            type="number"
-            min={100}
-            value={customAmt}
-            onChange={e => setCustomAmt(e.target.value)}
-            placeholder="Enter token amount"
-            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', color: 'var(--text)', fontFamily: 'Inter, sans-serif', boxSizing: 'border-box' } as React.CSSProperties}
-          />
-          {customPriceDisplay && (
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '6px' }}>
-              {customPriceDisplay}
-            </div>
-          )}
-          <button
-            onClick={handleBuyCustom}
-            disabled={buyingCustom || !customValid}
-            style={{
-              width: '100%', marginTop: '10px', padding: '12px', borderRadius: '12px', border: 'none',
-              background: '#9B5CF6', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 500,
-              fontSize: '14px', cursor: buyingCustom || !customValid ? 'not-allowed' : 'pointer',
-              opacity: buyingCustom || !customValid ? 0.5 : 1,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-            }}
-          >
-            {buyingCustom && <div style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', animation: 'feedSpin 0.75s linear infinite', flexShrink: 0 }} />}
-            {buyingCustom ? 'Redirecting…' : customValid ? `Buy ${parsedCustom} tokens` : 'Buy tokens'}
-          </button>
-        </div>
-
-        <button
-          onClick={onClose}
-          style={{
-            width: '100%',
-            marginTop: '14px',
-            padding: '12px',
-            borderRadius: '12px',
-            border: '1px solid var(--border)',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-            fontSize: '14px',
-            cursor: 'pointer',
-            fontFamily: 'Inter, sans-serif',
-          }}
-        >
-          Cancel
-        </button>
-      </div>
     </div>
   )
 }
@@ -1096,8 +815,6 @@ export default function FeedPage() {
   })
 
   // ── Optimistic UI
-  const [sessionTips, setSessionTips] = useState<Record<string, number>>({})
-  const [tipAnim, setTipAnim] = useState<Record<string, number>>({})
   const [muteAnim, setMuteAnim] = useState<Record<string, { muted: boolean; key: number }>>({})
   const [doubleTapAnim, setDoubleTapAnim] = useState<Record<string, number>>({})
   const [holdingIdx, setHoldingIdx] = useState<number | null>(null)
@@ -1114,9 +831,7 @@ export default function FeedPage() {
   const [editorUploading, setEditorUploading] = useState(false)
   const [editorProgress, setEditorProgress] = useState(0)
   const [editorError, setEditorError] = useState('')
-  const [showTokenPopup, setShowTokenPopup] = useState(false)
   const [entitlementMode, setEntitlementMode] = useState<'superlikes' | 'boosts' | null>(null)
-  const [buyingTokenId, setBuyingTokenId] = useState<string | null>(null)
   const [bookingReel, setBookingReel] = useState<FeedReel | null>(null)
   const [bookingListing, setBookingListing] = useState<BookingListing | null>(null)
 
@@ -1130,11 +845,7 @@ export default function FeedPage() {
   const reelsLengthRef = useRef(0)
   const hasMoreRef = useRef(true)
   const isFetchingRef = useRef(false)
-  const pendingTipsRef = useRef<Record<string, number>>({})
-  const tipTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [coinAnimations, setCoinAnimations] = useState<Array<{id: number; x: number; y: number}>>([])
-  const coinIdRef = useRef(0)
   const lastTapRef = useRef<{ idx: number; time: number } | null>(null)
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1223,25 +934,6 @@ export default function FeedPage() {
 
   // ── Handle return from Stripe token checkout
   useTokenPurchaseReturn(user?.id, setTokenBalance, showToast)
-
-  // ── Buy tokens via Stripe checkout
-  const buyTokens = useCallback(async (pkg: TokenPackage) => {
-    if (buyingTokenId || !user) return
-    setBuyingTokenId(pkg.id)
-    try {
-      const res = await authenticatedPost('/api/checkout/tokens', { packageId: pkg.id, returnPath: '/feed' })
-      const json = await res.json()
-      if (json.url) {
-        goExternal(json.url)
-      } else {
-        showToast(json.error ?? 'Checkout failed')
-        setBuyingTokenId(null)
-      }
-    } catch {
-      showToast('Something went wrong')
-      setBuyingTokenId(null)
-    }
-  }, [buyingTokenId, user, showToast])
 
   // ── usePageData: scored feed algorithm ────────────────────────────────────────
   const { data: feedData, status: feedStatus, reload: reloadFeed } = usePageData<{
@@ -1749,45 +1441,6 @@ export default function FeedPage() {
     [user, likedIds],
   )
 
-  // ── Tip: optimistic update + debounced batch commit
-  const handleTip = useCallback(
-    (reel: FeedReel) => {
-      if (!user) return
-      if (tokenBalance <= 0) { setShowTokenPopup(true); return }
-
-      setTokenBalance(b => Math.max(0, b - REEL_GIFT_COST))
-      setSessionTips(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + REEL_GIFT_COST }))
-      setTipAnim(prev => ({ ...prev, [reel.id]: (prev[reel.id] ?? 0) + 1 }))
-      const coinId = ++coinIdRef.current
-      const coinX = (Math.random() * 60) - 30
-      const coinY = (Math.random() * 20)
-      setCoinAnimations(prev => [...prev, { id: coinId, x: coinX, y: coinY }])
-      setTimeout(() => setCoinAnimations(prev => prev.filter(c => c.id !== coinId)), 1200)
-
-      pendingTipsRef.current[reel.id] = (pendingTipsRef.current[reel.id] ?? 0) + REEL_GIFT_COST
-      clearTimeout(tipTimerRef.current[reel.id])
-      tipTimerRef.current[reel.id] = setTimeout(async () => {
-        const amount = pendingTipsRef.current[reel.id] ?? 0
-        if (amount <= 0 || !user) return
-        pendingTipsRef.current[reel.id] = 0
-
-        const { error: rpcErr } = await supabase.rpc('transfer_tokens' as any, {
-          p_to_user_id: reel.creator_id,
-          p_amount: amount,
-          p_type: 'tip',
-          p_reference_id: reel.id,
-          p_reference_type: 'reel',
-        })
-        if (rpcErr) {
-          setTokenBalance(b => b + amount)
-          const msg = (rpcErr as any)?.message?.toLowerCase?.() ?? ''
-          showToast(msg.includes('insufficient') ? 'Not enough tokens' : 'Tip failed — try again')
-        }
-      }, 500)
-    },
-    [user, tokenBalance, showToast],
-  )
-
   // ── Save / bookmark reel
   const handleSave = useCallback(async (reel: FeedReel) => {
     if (!user) return
@@ -2191,9 +1844,7 @@ export default function FeedPage() {
       >
         {reels.map((reel, idx) => {
           const isLiked = likedIds.has(reel.id)
-          const totalTips = reel.token_count + (sessionTips[reel.id] ?? 0)
           const likeCount = (reel.like_count ?? 0) + (likeDelta[reel.id] ?? 0)
-          const coinKey = tipAnim[reel.id] ?? 0
           const muteAnimEntry = muteAnim[reel.id]
           const dtKey = doubleTapAnim[reel.id]
           const captionExpanded = expandedCaptions.has(reel.id)
@@ -2513,44 +2164,6 @@ export default function FeedPage() {
                   )}
                 </button>
 
-                {/* Tip */}
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '3px',
-                    position: 'relative',
-                  }}
-                >
-                  {coinKey > 0 && <FloatingCoin key={`${reel.id}-${coinKey}`} />}
-                  <button
-                    onClick={() => handleTip(reel)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                    aria-label="Tip creator"
-                  >
-                    <svg width="30" height="30" viewBox="0 0 30 30" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
-                      <circle cx="15" cy="15" r="14" fill="#92400E"/>
-                      <circle cx="15" cy="15" r="12.5" fill="#F59E0B"/>
-                      <circle cx="15" cy="15" r="10.5" fill="#FBBF24"/>
-                      <ellipse cx="11.5" cy="11" rx="4" ry="2.2" fill="rgba(255,255,255,0.2)" transform="rotate(-30 11.5 11)"/>
-                      <text x="15" y="20" textAnchor="middle" fontSize="12" fill="#78350F" fontFamily="Inter, sans-serif" fontWeight="800">$</text>
-                    </svg>
-                  </button>
-                  {totalTips > 0 && (
-                    <span
-                      style={{
-                        color: '#fff',
-                        fontSize: '11px',
-                        fontFamily: 'Inter, sans-serif',
-                        textShadow: '0 1px 3px rgba(0,0,0,0.7)',
-                      }}
-                    >
-                      {totalTips}
-                    </span>
-                  )}
-                </div>
-
                 {/* Comments */}
                 <button
                   onClick={() => setCommentReel(reel)}
@@ -2627,33 +2240,6 @@ export default function FeedPage() {
                     <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
                   </svg>
                 </button>
-              </div>
-
-              {/* Floating coin stream animations */}
-              <div style={{ position: 'absolute', right: '16px', bottom: '220px', pointerEvents: 'none', zIndex: 20 }}>
-                {coinAnimations.map(coin => (
-                  <div
-                    key={coin.id}
-                    style={{
-                      position: 'absolute',
-                      bottom: `${coin.y}px`,
-                      right: '0px',
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '50%',
-                      background: 'radial-gradient(circle at 35% 35%, #FDE68A, #F59E0B)',
-                      boxShadow: '0 2px 8px rgba(245,158,11,0.6)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '14px',
-                      animation: 'coinFloat 1.2s ease-out forwards',
-                      '--coin-x': `${coin.x}px`,
-                    } as React.CSSProperties}
-                  >
-                    $
-                  </div>
-                ))}
               </div>
             </div>
           )
@@ -2758,16 +2344,6 @@ export default function FeedPage() {
           submitting={editorUploading}
           submitProgress={editorProgress}
           submitError={editorError}
-        />
-      )}
-
-      {showTokenPopup && user && (
-        <TokenPopup
-          onClose={() => setShowTokenPopup(false)}
-          onToast={showToast}
-          userId={user.id}
-          buyingTokenId={buyingTokenId}
-          onBuy={buyTokens}
         />
       )}
 

@@ -489,17 +489,6 @@ export default function ReelPlayer({
                     </button>
                   )}
 
-                  {/* Token count — informational only, not tappable */}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                    <svg width="28" height="28" viewBox="0 0 28 28" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
-                      <circle cx="14" cy="14" r="13" fill="#F59E0B" />
-                      <text x="14" y="19" textAnchor="middle" fontSize="12" fill="#fff" fontFamily="Inter, sans-serif" fontWeight="700">$</text>
-                    </svg>
-                    <span style={{ color: '#fff', fontSize: '11px', fontFamily: 'Inter, sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)' }}>
-                      {reel.token_count}
-                    </span>
-                  </div>
-
                   {/* Close button */}
                   <button
                     onClick={onClose}
