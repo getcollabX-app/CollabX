@@ -20,8 +20,12 @@ function timeAgo(ts: string) {
 
 const STATUS_DOT: Record<string, string> = {
   pending: '#FBBF24',
+  countered: '#FBBF24',
+  accepted: '#8b5cf6',
   confirmed: '#22c55e',
+  paid: '#22c55e',
   completed: '#9B5CF6',
+  declined: '#ef4444',
   cancelled: '#ef4444',
 }
 
@@ -38,43 +42,51 @@ export default function CreatorDashboardPage() {
     totalEarned: number; inEscrow: number; totalBookings: number; rosterSize: number
     statusCounts: { pending: number; confirmed: number; completed: number; cancelled: number }
     recentBookings: any[]; recentTxns: any[]
-  }>('cx_dashboard_cache', async () => {
+  }>('cx_dashboard_cache_v2', async () => {
     if (!user) return null
-    const [txnRes, bookingRes, rosterRes] = await Promise.allSettled([
-      qt(supabase.from('token_transactions' as any).select('amount').eq('to_user_id', user.id).in('type', ['purchase', 'gift']), 3000, 'dash.txns'),
-      qt(supabase.from('bookings').select('status, amount_cents, payment_status').eq('creator_id', user.id), 3000, 'dash.bookings'),
+    // earnings_ledger (via get_earnings_summary) is the one place booking payouts
+    // are actually recorded — the legacy `bookings` table and token_transactions
+    // this used to read were both disconnected from the live booking flow
+    // (booking_requests + transition_booking_request + settle_stripe_purchase),
+    // so this widget could never show real booking income or real recent bookings.
+    const [earningsRes, bookingReqRes, rosterRes] = await Promise.allSettled([
+      qt(supabase.rpc('get_earnings_summary' as any, { p_offset: 0, p_limit: 5 } as any), 3000, 'dash.earnings'),
+      qt(supabase.from('booking_requests').select('id, status, amount, date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }), 3000, 'dash.booking-requests'),
       qt(supabase.from('roster').select('id', { count: 'exact', head: true }).eq('creator_id', user.id).in('status', ['trial', 'subscribed']), 3000, 'dash.roster'),
     ])
     let totalEarned = 0, inEscrow = 0, totalBookings = 0, rosterSize = 0
     let statusCounts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
-    if (txnRes.status === 'fulfilled' && txnRes.value.data) {
-      totalEarned = Math.round((txnRes.value.data as any[]).reduce((s, r) => s + (r.amount ?? 0), 0) / 100 * 100) / 100
+    let recentTxns: any[] = []
+    if (earningsRes.status === 'fulfilled' && earningsRes.value.data) {
+      const summary = earningsRes.value.data as any
+      totalEarned = Math.round((summary.total_earned_cents ?? 0)) / 100
+      recentTxns = summary.transactions ?? []
     }
-    if (bookingRes.status === 'fulfilled' && bookingRes.value.data) {
-      const bookings = bookingRes.value.data as any[]
-      totalBookings = bookings.length
-      inEscrow = Math.round(bookings.filter(b => b.payment_status === 'partial').reduce((s, b) => s + ((b.amount_cents ?? 0) * 0.8), 0)) / 100
+    let allBookingReqs: any[] = []
+    if (bookingReqRes.status === 'fulfilled' && bookingReqRes.value.data) {
+      allBookingReqs = bookingReqRes.value.data as any[]
+      totalBookings = allBookingReqs.length
+      // Accepted-but-unpaid is the closest booking_requests equivalent to "in escrow"
+      // — a fee both sides agreed to that hasn't settled through Stripe yet.
+      inEscrow = allBookingReqs.filter(b => b.status === 'accepted').reduce((s, b) => s + parseFloat(String(b.amount ?? 0)), 0)
       const counts = { pending: 0, confirmed: 0, completed: 0, cancelled: 0 }
-      bookings.forEach(b => { if (b.status in counts) (counts as any)[b.status]++ })
+      allBookingReqs.forEach(b => {
+        if (b.status === 'pending' || b.status === 'countered') counts.pending++
+        else if (b.status === 'accepted' || b.status === 'paid' || b.status === 'confirmed') counts.confirmed++
+        else if (b.status === 'declined') counts.cancelled++
+      })
       statusCounts = counts
     }
     if (rosterRes.status === 'fulfilled') rosterSize = (rosterRes.value as any).count ?? 0
-    const [booksDetail, txnsDetail] = await Promise.allSettled([
-      qt(supabase.from('bookings').select('id, status, amount_cents, shoot_date, booker_id').eq('creator_id', user.id).order('created_at', { ascending: false }).limit(5), 3000, 'dash.recent-bookings'),
-      qt(supabase.from('token_transactions' as any).select('id, type, amount, created_at').eq('to_user_id', user.id).order('created_at', { ascending: false }).limit(5), 3000, 'dash.recent-txns'),
-    ])
-    let recentBookings: any[] = [], recentTxns: any[] = []
-    if (booksDetail.status === 'fulfilled' && booksDetail.value.data) {
-      const rows = booksDetail.value.data as any[]
-      const bookerIds = [...new Set(rows.map(r => r.booker_id).filter(Boolean))]
-      let profileMap: Record<string, any> = {}
-      if (bookerIds.length) {
-        const { data: profiles } = await qt(supabase.from('profiles').select('id, display_name, avatar_url').in('id', bookerIds), 3000, 'dash.bookers')
-        if (profiles) profileMap = Object.fromEntries((profiles as any[]).map(p => [p.id, p]))
-      }
-      recentBookings = rows.map(r => ({ ...r, booker: profileMap[r.booker_id] ?? null }))
+    const recentRows = allBookingReqs.slice(0, 5)
+    let recentBookings: any[] = []
+    const bookerIds = [...new Set(recentRows.map(r => r.booker_id).filter(Boolean))]
+    let profileMap: Record<string, any> = {}
+    if (bookerIds.length) {
+      const { data: profiles } = await qt(supabase.from('profiles').select('id, display_name, avatar_url').in('id', bookerIds), 3000, 'dash.bookers')
+      if (profiles) profileMap = Object.fromEntries((profiles as any[]).map(p => [p.id, p]))
     }
-    if (txnsDetail.status === 'fulfilled' && txnsDetail.value.data) recentTxns = txnsDetail.value.data as any[]
+    recentBookings = recentRows.map(r => ({ ...r, shoot_date: r.date, amount_cents: Math.round(parseFloat(String(r.amount ?? 0)) * 100), booker: profileMap[r.booker_id] ?? null }))
     return { totalEarned, inEscrow, totalBookings, rosterSize, statusCounts, recentBookings, recentTxns }
   })
 

@@ -1261,10 +1261,23 @@ export default function MyProfilePage() {
           </div>
         ) : (
           <div>
+            {/* "My Bookings" (the actual list/calendar of requests, dates, and
+                status) is where every booking lands regardless of role — both
+                fans and creators can have bookings, so unlike the items below
+                it isn't creator-gated. It was previously only reachable, if at
+                all, via a creator-only item that actually opened booking
+                *settings* (rates/toggles) instead — fans had no path to it. */}
+            <button onClick={() => { setShowMenuSheet(false); router.push('/bookings') }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '15px', color: 'var(--text)', fontFamily: 'Inter, sans-serif' }}>
+                <span style={{ width: '22px', textAlign: 'center' }}><CalendarDays size={16} strokeWidth={1.6} /></span>My Bookings
+              </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
             {isCreator && ([
-              { label: 'Earnings',        href: '/me/earnings', icon: <DollarSign size={16} strokeWidth={1.6} /> },
-              { label: 'Manage Bookings', href: '/me/bookings', icon: <CalendarDays size={16} strokeWidth={1.6} /> },
-              { label: 'Archive',         href: '/me/archive', icon: <Archive size={16} strokeWidth={1.6} /> },
+              { label: 'Earnings',         href: '/me/earnings', icon: <DollarSign size={16} strokeWidth={1.6} /> },
+              { label: 'Booking Settings', href: '/me/bookings', icon: <SlidersHorizontal size={16} strokeWidth={1.6} /> },
+              { label: 'Archive',          href: '/me/archive', icon: <Archive size={16} strokeWidth={1.6} /> },
             ] as { label: string; href: string; icon: React.ReactNode }[]).map(({ label, href, icon }) => (
               <button key={href} onClick={() => { setShowMenuSheet(false); router.push(href) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
