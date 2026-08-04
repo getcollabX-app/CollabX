@@ -1384,6 +1384,16 @@ export default function FeedPage() {
     }
   }, [user?.id, tabEntry], { replaceWithEmpty: true, persist: false })
 
+  // feedData flips to 'ready' one render before this effect runs and syncs it into
+  // reels/hasRoster (effects always lag the render that triggered them by one pass).
+  // On that in-between render, feedLoading was already false (status isn't 'loading')
+  // but hasRoster was still its stale initial `false` — long enough to paint the
+  // "Your Feed is empty" empty-state for one frame before flipping to the real reels.
+  // Tracking which feedData object has actually been synced closes that gap: while
+  // status is 'success' but the current feedData hasn't been synced yet, still treat
+  // it as loading.
+  const syncedFeedDataRef = useRef<typeof feedData>(null)
+
   useEffect(() => {
     if (!feedData) return
     let nextReels = feedData.reels
@@ -1402,9 +1412,27 @@ export default function FeedPage() {
     rosterIdsRef.current = feedData.rosterIds
     setLikedIds(new Set(feedData.likedIds ?? []))
     setSavedIds(new Set(feedData.savedIds ?? []))
+
+    // Warm the browser's image cache for the reels about to become visible. The
+    // thumbnail <img> only starts its network fetch once it actually mounts, and
+    // until that fetch resolves the img paints nothing — exposing the plain black
+    // reel-container background behind it as a "black screen" flash. Starting the
+    // fetch here, a render cycle earlier, gives it a head start so pixels are
+    // usually already decoded by the time the real <img> mounts.
+    nextReels.slice(0, 2).forEach(reel => {
+      if (!reel.thumbnail_url) return
+      const img = new Image()
+      img.src = reel.thumbnail_url
+    })
+
+    syncedFeedDataRef.current = feedData
   }, [feedData, user?.id, locationFilter])
 
-  const feedLoading = feedStatus === 'loading' && reels.length === 0
+  // The sync-lag case only matters on first load (reels.length === 0) — once reels
+  // are already on screen, hasRoster already holds a real (non-default) value from
+  // the prior sync, so a background refetch's one-render lag is invisible and must
+  // not force the full skeleton back over already-visible content.
+  const feedLoading = reels.length === 0 && (feedStatus === 'loading' || (feedStatus === 'ready' && feedData !== syncedFeedDataRef.current))
 
   // ── Fetch additional reels pages (load more only)
   const fetchReels = useCallback(
