@@ -1,4 +1,5 @@
 // Client-side push subscription helper
+import { authenticatedPost } from '@/lib/authenticatedApi'
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -9,7 +10,7 @@ function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   return arr.buffer
 }
 
-export async function registerPush(userId: string): Promise<void> {
+export async function registerPush(): Promise<void> {
   if (typeof window === 'undefined') return
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
 
@@ -31,11 +32,7 @@ export async function registerPush(userId: string): Promise<void> {
       applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
     })
 
-    await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, subscription: sub.toJSON() }),
-    })
+    await authenticatedPost('/api/push/subscribe', { subscription: sub.toJSON() })
   } catch (err) {
     console.error('Push registration failed:', err)
   }

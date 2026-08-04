@@ -148,7 +148,7 @@ export default function PreferencesPage() {
                 onClick={async () => {
                   if (!user) return
                   const { registerPush } = await import('@/lib/push')
-                  await registerPush(user.id)
+                  await registerPush()
                   if (typeof Notification !== 'undefined') setNotifPermission(Notification.permission)
                 }}
                 style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '12px', fontFamily: 'Inter, sans-serif', fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}

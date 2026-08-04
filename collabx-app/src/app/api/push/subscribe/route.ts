@@ -8,8 +8,14 @@ const supabaseAdmin = createClient(
 )
 
 export async function POST(req: NextRequest) {
-  const { userId, subscription } = await req.json()
-  if (!userId || !subscription?.endpoint) return NextResponse.json({ ok: false })
+  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+  if (!token) return NextResponse.json({ ok: false }, { status: 401 })
+  const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token)
+  const userId = authData.user?.id
+  if (authError || !userId) return NextResponse.json({ ok: false }, { status: 401 })
+
+  const { subscription } = await req.json()
+  if (!subscription?.endpoint) return NextResponse.json({ ok: false })
 
   const { error } = await supabaseAdmin
     .from('push_subscriptions')

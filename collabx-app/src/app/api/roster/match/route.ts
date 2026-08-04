@@ -8,10 +8,19 @@ const supabaseAdmin = createClient(
 )
 
 export async function POST(req: NextRequest) {
+  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+  if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token)
+  const userId = authData.user?.id
+  if (authError || !userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const { fanId, creatorId, expiresAt } = await req.json()
 
   if (!fanId || !creatorId || !expiresAt) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+  }
+  if (userId !== fanId && userId !== creatorId) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   // Verify a mutual swipe exists before creating bilateral roster rows

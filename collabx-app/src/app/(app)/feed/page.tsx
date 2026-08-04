@@ -804,13 +804,14 @@ function UploadPanel({
       const stream = await uploadVideoToStream(file, setProgress)
       if (tickRef.current) clearInterval(tickRef.current)
 
-      await supabase.from('reels').insert({
-        creator_id: userId,
-        video_url: stream.videoUrl,
-        thumbnail_url: stream.thumbnailUrl,
+      const response = await authenticatedPost('/api/stream/manage-reel', {
+        action: 'create',
+        videoUrl: stream.videoUrl,
+        thumbnailUrl: stream.thumbnailUrl,
         caption: caption.trim() || null,
-        token_count: 0,
-      } as any)
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error ?? 'Could not publish Reel')
 
       setProgress(100)
       onToast('Reel published!')
@@ -2842,7 +2843,7 @@ export default function FeedPage() {
                 setShowPushPrompt(false)
                 localStorage.setItem('cx_push_prompt_snoozed_at', Date.now().toString())
                 const { registerPush } = await import('@/lib/push')
-                if (user?.id) registerPush(user.id).catch(() => {})
+                if (user?.id) registerPush().catch(() => {})
               }}
               style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#9B6FE8', color: '#fff', fontSize: '13px', fontFamily: 'Inter, sans-serif', fontWeight: 500, cursor: 'pointer' }}
             >

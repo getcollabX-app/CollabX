@@ -27,7 +27,7 @@ export default function PushNudge({ userId, copy, dark }: PushNudgeProps) {
     setVisible(false)
     snoozePushPrompt()
     const { registerPush } = await import('@/lib/push')
-    registerPush(userId).catch(() => {})
+    registerPush().catch(() => {})
   }
 
   const bg = dark ? 'rgba(255,255,255,0.1)' : 'rgba(155,111,232,0.08)'

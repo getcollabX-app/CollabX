@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
     .select('id, profile_id, status, selfie_url, x_handle, onlyfans_handle, fansly_handle, chaturbate_handle, submitted_at, reviewed_at, reviewer_notes')
     .order('submitted_at', { ascending: false })
   q = status === 'pending'
-    ? (q as any).in('status', ['pending', 'needs_info']).order('status', { ascending: false })
-    : (q as any).in('status', ['approved', 'rejected'])
+    ? (q as any).eq('status', 'pending')
+    : (q as any).in('status', ['approved', 'needs_info'])
 
   const { data, error } = await (q as any)
   if (error) {

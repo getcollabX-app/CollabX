@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
         amountCents = Math.round(Number(request.amount) * 1.06 * 100)
       } else if (booking) {
         if (booking.booker_id !== userId || booking.payment_status === 'paid') return NextResponse.json({ error: 'Booking is not payable' }, { status: 403 })
-        amountCents = Math.round(Number(booking.counter_offer_fee ?? booking.total_amount) * 1.08 * 100)
+        amountCents = Math.round(Number(booking.counter_offer_fee ?? booking.total_amount) * 1.06 * 100)
       } else return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
       description = 'CollabX booking'
     } else {
