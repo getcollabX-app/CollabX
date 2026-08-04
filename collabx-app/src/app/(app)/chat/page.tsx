@@ -53,8 +53,10 @@ function normalizeMsg(msg: any): any {
   return msg
 }
 
-function BookingCard({ msg, req, siblingIds, userId, onOpen }: {
+function BookingCard({ msg, req, siblingIds, userId, onOpen, onAccept, onDecline, onSetFee }: {
   msg: any; req: any | null; siblingIds: string[]; userId: string; onOpen: () => void
+  onAccept: (id: string) => void; onDecline: (id: string) => void
+  onSetFee: (id: string, amount: number) => Promise<boolean>
 }) {
   let cardData: any = {}
   try { cardData = typeof msg.content === 'string' ? JSON.parse(msg.content) : (msg.content ?? {}) } catch {}
@@ -72,6 +74,25 @@ function BookingCard({ msg, req, siblingIds, userId, onOpen }: {
   const ctrAmt = isCounter && cardData.amount && parseFloat(cardData.amount) > 0 ? `$${parseFloat(cardData.amount).toFixed(0)}` : null
   const city = cardData.location || req?.location || null
   const br = isMine ? '18px 4px 18px 18px' : '4px 18px 18px 18px'
+
+  // Recipient can act directly on this card — no tap-through required. Buttons
+  // and the rate input stop propagation so they don't also trigger onOpen.
+  const actionable = req && isLatest && (status === 'pending' || status === 'countered') && !isMine
+  const hasFee = parseFloat(String(req?.amount ?? 0)) > 0
+  const [feeInput, setFeeInput] = useState('')
+  const [submittingFee, setSubmittingFee] = useState(false)
+  const [acting, setActing] = useState(false)
+
+  const submitFee = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const amt = parseFloat(feeInput)
+    if (!feeInput || isNaN(amt) || amt <= 0 || submittingFee) return
+    setSubmittingFee(true)
+    const ok = await onSetFee(msg.booking_request_id, amt)
+    setSubmittingFee(false)
+    if (ok) setFeeInput('')
+  }
+
   return (
     <div onClick={onOpen} style={{ width: '248px', cursor: 'pointer', background: 'linear-gradient(150deg, #1d1530 0%, #100c1e 55%, #08060f 100%)', borderRadius: br, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
       <div style={{ padding: '12px 14px 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -103,12 +124,65 @@ function BookingCard({ msg, req, siblingIds, userId, onOpen }: {
           </div>
         )}
       </div>
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '8px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Inter, sans-serif', fontStyle: 'italic' }}>
-          {isMine && isLatest && (status === 'pending' || status === 'countered') ? 'Awaiting response…' : 'Tap for details'}
-        </span>
-        <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.14)' }}>›</span>
-      </div>
+      {actionable ? (
+        <div onClick={e => e.stopPropagation()} style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '10px 14px 12px' }}>
+          {hasFee ? (
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                onClick={() => { if (!acting) { setActing(true); onAccept(msg.booking_request_id) } }}
+                disabled={acting}
+                style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#fff', color: '#08060f', fontSize: '13px', fontWeight: 700, fontFamily: 'Inter, sans-serif', cursor: acting ? 'default' : 'pointer', opacity: acting ? 0.6 : 1 }}
+              >
+                Accept
+              </button>
+              <button
+                onClick={() => { if (!acting) { setActing(true); onDecline(msg.booking_request_id) } }}
+                disabled={acting}
+                style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid rgba(239,68,68,0.35)', background: 'none', color: '#ef4444', fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: acting ? 'default' : 'pointer', opacity: acting ? 0.6 : 1 }}
+              >
+                Decline
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.35)', fontFamily: 'Inter, sans-serif' }}>Set your rate to respond</span>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={1}
+                  value={feeInput}
+                  onChange={e => setFeeInput(e.target.value)}
+                  onClick={e => e.stopPropagation()}
+                  placeholder="$ Rate"
+                  style={{ flex: 1, minWidth: 0, padding: '9px 10px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '13px', fontFamily: 'Inter, sans-serif', outline: 'none' }}
+                />
+                <button
+                  onClick={submitFee}
+                  disabled={!feeInput || parseFloat(feeInput) <= 0 || submittingFee}
+                  style={{ padding: '9px 14px', borderRadius: '9px', border: 'none', background: (!feeInput || parseFloat(feeInput) <= 0) ? 'rgba(255,255,255,0.1)' : '#9B6FE8', color: '#fff', fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer', flexShrink: 0 }}
+                >
+                  {submittingFee ? '…' : 'Send'}
+                </button>
+              </div>
+              <button
+                onClick={() => { if (!acting) { setActing(true); onDecline(msg.booking_request_id) } }}
+                disabled={acting}
+                style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: '11px', fontFamily: 'Inter, sans-serif', cursor: acting ? 'default' : 'pointer', padding: '2px 0' }}
+              >
+                Decline instead
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '8px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.18)', fontFamily: 'Inter, sans-serif', fontStyle: 'italic' }}>
+            {isMine && isLatest && (status === 'pending' || status === 'countered') ? 'Awaiting response…' : 'Tap for details'}
+          </span>
+          <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.14)' }}>›</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -725,6 +799,20 @@ function MessagesPage() {
     authenticatedPost('/api/notify/booking', { type: 'declined', bookingId: requestId }).catch(() => {})
   }
 
+  // Rate input now lives directly on BookingCard (no sheet, no extra tap) — this
+  // is a standalone handler so it doesn't share state with the sheet-based
+  // handleCounter below (kept for the modal's date/time-changing counter flow).
+  const handleSetFeeInline = async (requestId: string, amount: number): Promise<boolean> => {
+    if (!user || !selectedConv) return false
+    const req = bookingRequests[requestId]
+    if (!req) return false
+    const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'counter', p_amount: amount })
+    if (error) return false
+    setBookingRequests(prev => ({ ...prev, [requestId]: data }))
+    authenticatedPost('/api/notify/booking', { type: 'countered', bookingId: requestId }).catch(() => {})
+    return true
+  }
+
   const handleCounter = async (requestId: string) => {
     if (!user || !selectedConv || !counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter) return
     const req = bookingRequests[requestId]
@@ -1332,6 +1420,9 @@ function MessagesPage() {
                       {(!mt || mt === 'booking_request' || mt === 'booking_counter' || (msg.booking_request_id && mt !== 'collab_fee' && mt !== 'booking_declined' && mt !== 'booking_confirmed') || isBookingContent(msg.content)) && (
                         <BookingCard msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
                           onOpen={() => setBookingDetailId(msg.id)}
+                          onAccept={handleAccept}
+                          onDecline={handleDecline}
+                          onSetFee={handleSetFeeInline}
                         />
                       )}
                       {mt === 'collab_fee' && <CollabFeeCard msg={msg} req={req} userId={user?.id ?? ''} paying={payingRequestId === msg.booking_request_id} onPay={() => handlePayBooking(msg.booking_request_id)} />}

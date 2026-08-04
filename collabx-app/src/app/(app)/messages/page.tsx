@@ -42,9 +42,9 @@ function normalizeMsg(msg: any): any {
   return msg
 }
 
-function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCounter }: {
+function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onSetFee }: {
   msg: any; req: any | null; siblingIds: string[]; userId: string
-  onAccept: () => void; onDecline: () => void; onCounter: () => void
+  onAccept: () => void; onDecline: () => void; onSetFee: (amount: number) => Promise<boolean>
 }) {
   let cardData: any = {}
   try { cardData = JSON.parse(msg.content) } catch {}
@@ -114,36 +114,63 @@ function BookingCard({ msg, req, siblingIds, userId, onAccept, onDecline, onCoun
         )}
       </div>
 
-      {/* Action buttons */}
+      {/* Action buttons — always visible, no tap-through required */}
       {actionable && (() => {
         const hasFee = parseFloat(String(req?.amount ?? 0)) > 0
-        return (
-          <>
-            <div style={{ padding: '0 14px 4px' }}>
-              <button
-                onClick={() => { if (hasFee) onAccept() }}
-                disabled={!hasFee}
-                style={{ width: '100%', padding: '12px 0', borderRadius: '12px', border: 'none', background: hasFee ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.1)', color: hasFee ? '#111' : 'rgba(255,255,255,0.3)', fontSize: '15px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: hasFee ? 'pointer' : 'not-allowed', letterSpacing: '0.1px' }}
-              >
-                Accept
-              </button>
-              {!hasFee && (
-                <p style={{ margin: '8px 2px 6px', fontSize: '11px', color: 'rgba(255,255,255,0.3)', fontFamily: 'Inter, sans-serif', textAlign: 'center' }}>
-                  No fee has been set yet — set one below before accepting.
-                </p>
-              )}
-            </div>
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex' }}>
-              <button onClick={onDecline} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', borderRight: '1px solid rgba(255,255,255,0.07)', color: '#ef4444', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
-                Decline
-              </button>
-              <button onClick={onCounter} style={{ flex: 1, padding: '12px 0', background: 'none', border: 'none', color: hasFee ? 'rgba(255,255,255,0.45)' : '#9B6FE8', fontSize: '13px', fontWeight: hasFee ? 400 : 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
-                {hasFee ? 'Counter Offer' : 'Set Collab Fee'}
-              </button>
-            </div>
-          </>
+        return hasFee ? (
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '10px 14px 12px', display: 'flex', gap: '8px' }}>
+            <button onClick={onAccept} style={{ flex: 1, padding: '10px 0', borderRadius: '10px', border: 'none', background: 'rgba(255,255,255,0.92)', color: '#111', fontSize: '13px', fontWeight: 700, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
+              Accept
+            </button>
+            <button onClick={onDecline} style={{ flex: 1, padding: '10px 0', borderRadius: '10px', border: '1px solid rgba(239,68,68,0.35)', background: 'none', color: '#ef4444', fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer' }}>
+              Decline
+            </button>
+          </div>
+        ) : (
+          <InlineFeeInput onSubmit={onSetFee} onDecline={onDecline} />
         )
       })()}
+    </div>
+  )
+}
+
+function InlineFeeInput({ onSubmit, onDecline }: { onSubmit: (amount: number) => Promise<boolean>; onDecline: () => void }) {
+  const [value, setValue] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const submit = async () => {
+    const amt = parseFloat(value)
+    if (!value || isNaN(amt) || amt <= 0 || submitting) return
+    setSubmitting(true)
+    const ok = await onSubmit(amt)
+    setSubmitting(false)
+    if (ok) setValue('')
+  }
+
+  return (
+    <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', padding: '10px 14px 12px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+      <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.35)', fontFamily: 'Inter, sans-serif' }}>Set your rate to respond</span>
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <input
+          type="number"
+          inputMode="decimal"
+          min={1}
+          value={value}
+          onChange={e => setValue(e.target.value)}
+          placeholder="$ Rate"
+          style={{ flex: 1, minWidth: 0, padding: '9px 10px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: '13px', fontFamily: 'Inter, sans-serif', outline: 'none' }}
+        />
+        <button
+          onClick={submit}
+          disabled={!value || parseFloat(value) <= 0 || submitting}
+          style={{ padding: '9px 14px', borderRadius: '9px', border: 'none', background: (!value || parseFloat(value) <= 0) ? 'rgba(255,255,255,0.1)' : '#9B6FE8', color: '#fff', fontSize: '13px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: 'pointer', flexShrink: 0 }}
+        >
+          {submitting ? '…' : 'Send'}
+        </button>
+      </div>
+      <button onClick={onDecline} style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: '11px', fontFamily: 'Inter, sans-serif', cursor: 'pointer', padding: '2px 0' }}>
+        Decline instead
+      </button>
     </div>
   )
 }
@@ -589,6 +616,20 @@ function MessagesPage() {
     authenticatedPost('/api/notify/booking', { type: 'declined', bookingId: requestId }).catch(() => {})
   }
 
+  // Rate input now lives directly on BookingCard (no sheet, no extra tap) — this
+  // is a standalone handler so it doesn't share state with the sheet-based
+  // handleCounter below (kept for the modal's date/time-changing counter flow).
+  const handleSetFeeInline = async (requestId: string, amount: number): Promise<boolean> => {
+    if (!user || !selectedConv) return false
+    const req = bookingRequests[requestId]
+    if (!req) return false
+    const { data, error } = await (supabase as any).rpc('transition_booking_request', { p_request_id: requestId, p_action: 'counter', p_amount: amount })
+    if (error) return false
+    setBookingRequests(prev => ({ ...prev, [requestId]: data }))
+    authenticatedPost('/api/notify/booking', { type: 'countered', bookingId: requestId }).catch(() => {})
+    return true
+  }
+
   const handleCounter = async (requestId: string) => {
     if (!user || !selectedConv || !counterAmount || parseFloat(counterAmount) <= 0 || submittingCounter) return
     const req = bookingRequests[requestId]
@@ -1008,7 +1049,7 @@ function MessagesPage() {
                               msg={msg} req={req} siblingIds={sibIds} userId={user?.id ?? ''}
                               onAccept={() => handleAccept(msg.booking_request_id)}
                               onDecline={() => handleDecline(msg.booking_request_id)}
-                              onCounter={() => { setShowCounterModal(msg.booking_request_id); setCounterAmount('') }}
+                              onSetFee={(amount) => handleSetFeeInline(msg.booking_request_id, amount)}
                             />
                           )}
                           {mt === 'collab_fee' && (
@@ -1040,7 +1081,7 @@ function MessagesPage() {
                           <BookingCard msg={{ ...msg, message_type: msg.message_type || 'booking_request' }} req={_req} siblingIds={_sib} userId={user?.id ?? ''}
                             onAccept={() => handleAccept(msg.booking_request_id)}
                             onDecline={() => handleDecline(msg.booking_request_id)}
-                            onCounter={() => { setShowCounterModal(msg.booking_request_id); setCounterAmount('') }}
+                            onSetFee={(amount) => handleSetFeeInline(msg.booking_request_id, amount)}
                           />
                           {msg.created_at && <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginTop: '3px', textAlign: 'center' }}>{formatMsgTime(msg.created_at)}</span>}
                         </div>
