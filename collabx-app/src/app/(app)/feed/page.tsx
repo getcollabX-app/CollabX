@@ -1891,6 +1891,16 @@ export default function FeedPage() {
                 />
               )}
 
+              {/* Reels with no thumbnail_url at all (a real, live gap — some rows
+                  genuinely have none) have nothing above to protect against the
+                  plain black container behind the video while it decodes its
+                  first frame. A spinner at least reads as "loading", not broken. */}
+              {!reel.thumbnail_url && !loadedVideoIds.has(reel.id) && (
+                <div style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 30, height: 30, borderRadius: '50%', border: '2.5px solid rgba(255,255,255,0.18)', borderTopColor: 'rgba(255,255,255,0.65)', animation: 'spin 0.8s linear infinite' }} />
+                </div>
+              )}
+
               {/* Video */}
               {reel.video_url && (
                 <video
