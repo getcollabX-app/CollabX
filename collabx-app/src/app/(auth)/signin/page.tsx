@@ -39,7 +39,7 @@ function SigninForm() {
 
   return (
     <div style={{
-      minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)',
+      minHeight: '100dvh', background: 'var(--bg)', color: 'var(--text)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '20px',
     }}>

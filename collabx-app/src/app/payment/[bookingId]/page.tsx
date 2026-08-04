@@ -119,7 +119,7 @@ export default function PaymentPage() {
   if (loadingPayment) {
     return (
       <div style={{
-        minHeight: '100vh', background: '#0A0908',
+        minHeight: '100dvh', background: '#0A0908',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         gap: '14px',
       }}>
@@ -141,7 +141,7 @@ export default function PaymentPage() {
   if (paymentError) {
     return (
       <div style={{
-        minHeight: '100vh', background: '#0A0908',
+        minHeight: '100dvh', background: '#0A0908',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         padding: '20px', textAlign: 'center',
       }}>
@@ -162,7 +162,7 @@ export default function PaymentPage() {
   // ─── Payment receipt ─────────────────────────────────────────────────────────
   return (
     <div style={{
-      minHeight: '100vh', background: '#0A0908',
+      minHeight: '100dvh', background: '#0A0908',
       display: 'flex', flexDirection: 'column', alignItems: 'center',
       justifyContent: 'flex-start', padding: '0 0 100px',
     }}>

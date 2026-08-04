@@ -11,7 +11,7 @@ import { getTier } from '@/lib/tiers'
 export function AuthLoadingScreen() {
   return (
     <div style={{
-      minHeight: '100vh',
+      minHeight: '100dvh',
       background: 'var(--bg)',
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',

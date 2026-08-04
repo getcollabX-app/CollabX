@@ -211,7 +211,7 @@ export default function LikesPage() {
 
   if ((loading || readinessStatus !== 'ready') && likers.length === 0) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid var(--border)', borderTopColor: 'var(--teal)', animation: 'spin 0.75s linear infinite' }} />
         <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
       </div>
@@ -220,7 +220,7 @@ export default function LikesPage() {
 
   if (likesStatus === 'error' && likers.length === 0) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', textAlign: 'center' }}>
         <img src="/fox-logo.png" width="52" height="52" style={{ objectFit: 'contain', marginBottom: '20px', opacity: 0.5 }} alt="" />
         <p style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: '20px', color: 'var(--text)', marginBottom: '8px' }}>Something went wrong</p>
         <p style={{ fontSize: '14px', color: 'var(--text-muted)', fontFamily: 'Inter, sans-serif', marginBottom: '24px' }}>Check your connection and try again</p>
@@ -237,7 +237,7 @@ export default function LikesPage() {
   const viewerIdxDisplay = viewingId ? viewerCurrentList.findIndex(l => l.swiper_id === viewingId) + 1 : 0
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--bg)', color: 'var(--text)', paddingBottom: 'calc(var(--bottom-nav-h) + 20px)' }}>
       <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
 
       {/* Header */}

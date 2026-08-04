@@ -66,7 +66,7 @@ export default function StudioSignupPage() {
   if (submitted) {
     return (
       <div style={{
-        minHeight: '100vh', background: '#0A0908',
+        minHeight: '100dvh', background: '#0A0908',
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
       }}>
         <div style={{ textAlign: 'center', maxWidth: '400px' }}>
@@ -89,7 +89,7 @@ export default function StudioSignupPage() {
 
   return (
     <div style={{
-      minHeight: '100vh', background: '#0A0908',
+      minHeight: '100dvh', background: '#0A0908',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '20px',
     }}>
