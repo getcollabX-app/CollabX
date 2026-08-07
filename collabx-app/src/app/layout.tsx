@@ -61,7 +61,38 @@ try {
           edge until something forced a recompute. Deleting the cache instead of
           trying to invalidate it more aggressively removes that failure mode
           entirely — there's nothing left to go stale.
+
+          One narrower, real WebKit bug remains, standalone-PWA-only: after
+          returning from a presented external view (Stripe checkout), the
+          standalone window can end up with a stale internal viewport/safe-area
+          state until something forces WebKit to redo layout — a plain Safari
+          tab doesn't hit this because it IS the browser chrome, so its own
+          navigation stack triggers a proper reflow on return; a standalone
+          window's return from a presented view doesn't always get the same
+          notification. CSS (env()/dvh) reports the correct value if queried —
+          this isn't a caching bug like the one above — the rendered layout
+          just hasn't repainted to reflect it yet. This nudge forces exactly
+          that repaint, standalone-only, via a property (opacity) that cannot
+          create a new containing block for fixed-position descendants (unlike
+          transform/filter/will-change), so it can never re-anchor the bottom
+          nav's position:fixed relative to the wrong ancestor while it runs.
         */}
+        <script dangerouslySetInnerHTML={{ __html: `
+(function () {
+  if (!window.navigator.standalone) return;
+  function nudgeReflow() {
+    var el = document.documentElement;
+    el.style.opacity = '0.999999';
+    void el.offsetHeight; // synchronous layout read forces the change to apply now
+    requestAnimationFrame(function () { el.style.opacity = ''; });
+  }
+  window.addEventListener('pageshow', nudgeReflow);
+  window.addEventListener('focus', nudgeReflow);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') nudgeReflow();
+  });
+})();
+` }} />
       </head>
       <body>
         <AuthProvider>
